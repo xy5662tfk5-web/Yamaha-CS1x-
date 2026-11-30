@@ -10,7 +10,7 @@ The June 1996 CS1x Service Manual identifies the sound generator as:
 - **HD6413002FP16 (Yamaha code XQ375A00)** — the main CPU.
 - **MX23C3210MC-12** — Wave ROM 1, 32 Mbit (4 MiB).
 - **MSM534021B** — Wave ROM 2, 4 Mbit (512 KiB).
-- **272AV*** — Main ROM, 8 Mbit (1 MiB).
+- `272AV***` — Main ROM, 8 Mbit (1 MiB).
 - **M5M5256CFP-70LL** — SRAM listed in the parts list.
 
 The two waveform ROM capacities sum to 36 Mbit = 4.5 MiB, matching the CS1x specification. The service-manual parts list is the primary source for these identities and capacities; the block/circuit diagrams show the SWP00, CPU, ROM and panel circuitry.
