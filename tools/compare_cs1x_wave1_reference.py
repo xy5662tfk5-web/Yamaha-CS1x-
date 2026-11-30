@@ -100,8 +100,8 @@ def compare_streams(
 
         offset += common
         if len(a) != len(b):
-            # Drain remaining tails so the reported byte count is complete.
-            difference_count += abs(len(a) - len(b))
+            # A short read here is the terminal tail for regular ROM dump files;
+            # the excess bytes were already counted by the tail branch above.
             break
 
     if current_start is not None and len(ranges) < max_ranges:
