@@ -4,9 +4,9 @@ No ROM binaries are distributed with this repository.
 
 | Slot | Expected role | Candidate label / file | Size | CRC32 | SHA-1 | Status |
 |---|---|---|---:|---|---|---|
-| CS1X-WAVE-A | Wave data | TBD | TBD | TBD | TBD | Not verified |
-| CS1X-WAVE-B | Wave data | TBD | TBD | TBD | TBD | Not verified |
-| CS1X-MAIN | Main/control program | TBD | TBD | TBD | TBD | Not verified |
+| CS1X-WAVE-A | Wave ROM 1 — MX23C3210MC-12 | 4 MiB physical chip | 4,194,304 | TBD | TBD | Not dumped / not verified |
+| CS1X-WAVE-B | Wave ROM 2 — MSM534021B | 512 KiB physical chip | 524,288 | TBD | TBD | Not dumped / not verified |
+| CS1X-MAIN | Main ROM — 272AV*** | 8 Mbit | 1,048,576 | TBD | TBD | Not dumped / not verified |
 
 ## External comparison leads
 
@@ -28,4 +28,4 @@ No ROM binaries are distributed with this repository.
 - Reference source and date
 - Any mismatch between expected and observed size/hash
 
-Never overwrite the untouched raw dump with a transformed image.
+Never overwrite the untouched raw dump with a transformed image. Keep Wave ROM 1 and Wave ROM 2 as independent physical files; the current code does not presume their concatenation or SWP00 chip-select mapping.
