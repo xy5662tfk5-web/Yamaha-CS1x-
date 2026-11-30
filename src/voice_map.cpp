@@ -1128,6 +1128,101 @@ constexpr std::array<VoiceName, 128> kXgBank0Names{{
     {"Sound Effects","Gunshot"}
 }};
 
+constexpr std::string_view kXgAlternativeVoiceRows = R"XGBANK(1|1|Piano|GrandPnoK
+1|2|Piano|BritePnoK
+1|3|Piano|EGrPnoK
+1|4|Piano|HnkyTnkK
+1|5|Piano|ELPno1K
+1|6|Piano|ELPno2K
+1|7|Piano|Harpsi.K
+1|8|Piano|Clavi.K
+1|12|Chromatic Percussion|VibesK
+1|13|Chromatic Percussion|MarimbaK
+3|49|Ensemble|S.Strings
+3|50|Ensemble|S.SlwStr
+3|53|Ensemble|S.Choir
+6|40|Bass|MelloSB1
+6|61|Brass|FrHnSolo
+6|81|Synth Lead|Square 2
+6|82|Synth Lead|Saw 2
+8|41|Strings|SlowVln
+8|45|Strings|SlowTrStr
+8|49|Ensemble|Slow Str
+8|50|Ensemble|LegatoSt
+8|81|Synth Lead|LMSquare
+8|82|Synth Lead|ThickSaw
+8|103|Synth Effects|EchoPad2
+12|40|Bass|Seq Bass
+12|63|Brass|QuackBr
+12|99|Synth Effects|SynDrCmp
+14|99|Synth Effects|Popcorn
+14|103|Synth Effects|Echo Pan
+16|25|Guitar|NylonGt2
+16|26|Guitar|SteelGt2
+16|53|Ensemble|Ch.Aahs2
+16|57|Brass|Trumpet2
+16|59|Brass|Tuba 2
+16|89|Synth Pad|Big&Low
+17|57|Brass|BriteTrp
+17|90|Synth Pad|Soft Pad
+18|5|Piano|MelloEP1
+18|27|Guitar|MelloGtr
+18|34|Bass|FingrDrk
+18|39|Bass|SynBa1Dk
+18|40|Bass|ClkSynBa
+18|58|Brass|Trmbone2
+18|64|Brass|Soft Brs
+18|81|Synth Lead|Hollow
+18|90|Synth Pad|SinePad
+18|99|Synth Effects|TinyBell
+18|100|Synth Effects|WarmAtms
+19|40|Bass|SynBa2Dk
+19|81|Synth Lead|Shmoog
+19|82|Synth Lead|DigiSaw
+19|100|Synth Effects|HollwRls
+20|39|Bass|FastResB
+20|63|Brass|RezSynBr
+20|82|Synth Lead|Big Lead
+20|96|Synth Effects|Shwimmer
+24|18|Organ|70sPcOr1
+24|39|Bass|AcidBass
+24|49|Ensemble|ArcoStr
+24|63|Brass|PolyBrss
+24|82|Synth Lead|HeavySyn
+24|86|Synth Lead|SynthAah
+)XGBANK";
+
+bool findXgAlternativeVoice(std::uint8_t bank,
+                            std::uint8_t program,
+                            VoiceName& voice) noexcept {
+    std::size_t cursor = 0;
+    while (cursor < kXgAlternativeVoiceRows.size()) {
+        const auto end = kXgAlternativeVoiceRows.find('\n', cursor);
+        const auto line = kXgAlternativeVoiceRows.substr(
+            cursor, (end == std::string_view::npos ? kXgAlternativeVoiceRows.size() : end) - cursor);
+        cursor = end == std::string_view::npos ? kXgAlternativeVoiceRows.size() : end + 1;
+        if (line.empty()) continue;
+
+        const auto a = line.find('|');
+        const auto b = a == std::string_view::npos ? a : line.find('|', a + 1);
+        const auto c = b == std::string_view::npos ? b : line.find('|', b + 1);
+        if (a == std::string_view::npos || b == std::string_view::npos ||
+            c == std::string_view::npos) continue;
+
+        std::uint8_t rowBank = 0, rowProgram = 0;
+        if (!parseSmallNumber(line.substr(0, a), rowBank) ||
+            !parseSmallNumber(line.substr(a + 1, b - a - 1), rowProgram))
+            continue;
+        if (rowBank == bank && rowProgram == program) {
+            voice.category = line.substr(b + 1, c - b - 1);
+            voice.name = line.substr(c + 1);
+            return true;
+        }
+    }
+    return false;
+}
+
+
 constexpr std::array<std::uint8_t, 44> kXgNormalBankLsbs{{
     0,1,3,6,8,12,14,16,17,18,19,20,24,25,27,28,
     32,33,34,35,36,37,38,39,40,41,42,43,45,
@@ -1222,14 +1317,16 @@ VoiceResolution resolveVoice(std::uint8_t msb,
             result.status = VoiceResolveStatus::ProgramOutOfRange;
             return result;
         }
+        VoiceName voice{};
         if (lsb == 0) {
-            const auto& voice = kXgBank0Names[programNumber - 1];
-            result.categoryCode = voice.category;
-            result.voiceName = voice.name;
-            result.status = VoiceResolveStatus::ResolvedWithName;
-        } else {
+            voice = kXgBank0Names[programNumber - 1];
+        } else if (!findXgAlternativeVoice(lsb, programNumber, voice)) {
             result.status = VoiceResolveStatus::ValidBankNameNotCatalogued;
+            return result;
         }
+        result.categoryCode = voice.category;
+        result.voiceName = voice.name;
+        result.status = VoiceResolveStatus::ResolvedWithName;
         return result;
     }
 
