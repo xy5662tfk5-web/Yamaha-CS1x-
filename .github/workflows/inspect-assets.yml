@@ -38,6 +38,8 @@ jobs:
           cmake -S . -B build/cpp -DCMAKE_BUILD_TYPE=Debug
           cmake --build build/cpp --parallel 2
           ctest --test-dir build/cpp --output-on-failure
+      - name: Test CS1x Wave ROM 1 / MU10 comparison utility
+        run: python3 -m unittest tools/test_compare_cs1x_wave1_reference.py -v
       - name: Inspect uploaded archives and SysEx
         run: python3 tools/inspect_uploaded_assets.py --out build/asset-review
       - name: Inspect TD01 tutorial disk MIDI and extract Performance fixtures
