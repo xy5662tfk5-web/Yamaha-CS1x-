@@ -50,7 +50,7 @@ def parse_midi(data, name):
             elif status in (0xf0, 0xf7):
                 running = None; n, p = vlq(track, p); payload = track[p:p+n]; p += n
                 if len(payload) != n: raise ValueError("SysEx exceeds track")
-                if status == 0xf0 and payload.endswith(b"\\xf7"): packets.append(b"\\xf0" + payload)
+                if status == 0xf0 and payload.endswith(b"\xf7"): packets.append(b"\xf0" + payload)
                 else: counts["incomplete_or_escape_sysex"] += 1
             elif status >= 0xf0:
                 running = None
@@ -74,7 +74,7 @@ def split_raw(data):
     out=[]; p=0
     while p < len(data):
         if data[p] != 0xf0: p += 1; continue
-        end=data.find(b"\\xf7",p+1)
+        end=data.find(b"\xf7",p+1)
         if end < 0: break
         out.append(data[p:end+1]); p=end+1
     return out
@@ -85,11 +85,11 @@ def valid_cs1x(p):
 
 
 def edit_performance(packets):
-    yam=lambda p: len(p)>8 and p[1:5]==b"\\x43\\x00\\x4b\\x00"
-    h=[p for p in packets if yam(p) and p[5:7]==b"\\x2e\\x60" and p[7]==0]
-    s=[p for p in packets if yam(p) and p[5] in (0x15,0x17) and p[6:8]==b"\\x60\\x00"]
-    t=[p for p in packets if yam(p) and p[5:8]==b"\\x09\\x60\\x00"]
-    layers={p[7]:p for p in packets if yam(p) and p[5:7]==b"\\x29\\x60" and p[7] in (1,2,3,4)}
+    yam=lambda p: len(p)>8 and p[1:5]==b"\x43\x00\x4b\x00"
+    h=[p for p in packets if yam(p) and p[5:7]==b"\x2e\x60" and p[7]==0]
+    s=[p for p in packets if yam(p) and p[5] in (0x15,0x17) and p[6:8]==b"\x60\x00"]
+    t=[p for p in packets if yam(p) and p[5:8]==b"\x09\x60\x00"]
+    layers={p[7]:p for p in packets if yam(p) and p[5:7]==b"\x29\x60" and p[7] in (1,2,3,4)}
     if len(h)!=1 or len(s)!=1 or len(t)!=1 or len(layers)!=4: return None
     ordered=[h[0],s[0],t[0],*(layers[i] for i in range(1,5))]
     if not all(valid_cs1x(p) for p in ordered): return None
@@ -98,7 +98,7 @@ def edit_performance(packets):
 
 
 def full_bank(packets):
-    prefix=b"\\x43\\x00\\x4b\\x00\\x2e\\x70\\x00"
+    prefix=b"\x43\x00\x4b\x00\x2e\x70\x00"
     start=next((i for i,p in enumerate(packets) if len(p)>8 and p[1:8]==prefix),None)
     if start is None or start+896>len(packets): return None
     records=[]
@@ -161,7 +161,7 @@ def main():
                 if item.is_dir() or pathlib.PurePosixPath(item.filename).suffix.lower() not in (".syx",".sx"): continue
                 pk=split_raw(zf.read(item))
                 if len(pk)==7: known.add(hashlib.sha256(b"".join(pk)).hexdigest())
-                at=next((i for i,p in enumerate(pk) if len(p)>8 and p[1:8]==b"\\x43\\x00\\x4b\\x00\\x2e\\x70\\x00"),None)
+                at=next((i for i,p in enumerate(pk) if len(p)>8 and p[1:8]==b"\x43\x00\x4b\x00\x2e\x70\x00"),None)
                 if at is not None:
                     for n in range(128):
                         group=pk[at+n*7:at+(n+1)*7]
@@ -188,7 +188,7 @@ def main():
     if "old_zip_comparison" in report:
         c=report["old_zip_comparison"]; lines.append(f"- Previous TutorialPFM bank record matches: {c['tutorial_bank_records_matching']}/128")
         lines.append(f"- New snapshots absent from earlier Performance ZIP: {c['new_demo_performances']}/6")
-    (args.out/"td01_report.md").write_text("\\n".join(lines)+"\\n",encoding="utf-8")
+    (args.out/"td01_report.md").write_text("\n".join(lines)+"\n",encoding="utf-8")
     print(json.dumps({"outer_valid":report["outer"]["valid"],"inner_valid":report["inner"]["valid"],
         "midi_files":len(report["midi"]),"new_performances":len(demos),
         "performance_names":[x["name"] for x in demos],
