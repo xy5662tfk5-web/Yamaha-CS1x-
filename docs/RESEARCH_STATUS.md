@@ -1,30 +1,72 @@
-# Research status (initial scaffold)
+# Research status
 
-Last updated: 2026-11-30
+Last updated: 2026-12-01
 
-## Verified project decisions
+## Project target
 
-- Target product: Yamaha CS1x.
-- Target host: Intel Mac / x86_64, macOS Monterey 12.7.6 compatibility target.
+- Product: Yamaha CS1x.
+- Host target: Intel Mac / x86_64, macOS Monterey 12.7.6.
 - Planned deliverables: AU, VST3 and Standalone; Logic Pro is the primary host for validation.
-- First priority is sound generation and original-data fidelity, not UI work.
-- No ROM images are included in this repository.
+- Priority: original Performance behavior and sound-data fidelity, not UI work.
+- No Yamaha firmware or waveform ROM images are distributed in this repository.
 
-## Research leads — not yet accepted as CS1x ROM matches
+## Implemented and tested
 
-- MAME contains a Yamaha MU10 `xr709a0.ic11` image with size `0x400000`, CRC32 `4261c0bc`, SHA-1 `5286b933976f9e3a9ca82523b8d591b616cf9479`. It is a **MU10** ROM declaration. Do not label it a CS1x ROM until physical chip markings, wiring/address mapping and content identity are independently confirmed.
-- MAME's MU50 and DB50XG drivers declare two 2 MiB wave ROM regions with hashes `d4adbc7e / 32f653c7644d060f5a6d63a435ae3a7412386d92` and `7b68f475 / adf68689b4842ec5bc9b0ea1bb99cf66d2dec4de`. These are valuable comparison candidates, not proof of CS1x compatibility.
-- MAME's `swp00.cpp` and `swp00.h` are an implementation/reference for the Yamaha SWP00 device. The CS1x board's actual sound-chip identity and register-level compatibility must be verified from primary CS1x service documentation and board photos before adapting this device as the CS1x engine.
+### Performance / SysEx layer
+
+- C++17 SysEx stream splitter for concatenated F0...F7 packets.
+- Yamaha manufacturer and CS1x model-ID recognition.
+- Observed 7-bit checksum verification for CS1x model 0x4B packets.
+- Seven-message Performance parser for temporary/edit-buffer page 0x60 and bank page 0x70.
+- Variable packet-order handling for MIDI-recorded edit-buffer snapshots.
+- 317-byte bank-record and 319-byte individual/edit-buffer Performance formats.
+- Preservation of the original order of all seven messages and the raw eight-byte Performance name.
+- 128-slot bank parser with preamble/trailer retention and byte-stream serialization.
+- Command-line inspector: cs1x_inspect.
+
+### Real data validated
+
+- The 4 CS1x Editor 1.2 bank files: 512 records, all checksum-valid.
+- 8 unique 128-slot bank streams from Performances.zip: 1,024 records, all checksum-valid.
+- Combined earlier collection: 12 complete bank sources, 1,536 record copies, 1,316 distinct record payloads by SHA-256.
+- TD01-CS1xYE tutorial floppy: 30 MIDI files parsed; six new 319-byte temporary Performance snapshots extracted and checksum-validated:
+  - Ap-DEMO1
+  - Ap-DEMO2
+  - Ap-DEMO3
+  - Dist Kik
+  - Synchord
+  - SweepRun
+- TUTORPFM.MID: 128 records extracted; each record checksum-valid. The extracted records match the earlier TutorialPFM.syx bank 128/128.
+- The C++ CLI has been run against all six extracted individual snapshots and the reconstructed 128-slot bank.
+
+### Automated validation
+
+- CMake builds the core library and cs1x_inspect.
+- CTest smoke tests cover checksum calculation, a non-canonical edit-buffer packet order, 319-byte single Performance, 317-byte bank record, 128-slot parsing, corruption rejection, and byte-identical bank reconstruction.
+- GitHub Actions run 46475705696 completed successfully on 2026-11-30. C++ build/tests, both archive inspections, and C++ inspection of all extracted Performance fixtures and the 128-slot bank passed.
+
+## Research leads — not verified as CS1x ROM matches
+
+- MAME contains a Yamaha MU10 xr709a0.ic11 image with size 0x400000, CRC32 4261c0bc, SHA-1 5286b933976f9e3a9ca82523b8d591b616cf9479. It is a MU10 ROM declaration. Do not label it as a CS1x ROM until physical chip markings, wiring/address mapping and content identity are independently confirmed.
+- MAME MU50/DB50XG wave ROM images are useful cross-device comparison candidates, not proof of CS1x compatibility.
+- MAME's SWP00 implementation is a reference for the Yamaha SWP00 device. Do not assume it is an exact CS1x engine until the CS1x board sound-chip identity and register behavior are established from primary documentation and board evidence.
 
 ## Open blockers
 
-1. Confirm exact CS1x board revision and all relevant IC markings from primary service documentation and/or physical board photos.
-2. Identify and legally obtain verified dumps for every required waveform ROM and main program ROM.
-3. Reconcile MAME candidate hashes against actual CS1x chip labels and data-bus organization.
-4. Build a complete waveform map: sample start, loop points, encoding, root key, key/velocity zones and any multisample splits.
-5. Determine whether the CS1x uses SWP00 or another Yamaha/custom sound engine; document the evidence.
-6. Validate voice allocation, envelopes, filters, LFOs, effects and Performance layering against a real instrument or trusted captures.
+1. Confirm the exact CS1x main PCB revision and all relevant IC markings against primary service documentation and board photos.
+2. Identify and legally obtain verified dumps for the Main ROM and each waveform ROM.
+3. Reconcile cross-model ROM candidates against actual CS1x chip labels, bus organization and hashes.
+4. Recover the PCM map: sample start/end, loop points, encoding, root key, key/velocity zones and multisample splits.
+5. Establish the actual CS1x sound-generator ASIC / DSP architecture. Do not treat “AWM2” or the existence of a SWP00 implementation as a complete chip identification.
+6. Implement and compare pitch, envelopes, filters, LFO, voice allocation and effect routing against a real CS1x or trusted captures.
+7. Add host integration and build AU/VST3/Standalone for Intel macOS Monterey after the audio engine is sufficiently stable.
 
-## Acceptance rule
+## Current limitation
 
-A feature is marked **implemented** only when code exists and has a reproducible test. A ROM is marked **verified** only when its provenance, size, chip identity, bus transformation and cryptographic hashes are recorded. A sound is marked **CS1x-matched** only after comparison against a real CS1x reference recording or measured behavior.
+The repository now has a useful, tested Performance/SysEx importer and a CLI for inspecting real CS1x parameter data. **It is not yet an audible CS1x emulator and does not yet generate sound.** The uploaded Performance banks are synthesis parameters, not PCM waveforms; they cannot replace missing waveform ROM data.
+
+## Acceptance rules
+
+- A feature is “implemented” only when code exists and a reproducible test passes.
+- A ROM is “verified” only when provenance, size, chip identity, bus transformation and cryptographic hashes are recorded.
+- A sound is “CS1x-matched” only after comparison against a real CS1x recording or measured behavior.
