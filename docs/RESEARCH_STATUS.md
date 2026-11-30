@@ -45,21 +45,34 @@ Last updated: 2026-12-01
 - CTest smoke tests cover checksum calculation, a non-canonical edit-buffer packet order, 319-byte single Performance, 317-byte bank record, 128-slot parsing, corruption rejection, and byte-identical bank reconstruction.
 - GitHub Actions run 46475705696 completed successfully on 2026-11-30. C++ build/tests, both archive inspections, and C++ inspection of all extracted Performance fixtures and the 128-slot bank passed.
 
-## Research leads — not verified as CS1x ROM matches
+## Hardware identity — confirmed from the June 1996 CS1x Service Manual
 
-- MAME contains a Yamaha MU10 xr709a0.ic11 image with size 0x400000, CRC32 4261c0bc, SHA-1 5286b933976f9e3a9ca82523b8d591b616cf9479. It is a MU10 ROM declaration. Do not label it as a CS1x ROM until physical chip markings, wiring/address mapping and content identity are independently confirmed.
-- MAME MU50/DB50XG wave ROM images are useful cross-device comparison candidates, not proof of CS1x compatibility.
-- MAME's SWP00 implementation is a reference for the Yamaha SWP00 device. Do not assume it is an exact CS1x engine until the CS1x board sound-chip identity and register behavior are established from primary documentation and board evidence.
+- Sound generator: **TC170C120SF-003 (Yamaha code XQ036A00), SWP00**.
+- Main CPU: **HD6413002FP16 (XQ375A00)**.
+- Wave ROM 1: **MX23C3210MC-12, 32 Mbit = 4 MiB**.
+- Wave ROM 2: **MSM534021B, 4 Mbit = 512 KiB**.
+- Main ROM: **272AV***, 8 Mbit = 1 MiB.
+- Total waveform capacity: **36 Mbit = 4.5 MiB**, matching the published CS1x specification.
+- The MAME SWP00 device is therefore a justified implementation reference for the CS1x ASIC. The remaining question is porting/validating its behavior in the CS1x context, not identifying whether the CS1x uses SWP00.
+
+## Cross-model leads — relevant but not yet ROM-verified
+
+- The MAME MU50 driver uses the same SWP00 ASIC and is a useful reference for XG host programming. It declares a 4 MiB sample region made from two 2 MiB ROMs (`xq057c0.ic18`, `xq058c0.ic19`); MAME comments that those images are identical to the DB50XG ROMs.
+- Contemporary CS1x reviews state that its GM/XG voices are sourced from the MU50. This supports using the MU50 set as an **XG-only comparison/fallback**, but it does not prove that the physical MU50 ROM files are byte-identical to CS1x Wave ROM 1 or establish the CS1x address wiring.
+- The CS1x differs from the MAME MU50 machine: CS1x specifies an HD6413002FP16 CPU, 1 MiB Main ROM and 4.5 MiB waveform ROM; the MAME MU50 driver uses an H8/3003 at 10 MHz, a 512 KiB CPU ROM region and 4 MiB waveform ROM. The MU50 machine configuration/firmware is not a CS1x driver.
+- MAME's SWP00 source describes an AWM2 sample engine plus internal MEG effects DSP. The MEG program is internal and not dumpable; MAME documents a reimplementation. It is not yet proven cycle-accurate or output-identical to a physical CS1x.
+- MAME contains a Yamaha MU10 `xr709a0.ic11` image (size 0x400000, CRC32 4261c0bc, SHA-1 5286b933976f9e3a9ca82523b8d591b616cf9479). Keep it classified as MU10 data unless a separate hardware/content comparison establishes a CS1x match.
 
 ## Open blockers
 
-1. Confirm the exact CS1x main PCB revision and all relevant IC markings against primary service documentation and board photos.
-2. Identify and legally obtain verified dumps for the Main ROM and each waveform ROM.
-3. Reconcile cross-model ROM candidates against actual CS1x chip labels, bus organization and hashes.
-4. Recover the PCM map: sample start/end, loop points, encoding, root key, key/velocity zones and multisample splits.
-5. Establish the actual CS1x sound-generator ASIC / DSP architecture. Do not treat “AWM2” or the existence of a SWP00 implementation as a complete chip identification.
-6. Implement and compare pitch, envelopes, filters, LFO, voice allocation and effect routing against a real CS1x or trusted captures.
-7. Add host integration and build AU/VST3/Standalone for Intel macOS Monterey after the audio engine is sufficiently stable.
+1. Confirm the actual target board revision and fitted IC markings against the service-manual revision and board photographs.
+2. Legally obtain verified dumps of the CS1x Main ROM and both waveform ROMs; record chip provenance, raw size and hashes.
+3. Compare MU50's 4 MiB Wave ROM data with CS1x Wave ROM 1, including any byte-order/address transformation.
+4. Recover the PCM map: sample start/end, loop points, encoding, root key, key/velocity zones and multisample splits, especially for the additional 512 KiB region.
+5. Port or isolate MAME's SWP00 implementation from MAME-core dependencies and validate register semantics/timing for CS1x usage.
+6. Decode the CS1x CPU-side control path: Performance/Layer setup, arpeggiator, panel scans and SWP00 register writes. A native plugin can implement this control layer without booting the original H8 firmware; a complete MAME machine would require it.
+7. Compare pitch, envelopes, filters, LFO, voice allocation, effects and output against a real CS1x or trusted captures.
+8. Add host integration and build AU/VST3/Standalone for Intel macOS Monterey after the audio core is sufficiently stable.
 
 ## Current limitation
 
