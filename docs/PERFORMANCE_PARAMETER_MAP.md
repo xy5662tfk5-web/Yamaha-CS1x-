@@ -18,13 +18,13 @@ It exposes the layer voice bank MSB/LSB and voice number, play mode, centered no
 
 `routePerformanceNoteOn()` returns one request per enabled layer whose note and velocity windows accept the incoming note-on. It applies the documented note shift and preserves the source bank/program and all currently known per-layer mix/velocity controls on the request.
 
-The router deliberately passes the original velocity through. The CS1x velocity-sensitivity depth/offset values are retained, but their exact velocity response curve has not yet been measured or reconstructed. The output requests are an intermediate voice-allocation contract, not SWP00 register writes.
+The router deliberately passes the original velocity through after key/velocity window filtering. The CS1x velocity-sensitivity depth/offset values are retained, but their exact velocity response curve has not yet been measured or reconstructed. Real Editor Performance examples show Receive Note values of 1 on active layers and 0 on unused layers; the model treats 1 as enabled. The output requests are an intermediate voice-allocation contract, not SWP00 register writes.
 
 ## Remaining connection to SWP00
 
 The SWP00 engine requires a resolved sample start address, loop point, sample format and pitch increment, plus SWP00-native envelope/filter/LFO/mixer register values. The Performance's voice bank/program identifiers are now available to a future verified CS1x AWM2 voice/sample map. The Data List does not define the CPU's conversion curves from CS1x layer controls to SWP00 register encodings, so this stage does not guess those conversions or trigger a voice with invented sample addresses.
 
-The next dependency is a verified voice/sample map for the CS1x 4 MiB + 512 KiB Wave ROM organization and measured or reverse-engineered conversion profiles.
+The next dependency is a verified voice/sample map for the CS1x 4 MiB + 512 KiB Wave ROM organization, together with measured or reverse-engineered conversion profiles from CS1x AEG/FEG/PitchEG, filter, LFO and detune values to SWP00 register codes.
 
 ## Source
 
