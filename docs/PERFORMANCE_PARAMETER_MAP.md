@@ -1,0 +1,32 @@
+# CS1x Performance semantic decoding and layer routing
+
+This stage decodes the seven validated Performance SysEx packets into named CS1x parameters and routes note-on events through the four layer key/velocity windows.
+
+## Yamaha Data List mapping
+
+The decoder implements Yamaha CS1x Data List tables 2-3 through 2-6:
+
+- Current/User Performance Common base block: 0x2E bytes at common address 0x00.
+- Common effect block: 0x17 bytes at current-performance address 0x30, or 0x15 bytes in user-bank records.
+- Common controller block: 0x09 bytes at address 0x50.
+- Each layer block: 0x29 bytes at layer address 0x00.
+- Layer order and bank/current-buffer addressing are preserved; layer packet payload starts after the three-byte address.
+
+It exposes the layer voice bank MSB/LSB and voice number, play mode, centered note shift, detune bytes, volume, velocity sensitivity, pan, note and velocity limits, sends, LFO, filter, AEG, FEG and PitchEG parameters. Common arpeggiator, scene/knob, effects, controller and portamento data are decoded as well.
+
+## Router behavior
+
+`routePerformanceNoteOn()` returns one request per enabled layer whose note and velocity windows accept the incoming note-on. It applies the documented note shift and preserves the source bank/program and all currently known per-layer mix/velocity controls on the request.
+
+The router deliberately passes the original velocity through. The CS1x velocity-sensitivity depth/offset values are retained, but their exact velocity response curve has not yet been measured or reconstructed. The output requests are an intermediate voice-allocation contract, not SWP00 register writes.
+
+## Remaining connection to SWP00
+
+The SWP00 engine requires a resolved sample start address, loop point, sample format and pitch increment, plus SWP00-native envelope/filter/LFO/mixer register values. The Performance's voice bank/program identifiers are now available to a future verified CS1x AWM2 voice/sample map. The Data List does not define the CPU's conversion curves from CS1x layer controls to SWP00 register encodings, so this stage does not guess those conversions or trigger a voice with invented sample addresses.
+
+The next dependency is a verified voice/sample map for the CS1x 4 MiB + 512 KiB Wave ROM organization and measured or reverse-engineered conversion profiles.
+
+## Source
+
+- Yamaha CS1x Data List, MIDI Data Table 2-1 through 2-6 (ManualMachine transcript): https://manualmachine.com/yamaha/cs1x/5412103-data-list/
+- Yamaha-hosted Japanese CS1x Data List PDF: https://jp.yamaha.com/files/download/other_assets/1/316611/CS1xJ2.pdf
