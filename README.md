@@ -16,7 +16,7 @@ An independent research and development project for a software instrument inspir
 
 AWM2 is Yamaha's sample-based synthesis technology, not a single universally identical chip implementation. The exact CS1x hardware configuration must be confirmed against the CS1x service manual and physical board markings before treating another Yamaha instrument's ROM or firmware as interchangeable.
 
-The MAME `SWP00` implementation is a valuable reference for the SWP00 sound chip. It must **not** be assumed to be an exact drop-in CS1x implementation until the CS1x board/chip identity and register behavior are confirmed.
+The June 1996 CS1x Service Manual confirms that the CS1x uses the same `TC170C120SF-003 / XQ036A00 SWP00` ASIC emulated by MAME for the MU50. MAME's SWP00 device is therefore the primary sound-core reference. The complete MU50 machine is not a drop-in CS1x driver: the CPU, Main ROM, Wave ROM organization and front-panel/control logic differ, and SWP00 output fidelity still needs comparison against a real CS1x. See [the hardware compatibility note](docs/CS1X_SWP00_HARDWARE.md).
 
 ## Repository layout
 
