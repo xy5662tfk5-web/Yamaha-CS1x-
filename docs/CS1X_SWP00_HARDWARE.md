@@ -1,0 +1,72 @@
+# CS1x hardware identity: SWP00, ROM map and MU50 compatibility
+
+Last checked: 2026-12-01
+
+## Confirmed by the Yamaha CS1x Service Manual
+
+The June 1996 CS1x Service Manual identifies the sound generator as:
+
+- **TC170C120SF-003 (Yamaha code XQ036A00), SWP00** — the AWM Tone Generator / Standard Wave Processor.
+- **HD6413002FP16 (Yamaha code XQ375A00)** — the main CPU.
+- **MX23C3210MC-12** — Wave ROM 1, 32 Mbit (4 MiB).
+- **MSM534021B** — Wave ROM 2, 4 Mbit (512 KiB).
+- **272AV*** — Main ROM, 8 Mbit (1 MiB).
+- **M5M5256CFP-70LL** — SRAM listed in the parts list.
+
+The two waveform ROM capacities sum to 36 Mbit = 4.5 MiB, matching the CS1x specification. The service-manual parts list is the primary source for these identities and capacities; the block/circuit diagrams show the SWP00, CPU, ROM and panel circuitry.
+
+## What MAME already provides
+
+MAME has a shared `swp00_device` implementation in `src/devices/sound/swp00.cpp`, and a machine driver for the Yamaha MU50 in `src/mame/yamaha/ymmu50.cpp`.
+
+The SWP00 source describes the device as an AWM2 sample-playback section plus an internal MEG effects DSP. Its AWM2 section handles sample-ROM reads/decoding, per-channel volume, envelopes, LFOs and filtering; its output mixer routes dry, reverb, chorus and variation signals. MAME's source also documents that the MEG program is internal and not dumpable, and that its behavior has been reimplemented. Consequently this is a substantial reference implementation, but we must not claim cycle-accurate or CS1x-verified equivalence without comparison captures.
+
+The CS1x service manual identifies the exact same SWP00 part number used by the MU50. This resolves the earlier uncertainty about the CS1x sound-generator ASIC identity. Reuse of the SWP00 implementation is therefore a justified engineering path, not just a guess based on the AWM2 label.
+
+## Why the MAME MU50 machine is not a CS1x driver
+
+The current MAME MU50 driver configures:
+
+- Hitachi H8/3003 CPU at 10 MHz.
+- SWP00 device.
+- A 4 MiB sample-ROM region populated by two 2 MiB images, `xq057c0.ic18` and `xq058c0.ic19`.
+- A 512 KiB CPU ROM region with selectable MU50 firmware revisions.
+- MU50-specific GPIO handling, LCD, buttons, analog inputs and MIDI.
+
+The CS1x service manual instead specifies an HD6413002FP16 CPU, a 1 MiB Main ROM, and 4.5 MiB of waveform ROM split as 4 MiB + 512 KiB. It also has a different panel/control surface and CS1x-specific Performance/Layer/arpeggiator behavior. Therefore the MU50 machine configuration, CPU ROM and I/O map cannot simply be relabeled as CS1x.
+
+## What can be reused and what still needs work
+
+### Reusable now
+
+1. MAME's SWP00 device is the primary software reference for the CS1x sound ASIC.
+2. The MAME MU50 implementation is a practical baseline for the common 16-part XG/MU50-compatible sound set and for understanding how an H8 host configures SWP00.
+3. MU50's known ROM images are candidates for comparison against the CS1x 4 MiB Wave ROM region. Contemporary CS1x reviews describe its GM/XG voices as originating from the MU50.
+
+### Not yet proven
+
+- That the two MU50 Wave ROM dumps concatenate byte-for-byte into the CS1x 4 MiB Wave ROM 1 image.
+- The exact byte order, bus wiring and address mapping of both CS1x waveform ROMs as seen by SWP00.
+- That the 512 KiB CS1x Wave ROM 2 contains only CS1x Material Voices, or its precise internal sample layout.
+- That MAME's SWP00/MEG reimplementation reproduces the CS1x analog output and all effect modes exactly.
+- The CS1x CPU firmware contents, memory map, reset/clock configuration and port-level panel scan behavior.
+
+## Recommended implementation route for this project
+
+The target is a native Intel macOS plugin, not necessarily a complete MAME machine. We should:
+
+1. Port or isolate the MAME SWP00 device implementation behind a small standalone audio-core interface, preserving the BSD-3-Clause notice and checking MAME-core dependencies before choosing a port strategy.
+2. Implement a CS1x host/control layer that translates our validated Performance/SysEx parameters into the SWP00 register writes and note events.
+3. Add a ROM loader supporting the CS1x-specific 4 MiB + 512 KiB regions and explicit byte/address transforms. Reject unknown ROMs by default; do not silently substitute MU50 assets as a full CS1x dump.
+4. Use MU50 ROMs first as a clearly labelled XG-only comparison fixture. Then compare ROM identity and sample-map behavior against a legitimate CS1x dump.
+5. Validate output against real CS1x recordings before claiming sound fidelity. The full H8 firmware/panel emulation is only necessary if we choose to boot the original machine firmware; it is not mandatory for a native plugin with our own CS1x control layer.
+
+## Sources
+
+- Yamaha CS1x Service Manual (June 1996): https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf
+  - Specifications: Wave ROM 4.5 MB, 32-note polyphony, 16-part Multi, Performance mode.
+  - Circuit diagrams and IC parts list: SWP00, CPU, Wave ROM 1/2 and Main ROM identities.
+- MAME SWP00 implementation: https://github.com/mamedev/mame/blob/master/src/devices/sound/swp00.cpp
+- MAME MU50 driver and ROM declarations: https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymmu50.cpp
+- Sound On Sound CS1x review: https://www.soundonsound.com/reviews/yamaha-cs1x
+- Electronic Musician (March 1997) CS1x review archive: https://www.worldradiohistory.com/Archive-All-Music/Electronic-Musician/1997/Electronic-Musician-1997-03.pdf
