@@ -1,0 +1,154 @@
+#pragma once
+
+#include "cs1x/sysex.hpp"
+
+#include <array>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace cs1x {
+
+// Semantic view of Yamaha CS1x Data List tables 2-3 through 2-6.
+// All source bytes are retained; centered fields expose decoded signed values
+// only where the Data List explicitly defines a center of 0x40.
+struct PerformanceCommon {
+    std::array<std::uint8_t, 8> name{};
+    std::uint8_t category{};
+    std::uint8_t volume{};
+
+    std::array<std::uint8_t, 6> scene1{};
+    std::array<std::uint8_t, 6> scene2{};
+    std::array<std::uint8_t, 6> knobValues{};
+    std::array<std::array<std::uint8_t, 2>, 4> knob6Parameters{};
+    std::array<std::uint8_t, 4> knob6Sensitivity{};
+    std::uint8_t knob3Parameter{};
+
+    std::uint8_t arpeggiatorTempoMsb{};
+    std::uint8_t arpeggiatorTempoLsb{};
+    std::uint8_t arpeggiatorType{};
+    std::uint8_t arpeggiatorSubdivision{};
+    std::uint8_t arpeggiatorMode{};
+
+    std::array<std::uint8_t, 2> reverbType{};
+    std::array<std::uint8_t, 2> chorusType{};
+    std::array<std::uint8_t, 2> variationType{};
+    // The six pairs are Variation parameters 1-5 and 10.
+    std::array<std::array<std::uint8_t, 2>, 6> variationParameters{};
+    std::uint8_t variationReserved{};
+    std::uint8_t footControllerVariationDepth{};
+    std::uint8_t sendChorusToReverb{};
+    std::uint8_t variationLayerReverbSend{};
+    std::uint8_t variationLayerChorusSend{};
+    bool hasCurrentEditBufferVariationSends{};
+
+    std::uint8_t modulationWheelFilterControl{};
+    std::uint8_t modulationWheelLfoPitchDepth{};
+    std::uint8_t modulationWheelLfoFilterDepth{};
+    std::uint8_t pitchBendControl{};
+    std::uint8_t footControllerFilterControl{};
+    std::uint8_t controlReserved{};
+    std::uint8_t footControllerLfoFilterDepth{};
+    std::uint8_t portamentoSwitch{};
+    std::uint8_t portamentoTime{};
+};
+
+struct PerformanceLayer {
+    std::array<std::uint8_t, 0x29> raw{};
+
+    std::uint8_t voiceBankMsb{};
+    std::uint8_t voiceBankLsb{};
+    std::uint8_t voiceNumber{};
+    std::uint8_t playModeRaw{};
+    std::uint8_t noteShiftRaw{};
+    std::array<std::uint8_t, 2> detuneRaw{};
+
+    std::uint8_t volume{};
+    std::uint8_t velocitySensitivityDepth{};
+    std::uint8_t velocitySensitivityOffsetRaw{};
+    std::uint8_t panRaw{};
+    std::uint8_t noteLimitLow{};
+    std::uint8_t noteLimitHigh{};
+    std::uint8_t chorusSend{};
+    std::uint8_t reverbSend{};
+    std::uint8_t variationSend{};
+    std::uint8_t lfoKeySync{};
+
+    std::uint8_t filterCutoffRaw{};
+    std::uint8_t filterResonanceRaw{};
+    std::uint8_t ampEgAttackRaw{};
+    std::uint8_t ampEgDecayRaw{};
+    std::uint8_t ampEgReleaseRaw{};
+    std::uint8_t receiveNoteMuteRaw{};
+
+    std::uint8_t pitchEgInitialLevelRaw{};
+    std::uint8_t pitchEgAttackTimeRaw{};
+    std::uint8_t pitchEgReleaseTimeRaw{};
+    std::uint8_t pitchEgReleaseLevelRaw{};
+    std::uint8_t velocityLimitLow{};
+    std::uint8_t velocityLimitHigh{};
+    std::uint8_t ampEgSustainLevelRaw{};
+    std::uint8_t lfoSpeedRaw{};
+    std::uint8_t lfoWave{};
+    std::uint8_t lfoAmplitudeDepthRaw{};
+    std::uint8_t lfoPitchDepthRaw{};
+    std::uint8_t lfoFilterDepthRaw{};
+    std::uint8_t filterEgAttackRaw{};
+    std::uint8_t filterEgDecayRaw{};
+    std::uint8_t filterEgSustainRaw{};
+    std::uint8_t filterEgReleaseRaw{};
+    std::uint8_t pitchEgAttackLevelRaw{};
+    std::uint8_t pitchEgDecayTimeRaw{};
+
+    int noteShiftSemitones() const noexcept;
+    int velocitySensitivityOffset() const noexcept;
+    int panOffset() const noexcept;
+    int filterCutoffOffset() const noexcept;
+    int filterResonanceOffset() const noexcept;
+    bool panIsRandom() const noexcept;
+    bool receivesNotes() const noexcept;
+};
+
+struct DecodedPerformance {
+    std::uint8_t slot{};
+    std::uint8_t addressPage{};
+    bool currentEditBuffer{};
+    PerformanceCommon common;
+    std::array<PerformanceLayer, 4> layers;
+};
+
+struct LayerNoteRequest {
+    std::uint8_t layerIndex{}; // 0..3
+    std::uint8_t voiceBankMsb{};
+    std::uint8_t voiceBankLsb{};
+    std::uint8_t voiceNumber{}; // CS1x Data List value, preserved as 1..128
+    std::uint8_t inputNote{};
+    std::uint8_t outputNote{};
+    std::uint8_t inputVelocity{};
+    std::uint8_t volume{};
+    std::uint8_t panRaw{};
+    std::uint8_t velocitySensitivityDepth{};
+    std::uint8_t velocitySensitivityOffsetRaw{};
+    std::uint8_t chorusSend{};
+    std::uint8_t reverbSend{};
+    std::uint8_t variationSend{};
+    std::array<std::uint8_t, 2> detuneRaw{};
+};
+
+// Decodes the seven native CS1x data packets into named Data List parameters.
+// Returns false rather than guessing when packet addresses, byte counts or
+// checksums do not match the documented Current/User Performance layouts.
+bool decodePerformance(const Performance& source,
+                       DecodedPerformance& decoded,
+                       bool requireValidChecksums = true,
+                       std::string* error = nullptr);
+
+// Routes a MIDI note-on through the four layer note/velocity windows and
+// Note Shift. It does not invent AWM2 sample addresses or translate CS1x
+// envelope/filter curves into SWP00-native register codes.
+std::vector<LayerNoteRequest> routePerformanceNoteOn(
+    const DecodedPerformance& performance,
+    std::uint8_t note,
+    std::uint8_t velocity);
+
+} // namespace cs1x
