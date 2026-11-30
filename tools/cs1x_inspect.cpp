@@ -19,7 +19,7 @@ std::vector<std::uint8_t> read(const std::string& path) {
     return bytes;
 }
 
-void print(const cs1x::Performance& performance) {
+void print(const cs1x::Performance& performance, bool requireValidChecksums) {
     std::cout << "slot=" << unsigned(performance.slot)
               << " name=\"" << performance.displayName << "\""
               << " bytes=" << performance.byteSize
@@ -27,7 +27,7 @@ void print(const cs1x::Performance& performance) {
 
     cs1x::DecodedPerformance decoded;
     std::string error;
-    if (!cs1x::decodePerformance(performance, decoded, true, &error)) {
+    if (!cs1x::decodePerformance(performance, decoded, requireValidChecksums, &error)) {
         std::cout << " parameter_decode=FAILED reason=\"" << error << "\"\n";
         return;
     }
@@ -84,13 +84,13 @@ int main(int argc, char** argv) {
                       << " trailing_messages=" << bank.trailingMessages.size()
                       << " checksum_failures=" << bank.checksumFailures
                       << " complete=" << (bank.complete ? "yes" : "no") << '\n';
-            for (const auto& performance : bank.performances) print(performance);
+            for (const auto& performance : bank.performances) print(performance, !allow);
             return bank.complete ? 0 : 1;
         }
 
         cs1x::Performance performance;
         if (cs1x::parsePerformance(messages, performance, !allow)) {
-            print(performance);
+            print(performance, !allow);
             return performance.checksumValid ? 0 : 1;
         }
         std::cerr << "No complete CS1x Performance or 128-slot bank found.\n";
