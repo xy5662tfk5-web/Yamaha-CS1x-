@@ -10,6 +10,8 @@ on:
       - "yamaha-cs1x-tutorial-disk-td01-cs1xye.zip"
       - "tools/inspect_uploaded_assets.py"
       - "tools/inspect_td01_disk.py"
+      - "tools/compare_cs1x_wave1_reference.py"
+      - "tools/test_compare_cs1x_wave1_reference.py"
       - "CMakeLists.txt"
       - "include/**"
       - "src/**"
