@@ -151,7 +151,7 @@ constexpr std::array<VoiceName, 6> kPre12DrumNames{{
     {"Dr","9o9Kit A"}
 }};
 
-constexpr std::array<std::uint8_t, 43> kXgNormalBankLsbs{{
+constexpr std::array<std::uint8_t, 44> kXgNormalBankLsbs{{
     0,1,3,6,8,12,14,16,17,18,19,20,24,25,27,28,
     32,33,34,35,36,37,38,39,40,41,42,43,45,
     64,65,66,67,68,69,70,71,72,96,97,98,99,100,101
