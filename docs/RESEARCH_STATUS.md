@@ -12,6 +12,16 @@ Last updated: 2026-12-01
 
 ## Implemented and tested
 
+### Portable SWP00 sound core
+
+- Ported the MAME SWP00 voice and MEG DSP implementation into a standalone C++17 class, without MAME device, machine, address-space, save-state or audio-stream dependencies.
+- 32 streaming voices with 16-bit, 12-bit, 8-bit and compressed 8-bit sample decoding, interpolation and pitch/frequency modulation.
+- Per-voice envelope, filter, LFO, gain, pan and dry/reverb/chorus/variation sends.
+- MEG reverb, chorus and variation processing retained from the MAME source reimplementation.
+- Portable 0x000–0x7ff register read/write interface, 24-bit waveform-ROM byte access, and 44.1 kHz stereo float renderer.
+- Wave ROM setter accepts up to the SWP00 24-bit address space; no CS1x ROM dumps or proprietary sample content are bundled.
+- `cs1x_swp00_test` validates register/channel decoding, MEG offset/constants, the waveform-ROM byte port, hardware reset values and deterministic silence with no keyed voices.
+
 ### Performance / SysEx layer
 
 - C++17 SysEx stream splitter for concatenated F0...F7 packets.
@@ -41,9 +51,9 @@ Last updated: 2026-12-01
 
 ### Automated validation
 
-- CMake builds the core library and cs1x_inspect.
-- CTest smoke tests cover checksum calculation, a non-canonical edit-buffer packet order, 319-byte single Performance, 317-byte bank record, 128-slot parsing, corruption rejection, and byte-identical bank reconstruction.
-- GitHub Actions run 46475705696 completed successfully on 2026-11-30. C++ build/tests, both archive inspections, and C++ inspection of all extracted Performance fixtures and the 128-slot bank passed.
+- CMake builds `cs1x_core`, `cs1x_inspect` and `cs1x_swp00_test`.
+- CTest covers the SysEx checksum/Performance/bank parser and the portable SWP00 register map, ROM port, reset and silent render path.
+- GitHub Actions run `46483166353` completed successfully on the portable SWP00 migration commit: all C++ build targets, both CTest tests, archive inspections, TD01 MIDI parsing, and validation of extracted Performance fixtures passed.
 
 ## Hardware identity — confirmed from the June 1996 CS1x Service Manual
 
@@ -69,14 +79,14 @@ Last updated: 2026-12-01
 2. Legally obtain verified dumps of the CS1x Main ROM and both waveform ROMs; record chip provenance, raw size and hashes.
 3. Compare MU50's 4 MiB Wave ROM data with CS1x Wave ROM 1, including any byte-order/address transformation.
 4. Recover the PCM map: sample start/end, loop points, encoding, root key, key/velocity zones and multisample splits, especially for the additional 512 KiB region.
-5. Port or isolate MAME's SWP00 implementation from MAME-core dependencies and validate register semantics/timing for CS1x usage.
+5. Compare the portable SWP00 register semantics, timing and audio output against real-CS1x captures; current tests validate the adapter/ROM port but do not yet validate audible sample playback.
 6. Decode the CS1x CPU-side control path: Performance/Layer setup, arpeggiator, panel scans and SWP00 register writes. A native plugin can implement this control layer without booting the original H8 firmware; a complete MAME machine would require it.
 7. Compare pitch, envelopes, filters, LFO, voice allocation, effects and output against a real CS1x or trusted captures.
 8. Add host integration and build AU/VST3/Standalone for Intel macOS Monterey after the audio core is sufficiently stable.
 
 ## Current limitation
 
-The repository now has a useful, tested Performance/SysEx importer and a CLI for inspecting real CS1x parameter data. **It is not yet an audible CS1x emulator and does not yet generate sound.** The uploaded Performance banks are synthesis parameters, not PCM waveforms; they cannot replace missing waveform ROM data.
+The repository now has a tested portable SWP00 voice/MEG renderer plus the tested Performance/SysEx importer. The renderer can generate stereo float audio from waveform data and SWP00 register programming, but **the project is not yet an audible CS1x instrument**: there are no verified CS1x waveform dumps, no Performance-to-SWP00 voice/register translator, no arpeggiator/control layer, no real-CS1x audio comparison and no AU/VST3/Standalone plugin. The uploaded Performance banks are synthesis parameters, not PCM waveforms; they cannot replace missing waveform ROM data.
 
 ## Acceptance rules
 
