@@ -1,0 +1,263 @@
+#include "cs1x/performance.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+
+namespace cs1x {
+namespace {
+
+bool fail(std::string* error, const char* message) {
+    if (error) *error = message;
+    return false;
+}
+
+bool validPayload(const SysExMessage& message,
+                  std::uint8_t page,
+                  std::uint8_t middle,
+                  std::uint8_t low,
+                  std::uint8_t expectedCount,
+                  bool requireChecksum,
+                  std::vector<std::uint8_t>& payload) {
+    const auto& b = message.bytes;
+    if (b.size() < 11 || b[0] != 0xf0 || b[1] != 0x43 || b[3] != 0x4b || b.back() != 0xf7)
+        return false;
+    const auto count = static_cast<std::size_t>(b[5]);
+    if (count != expectedCount || b.size() != 11 + count ||
+        b[6] != page || b[7] != middle || b[8] != low)
+        return false;
+    if (requireChecksum && !message.hasValidCs1xChecksum())
+        return false;
+    payload.assign(b.begin() + 9, b.begin() + static_cast<std::ptrdiff_t>(9 + count));
+    return true;
+}
+
+int centered(std::uint8_t value) noexcept {
+    return static_cast<int>(value) - 0x40;
+}
+
+} // namespace
+
+int PerformanceLayer::noteShiftSemitones() const noexcept { return centered(noteShiftRaw); }
+int PerformanceLayer::velocitySensitivityOffset() const noexcept { return centered(velocitySensitivityOffsetRaw); }
+int PerformanceLayer::panOffset() const noexcept { return centered(panRaw); }
+int PerformanceLayer::filterCutoffOffset() const noexcept { return centered(filterCutoffRaw); }
+int PerformanceLayer::filterResonanceOffset() const noexcept { return centered(filterResonanceRaw); }
+bool PerformanceLayer::panIsRandom() const noexcept { return panRaw == 0; }
+bool PerformanceLayer::receivesNotes() const noexcept { return receiveNoteMuteRaw != 0; }
+
+bool decodePerformance(const Performance& source,
+                       DecodedPerformance& decoded,
+                       bool requireValidChecksums,
+                       std::string* error) {
+    if (error) error->clear();
+    if (source.messages.size() != 7)
+        return fail(error, "Performance must contain exactly seven SysEx messages");
+    if (source.addressPage != 0x60 && source.addressPage != 0x70)
+        return fail(error, "Unsupported CS1x Performance address page");
+    if (requireValidChecksums && !source.checksumValid)
+        return fail(error, "Performance contains one or more invalid CS1x checksums");
+
+    const std::uint8_t page = source.addressPage;
+    const std::uint8_t commonMiddle = page == 0x60 ? 0x00 : source.slot;
+    const SysExMessage* commonHeader = nullptr;
+    const SysExMessage* commonEffects = nullptr;
+    const SysExMessage* commonControl = nullptr;
+    std::array<const SysExMessage*, 4> layerMessages{};
+
+    for (const auto& message : source.messages) {
+        const auto& b = message.bytes;
+        if (b.size() < 11) return fail(error, "Truncated Performance packet");
+        if (b[6] == page && b[7] == commonMiddle && b[8] == 0x00 && b[5] == 0x2e) {
+            if (commonHeader) return fail(error, "Duplicate common parameter block at address 0x00");
+            commonHeader = &message;
+        } else if (b[6] == page && b[7] == commonMiddle && b[8] == 0x30 &&
+                   (b[5] == 0x15 || b[5] == 0x17)) {
+            if (commonEffects) return fail(error, "Duplicate common effects block at address 0x30");
+            commonEffects = &message;
+        } else if (b[6] == page && b[7] == commonMiddle && b[8] == 0x50 && b[5] == 0x09) {
+            if (commonControl) return fail(error, "Duplicate common controller block at address 0x50");
+            commonControl = &message;
+        } else if (b[5] == 0x29) {
+            std::size_t layer = 4;
+            if (page == 0x60 && b[6] == 0x60 && b[8] == 0x00 && b[7] >= 1 && b[7] <= 4)
+                layer = static_cast<std::size_t>(b[7] - 1);
+            else if (page == 0x70 && b[6] >= 0x71 && b[6] <= 0x74 &&
+                     b[7] == source.slot && b[8] == 0x00)
+                layer = static_cast<std::size_t>(b[6] - 0x71);
+            if (layer >= 4 || layerMessages[layer])
+                return fail(error, "Invalid or duplicate layer parameter block");
+            layerMessages[layer] = &message;
+        } else {
+            return fail(error, "Unexpected packet in CS1x Performance");
+        }
+    }
+
+    if (!commonHeader || !commonEffects || !commonControl ||
+        std::any_of(layerMessages.begin(), layerMessages.end(), [](auto p) { return p == nullptr; }))
+        return fail(error, "Performance is missing one or more common/layer blocks");
+
+    std::vector<std::uint8_t> common0, effects, controls;
+    if (!validPayload(*commonHeader, page, commonMiddle, 0x00, 0x2e,
+                      requireValidChecksums, common0))
+        return fail(error, "Invalid common block at address 0x00");
+    const std::uint8_t effectCount = page == 0x60 ? 0x17 : 0x15;
+    // Some edit-buffer captures use the 23-byte Current Performance common
+    // block; factory/user banks carry the 21-byte User Performance version.
+    if (!validPayload(*commonEffects, page, commonMiddle, 0x30, effectCount,
+                      requireValidChecksums, effects))
+        return fail(error, "Invalid common effects block at address 0x30");
+    if (!validPayload(*commonControl, page, commonMiddle, 0x50, 0x09,
+                      requireValidChecksums, controls))
+        return fail(error, "Invalid common controller block at address 0x50");
+
+    DecodedPerformance result;
+    result.slot = source.slot;
+    result.addressPage = page;
+    result.currentEditBuffer = page == 0x60;
+
+    auto& c = result.common;
+    std::copy_n(common0.begin(), 8, c.name.begin());
+    c.category = common0[8];
+    c.volume = common0[9];
+    std::copy_n(common0.begin() + 10, 6, c.scene1.begin());
+    std::copy_n(common0.begin() + 16, 6, c.scene2.begin());
+    std::copy_n(common0.begin() + 22, 6, c.knobValues.begin());
+    for (std::size_t i = 0; i < 4; ++i) {
+        c.knob6Parameters[i][0] = common0[28 + i * 2];
+        c.knob6Parameters[i][1] = common0[29 + i * 2];
+    }
+    std::copy_n(common0.begin() + 36, 4, c.knob6Sensitivity.begin());
+    c.knob3Parameter = common0[40];
+    c.arpeggiatorTempoMsb = common0[41];
+    c.arpeggiatorTempoLsb = common0[42];
+    c.arpeggiatorType = common0[43];
+    c.arpeggiatorSubdivision = common0[44];
+    c.arpeggiatorMode = common0[45];
+
+    std::copy_n(effects.begin(), 2, c.reverbType.begin());
+    std::copy_n(effects.begin() + 2, 2, c.chorusType.begin());
+    std::copy_n(effects.begin() + 4, 2, c.variationType.begin());
+    for (std::size_t i = 0; i < 6; ++i) {
+        c.variationParameters[i][0] = effects[6 + i * 2];
+        c.variationParameters[i][1] = effects[7 + i * 2];
+    }
+    c.variationReserved = effects[18];
+    c.footControllerVariationDepth = effects[19];
+    c.sendChorusToReverb = effects[20];
+    c.hasCurrentEditBufferVariationSends = effects.size() == 0x17;
+    if (c.hasCurrentEditBufferVariationSends) {
+        c.variationLayerReverbSend = effects[21];
+        c.variationLayerChorusSend = effects[22];
+    }
+
+    c.modulationWheelFilterControl = controls[0];
+    c.modulationWheelLfoPitchDepth = controls[1];
+    c.modulationWheelLfoFilterDepth = controls[2];
+    c.pitchBendControl = controls[3];
+    c.footControllerFilterControl = controls[4];
+    c.controlReserved = controls[5];
+    c.footControllerLfoFilterDepth = controls[6];
+    c.portamentoSwitch = controls[7];
+    c.portamentoTime = controls[8];
+
+    for (std::size_t layerIndex = 0; layerIndex < 4; ++layerIndex) {
+        std::vector<std::uint8_t> data;
+        const auto* message = layerMessages[layerIndex];
+        const std::uint8_t high = page == 0x60 ? 0x60 : static_cast<std::uint8_t>(0x71 + layerIndex);
+        const std::uint8_t middle = page == 0x60 ? static_cast<std::uint8_t>(layerIndex + 1) : source.slot;
+        if (!validPayload(*message, high, middle, 0x00, 0x29, requireValidChecksums, data))
+            return fail(error, "Invalid layer parameter block or byte count");
+
+        auto& l = result.layers[layerIndex];
+        std::copy_n(data.begin(), l.raw.size(), l.raw.begin());
+        l.voiceBankMsb = data[0];
+        l.voiceBankLsb = data[1];
+        l.voiceNumber = data[2];
+        l.playModeRaw = data[3];
+        l.noteShiftRaw = data[4];
+        l.detuneRaw = {data[5], data[6]};
+        l.volume = data[7];
+        l.velocitySensitivityDepth = data[8];
+        l.velocitySensitivityOffsetRaw = data[9];
+        l.panRaw = data[10];
+        l.noteLimitLow = data[11];
+        l.noteLimitHigh = data[12];
+        l.chorusSend = data[13];
+        l.reverbSend = data[14];
+        l.variationSend = data[15];
+        l.lfoKeySync = data[16];
+        l.filterCutoffRaw = data[17];
+        l.filterResonanceRaw = data[18];
+        l.ampEgAttackRaw = data[19];
+        l.ampEgDecayRaw = data[20];
+        l.ampEgReleaseRaw = data[21];
+        l.receiveNoteMuteRaw = data[22];
+        l.pitchEgInitialLevelRaw = data[23];
+        l.pitchEgAttackTimeRaw = data[24];
+        l.pitchEgReleaseTimeRaw = data[25];
+        l.pitchEgReleaseLevelRaw = data[26];
+        l.velocityLimitLow = data[27];
+        l.velocityLimitHigh = data[28];
+        l.ampEgSustainLevelRaw = data[29];
+        l.lfoSpeedRaw = data[30];
+        l.lfoWave = data[31];
+        l.lfoAmplitudeDepthRaw = data[32];
+        l.lfoPitchDepthRaw = data[33];
+        l.lfoFilterDepthRaw = data[34];
+        l.filterEgAttackRaw = data[35];
+        l.filterEgDecayRaw = data[36];
+        l.filterEgSustainRaw = data[37];
+        l.filterEgReleaseRaw = data[38];
+        l.pitchEgAttackLevelRaw = data[39];
+        l.pitchEgDecayTimeRaw = data[40];
+    }
+
+    decoded = std::move(result);
+    return true;
+}
+
+std::vector<LayerNoteRequest> routePerformanceNoteOn(
+    const DecodedPerformance& performance,
+    std::uint8_t note,
+    std::uint8_t velocity) {
+    std::vector<LayerNoteRequest> requests;
+    if (note > 127 || velocity == 0 || velocity > 127)
+        return requests;
+
+    for (std::size_t i = 0; i < performance.layers.size(); ++i) {
+        const auto& layer = performance.layers[i];
+        if (!layer.receivesNotes()) continue;
+        if (layer.noteLimitLow > layer.noteLimitHigh ||
+            layer.velocityLimitLow > layer.velocityLimitHigh)
+            continue;
+        if (note < layer.noteLimitLow || note > layer.noteLimitHigh ||
+            velocity < layer.velocityLimitLow || velocity > layer.velocityLimitHigh)
+            continue;
+
+        const int transposed = static_cast<int>(note) + layer.noteShiftSemitones();
+        if (transposed < 0 || transposed > 127)
+            continue;
+
+        LayerNoteRequest request;
+        request.layerIndex = static_cast<std::uint8_t>(i);
+        request.voiceBankMsb = layer.voiceBankMsb;
+        request.voiceBankLsb = layer.voiceBankLsb;
+        request.voiceNumber = layer.voiceNumber;
+        request.inputNote = note;
+        request.outputNote = static_cast<std::uint8_t>(transposed);
+        request.inputVelocity = velocity;
+        request.volume = layer.volume;
+        request.panRaw = layer.panRaw;
+        request.velocitySensitivityDepth = layer.velocitySensitivityDepth;
+        request.velocitySensitivityOffsetRaw = layer.velocitySensitivityOffsetRaw;
+        request.chorusSend = layer.chorusSend;
+        request.reverbSend = layer.reverbSend;
+        request.variationSend = layer.variationSend;
+        request.detuneRaw = layer.detuneRaw;
+        requests.push_back(request);
+    }
+    return requests;
+}
+
+} // namespace cs1x
