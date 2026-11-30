@@ -21,7 +21,7 @@ The decoder now preserves both forms: `voiceNumberRaw` (0–127) and `voiceNumbe
 
 The CS1x Data List publishes the 128 program names/categories for XG Normal Bank 0; all 128 have now been added to the resolver.
 
-The CS1x Owner's Manual lists the XG normal-bank selectors available in Multi mode: LSB 0, 1, 3, 6, 8, 12, 14, 16–20, 24, 25, 27, 28, 32–43, 45, 64–72 and 96–101. These are recognized as XG Normal bank selectors when MSB=0. Alternative XG bank selectors are recognized but their specific alternative voice names are not yet catalogued.
+The CS1x Owner's Manual lists the XG normal-bank selectors available in Multi mode: LSB 0, 1, 3, 6, 8, 12, 14, 16–20, 24, 25, 27, 28, 32–43, 45, 64–72 and 96–101. These are recognized as XG Normal bank selectors when MSB=0. Alternative XG names from the published Bank 1, 3, 6, 8, 12, 14, 16, 17, 18, 19, 20 and 24 columns are also catalogued where the Data List explicitly populates a cell. Other recognized alternative-bank cells remain pending.
 
 MSB=64, LSB=0 is the XG SFX bank. A name/sample map for these XG entries is not included here yet.
 
