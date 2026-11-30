@@ -12,11 +12,15 @@ No ROM binaries are distributed with this repository.
 
 | Device/source | MAME filename | Size | CRC32 | SHA-1 | Interpretation |
 |---|---|---:|---|---|---|
-| Yamaha MU10 | `xr709a0.ic11` | `0x400000` | `4261c0bc` | `5286b933976f9e3a9ca82523b8d591b616cf9479` | MU10 candidate only; not confirmed as CS1x |
+| Yamaha MU10 / CS1x Wave ROM 1 part identity | `xr709a0.ic11` | `0x400000` | `4261c0bc` | `5286b933976f9e3a9ca82523b8d591b616cf9479` | **Direct reference candidate:** CS1x Wave ROM 1 has exact Yamaha part no. XR709A00 and same 32-Mbit MX23C3210MC-12 chip; physical CS1x dump hash pending |
 | Yamaha MU50 / DB50XG ROM A | `xq057c0.ic18` / `xq730b0.ic9` | `0x200000` | `d4adbc7e` | `32f653c7644d060f5a6d63a435ae3a7412386d92` | Cross-device comparison candidate |
 | Yamaha MU50 / DB50XG ROM B | `xq058c0.ic19` / `xq731b0.ic10` | `0x200000` | `7b68f475` | `adf68689b4842ec5bc9b0ea1bb99cf66d2dec4de` | Cross-device comparison candidate |
 
-## MU50 reference image (comparison only, not a CS1x ROM set)
+## Primary direct reference: MU10 / Yamaha XR709A00
+
+The CS1x service parts list specifies Wave ROM 1 as XR709A00 / MX23C3210MC-12 (32 Mbit). MAME's MU10 image xr709a0.ic11 is exactly 4 MiB and carries CRC32 4261c0bc, SHA-1 5286b933976f9e3a9ca82523b8d591b616cf9479. The Yamaha QY700 service manual independently lists the same XR709A00 / MX23C3210MC-12 wave ROM. This same-part-number identity makes MU10 the primary direct reference candidate for CS1x Wave ROM 1. A physical CS1x dump is still required to establish the byte-for-byte match.
+
+## MU50 reference image (secondary comparison; not a CS1x ROM set)
 
 MAME's MU50 driver places two 2 MiB mask ROMs in a 4 MiB SWP00 region:
 - XQ057B00 / xq057c0.ic18: offset 0x000000, size 0x200000, CRC32 d4adbc7e, SHA-1 32f653c7644d060f5a6d63a435ae3a7412386d92.
