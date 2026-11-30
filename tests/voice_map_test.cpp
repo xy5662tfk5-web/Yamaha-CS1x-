@@ -1,0 +1,63 @@
+#include "cs1x/voice_map.hpp"
+
+#include <cassert>
+#include <cstdint>
+#include <iostream>
+
+int main() {
+    // PRE00: all 128 program numbers, with the official name catalog currently
+    // transcribed for the complete first bank.
+    auto pre00first = cs1x::resolveVoice(63, 0, 1);
+    assert(pre00first.status == cs1x::VoiceResolveStatus::ResolvedWithName);
+    assert(pre00first.bankLabel == "PRE00");
+    assert(pre00first.bankGroup == "Preset Performance");
+    assert(pre00first.categoryCode == "Dr");
+    assert(pre00first.voiceName == "umTrx1 A");
+    assert(pre00first.programNumber == 1 && pre00first.programChange == 0);
+
+    auto pre00last = cs1x::resolveVoice(63, 0, 128);
+    assert(pre00last.status == cs1x::VoiceResolveStatus::ResolvedWithName);
+    assert(pre00last.voiceName == "Elctrc A");
+    assert(pre00last.programChange == 127);
+
+    // PRE01..PRE11 are positively identified banks with documented ranges.
+    // Their individual name cells are kept explicitly pending transcription.
+    auto pre04 = cs1x::resolveVoice(63, 4, 11);
+    assert(pre04.status == cs1x::VoiceResolveStatus::ValidBankNameNotCatalogued);
+    assert(pre04.bankLabel == "PRE04");
+    assert(pre04.bankGroup == "User Performance");
+    assert(pre04.firstProgram == 1 && pre04.lastProgram == 128);
+
+    auto pre11 = cs1x::resolveVoice(63, 11, 128);
+    assert(pre11.status == cs1x::VoiceResolveStatus::ValidBankNameNotCatalogued);
+    assert(pre11.bankLabel == "PRE11");
+    assert(pre11.bankGroup == "Additions");
+
+    // PRE12 is the six-entry performance drum-kit bank.
+    const auto pre12first = cs1x::resolveVoice(63, 12, 1);
+    const auto pre12last = cs1x::resolveVoice(63, 12, 6);
+    assert(pre12first.status == cs1x::VoiceResolveStatus::ResolvedWithName);
+    assert(pre12first.voiceName == "TechKt A");
+    assert(pre12last.voiceName == "9o9Kit A");
+    assert(cs1x::resolveVoice(63, 12, 7).status ==
+           cs1x::VoiceResolveStatus::ProgramOutOfRange);
+
+    // CS1x's published XG normal-bank list and SFX selector.
+    for (const auto bank : {0,1,3,6,8,12,14,16,17,18,19,20,24,25,27,28,32,33,34,35,36,37,38,39,40,41,42,43,45,64,65,66,67,68,69,70,71,72,96,97,98,99,100,101})
+        assert(cs1x::isCs1xXgNormalBank(static_cast<std::uint8_t>(bank)));
+    assert(!cs1x::isCs1xXgNormalBank(2));
+    assert(!cs1x::isCs1xXgNormalBank(127));
+
+    const auto xg = cs1x::resolveVoice(0, 12, 113);
+    assert(xg.kind == cs1x::VoiceBankKind::XgNormal);
+    assert(xg.programChange == 112);
+    const auto sfx = cs1x::resolveVoice(64, 0, 3);
+    assert(sfx.kind == cs1x::VoiceBankKind::XgSfx);
+    assert(sfx.status == cs1x::VoiceResolveStatus::ValidBankNameNotCatalogued);
+
+    assert(cs1x::resolveVoice(63, 13, 1).status == cs1x::VoiceResolveStatus::UnsupportedBank);
+    assert(cs1x::resolveVoice(127, 0, 1).status == cs1x::VoiceResolveStatus::UnsupportedBank);
+
+    std::cout << "CS1x Performance voice-bank catalog tests passed.\n";
+    return 0;
+}
