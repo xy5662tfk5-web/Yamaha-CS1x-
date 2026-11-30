@@ -14,7 +14,7 @@ This milestone moves MAME's Yamaha SWP00 sound device algorithms into a standalo
 - 24-bit little-endian waveform ROM reads.
 - 44.1 kHz stereo float output.
 
-The original MAME CPU, device, address-space, save-state, and audio-stream wrappers are not part of this portable core. Register writes are applied before the next render call; a future event scheduler must split audio blocks at MIDI/control event timestamps to retain sample-accurate timing.
+The original MAME CPU, device, address-space, save-state, and audio-stream wrappers are not part of this portable core. The MAME voice/DSP algorithms are retained; only the host integration and ROM/audio interface were replaced. Register writes are applied before the next render call; a future event scheduler must split audio blocks at MIDI/control event timestamps to retain sample-accurate timing.
 
 ## Build and test
 
@@ -22,7 +22,7 @@ The original MAME CPU, device, address-space, save-state, and audio-stream wrapp
     cmake --build build --parallel
     ctest --test-dir build --output-on-failure
 
-The SWP00 smoke test validates register-pair/channel decoding, MEG offset/constant access, the SWP00 waveform-ROM byte port, reset behavior and deterministic silent rendering with no keyed voices.
+The SWP00 smoke test validates register-pair/channel decoding, MEG offset/constant access, the SWP00 waveform-ROM byte port, the hardware phase reset value and deterministic silent rendering with no keyed voices. The end-to-end CI run 46483166353 passed both CTest tests and the archive/TD01 fixture validation.
 
 ## Known gaps
 
