@@ -12,6 +12,14 @@ Last updated: 2026-12-01
 
 ## Implemented and tested
 
+### Direct Wave ROM 1 reference found (MU10 / XR709A00)
+
+- CS1x Wave ROM 1 is specified as Yamaha part XR709A00 / MX23C3210MC-12, 32 Mbit (4 MiB).
+- Yamaha QY700's service manual independently lists the exact same XR709A00 / MX23C3210MC-12 32-Mbit WAVE ROM.
+- MAME's MU10 driver provides a 4 MiB SWP00-region image xr709a0.ic11, CRC32 4261c0bc, SHA-1 5286b933976f9e3a9ca82523b8d591b616cf9479. The source comment says it groups the MU10 ROM data into one image.
+- Same Yamaha part number and chip organization make this the primary direct reference candidate for CS1x Wave ROM 1. The actual CS1x chip dump has not yet been compared, so byte identity is pending.
+- MU50's two-chip 4 MiB region remains a secondary comparison reference; MAME describes MU10 as sharing MU50's SWP00 and wave ROM content.
+
 ### MU50 lineage and reference ROM comparison
 
 - Confirmed the CS1x is a descendant of the MU50 tone-generator design; both use the Yamaha SWP00 family (TC170C120SF / Yamaha XQ036A00).
