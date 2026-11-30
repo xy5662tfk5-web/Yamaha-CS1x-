@@ -2,7 +2,7 @@
 
 An independent research and development project for a software instrument inspired by, and aiming for behavioral compatibility with, the Yamaha CS1x.
 
-**Current status: research scaffold only. This is not yet a working CS1x emulator.** No Yamaha firmware or waveform ROM images are included. The project deliberately does not replace missing ROM content with unrelated samples or claim that placeholder DSP is authentic AWM2.
+**Current status: portable SWP00 sound core ported; CS1x instrument integration is still in progress.** No Yamaha firmware or waveform ROM images are included. The project deliberately does not replace missing ROM content with unrelated samples or claim that placeholder DSP is authentic AWM2.
 
 ## Goals
 
@@ -22,7 +22,7 @@ The June 1996 CS1x Service Manual confirms that the CS1x uses the same `TC170C12
 
 ```text
 include/cs1x/     Public C++ interfaces
-src/              Portable C++ research core (currently ROM inspection only)
+src/              Portable SysEx/ROM tools and SWP00 voice + MEG DSP core
 tests/            Smoke tests
 roms/             Empty location for user-supplied ROM dumps; binaries are ignored
 tools/            ROM hash/size audit utility
@@ -39,7 +39,7 @@ cmake --build build --config Release
 ctest --test-dir build --output-on-failure
 ```
 
-On an Intel Mac, use an x86_64 terminal/toolchain. The current scaffold does not yet build an AU/VST3 plugin and does not produce sound.
+On an Intel Mac, use an x86_64 terminal/toolchain. The portable SWP00 core renders 44.1 kHz stereo float audio when supplied waveform bytes and valid SWP00 register programming. The repository does not yet contain verified CS1x waveform ROMs or a CS1x Performance-to-register translator, so this is not yet a usable CS1x instrument and does not yet build an AU/VST3/Standalone plugin. See [the portable SWP00 migration note](docs/PORTABLE_SWP00_CORE.md).
 
 ## Inspect a ROM dump
 
