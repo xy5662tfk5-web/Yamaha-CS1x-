@@ -26,7 +26,7 @@ Last updated: 2026-12-01
 
 - Corrected the CS1x layer Voice Number convention: raw SysEx byte 0x00–0x7F maps to Data List/UI program 1–128 and MIDI Program Change 0–127; both values are now retained.
 - Added a voice-bank resolver for PRE00–PRE11 (MSB 63, LSB 0–11), PRE12 drums (MSB 63, LSB 12, programs 1–6), the documented CS1x XG Normal banks (MSB 0), and XG SFX (MSB 64, LSB 0).
-- Added all 128 official XG Normal Bank 0 program names/categories. Alternate XG bank selectors remain recognized; bank-specific variant names are pending.
+- Added all 128 official XG Normal Bank 0 program names/categories and populated alternative-bank names from Data List banks 1, 3, 6, 8, 12, 14, 16–20 and 24. Other known XG bank/program selectors remain valid with names marked pending.
 - Transcribed all 128 PRE00 name/category entries and all six PRE12 drum-kit names from Yamaha's Data List. PRE01–PRE11 bank/program selectors are validated, but their per-program name cells are still explicitly marked not catalogued.
 - The CLI now reports bank family, normalized program number, MIDI Program Change value and voice-name resolution status for every layer.
 
