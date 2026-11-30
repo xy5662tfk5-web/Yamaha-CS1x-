@@ -1,0 +1,24 @@
+cmake_minimum_required(VERSION 3.20)
+project(YamahaCS1xEmulator VERSION 0.1.0 LANGUAGES CXX)
+
+option(CS1X_BUILD_TESTS "Build the portable core smoke tests" ON)
+
+add_library(cs1x_core STATIC
+    src/rom_image.cpp
+)
+target_include_directories(cs1x_core PUBLIC include)
+target_compile_features(cs1x_core PUBLIC cxx_std_17)
+set_target_properties(cs1x_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+if(MSVC)
+    target_compile_options(cs1x_core PRIVATE /W4 /permissive-)
+else()
+    target_compile_options(cs1x_core PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+if(CS1X_BUILD_TESTS)
+    enable_testing()
+    add_executable(cs1x_smoke_test tests/smoke_test.cpp)
+    target_link_libraries(cs1x_smoke_test PRIVATE cs1x_core)
+    add_test(NAME cs1x_smoke_test COMMAND cs1x_smoke_test)
+endif()

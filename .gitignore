@@ -1,0 +1,20 @@
+# Build output
+build/
+cmake-build-*/
+DerivedData/
+*.xcodeproj/
+*.xcworkspace/
+
+# User-supplied ROMs and dumps (never commit copyrighted images by accident)
+roms/*
+!roms/README.md
+*.bin
+*.rom
+*.dump
+*.hex
+
+# IDE / OS
+.DS_Store
+.vscode/
+.idea/
+*.swp
