@@ -49,7 +49,8 @@ int main()
 
     swp.reset();
     assert(swp.has_wave_rom());
-    assert(swp.read_register(channel_reg(0x08, channel)) == 0x00);
+    assert(swp.read_register(channel_reg(0x08, channel)) == 0x80);
+    assert(swp.read_register(channel_reg(0x09, channel)) == 0x00);
     std::array<float, 32> left{};
     std::array<float, 32> right{};
     left.fill(1.0f);
