@@ -9,6 +9,13 @@ namespace cs1x {
 
 RomImage::RomImage(std::vector<std::uint8_t> bytes) : bytes_(std::move(bytes)) {}
 
+RomImage RomImage::fromBytes(std::vector<std::uint8_t> bytes) {
+    if (bytes.empty()) {
+        throw std::invalid_argument("ROM image is empty");
+    }
+    return RomImage(std::move(bytes));
+}
+
 RomImage RomImage::load(const std::string& path) {
     std::ifstream input(path, std::ios::binary);
     if (!input) {
