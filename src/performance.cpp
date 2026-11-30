@@ -173,7 +173,8 @@ bool decodePerformance(const Performance& source,
         std::copy_n(data.begin(), l.raw.size(), l.raw.begin());
         l.voiceBankMsb = data[0];
         l.voiceBankLsb = data[1];
-        l.voiceNumber = data[2];
+        l.voiceNumberRaw = data[2];
+        l.voiceNumber = static_cast<std::uint8_t>(data[2] + 1);
         l.playModeRaw = data[3];
         l.noteShiftRaw = data[4];
         l.detuneRaw = {data[5], data[6]};
@@ -243,6 +244,7 @@ std::vector<LayerNoteRequest> routePerformanceNoteOn(
         request.layerIndex = static_cast<std::uint8_t>(i);
         request.voiceBankMsb = layer.voiceBankMsb;
         request.voiceBankLsb = layer.voiceBankLsb;
+        request.voiceNumberRaw = layer.voiceNumberRaw;
         request.voiceNumber = layer.voiceNumber;
         request.inputNote = note;
         request.outputNote = static_cast<std::uint8_t>(transposed);
