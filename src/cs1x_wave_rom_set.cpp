@@ -7,8 +7,8 @@ namespace cs1x {
 namespace {
 
 constexpr std::array<WaveRomChipSpec, 2> kChipSpecs{{
-    {WaveRomChip::WaveRom1_32Mbit, "Wave ROM 1", "MX23C3210MC-12", 32u * 1024u * 1024u, Cs1xWaveRomSet::waveRom1Bytes},
-    {WaveRomChip::WaveRom2_4Mbit, "Wave ROM 2", "MSM534021B", 4u * 1024u * 1024u, Cs1xWaveRomSet::waveRom2Bytes}
+    {WaveRomChip::WaveRom1_32Mbit, "Wave ROM 1", "MX23C3210MC-12", "XR709A00", 32u * 1024u * 1024u, Cs1xWaveRomSet::waveRom1Bytes},
+    {WaveRomChip::WaveRom2_4Mbit, "Wave ROM 2", "MSM534021B", "XS291A00", 4u * 1024u * 1024u, Cs1xWaveRomSet::waveRom2Bytes}
 }};
 
 std::size_t chipIndex(WaveRomChip chip) {
