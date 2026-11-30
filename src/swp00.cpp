@@ -282,7 +282,7 @@ void Swp00::streaming_block::dpcm_step(u8 input)
 
 void Swp00::streaming_block::read_8c(wave_access_cache &wave, s16 &val0, s16 &val1)
 {
-	while(m_dpcm_pos != m_pos + 2) {
+	while(m_dpcm_pos != static_cast<u32>(m_pos + 2)) {
 		dpcm_step(wave.read_byte(m_address + m_dpcm_pos));
 		m_dpcm_pos++;
 	}
@@ -1067,13 +1067,13 @@ s32 Swp00::fpsub(s32 value, s32 step)
 		return 0;
 	if(e >= 0xc)
 		e = 0xb;
-	while(m < 0xfe000000) {
+	while(static_cast<u32>(m) < 0xfe000000U) {
 		if(!e)
 			return 0;
 		e --;
 		m >>= 1;
 	}
-	while(e != 0xf && (m >= 0xff000000)) {
+	while(e != 0xf && (static_cast<u32>(m) >= 0xff000000U)) {
 		e ++;
 		m <<= 1;
 	}
