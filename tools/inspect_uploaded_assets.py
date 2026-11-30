@@ -139,6 +139,73 @@ def safe_zip_path(base: pathlib.Path, member: str):
     return target
 
 
+
+def inspect_tutorial_archive(path: pathlib.Path, out_dir: pathlib.Path) -> dict:
+    info = {"archive": digest(path.read_bytes()), "valid_zip": False,
+            "entry_count": 0, "files": [], "sysex_files": [],
+            "performance_banks": [], "nested_archives": []}
+    target_root = out_dir / "tutorial_disk"
+    target_root.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path) as archive:
+        bad = archive.testzip()
+        info["valid_zip"] = bad is None
+        info["first_bad_member"] = bad
+        info["entry_count"] = len(archive.infolist())
+        for member in archive.infolist():
+            if member.is_dir():
+                continue
+            name = member.filename
+            target = safe_zip_path(target_root, name)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            raw = archive.read(member)
+            target.write_bytes(raw)
+            suffix = pathlib.PurePosixPath(name).suffix.lower()
+            row = {"name": name, "compressed_size": member.compress_size,
+                   "uncompressed_size": member.file_size, "crc32": f"{member.CRC:08X}",
+                   **digest(raw)}
+            row["header_hex"] = raw[:32].hex(" ")
+            row["header_ascii"] = "".join(chr(x) if 32 <= x < 127 else "." for x in raw[:32])
+            if suffix in {".syx", ".sx", ".mid", ".midi"}:
+                sx = inspect_sysex(name, raw)
+                row["sysex"] = sx
+                info["sysex_files"].append(sx)
+                if suffix in {".syx", ".sx"}:
+                    bank = parse_bank(name, raw, "tutorial-disk ZIP")
+                    if bank:
+                        info["performance_banks"].append(bank)
+            elif suffix in {".zip", ".lha", ".lzh", ".adf", ".dms", ".img", ".ima"}:
+                row["container_or_disk_image_candidate"] = True
+                info["nested_archives"].append({"name": name, "suffix": suffix,
+                                                 "size": len(raw), "header_hex": raw[:16].hex(" ")})
+            else:
+                row["container_or_disk_image_candidate"] = False
+            if suffix in {".txt", ".md", ".nfo", ".readme", ".pfn", ".ini", ".cfg", ".html", ".htm"}:
+                try:
+                    row["text_preview"] = raw[:1200].decode("utf-8-sig")
+                    row["text_encoding"] = "utf-8"
+                except UnicodeDecodeError:
+                    row["text_preview"] = raw[:1200].decode("latin-1", "replace")
+                    row["text_encoding"] = "latin-1"
+            info["files"].append(row)
+    # A second pass identifies nested ZIP payloads while keeping extraction bounded.
+    for nested in list(info["nested_archives"]):
+        if nested["suffix"] != ".zip":
+            continue
+        nested_path = safe_zip_path(target_root, nested["name"])
+        try:
+            with zipfile.ZipFile(nested_path) as child:
+                nested["valid_zip"] = child.testzip() is None
+                nested["entry_count"] = len(child.infolist())
+                nested["entries"] = [
+                    {"name": x.filename, "size": x.file_size, "crc32": f"{x.CRC:08X}"}
+                    for x in child.infolist() if not x.is_dir()
+                ]
+        except (zipfile.BadZipFile, OSError) as exc:
+            nested["valid_zip"] = False
+            nested["error"] = str(exc)
+    return info
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=pathlib.Path, default=pathlib.Path("asset-review"))
@@ -147,7 +214,7 @@ def main():
     root = pathlib.Path(".")
     report = {"source_files": {}, "performances_zip": {}, "cs1x_editor_lha": {},
               "performance_banks": [], "auxiliary_files": []}
-    for filename in ("1550.syx", "Performances.zip", "CS1xEdit12.lha"):
+    for filename in ("1550.syx", "Performances.zip", "CS1xEdit12.lha", "yamaha-cs1x-tutorial-disk-td01-cs1xye.zip"):
         p = root / filename
         if p.is_file():
             report["source_files"][filename] = digest(p.read_bytes())
@@ -247,6 +314,13 @@ def main():
             and x.get("sysex", {}).get("cs1x_checksum_checked") == 7
             and x.get("sysex", {}).get("cs1x_checksum_failed") == 0 for x in files)
         report["cs1x_editor_lha"] = l
+
+
+    tutorial_path = root / "yamaha-cs1x-tutorial-disk-td01-cs1xye.zip"
+    if tutorial_path.is_file():
+        tutorial = inspect_tutorial_archive(tutorial_path, out)
+        report["tutorial_disk_zip"] = tutorial
+        report["performance_banks"].extend(tutorial["performance_banks"])
 
     unique_records = {}
     for bank in report["performance_banks"]:
