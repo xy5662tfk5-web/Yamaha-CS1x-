@@ -65,7 +65,7 @@ def parse_midi(data, name):
                          0xb0:"cc",0xc0:"program",0xd0:"channel_aftertouch",
                          0xe0:"pitch_bend"}.get(kind,"other")
                 counts[label] += 1
-        tracks.append({"track":tno,"events":dict(counts),"packets":packets})
+        tracks.append({"track":tno,"events":dict(counts),"packets":[p.hex() for p in packets]})
     return {"file":name,**digest(data),"format":fmt,"tracks":tracks,
             "track_count":ntracks,"division":division,"valid":True}
 
