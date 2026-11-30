@@ -7,6 +7,7 @@ add_library(cs1x_core STATIC
     src/rom_image.cpp
     src/sysex.cpp
     src/performance.cpp
+    src/voice_map.cpp
     src/swp00.cpp
 )
 target_include_directories(cs1x_core PUBLIC include)
@@ -35,4 +36,8 @@ if(CS1X_BUILD_TESTS)
     add_executable(cs1x_performance_test tests/performance_test.cpp)
     target_link_libraries(cs1x_performance_test PRIVATE cs1x_core)
     add_test(NAME cs1x_performance_test COMMAND cs1x_performance_test)
+
+    add_executable(cs1x_voice_map_test tests/voice_map_test.cpp)
+    target_link_libraries(cs1x_voice_map_test PRIVATE cs1x_core)
+    add_test(NAME cs1x_voice_map_test COMMAND cs1x_voice_map_test)
 endif()
