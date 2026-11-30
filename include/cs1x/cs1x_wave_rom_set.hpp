@@ -20,6 +20,7 @@ struct WaveRomChipSpec {
     WaveRomChip chip{};
     std::string_view logicalName{};
     std::string_view partMarking{};
+    std::string_view yamahaPartNumber{};
     std::uint32_t capacityBits{};
     std::size_t capacityBytes{};
 };
@@ -35,6 +36,9 @@ class Cs1xWaveRomSet {
 public:
     static constexpr std::size_t waveRom1Bytes = 0x400000; // 32 Mbit = 4 MiB
     static constexpr std::size_t waveRom2Bytes = 0x080000; // 4 Mbit = 512 KiB
+    static constexpr unsigned swp00WaveAddressBits = 24;
+    static constexpr unsigned swp00WaveDataBits = 8;
+    static constexpr std::size_t swp00WaveAddressSpaceBytes = 0x1000000;
 
     static const WaveRomChipSpec& spec(WaveRomChip chip);
 
