@@ -20,7 +20,7 @@ Last updated: 2026-12-01
 - MEG reverb, chorus and variation processing retained from the MAME source reimplementation.
 - Portable 0x000–0x7ff register read/write interface, 24-bit waveform-ROM byte access, and 44.1 kHz stereo float renderer.
 - Wave ROM setter accepts up to the SWP00 24-bit address space; no CS1x ROM dumps or proprietary sample content are bundled.
-- `cs1x_swp00_test` validates register/channel decoding, MEG offset/constants, the waveform-ROM byte port, hardware reset values and deterministic silence with no keyed voices.
+- `cs1x_swp00_test` validates even/odd register-pair decoding, MEG offset/constants, the waveform-ROM byte port, hardware reset values, deterministic silence with no keyed voices, and nonzero stereo PCM output from an invented 16-bit test waveform.
 
 ### Performance / SysEx layer
 
@@ -53,7 +53,7 @@ Last updated: 2026-12-01
 
 - CMake builds `cs1x_core`, `cs1x_inspect` and `cs1x_swp00_test`.
 - CTest covers the SysEx checksum/Performance/bank parser and the portable SWP00 register map, ROM port, reset and silent render path.
-- GitHub Actions run `46483166353` completed successfully on the portable SWP00 migration commit: all C++ build targets, both CTest tests, archive inspections, TD01 MIDI parsing, and validation of extracted Performance fixtures passed.
+- GitHub Actions run `46484235967` completed successfully after the synthetic-voice test and even/odd register-decode fix: all C++ build targets, both CTest tests, archive inspections, TD01 MIDI parsing, and validation of extracted Performance fixtures passed with no C++ compiler warnings.
 
 ## Hardware identity — confirmed from the June 1996 CS1x Service Manual
 
@@ -79,7 +79,7 @@ Last updated: 2026-12-01
 2. Legally obtain verified dumps of the CS1x Main ROM and both waveform ROMs; record chip provenance, raw size and hashes.
 3. Compare MU50's 4 MiB Wave ROM data with CS1x Wave ROM 1, including any byte-order/address transformation.
 4. Recover the PCM map: sample start/end, loop points, encoding, root key, key/velocity zones and multisample splits, especially for the additional 512 KiB region.
-5. Compare the portable SWP00 register semantics, timing and audio output against real-CS1x captures; current tests validate the adapter/ROM port but do not yet validate audible sample playback.
+5. Compare the portable SWP00 register semantics, timing and audio output against real-CS1x captures; synthetic PCM playback now validates the complete internal render path, but not Yamaha ROM mapping or authentic CS1x timbres.
 6. Decode the CS1x CPU-side control path: Performance/Layer setup, arpeggiator, panel scans and SWP00 register writes. A native plugin can implement this control layer without booting the original H8 firmware; a complete MAME machine would require it.
 7. Compare pitch, envelopes, filters, LFO, voice allocation, effects and output against a real CS1x or trusted captures.
 8. Add host integration and build AU/VST3/Standalone for Intel macOS Monterey after the audio core is sufficiently stable.
