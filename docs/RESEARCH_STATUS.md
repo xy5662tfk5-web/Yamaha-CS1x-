@@ -22,6 +22,13 @@ Last updated: 2026-12-01
 - Wave ROM setter accepts up to the SWP00 24-bit address space; no CS1x ROM dumps or proprietary sample content are bundled.
 - `cs1x_swp00_test` validates even/odd register-pair decoding, MEG offset/constants, the waveform-ROM byte port, hardware reset values, deterministic silence with no keyed voices, and nonzero stereo PCM output from an invented 16-bit test waveform.
 
+### CS1x voice bank identity and program-number map
+
+- Corrected the CS1x layer Voice Number convention: raw SysEx byte 0x00–0x7F maps to Data List/UI program 1–128 and MIDI Program Change 0–127; both values are now retained.
+- Added a voice-bank resolver for PRE00–PRE11 (MSB 63, LSB 0–11), PRE12 drums (MSB 63, LSB 12, programs 1–6), the documented CS1x XG Normal banks (MSB 0), and XG SFX (MSB 64, LSB 0).
+- Transcribed all 128 PRE00 name/category entries and all six PRE12 drum-kit names from Yamaha's Data List. PRE01–PRE11 bank/program selectors are validated, but their per-program name cells are still explicitly marked not catalogued.
+- The CLI now reports bank family, normalized program number, MIDI Program Change value and voice-name resolution status for every layer.
+
 ### Performance semantic decoding and layer routing
 
 - `decodePerformance()` maps the validated seven-packet SysEx data into named fields from Yamaha CS1x Data List MIDI Data Tables 2-3 through 2-6.
@@ -60,8 +67,8 @@ Last updated: 2026-12-01
 
 ### Automated validation
 
-- CMake builds `cs1x_core`, `cs1x_inspect`, `cs1x_swp00_test` and `cs1x_performance_test`.
-- CTest covers the SysEx checksum/Performance/bank parser, the SWP00 register map/ROM port/synthetic stereo PCM path, and the semantic Performance decoder plus four-layer note router.
+- CMake builds `cs1x_core`, `cs1x_inspect`, `cs1x_swp00_test`, `cs1x_performance_test` and `cs1x_voice_map_test`.
+- CTest covers the SysEx checksum/Performance/bank parser, the SWP00 register map/ROM port/synthetic stereo PCM path, the semantic Performance decoder/four-layer note router and the CS1x bank/program resolver.
 - GitHub Actions run `46487689560` completed successfully on the latest documented main commit: all three CTest tests passed; six real 319-byte TD01 edit-buffer snapshots and the 128-record TUTORPFM bank were semantically decoded with valid checksums. The CI log contains 262 successful semantic decode operations and zero decode failures.
 
 ## Hardware identity — confirmed from the June 1996 CS1x Service Manual
@@ -88,7 +95,7 @@ Last updated: 2026-12-01
 2. Legally obtain verified dumps of the CS1x Main ROM and both waveform ROMs; record chip provenance, raw size and hashes.
 3. Compare MU50's 4 MiB Wave ROM data with CS1x Wave ROM 1, including any byte-order/address transformation.
 4. Recover the PCM map: sample start/end, loop points, encoding, root key, key/velocity zones and multisample splits, especially for the additional 512 KiB region.
-5. Complete the explicit CS1x-to-SWP00 parameter conversion and sample-address layer; the semantic decoder/router is now implemented, but does not yet start genuine AWM2 voices.
+5. Complete the PRE01–PRE11/XG program-name catalog, then recover the CS1x AWM2 sample map and the CS1x-to-SWP00 parameter conversion; current voice-bank validation does not infer PCM addresses.
 6. Reverse-engineer the remaining CS1x CPU-side control conversion: Performance/Layer parameters to SWP00 register writes, arpeggiator scheduling and note/voice allocation. A native plugin can implement this control layer without booting the original H8 firmware; a complete MAME machine would require it.
 7. Compare pitch, envelopes, filters, LFO, voice allocation, effects and output against a real CS1x or trusted captures.
 8. Add host integration and build AU/VST3/Standalone for Intel macOS Monterey after the audio core is sufficiently stable.
