@@ -48,7 +48,7 @@ int main() {
     assert(pre11.voiceName == "HipSet D");
 
     // Program cells left blank in Yamaha's table stay valid but unnamed.
-    assert(cs1x::resolveVoice(63, 2, 128).status ==
+    assert(cs1x::resolveVoice(63, 2, 65).status ==
            cs1x::VoiceResolveStatus::ValidBankNameNotCatalogued);
 
     // PRE12 is the six-entry performance drum-kit bank.
