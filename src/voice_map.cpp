@@ -268,6 +268,9 @@ constexpr std::string_view kPreBankVoiceRows = R"PREBANK(4|1|Dr|umTrx2 A
 9|21|Ba|Boing B
 8|22|Ba|303Vlo A
 9|22|Ba|303Vlo B
+1|22|Sc|TheWrks B
+4|22|Fx|Breklt A
+5|22|Fx|Breklt B
 1|23|Sc|PlsMoD6B
 2|23|Sc|PlsMoD6C
 3|23|Sc|PlsMoD6D
