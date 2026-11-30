@@ -75,10 +75,13 @@ int main() {
     assert(xgLast.status == cs1x::VoiceResolveStatus::ResolvedWithName);
     assert(xgLast.categoryCode == "Sound Effects" && xgLast.voiceName == "Gunshot");
 
-    const auto xgAlt = cs1x::resolveVoice(0, 12, 113);
+    const auto xgAlt = cs1x::resolveVoice(0, 12, 40);
     assert(xgAlt.kind == cs1x::VoiceBankKind::XgNormal);
-    assert(xgAlt.status == cs1x::VoiceResolveStatus::ValidBankNameNotCatalogued);
-    assert(xgAlt.programChange == 112);
+    assert(xgAlt.status == cs1x::VoiceResolveStatus::ResolvedWithName);
+    assert(xgAlt.voiceName == "Seq Bass");
+    assert(xgAlt.programChange == 39);
+    const auto xgStillPending = cs1x::resolveVoice(0, 12, 113);
+    assert(xgStillPending.status == cs1x::VoiceResolveStatus::ValidBankNameNotCatalogued);
     const auto sfx = cs1x::resolveVoice(64, 0, 3);
     assert(sfx.kind == cs1x::VoiceBankKind::XgSfx);
     assert(sfx.status == cs1x::VoiceResolveStatus::ValidBankNameNotCatalogued);
