@@ -1542,9 +1542,6 @@ void Swp00::offset_w(offs_t offset, u8 data)
 		m_offset[offset >> 1] = (m_offset[offset >> 1] & 0xff00) | data;
 	else
 		m_offset[offset >> 1] = (m_offset[offset >> 1] & 0x00ff) | (data << 8);
-	if(0)
-		if(offset & 1)
-
 }
 
 u8 Swp00::offset_r(offs_t offset)
@@ -1562,9 +1559,6 @@ void Swp00::const_w(offs_t offset, u8 data)
 		m_const[offset >> 1] = (m_const[offset >> 1] & 0xff00) | data;
 	else
 		m_const[offset >> 1] = (m_const[offset >> 1] & 0x00ff) | (data << 8);
-	if(0)
-		if(offset & 1)
-
 }
 
 u8 Swp00::const_r(offs_t offset)
