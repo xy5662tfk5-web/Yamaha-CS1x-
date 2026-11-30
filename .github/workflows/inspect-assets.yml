@@ -1,0 +1,35 @@
+name: Inspect uploaded CS1x assets
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "1550.syx"
+      - "Performances.zip"
+      - "CS1xEdit12.lha"
+      - "tools/inspect_uploaded_assets.py"
+      - ".github/workflows/inspect-assets.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install LHA reader
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y lhasa
+      - name: Inspect uploaded archives and SysEx
+        run: python3 tools/inspect_uploaded_assets.py --out build/asset-review
+      - name: Upload inspection report and extracted data files
+        uses: actions/upload-artifact@v4
+        with:
+          name: cs1x-uploaded-assets-review
+          path: build/asset-review/
+          if-no-files-found: error
+          retention-days: 14
