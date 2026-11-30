@@ -62,7 +62,7 @@ Last updated: 2026-12-01
 
 - CMake builds `cs1x_core`, `cs1x_inspect`, `cs1x_swp00_test` and `cs1x_performance_test`.
 - CTest covers the SysEx checksum/Performance/bank parser, the SWP00 register map/ROM port/synthetic stereo PCM path, and the semantic Performance decoder plus four-layer note router.
-- GitHub Actions run `46487371288` completed successfully on the semantic decoder and inspector commit: all three CTest tests passed, six real TD01 edit-buffer snapshots decoded, and all 128 TUTORPFM records decoded with valid checksums. The inspector reported 262 semantic decodes in total (six singles plus two passes over the 128-slot bank) with zero decode failures.
+- GitHub Actions run `46487689560` completed successfully on the latest documented main commit: all three CTest tests passed; six real 319-byte TD01 edit-buffer snapshots and the 128-record TUTORPFM bank were semantically decoded with valid checksums. The CI log contains 262 successful semantic decode operations and zero decode failures.
 
 ## Hardware identity — confirmed from the June 1996 CS1x Service Manual
 
