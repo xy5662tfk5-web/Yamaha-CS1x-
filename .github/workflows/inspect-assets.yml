@@ -18,6 +18,7 @@ on:
       - "tests/**"
       - "tools/cs1x_inspect.cpp"
       - "docs/**"
+      - "roms/**"
       - "README.md"
       - ".github/workflows/inspect-assets.yml"
   workflow_dispatch:
