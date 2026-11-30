@@ -1,5 +1,6 @@
 #include "cs1x/performance.hpp"
 #include "cs1x/sysex.hpp"
+#include "cs1x/voice_map.hpp"
 
 #include <fstream>
 #include <iostream>
@@ -45,10 +46,16 @@ void print(const cs1x::Performance& performance, bool requireValidChecksums) {
 
     for (std::size_t i = 0; i < decoded.layers.size(); ++i) {
         const auto& layer = decoded.layers[i];
+        const auto voice = cs1x::resolveVoice(layer.voiceBankMsb, layer.voiceBankLsb, layer.voiceNumber);
         std::cout << "  layer=" << (i + 1)
                   << " enabled=" << (layer.receivesNotes() ? "yes" : "no")
                   << " bank=" << unsigned(layer.voiceBankMsb) << ':' << unsigned(layer.voiceBankLsb)
+                  << " bank_label=" << voice.bankLabel
+                  << " bank_kind=" << cs1x::voiceBankKindName(voice.kind)
                   << " voice=" << unsigned(layer.voiceNumber)
+                  << " program_change=" << unsigned(layer.voiceNumberRaw)
+                  << " voice_map=" << cs1x::voiceResolveStatusName(voice.status)
+                  << " voice_name=" << (voice.hasVoiceName() ? voice.voiceName : std::string_view("-"))
                   << " shift=" << layer.noteShiftSemitones()
                   << " key=" << unsigned(layer.noteLimitLow) << '-' << unsigned(layer.noteLimitHigh)
                   << " velocity=" << unsigned(layer.velocityLimitLow) << '-' << unsigned(layer.velocityLimitHigh)
