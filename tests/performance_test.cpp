@@ -1,0 +1,146 @@
+#include "cs1x/performance.hpp"
+
+#include <array>
+#include <cassert>
+#include <cstdint>
+#include <iostream>
+#include <string>
+#include <vector>
+
+namespace {
+std::vector<std::uint8_t> packet(std::uint8_t count,
+                                 std::uint8_t addressHigh,
+                                 std::uint8_t addressMid,
+                                 std::uint8_t addressLow,
+                                 const std::vector<std::uint8_t>& data) {
+    assert(data.size() == count);
+    std::vector<std::uint8_t> bytes;
+    bytes.reserve(11 + data.size());
+    bytes.insert(bytes.end(), {0xf0, 0x43, 0x00, 0x4b, 0x00,
+                               count, addressHigh, addressMid, addressLow});
+    bytes.insert(bytes.end(), data.begin(), data.end());
+    std::uint32_t sum = 0;
+    for (std::size_t i = 5; i < bytes.size(); ++i) sum += bytes[i];
+    bytes.push_back(static_cast<std::uint8_t>((0x80u - (sum & 0x7fu)) & 0x7fu));
+    bytes.push_back(0xf7);
+    return bytes;
+}
+
+std::vector<std::uint8_t> buildPerformance(bool currentPage) {
+    const std::uint8_t page = currentPage ? 0x60 : 0x70;
+    const std::uint8_t middle = currentPage ? 0x00 : 0x05;
+    std::vector<std::uint8_t> common(0x2e, 0x40);
+    const std::array<std::uint8_t, 8> name = {'R','O','U','T','E','T','E','S'};
+    std::copy(name.begin(), name.end(), common.begin());
+    common[8] = 0x12;
+    common[9] = 0x64;
+    common[41] = 0x00;
+    common[42] = 0x65;
+    common[43] = 0x09;
+    common[44] = 0x07;
+    common[45] = 0x01;
+
+    const std::size_t effectCount = currentPage ? 0x17 : 0x15;
+    std::vector<std::uint8_t> effects(effectCount, 0x00);
+    effects[0] = 0x01; effects[1] = 0x00; // Reverb type
+    effects[2] = 0x41; effects[3] = 0x00; // Chorus type
+    effects[4] = 0x05; effects[5] = 0x00; // Variation type
+    effects[19] = 0x40;
+    effects[20] = 0x30;
+    if (currentPage) { effects[21] = 0x28; effects[22] = 0x20; }
+
+    std::vector<std::uint8_t> controls(9, 0x40);
+    controls[0] = 0x40; controls[1] = 0x0a; controls[2] = 0x00;
+    controls[3] = 0x42; controls[7] = 0x01; controls[8] = 0x32;
+
+    std::vector<std::uint8_t> bytes;
+    auto append = [&bytes](const std::vector<std::uint8_t>& p) {
+        bytes.insert(bytes.end(), p.begin(), p.end());
+    };
+    append(packet(0x2e, page, middle, 0x00, common));
+    append(packet(static_cast<std::uint8_t>(effectCount), page, middle, 0x30, effects));
+    append(packet(0x09, page, middle, 0x50, controls));
+
+    for (std::uint8_t layer = 0; layer < 4; ++layer) {
+        std::vector<std::uint8_t> data(0x29, 0x40);
+        data[0] = (layer == 0) ? 0x3f : 0x00;
+        data[1] = 0x00;
+        data[2] = (layer == 0) ? 0x09 : 0x00;
+        data[3] = 0x01; // poly
+        data[4] = (layer == 0) ? 0x44 : 0x40; // +4 semitones on layer 1
+        data[5] = 0x08; data[6] = 0x00; // detune bytes preserved
+        data[7] = (layer == 0) ? 0x64 : 0x32;
+        data[8] = 0x40; data[9] = 0x40;
+        data[10] = 0x40; // center pan
+        data[11] = (layer == 2) ? 60 : 0;
+        data[12] = (layer == 2) ? 72 : 127;
+        data[13] = 0x22; data[14] = 0x28; data[15] = 0x7f;
+        data[16] = 0x02;
+        data[17] = 0x40; data[18] = 0x40;
+        data[19] = 0x40; data[20] = 0x40; data[21] = 0x40;
+        data[22] = (layer == 1) ? 0x00 : 0x01; // layer 2 muted
+        data[27] = (layer == 3) ? 80 : 1;
+        data[28] = 127;
+        data[30] = 0x40; data[31] = 0x03;
+        const std::uint8_t high = currentPage ? 0x60 : static_cast<std::uint8_t>(0x71 + layer);
+        const std::uint8_t mid = currentPage ? static_cast<std::uint8_t>(layer + 1) : middle;
+        append(packet(0x29, high, mid, 0x00, data));
+    }
+    return bytes;
+}
+}
+
+int main() {
+    for (const bool currentPage : {false, true}) {
+        const auto bytes = buildPerformance(currentPage);
+        const auto messages = cs1x::splitSysEx(bytes);
+        cs1x::Performance parsed;
+        assert(messages.size() == 7);
+        assert(cs1x::parsePerformance(messages, parsed));
+        assert(parsed.displayName == "ROUTETES");
+        assert(parsed.byteSize == (currentPage ? 319u : 317u));
+
+        cs1x::DecodedPerformance decoded;
+        std::string error;
+        assert(cs1x::decodePerformance(parsed, decoded, true, &error));
+        assert(decoded.currentEditBuffer == currentPage);
+        assert(decoded.common.volume == 0x64);
+        assert(decoded.common.arpeggiatorType == 0x09);
+        assert(decoded.common.arpeggiatorSubdivision == 0x07);
+        assert(decoded.common.arpeggiatorMode == 0x01);
+        assert(decoded.common.reverbType[0] == 0x01);
+        assert(decoded.common.chorusType[0] == 0x41);
+        assert(decoded.common.hasCurrentEditBufferVariationSends == currentPage);
+
+        const auto& layer0 = decoded.layers[0];
+        assert(layer0.voiceBankMsb == 0x3f);
+        assert(layer0.voiceNumber == 0x09);
+        assert(layer0.noteShiftSemitones() == 4);
+        assert(layer0.detuneRaw[0] == 0x08 && layer0.detuneRaw[1] == 0x00);
+        assert(layer0.volume == 0x64);
+        assert(layer0.receivesNotes());
+        assert(layer0.panOffset() == 0);
+        assert(layer0.filterCutoffOffset() == 0);
+
+        const auto requests = cs1x::routePerformanceNoteOn(decoded, 64, 100);
+        assert(requests.size() == 2); // layer 1 and layer 3; layer 2 is muted, layer 4 velocity-gated
+        assert(requests[0].layerIndex == 0);
+        assert(requests[0].outputNote == 68);
+        assert(requests[0].voiceBankMsb == 0x3f);
+        assert(requests[0].voiceNumber == 0x09);
+        assert(requests[1].layerIndex == 2);
+        assert(requests[1].outputNote == 64);
+
+        assert(cs1x::routePerformanceNoteOn(decoded, 50, 100).size() == 1);
+        assert(cs1x::routePerformanceNoteOn(decoded, 64, 30).empty());
+
+        auto damaged = parsed;
+        damaged.messages[3].bytes[20] ^= 1;
+        cs1x::DecodedPerformance rejected;
+        assert(!cs1x::decodePerformance(damaged, rejected, true, &error));
+        assert(!error.empty());
+    }
+
+    std::cout << "CS1x Performance semantic decoder and layer router tests passed.\n";
+    return 0;
+}
