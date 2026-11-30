@@ -70,7 +70,7 @@ Last updated: 2026-12-01
 
 - CMake builds `cs1x_core`, `cs1x_inspect`, `cs1x_swp00_test`, `cs1x_performance_test` and `cs1x_voice_map_test`.
 - CTest covers the SysEx checksum/Performance/bank parser, the SWP00 register map/ROM port/synthetic stereo PCM path, the semantic Performance decoder/four-layer note router and the CS1x bank/program resolver.
-- GitHub Actions run `46487689560` completed successfully on the latest documented main commit: all three CTest tests passed; six real 319-byte TD01 edit-buffer snapshots and the 128-record TUTORPFM bank were semantically decoded with valid checksums. The CI log contains 262 successful semantic decode operations and zero decode failures.
+- GitHub Actions run `46492480600` completed successfully on the current Voice Map main commit: all four CTest tests passed, the C++ build and all archive/TD01 stages succeeded. The inspector emitted 1,048 real Performance layer summaries; 534 layer bank/program pairs resolved to catalogued names.
 
 ## Hardware identity — confirmed from the June 1996 CS1x Service Manual
 
@@ -92,11 +92,11 @@ Last updated: 2026-12-01
 
 ## Open blockers
 
-1. Resolve the complete CS1x AWM2 voice-bank/program map (including bank MSB/LSB semantics) against the fitted ROM data.
+1. Resolve the CS1x AWM2 voice-bank/program selectors to actual multisample records and PCM start/end/loop addresses in the fitted ROM data.
 2. Legally obtain verified dumps of the CS1x Main ROM and both waveform ROMs; record chip provenance, raw size and hashes.
 3. Compare MU50's 4 MiB Wave ROM data with CS1x Wave ROM 1, including any byte-order/address transformation.
 4. Recover the PCM map: sample start/end, loop points, encoding, root key, key/velocity zones and multisample splits, especially for the additional 512 KiB region.
-5. Complete the PRE01–PRE11/XG program-name catalog, then recover the CS1x AWM2 sample map and the CS1x-to-SWP00 parameter conversion; current voice-bank validation does not infer PCM addresses.
+5. Recover the CS1x AWM2 sample map and CS1x-to-SWP00 parameter conversion; the name catalog is metadata only and does not infer PCM addresses.
 6. Reverse-engineer the remaining CS1x CPU-side control conversion: Performance/Layer parameters to SWP00 register writes, arpeggiator scheduling and note/voice allocation. A native plugin can implement this control layer without booting the original H8 firmware; a complete MAME machine would require it.
 7. Compare pitch, envelopes, filters, LFO, voice allocation, effects and output against a real CS1x or trusted captures.
 8. Add host integration and build AU/VST3/Standalone for Intel macOS Monterey after the audio core is sufficiently stable.
