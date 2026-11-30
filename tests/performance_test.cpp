@@ -80,7 +80,7 @@ std::vector<std::uint8_t> buildPerformance(bool currentPage) {
         data[17] = 0x40; data[18] = 0x40;
         data[19] = 0x40; data[20] = 0x40; data[21] = 0x40;
         data[22] = (layer == 1) ? 0x00 : 0x01; // layer 2 muted
-        data[27] = (layer == 3) ? 110 : 1;
+        data[27] = (layer == 3) ? 110 : ((layer == 1) ? 1 : 40);
         data[28] = 127;
         data[30] = 0x40; data[31] = 0x03;
         const std::uint8_t high = currentPage ? 0x60 : static_cast<std::uint8_t>(0x71 + layer);
