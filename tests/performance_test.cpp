@@ -1,5 +1,6 @@
 #include "cs1x/performance.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cstdint>
@@ -79,7 +80,7 @@ std::vector<std::uint8_t> buildPerformance(bool currentPage) {
         data[17] = 0x40; data[18] = 0x40;
         data[19] = 0x40; data[20] = 0x40; data[21] = 0x40;
         data[22] = (layer == 1) ? 0x00 : 0x01; // layer 2 muted
-        data[27] = (layer == 3) ? 80 : 1;
+        data[27] = (layer == 3) ? 110 : 1;
         data[28] = 127;
         data[30] = 0x40; data[31] = 0x03;
         const std::uint8_t high = currentPage ? 0x60 : static_cast<std::uint8_t>(0x71 + layer);
@@ -123,7 +124,7 @@ int main() {
         assert(layer0.filterCutoffOffset() == 0);
 
         const auto requests = cs1x::routePerformanceNoteOn(decoded, 64, 100);
-        assert(requests.size() == 2); // layer 1 and layer 3; layer 2 is muted, layer 4 velocity-gated
+        assert(requests.size() == 2); // layer 1 and layer 3; layer 2 is muted, layer 4 has velocity low=110
         assert(requests[0].layerIndex == 0);
         assert(requests[0].outputNote == 68);
         assert(requests[0].voiceBankMsb == 0x3f);
