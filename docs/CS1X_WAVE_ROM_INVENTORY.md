@@ -4,10 +4,10 @@
 
 The June 1996 Yamaha CS1x Service Manual lists two separate waveform ROM devices:
 
-| Logical chip | Part marking | Capacity | Bytes |
-|---|---|---:|---:|
-| Wave ROM 1 | MX23C3210MC-12 | 32 Mbit | 4,194,304 (4 MiB) |
-| Wave ROM 2 | MSM534021B | 4 Mbit | 524,288 (512 KiB) |
+| Logical chip | Yamaha part no. | Part marking | Capacity | Bytes |
+|---|---|---|---:|---:|
+| Wave ROM 1 | XR709A00 | MX23C3210MC-12 | 32 Mbit | 4,194,304 (4 MiB) |
+| Wave ROM 2 | XS291A00 | MSM534021B | 4 Mbit | 524,288 (512 KiB) |
 | Total | — | 36 Mbit | 4,718,592 (4.5 MiB) |
 
 The Main ROM is separate and is not part of this Wave ROM set.
@@ -24,10 +24,10 @@ The Main ROM is separate and is not part of this Wave ROM set.
 
 ## Important boundary
 
-This is a physical-ROM inventory and bounded byte-access layer, **not yet the SWP00 bus map**. It deliberately does not concatenate Wave ROM 1 and Wave ROM 2, choose a chip-select boundary, reorder bytes, or infer how the H8/SWP00 address lines reach the chips. Those transformations must be recovered from the service schematic, verified dumps and/or CPU firmware traces.
+The CS1x Service Manual pin table confirms that the SWP00 exposes a 24-bit Wave Memory Address Bus (MA0–MA23) and an 8-bit Wave Memory Data Bus (MD0–MD7). The code now records these interface widths. This is a physical-ROM inventory and bounded byte-access layer, **not yet the SWP00 chip-select/address map**. It deliberately does not concatenate Wave ROM 1 and Wave ROM 2, choose a chip-select boundary, reorder bytes, or infer how the H8/SWP00 address lines reach the chips. Those transformations must be recovered from the detailed DM-board schematic, verified dumps and/or CPU firmware traces.
 
 CRC32 is a file-integrity identifier, not proof that a dump is genuine or correctly wired. No original Yamaha ROM content is included in the tests; the tests generate synthetic patterns only to verify sizes and independent address spaces.
 
 ## Next reverse-engineering step
 
-Once verified ROM dumps are available, record CRC32/SHA-1/SHA-256 for each physical chip, compare the MU50 4 MiB candidate against Wave ROM 1, then recover the address translation and the actual AWM2 sample directory. Only after that should the two byte spaces be mapped into the SWP00's 24-bit read interface.
+Once verified ROM dumps are available, record CRC32/SHA-1/SHA-256 for each physical chip. Compare the CS1x 4 MiB Wave ROM 1 against the MU50 reference region (two 2 MiB chips concatenated in MAME at offsets 0x000000 and 0x200000). Only after a byte-level comparison should we decide whether the MU50 data can seed the CS1x map; then recover the additional 512 KiB Wave ROM 2 placement and the AWM2 sample directory. Only after that should the two byte spaces be mapped into the SWP00's 24-bit read interface.
