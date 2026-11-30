@@ -1635,13 +1635,14 @@ void Swp00::state_adr_w(u8 data)
 
 u8 Swp00::snd_r(offs_t offset)
 {
-
+	(void)offset;
 	return 0;
 }
 
 void Swp00::snd_w(offs_t offset, u8 data)
 {
-
+	(void)offset;
+	(void)data;
 }
 
 
