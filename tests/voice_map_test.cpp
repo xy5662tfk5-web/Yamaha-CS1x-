@@ -20,18 +20,36 @@ int main() {
     assert(pre00last.voiceName == "Elctrc A");
     assert(pre00last.programChange == 127);
 
-    // PRE01..PRE11 are positively identified banks with documented ranges.
-    // Their individual name cells are kept explicitly pending transcription.
-    auto pre04 = cs1x::resolveVoice(63, 4, 11);
-    assert(pre04.status == cs1x::VoiceResolveStatus::ValidBankNameNotCatalogued);
+    // PRE01..PRE11 names/categories transcribed from the official Data List.
+    auto pre01 = cs1x::resolveVoice(63, 1, 13);
+    assert(pre01.status == cs1x::VoiceResolveStatus::ResolvedWithName);
+    assert(pre01.bankLabel == "PRE01");
+    assert(pre01.bankGroup == "Preset Performance");
+    assert(pre01.categoryCode == "Sc");
+    assert(pre01.voiceName == "Rezlne B");
+
+    auto pre04 = cs1x::resolveVoice(63, 4, 65);
+    assert(pre04.status == cs1x::VoiceResolveStatus::ResolvedWithName);
     assert(pre04.bankLabel == "PRE04");
     assert(pre04.bankGroup == "User Performance");
-    assert(pre04.firstProgram == 1 && pre04.lastProgram == 128);
+    assert(pre04.categoryCode == "Pf");
+    assert(pre04.voiceName == "70'sClavA");
 
-    auto pre11 = cs1x::resolveVoice(63, 11, 128);
-    assert(pre11.status == cs1x::VoiceResolveStatus::ValidBankNameNotCatalogued);
+    auto pre08 = cs1x::resolveVoice(63, 8, 128);
+    assert(pre08.status == cs1x::VoiceResolveStatus::ResolvedWithName);
+    assert(pre08.bankLabel == "PRE08");
+    assert(pre08.bankGroup == "Additions");
+    assert(pre08.categoryCode == "Dr");
+    assert(pre08.voiceName == "LfiAna A");
+
+    auto pre11 = cs1x::resolveVoice(63, 11, 127);
+    assert(pre11.status == cs1x::VoiceResolveStatus::ResolvedWithName);
     assert(pre11.bankLabel == "PRE11");
-    assert(pre11.bankGroup == "Additions");
+    assert(pre11.voiceName == "HipSet D");
+
+    // Program cells left blank in Yamaha's table stay valid but unnamed.
+    assert(cs1x::resolveVoice(63, 2, 128).status ==
+           cs1x::VoiceResolveStatus::ValidBankNameNotCatalogued);
 
     // PRE12 is the six-entry performance drum-kit bank.
     const auto pre12first = cs1x::resolveVoice(63, 12, 1);
