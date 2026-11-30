@@ -12,6 +12,14 @@ Last updated: 2026-12-01
 
 ## Implemented and tested
 
+### MU50 lineage and reference ROM comparison
+
+- Confirmed the CS1x is a descendant of the MU50 tone-generator design; both use the Yamaha SWP00 family (TC170C120SF / Yamaha XQ036A00).
+- Confirmed the host CPU is different: CS1x HD6413002FP16 (H8/3002), MU50 HD6413003TF12 (H8/3003). Do not assume identical CPU firmware or control glue.
+- Documented the different Wave ROM organizations: CS1x 4 MiB + 512 KiB; MU50 2 MiB + 2 MiB.
+- MAME's MU50 4 MiB SWP00 region is recorded with both chip offsets and hashes as a comparison candidate. Exact sample-image identity with CS1x remains unverified.
+- The SY77 relationship is documented as the historical AWM2 technology origin, not a drop-in hardware/ROM match.
+
 ### Physical CS1x Wave ROM inventory
 
 - Added `Cs1xWaveRomSet` with separate physical address spaces for Wave ROM 1 (MX23C3210MC-12, exactly 0x400000 bytes) and Wave ROM 2 (MSM534021B, exactly 0x080000 bytes).
