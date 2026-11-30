@@ -22,6 +22,15 @@ Last updated: 2026-12-01
 - Wave ROM setter accepts up to the SWP00 24-bit address space; no CS1x ROM dumps or proprietary sample content are bundled.
 - `cs1x_swp00_test` validates even/odd register-pair decoding, MEG offset/constants, the waveform-ROM byte port, hardware reset values, deterministic silence with no keyed voices, and nonzero stereo PCM output from an invented 16-bit test waveform.
 
+### Performance semantic decoding and layer routing
+
+- `decodePerformance()` maps the validated seven-packet SysEx data into named fields from Yamaha CS1x Data List MIDI Data Tables 2-3 through 2-6.
+- Decodes the 0x2E-byte common block (name/category/volume, scenes, knobs and arpeggiator), the 0x15-byte user-bank or 0x17-byte current-edit effect block, and the 0x09-byte controller block.
+- Decodes all 0x29 bytes for each of four layers: voice bank MSB/LSB and voice number, play mode, centered Note Shift, raw detune, volume, velocity sensitivity, pan, key/velocity windows, sends, Receive Note switch, filter, AEG, FEG, PitchEG and LFO fields.
+- `routePerformanceNoteOn()` produces one intermediate voice request per enabled layer whose key/velocity windows match; it applies Note Shift and retains the selected voice bank/program and layer mix values.
+- `cs1x_inspect` now emits semantic layer summaries when inspecting single Performance files and 128-slot banks.
+- Unknown mappings are not guessed: exact velocity-sensitivity response, detune decoding and conversion from CS1x Performance values to SWP00-native pitch/envelope/filter/LFO register codes remain open.
+
 ### Performance / SysEx layer
 
 - C++17 SysEx stream splitter for concatenated F0...F7 packets.
@@ -51,9 +60,9 @@ Last updated: 2026-12-01
 
 ### Automated validation
 
-- CMake builds `cs1x_core`, `cs1x_inspect` and `cs1x_swp00_test`.
-- CTest covers the SysEx checksum/Performance/bank parser and the portable SWP00 register map, ROM port, reset and silent render path.
-- GitHub Actions run `46484235967` completed successfully after the synthetic-voice test and even/odd register-decode fix: all C++ build targets, both CTest tests, archive inspections, TD01 MIDI parsing, and validation of extracted Performance fixtures passed with no C++ compiler warnings.
+- CMake builds `cs1x_core`, `cs1x_inspect`, `cs1x_swp00_test` and `cs1x_performance_test`.
+- CTest covers the SysEx checksum/Performance/bank parser, the SWP00 register map/ROM port/synthetic stereo PCM path, and the semantic Performance decoder plus four-layer note router.
+- GitHub Actions run `46484526521` completed successfully for the SWP00 core and all paired-register tests. The Performance semantic decoder is under validation on both synthetic current/user records and the real TD01 fixtures; the latest run is recorded in GitHub Actions.
 
 ## Hardware identity — confirmed from the June 1996 CS1x Service Manual
 
@@ -79,14 +88,14 @@ Last updated: 2026-12-01
 2. Legally obtain verified dumps of the CS1x Main ROM and both waveform ROMs; record chip provenance, raw size and hashes.
 3. Compare MU50's 4 MiB Wave ROM data with CS1x Wave ROM 1, including any byte-order/address transformation.
 4. Recover the PCM map: sample start/end, loop points, encoding, root key, key/velocity zones and multisample splits, especially for the additional 512 KiB region.
-5. Compare the portable SWP00 register semantics, timing and audio output against real-CS1x captures; synthetic PCM playback now validates the complete internal render path, but not Yamaha ROM mapping or authentic CS1x timbres.
-6. Decode the CS1x CPU-side control path: Performance/Layer setup, arpeggiator, panel scans and SWP00 register writes. A native plugin can implement this control layer without booting the original H8 firmware; a complete MAME machine would require it.
+5. Complete the explicit CS1x-to-SWP00 parameter conversion and sample-address layer; the semantic decoder/router is now implemented, but does not yet start genuine AWM2 voices.
+6. Reverse-engineer the remaining CS1x CPU-side control conversion: Performance/Layer parameters to SWP00 register writes, arpeggiator scheduling and note/voice allocation. A native plugin can implement this control layer without booting the original H8 firmware; a complete MAME machine would require it.
 7. Compare pitch, envelopes, filters, LFO, voice allocation, effects and output against a real CS1x or trusted captures.
 8. Add host integration and build AU/VST3/Standalone for Intel macOS Monterey after the audio core is sufficiently stable.
 
 ## Current limitation
 
-The repository now has a tested portable SWP00 voice/MEG renderer plus the tested Performance/SysEx importer. The renderer can generate stereo float audio from waveform data and SWP00 register programming, but **the project is not yet an audible CS1x instrument**: there are no verified CS1x waveform dumps, no Performance-to-SWP00 voice/register translator, no arpeggiator/control layer, no real-CS1x audio comparison and no AU/VST3/Standalone plugin. The uploaded Performance banks are synthesis parameters, not PCM waveforms; they cannot replace missing waveform ROM data.
+The repository now has a tested portable SWP00 voice/MEG renderer plus the tested Performance/SysEx importer. The renderer can generate stereo float audio from waveform data and SWP00 register programming, but **the project is not yet an audible CS1x instrument**: there are no verified CS1x waveform dumps, a documented Performance decoder and four-layer note router but no native SWP00 voice/sample/register mapper, no arpeggiator scheduler, no real-CS1x audio comparison and no AU/VST3/Standalone plugin. The uploaded Performance banks are synthesis parameters, not PCM waveforms; they cannot replace missing waveform ROM data.
 
 ## Acceptance rules
 
