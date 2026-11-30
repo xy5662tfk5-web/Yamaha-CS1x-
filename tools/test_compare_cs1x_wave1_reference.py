@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+import io
+import pathlib
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import compare_cs1x_wave1_reference as compare
+
+
+class CompareStreamsTests(unittest.TestCase):
+    def test_identical_streams(self) -> None:
+        result = compare.compare_streams(io.BytesIO(b"abcdef"), io.BytesIO(b"abcdef"), chunk_size=2)
+        self.assertTrue(result["byte_identical"])
+        self.assertEqual(result["difference_count"], 0)
+        self.assertEqual(result["reported_ranges"], [])
+
+    def test_contiguous_difference_ranges(self) -> None:
+        result = compare.compare_streams(
+            io.BytesIO(b"abXXefYY"), io.BytesIO(b"abcdefZZ"), chunk_size=3
+        )
+        self.assertFalse(result["byte_identical"])
+        self.assertEqual(result["difference_count"], 4)
+        self.assertEqual(
+            result["reported_ranges"],
+            [{"start": 2, "end_exclusive": 4}, {"start": 6, "end_exclusive": 8}],
+        )
+
+    def test_length_mismatch(self) -> None:
+        result = compare.compare_streams(io.BytesIO(b"abc"), io.BytesIO(b"ab"), chunk_size=2)
+        self.assertTrue(result["length_mismatch"])
+        self.assertEqual(result["difference_count"], 1)
+        self.assertFalse(result["byte_identical"])
+
+
+class WaveRomAuditTests(unittest.TestCase):
+    def test_wave1_requires_exact_size(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "bad-wave1.bin"
+            path.write_bytes(b"not-a-rom")
+            with self.assertRaisesRegex(ValueError, "exactly 0x400000"):
+                compare.audit_wave1(path)
+
+    def test_wave2_requires_exact_size(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "bad-wave2.bin"
+            path.write_bytes(b"not-a-rom")
+            with self.assertRaisesRegex(ValueError, "exactly 0x80000"):
+                compare.audit_wave2(path)
+
+    def test_wave1_reference_byte_comparison(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            left = base / "wave1.bin"
+            right = base / "mu10.bin"
+            payload = bytearray(compare.WAVE1_SIZE)
+            payload[0x1234] = 0x55
+            left.write_bytes(payload)
+            right.write_bytes(payload)
+            report = compare.audit_wave1(left, right)
+            comparison = report["byte_comparison"]
+            self.assertTrue(comparison["byte_identical"])
+            self.assertEqual(comparison["difference_count"], 0)
+            self.assertFalse(report["provided_reference"]["matches_known_mu10_reference_hashes"])
+
+            payload[0x1234] ^= 0xFF
+            right.write_bytes(payload)
+            report = compare.audit_wave1(left, right)
+            comparison = report["byte_comparison"]
+            self.assertFalse(comparison["byte_identical"])
+            self.assertEqual(comparison["difference_count"], 1)
+            self.assertEqual(
+                comparison["reported_ranges"],
+                [{"start": 0x1234, "end_exclusive": 0x1235}],
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
