@@ -28,6 +28,21 @@ int main()
     swp.write_register(channel_reg(0x26, channel), 0x56);
     assert(swp.read_register(channel_reg(0x26, channel)) == 0x56);
 
+    const auto verify_pair = [&swp, channel](std::uint8_t even_reg, std::uint8_t odd_reg,
+                                             std::uint8_t even_value, std::uint8_t odd_value) {
+        swp.write_register(channel_reg(even_reg, channel), even_value);
+        swp.write_register(channel_reg(odd_reg, channel), odd_value);
+        assert(swp.read_register(channel_reg(even_reg, channel)) == even_value);
+        assert(swp.read_register(channel_reg(odd_reg, channel)) == odd_value);
+    };
+    verify_pair(0x22, 0x23, 0x12, 0x34); // LPF speed / LFO amplitude
+    verify_pair(0x24, 0x25, 0x23, 0x45); // LFO speed / pitch modulation
+    verify_pair(0x26, 0x27, 0x34, 0x56); // attack speed / level
+    verify_pair(0x28, 0x29, 0x45, 0x67); // decay speed / level
+    verify_pair(0x2a, 0x2b, 0x56, 0x78); // reverb / dry
+    verify_pair(0x2c, 0x2d, 0x67, 0x89); // chorus / variation
+    verify_pair(0x2e, 0x2f, 0x78, 0x9a); // global level / pan
+
     swp.write_register(0x18a, 0xab);
     swp.write_register(0x18b, 0xcd);
     assert(swp.read_register(0x18a) == 0xab);
