@@ -58,7 +58,8 @@ struct PerformanceLayer {
 
     std::uint8_t voiceBankMsb{};
     std::uint8_t voiceBankLsb{};
-    std::uint8_t voiceNumber{};
+    std::uint8_t voiceNumberRaw{}; // SysEx value 0..127 (MIDI Program Change)
+    std::uint8_t voiceNumber{};    // Data List/UI value 1..128
     std::uint8_t playModeRaw{};
     std::uint8_t noteShiftRaw{};
     std::array<std::uint8_t, 2> detuneRaw{};
@@ -121,7 +122,8 @@ struct LayerNoteRequest {
     std::uint8_t layerIndex{}; // 0..3
     std::uint8_t voiceBankMsb{};
     std::uint8_t voiceBankLsb{};
-    std::uint8_t voiceNumber{}; // CS1x Data List value, preserved as 1..128
+    std::uint8_t voiceNumberRaw{}; // original one-byte Program Change value 0..127
+    std::uint8_t voiceNumber{};    // Data List/UI value 1..128
     std::uint8_t inputNote{};
     std::uint8_t outputNote{};
     std::uint8_t inputVelocity{};
