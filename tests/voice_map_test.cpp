@@ -66,9 +66,19 @@ int main() {
     assert(!cs1x::isCs1xXgNormalBank(2));
     assert(!cs1x::isCs1xXgNormalBank(127));
 
-    const auto xg = cs1x::resolveVoice(0, 12, 113);
-    assert(xg.kind == cs1x::VoiceBankKind::XgNormal);
-    assert(xg.programChange == 112);
+    const auto xgFirst = cs1x::resolveVoice(0, 0, 1);
+    assert(xgFirst.kind == cs1x::VoiceBankKind::XgNormal);
+    assert(xgFirst.status == cs1x::VoiceResolveStatus::ResolvedWithName);
+    assert(xgFirst.categoryCode == "Piano" && xgFirst.voiceName == "GrandPno");
+    assert(xgFirst.programChange == 0);
+    const auto xgLast = cs1x::resolveVoice(0, 0, 128);
+    assert(xgLast.status == cs1x::VoiceResolveStatus::ResolvedWithName);
+    assert(xgLast.categoryCode == "Sound Effects" && xgLast.voiceName == "Gunshot");
+
+    const auto xgAlt = cs1x::resolveVoice(0, 12, 113);
+    assert(xgAlt.kind == cs1x::VoiceBankKind::XgNormal);
+    assert(xgAlt.status == cs1x::VoiceResolveStatus::ValidBankNameNotCatalogued);
+    assert(xgAlt.programChange == 112);
     const auto sfx = cs1x::resolveVoice(64, 0, 3);
     assert(sfx.kind == cs1x::VoiceBankKind::XgSfx);
     assert(sfx.status == cs1x::VoiceResolveStatus::ValidBankNameNotCatalogued);
