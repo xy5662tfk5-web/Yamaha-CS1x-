@@ -39,7 +39,7 @@ cmake --build build --config Release
 ctest --test-dir build --output-on-failure
 ```
 
-On an Intel Mac, use an x86_64 terminal/toolchain. The portable SWP00 core renders 44.1 kHz stereo float audio when supplied waveform bytes and valid SWP00 register programming. The repository now decodes documented CS1x Performance/Common/Layer parameters and routes MIDI note-ons through the four layer key/velocity windows. It does not yet translate those high-level controls into the exact SWP00 voice/sample addresses and native register curves, and it contains no verified CS1x Wave ROMs; it is therefore not yet a usable CS1x instrument and does not yet build an AU/VST3/Standalone plugin. See [the portable SWP00 migration note](docs/PORTABLE_SWP00_CORE.md).
+On an Intel Mac, use an x86_64 terminal/toolchain. The portable SWP00 core renders 44.1 kHz stereo float audio when supplied waveform bytes and valid SWP00 register programming. The repository now decodes documented CS1x Performance/Common/Layer parameters, normalizes layer program numbers correctly (raw SysEx 0..127 to Data List 1..128), resolves PRE00–PRE12/XG/SFX bank families and routes MIDI note-ons through the four layer key/velocity windows. It does not yet translate those high-level controls into the exact SWP00 voice/sample addresses and native register curves, and it contains no verified CS1x Wave ROMs; it is therefore not yet a usable CS1x instrument and does not yet build an AU/VST3/Standalone plugin. See [the portable SWP00 migration note](docs/PORTABLE_SWP00_CORE.md).
 
 ## Inspect a ROM dump
 
