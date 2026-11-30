@@ -133,7 +133,7 @@ def main():
                 midis[m.filename]=inner.read(m)
     for name,data in sorted(midis.items()):
         midi=parse_midi(data,name); report["midi"].append(midi)
-        packets=[p for tr in midi["tracks"] for p in tr["packets"]]
+        packets=[bytes.fromhex(p) for tr in midi["tracks"] for p in tr["packets"]]
         base=pathlib.PurePosixPath(name).name.upper()
         if base=="TUTORPFM.MID":
             bank=full_bank(packets)
