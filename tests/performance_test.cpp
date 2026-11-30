@@ -115,7 +115,8 @@ int main() {
 
         const auto& layer0 = decoded.layers[0];
         assert(layer0.voiceBankMsb == 0x3f);
-        assert(layer0.voiceNumber == 0x09);
+        assert(layer0.voiceNumberRaw == 0x09);
+        assert(layer0.voiceNumber == 0x0a);
         assert(layer0.noteShiftSemitones() == 4);
         assert(layer0.detuneRaw[0] == 0x08 && layer0.detuneRaw[1] == 0x00);
         assert(layer0.volume == 0x64);
@@ -128,9 +129,11 @@ int main() {
         assert(requests[0].layerIndex == 0);
         assert(requests[0].outputNote == 68);
         assert(requests[0].voiceBankMsb == 0x3f);
-        assert(requests[0].voiceNumber == 0x09);
+        assert(requests[0].voiceNumberRaw == 0x09);
+        assert(requests[0].voiceNumber == 0x0a);
         assert(requests[1].layerIndex == 2);
         assert(requests[1].outputNote == 64);
+        assert(requests[1].voiceNumber == 1); // raw SysEx 0 becomes PGM 1
 
         assert(cs1x::routePerformanceNoteOn(decoded, 50, 100).size() == 1);
         assert(cs1x::routePerformanceNoteOn(decoded, 64, 30).empty());
