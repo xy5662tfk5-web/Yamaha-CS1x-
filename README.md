@@ -88,3 +88,13 @@ Inspect files:
     build/cs1x_inspect path/to/bank.syx
 
 This now includes a Data List-based Performance decoder and a four-layer note router. The router produces validated intermediate layer/voice requests; it is not yet an exact SWP00 register programmer or audible CS1x preset player. Firmware and waveform ROM are not included.
+
+## Wave ROM 1 comparison reference
+
+The CS1x service parts list identifies Wave ROM 1 as Yamaha XR709A00 / MX23C3210MC-12 (32 Mbit, 4 MiB). The same Yamaha part number is listed in the QY700 service manual. MAME's MU10 driver contains a 4 MiB reference image (xr709a0.ic11, CRC32 4261c0bc, SHA-1 5286b933976f9e3a9ca82523b8d591b616cf9479). This is the primary comparison candidate for CS1x Wave ROM 1; a physical CS1x dump still needs to be hashed or compared byte-for-byte before calling it identical.
+
+Run the local comparison tool with legally obtained images:
+
+    python3 tools/compare_cs1x_wave1_reference.py --wave1 /path/to/CS1x_Wave1.bin --reference /path/to/MU10_xr709a0.ic11 --wave2 /path/to/CS1x_Wave2.bin
+
+See [the MU10 reference note](docs/CS1X_WAVE1_MU10_REFERENCE.md). ROM images are not included in this repository.
