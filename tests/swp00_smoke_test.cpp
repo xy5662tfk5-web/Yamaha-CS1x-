@@ -67,6 +67,57 @@ int main()
     (void)swp.read_register(0x03);
     (void)swp.read_register(0x03);
 
+    // Exercise a synthetic PCM voice through the full sample-to-stereo path.
+    // These invented bytes test the renderer only; they are not Yamaha ROM data.
+    cs1x::Swp00 voice;
+    std::vector<std::uint8_t> synthetic_rom(256);
+    for (std::size_t i = 0; i < 128; ++i) {
+        const std::int16_t sample = (i & 8U) ? 12000 : -12000;
+        synthetic_rom[i * 2] = static_cast<std::uint8_t>(sample & 0xff);
+        synthetic_rom[i * 2 + 1] = static_cast<std::uint8_t>((static_cast<std::uint16_t>(sample) >> 8) & 0xff);
+    }
+    voice.set_wave_rom(synthetic_rom);
+
+    // Start is a pre-roll count; address is the end of that pre-roll.
+    voice.write_register(channel_reg(0x30, 0), 0x00); // 16-bit PCM
+    voice.write_register(channel_reg(0x31, 0), 0x00);
+    voice.write_register(channel_reg(0x32, 0), 0x00);
+    voice.write_register(channel_reg(0x33, 0), 0x80); // byte address 128
+    voice.write_register(channel_reg(0x0a, 0), 0x00); // start high
+    voice.write_register(channel_reg(0x0b, 0), 0x40); // start low: 64 samples
+    voice.write_register(channel_reg(0x34, 0), 0x0f); // pitch high
+    voice.write_register(channel_reg(0x35, 0), 0x00);
+    voice.write_register(channel_reg(0x36, 0), 0x00);
+    voice.write_register(channel_reg(0x37, 0), 0x00); // forward one-shot
+    voice.write_register(channel_reg(0x26, 0), 0xff); // fast normal attack
+    voice.write_register(channel_reg(0x27, 0), 0x00); // no initial attenuation
+    voice.write_register(channel_reg(0x28, 0), 0x00);
+    voice.write_register(channel_reg(0x29, 0), 0x00); // full-level sustain
+    voice.write_register(channel_reg(0x2a, 0), 0xff); // no reverb send
+    voice.write_register(channel_reg(0x2b, 0), 0x00); // full dry
+    voice.write_register(channel_reg(0x2c, 0), 0xff); // no chorus send
+    voice.write_register(channel_reg(0x2d, 0), 0xff); // no variation send
+    voice.write_register(channel_reg(0x2e, 0), 0x00); // full global level
+    voice.write_register(channel_reg(0x2f, 0), 0x00); // both pan outputs on
+
+    // MEG dry-path unity coefficients: left 0xbe and right 0x01.
+    voice.write_register(0x200 + 0xbe * 2, 0x00);
+    voice.write_register(0x200 + 0xbe * 2 + 1, 0x80);
+    voice.write_register(0x200 + 0x01 * 2, 0x00);
+    voice.write_register(0x200 + 0x01 * 2 + 1, 0x80);
+
+    voice.write_register(0x0b, 0x01); // key on voice 0
+    std::array<float, 128> voice_left{};
+    std::array<float, 128> voice_right{};
+    voice.render(voice_left.data(), voice_right.data(), voice_left.size());
+    bool audible_left = false;
+    bool audible_right = false;
+    for (std::size_t i = 0; i < voice_left.size(); ++i) {
+        audible_left = audible_left || voice_left[i] > 0.001f || voice_left[i] < -0.001f;
+        audible_right = audible_right || voice_right[i] > 0.001f || voice_right[i] < -0.001f;
+    }
+    assert(audible_left && audible_right);
+
     std::cout << "SWP00 portable core tests passed.\n";
     return 0;
 }
