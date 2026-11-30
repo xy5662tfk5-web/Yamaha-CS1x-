@@ -68,3 +68,23 @@ See `docs/RESEARCH_STATUS.md` before making assumptions about compatibility.
 ## Licensing
 
 Original project files are offered under the MIT License. Third-party code and documentation remain under their own licenses. No MAME source has been copied into this initial scaffold; if MAME code is incorporated later, preserve its BSD-3-Clause notice and document the provenance of each imported file.
+
+
+## TD01 tutorial disk and SysEx importer
+
+The Yamaha Europe TD01-CS1xYE tutorial floppy (June 1996) adds six unique temporary/edit-buffer Performance snapshots: Ap-DEMO1, Ap-DEMO2, Ap-DEMO3, Dist Kik, Synchord and SweepRun. Each is a 319-byte, seven-packet CS1x SysEx snapshot with valid checksums. The TUTORPFM.MID 128-slot transfer matches the earlier TutorialPFM.syx bank record-for-record.
+
+The C++ core now contains a Yamaha CS1x SysEx splitter, checksum validator, seven-packet Performance parser, 128-slot bank parser and cs1x_inspect CLI. It supports 317-byte bank records and 319-byte individual/edit-buffer records, preserves variable packet order, and can reconstruct a complete bank including preamble and trailer. See docs/TD01_TUTORIAL_DISK.md and docs/CS1X_SYSEX_FORMAT.md.
+
+Build and test:
+
+    cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+    cmake --build build --parallel
+    ctest --test-dir build --output-on-failure
+
+Inspect files:
+
+    build/cs1x_inspect path/to/performance.syx
+    build/cs1x_inspect path/to/bank.syx
+
+This is a Performance/SysEx importer, not yet an audible AWM2 engine. Firmware and waveform ROM are not included.

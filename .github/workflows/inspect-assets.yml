@@ -9,6 +9,14 @@ on:
       - "CS1xEdit12.lha"
       - "yamaha-cs1x-tutorial-disk-td01-cs1xye.zip"
       - "tools/inspect_uploaded_assets.py"
+      - "tools/inspect_td01_disk.py"
+      - "CMakeLists.txt"
+      - "include/**"
+      - "src/**"
+      - "tests/**"
+      - "tools/cs1x_inspect.cpp"
+      - "docs/**"
+      - "README.md"
       - ".github/workflows/inspect-assets.yml"
   workflow_dispatch:
 
@@ -25,12 +33,28 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y lhasa
+      - name: Build C++ SysEx parser and run tests
+        run: |
+          cmake -S . -B build/cpp -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build/cpp --parallel 2
+          ctest --test-dir build/cpp --output-on-failure
       - name: Inspect uploaded archives and SysEx
         run: python3 tools/inspect_uploaded_assets.py --out build/asset-review
+      - name: Inspect TD01 tutorial disk MIDI and extract Performance fixtures
+        run: python3 tools/inspect_td01_disk.py --out build/td01-review
+      - name: Validate extracted real CS1x Performance data with C++ parser
+        run: |
+          set -e
+          for file in build/td01-review/extracted_performances/*.syx; do
+            build/cpp/cs1x_inspect "$file"
+          done
+          build/cpp/cs1x_inspect build/td01-review/extracted_performances/TUTORPFM_extracted_bank.syx
       - name: Upload inspection report and extracted data files
         uses: actions/upload-artifact@v4
         with:
           name: cs1x-uploaded-assets-review
-          path: build/asset-review/
+          path: |
+            build/asset-review/
+            build/td01-review/
           if-no-files-found: error
           retention-days: 14
