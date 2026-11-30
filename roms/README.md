@@ -12,3 +12,11 @@ size mismatch. It does not yet map their address spaces onto SWP00. For each ima
 record the exact chip marking, board revision, dump method, byte size, CRC32, SHA-1
 and SHA-256 in `../docs/ROM_MANIFEST.md`. A matching filename is not proof
 of identity. Preserve original raw dumps; perform byte swapping/deinterleaving on copies.
+
+## Wave ROM 1 reference comparison
+
+CS1x Wave ROM 1 is Yamaha part XR709A00. The MAME MU10 image xr709a0.ic11 is a 4 MiB reference candidate with CRC32 4261c0bc and SHA-1 5286b933976f9e3a9ca82523b8d591b616cf9479. Use the comparison utility after creating your own local dump:
+
+    python3 tools/compare_cs1x_wave1_reference.py --wave1 /path/to/CS1x_Wave1.bin --reference /path/to/MU10_xr709a0.ic11 --wave2 /path/to/CS1x_Wave2.bin
+
+The tool does not download or redistribute ROM data. It reports hashes and byte-difference ranges; it never modifies the original images.
