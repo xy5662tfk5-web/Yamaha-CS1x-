@@ -94,7 +94,7 @@ Last updated: 2026-12-01
 
 - CMake builds `cs1x_core`, `cs1x_inspect`, `cs1x_swp00_test`, `cs1x_performance_test`, `cs1x_voice_map_test` and `cs1x_wave_rom_set_test`.
 - CTest covers the SysEx checksum/Performance/bank parser, the SWP00 register map/ROM port/synthetic stereo PCM path, the semantic Performance decoder/four-layer note router, the CS1x bank/program resolver and the two-chip Wave ROM inventory.
-- GitHub Actions run `46493214478` completed successfully on the two-chip ROM inventory commit: all five CTest tests passed, the C++ build and all archive/TD01 stages succeeded. The prior Voice Map CI emitted 1,048 real Performance layer summaries, with 534 bank/program pairs resolved to catalogued names.
+- GitHub Actions run `46500526279` completed successfully: all five CTest tests passed, all six Wave ROM comparison Python tests passed, and the archive/TD01 inspection plus semantic parsing of real Performance fixtures succeeded. The prior Voice Map CI emitted 1,048 real Performance layer summaries, with 534 bank/program pairs resolved to catalogued names.
 
 ## Hardware identity — confirmed from the June 1996 CS1x Service Manual
 
@@ -112,15 +112,15 @@ Last updated: 2026-12-01
 - Contemporary CS1x reviews state that its GM/XG voices are sourced from the MU50. This supports using the MU50 set as an **XG-only comparison/fallback**, but it does not prove that the physical MU50 ROM files are byte-identical to CS1x Wave ROM 1 or establish the CS1x address wiring.
 - The CS1x differs from the MAME MU50 machine: CS1x specifies an HD6413002FP16 CPU, 1 MiB Main ROM and 4.5 MiB waveform ROM; the MAME MU50 driver uses an H8/3003 at 10 MHz, a 512 KiB CPU ROM region and 4 MiB waveform ROM. The MU50 machine configuration/firmware is not a CS1x driver.
 - MAME's SWP00 source describes an AWM2 sample engine plus internal MEG effects DSP. The MEG program is internal and not dumpable; MAME documents a reimplementation. It is not yet proven cycle-accurate or output-identical to a physical CS1x.
-- MAME contains a Yamaha MU10 `xr709a0.ic11` image (size 0x400000, CRC32 4261c0bc, SHA-1 5286b933976f9e3a9ca82523b8d591b616cf9479). Keep it classified as MU10 data unless a separate hardware/content comparison establishes a CS1x match.
+- CS1x Wave ROM 1's part number XR709A00 / chip MX23C3210MC-12 exactly matches the 32-Mbit WAVE ROM listed in the QY700 service manual. MAME's MU10 image `xr709a0.ic11` is 4 MiB and has CRC32 4261c0bc / SHA-1 5286b933976f9e3a9ca82523b8d591b616cf9479. This is now the strongest direct reference candidate for CS1x Wave ROM 1; physical CS1x dump matching is still pending.
 
 ## Open blockers
 
 1. Resolve the CS1x AWM2 voice-bank/program selectors to actual multisample records and PCM start/end/loop addresses in the fitted ROM data.
 2. Legally obtain verified dumps of the CS1x Main ROM and both waveform ROMs; record chip provenance, raw size and hashes.
-3. Compare MU50's 4 MiB Wave ROM data with CS1x Wave ROM 1, including any byte-order/address transformation.
+3. Compare CS1x Wave ROM 1 directly with the MAME MU10 XR709A00 4 MiB reference using SHA-1/CRC and byte-for-byte comparison; MU50 remains a secondary cross-check.
 4. Recover the PCM map: sample start/end, loop points, encoding, root key, key/velocity zones and multisample splits, especially for the additional 512 KiB region.
-5. Recover the CS1x AWM2 sample map and CS1x-to-SWP00 parameter conversion; the name catalog and new physical ROM inventory do not infer PCM addresses or chip-select wiring.
+5. Recover the CS1x AWM2 sample map and CS1x-to-SWP00 parameter conversion; the name catalog and ROM comparator do not infer PCM addresses or chip-select wiring.
 6. Reverse-engineer the remaining CS1x CPU-side control conversion: Performance/Layer parameters to SWP00 register writes, arpeggiator scheduling and note/voice allocation. A native plugin can implement this control layer without booting the original H8 firmware; a complete MAME machine would require it.
 7. Compare pitch, envelopes, filters, LFO, voice allocation, effects and output against a real CS1x or trusted captures.
 8. Add host integration and build AU/VST3/Standalone for Intel macOS Monterey after the audio core is sufficiently stable.
