@@ -53,11 +53,11 @@ The CS1x service manual instead specifies an HD6413002FP16 CPU, a 1 MiB Main ROM
 
 ## Recommended implementation route for this project
 
-The target is a native Intel macOS plugin, not necessarily a complete MAME machine. The project now has a strict-size, two-chip physical ROM inventory (`Cs1xWaveRomSet`) for the documented 4 MiB + 512 KiB devices. We should:
+The target is a native Intel macOS plugin, not necessarily a complete MAME machine. The project now has a strict-size, two-chip physical ROM inventory (`Cs1xWaveRomSet`) for the documented 4 MiB + 512 KiB devices. The service manual also confirms SWP00's 24-bit MA0–MA23 waveform address bus and 8-bit MD0–MD7 waveform data bus. The same SWP00 family is used in the MU50, but the CPU firmware and Wave ROM organization differ. We should:
 
 1. Port or isolate the MAME SWP00 device implementation behind a small standalone audio-core interface, preserving the BSD-3-Clause notice and checking MAME-core dependencies before choosing a port strategy.
 2. Implement a CS1x host/control layer that translates our validated Performance/SysEx parameters into the SWP00 register writes and note events.
-3. Recover the CS1x physical chip-select/address wiring and explicit byte/address transforms, then adapt the existing per-chip inventory to that verified SWP00 bus map. Reject unknown ROMs by default; do not silently substitute MU50 assets as a full CS1x dump.
+3. Use the MU50's documented 4 MiB SWP00-region layout as a comparison baseline only; recover the CS1x physical chip-select/address wiring and explicit byte/address transforms from the CS1x DM-board schematic before adapting the per-chip inventory to a verified SWP00 bus map. Reject unknown ROMs by default; do not silently substitute MU50 assets as a full CS1x dump.
 4. Use MU50 ROMs first as a clearly labelled XG-only comparison fixture. Then compare ROM identity and sample-map behavior against a legitimate CS1x dump.
 5. Validate output against real CS1x recordings before claiming sound fidelity. The full H8 firmware/panel emulation is only necessary if we choose to boot the original machine firmware; it is not mandatory for a native plugin with our own CS1x control layer.
 
