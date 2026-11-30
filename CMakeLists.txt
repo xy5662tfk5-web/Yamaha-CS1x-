@@ -6,6 +6,7 @@ option(CS1X_BUILD_TESTS "Build the portable core tests" ON)
 add_library(cs1x_core STATIC
     src/rom_image.cpp
     src/sysex.cpp
+    src/performance.cpp
     src/swp00.cpp
 )
 target_include_directories(cs1x_core PUBLIC include)
@@ -30,4 +31,8 @@ if(CS1X_BUILD_TESTS)
     add_executable(cs1x_swp00_test tests/swp00_smoke_test.cpp)
     target_link_libraries(cs1x_swp00_test PRIVATE cs1x_core)
     add_test(NAME cs1x_swp00_test COMMAND cs1x_swp00_test)
+
+    add_executable(cs1x_performance_test tests/performance_test.cpp)
+    target_link_libraries(cs1x_performance_test PRIVATE cs1x_core)
+    add_test(NAME cs1x_performance_test COMMAND cs1x_performance_test)
 endif()
