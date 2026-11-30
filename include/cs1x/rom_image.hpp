@@ -17,6 +17,7 @@ struct RomDigest {
 class RomImage {
 public:
     static RomImage load(const std::string& path);
+    static RomImage fromBytes(std::vector<std::uint8_t> bytes);
 
     const std::vector<std::uint8_t>& bytes() const noexcept { return bytes_; }
     std::size_t size() const noexcept { return bytes_.size(); }
