@@ -1,33 +1,102 @@
+#include "cs1x/performance.hpp"
 #include "cs1x/sysex.hpp"
+
 #include <fstream>
 #include <iostream>
 #include <iterator>
 #include <stdexcept>
 #include <string>
 #include <vector>
+
 namespace {
-std::vector<std::uint8_t> read(const std::string& path){
-    std::ifstream in(path,std::ios::binary);if(!in)throw std::runtime_error("Cannot open "+path);
-    std::vector<std::uint8_t> b;for(std::istreambuf_iterator<char> i(in),e;i!=e;++i)b.push_back(static_cast<std::uint8_t>(static_cast<unsigned char>(*i)));
-    if(in.bad())throw std::runtime_error("Read error "+path);return b;
+std::vector<std::uint8_t> read(const std::string& path) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) throw std::runtime_error("Cannot open " + path);
+    std::vector<std::uint8_t> bytes;
+    for (std::istreambuf_iterator<char> it(in), end; it != end; ++it)
+        bytes.push_back(static_cast<std::uint8_t>(static_cast<unsigned char>(*it)));
+    if (in.bad()) throw std::runtime_error("Read error " + path);
+    return bytes;
 }
-void print(const cs1x::Performance& p){std::cout<<"slot="<<unsigned(p.slot)<<" name=\""<<p.displayName<<"\" bytes="<<p.byteSize<<" checksum="<<(p.checksumValid?"valid":"INVALID")<<'\n';}
+
+void print(const cs1x::Performance& performance) {
+    std::cout << "slot=" << unsigned(performance.slot)
+              << " name=\"" << performance.displayName << "\""
+              << " bytes=" << performance.byteSize
+              << " checksum=" << (performance.checksumValid ? "valid" : "INVALID");
+
+    cs1x::DecodedPerformance decoded;
+    std::string error;
+    if (!cs1x::decodePerformance(performance, decoded, true, &error)) {
+        std::cout << " parameter_decode=FAILED reason=\"" << error << "\"\n";
+        return;
+    }
+
+    std::size_t activeLayers = 0;
+    for (const auto& layer : decoded.layers)
+        if (layer.receivesNotes()) ++activeLayers;
+
+    std::cout << " parameter_decode=valid"
+              << " layers=" << activeLayers
+              << " common_volume=" << unsigned(decoded.common.volume)
+              << " arp=" << unsigned(decoded.common.arpeggiatorType)
+              << " arp_mode=" << unsigned(decoded.common.arpeggiatorMode)
+              << '\n';
+
+    for (std::size_t i = 0; i < decoded.layers.size(); ++i) {
+        const auto& layer = decoded.layers[i];
+        std::cout << "  layer=" << (i + 1)
+                  << " enabled=" << (layer.receivesNotes() ? "yes" : "no")
+                  << " bank=" << unsigned(layer.voiceBankMsb) << ':' << unsigned(layer.voiceBankLsb)
+                  << " voice=" << unsigned(layer.voiceNumber)
+                  << " shift=" << layer.noteShiftSemitones()
+                  << " key=" << unsigned(layer.noteLimitLow) << '-' << unsigned(layer.noteLimitHigh)
+                  << " velocity=" << unsigned(layer.velocityLimitLow) << '-' << unsigned(layer.velocityLimitHigh)
+                  << " volume=" << unsigned(layer.volume)
+                  << " pan_raw=" << unsigned(layer.panRaw)
+                  << " sends=" << unsigned(layer.chorusSend) << '/'
+                  << unsigned(layer.reverbSend) << '/' << unsigned(layer.variationSend)
+                  << '\n';
+    }
 }
-int main(int argc,char** argv){
-    if(argc<2||argc>3){std::cerr<<"Usage: cs1x_inspect <file.syx|file.bank> [--allow-invalid-checksums]\n";return 2;}
-    bool allow=argc==3&&std::string(argv[2])=="--allow-invalid-checksums";
-    if(argc==3&&!allow){std::cerr<<"Unknown option: "<<argv[2]<<'\n';return 2;}
-    try{
-        auto raw=read(argv[1]);auto msgs=cs1x::splitSysEx(raw);
-        std::cout<<"file="<<argv[1]<<" bytes="<<raw.size()<<" sysex_messages="<<msgs.size()<<'\n';
-        auto bank=cs1x::parsePerformanceBank(msgs,!allow);
-        if(bank.performances.size()>1||bank.complete){
-            std::cout<<"bank_records="<<bank.performances.size()<<" prefix_messages="<<bank.prefixMessages.size()
-                     <<" trailing_messages="<<bank.trailingMessages.size()<<" checksum_failures="<<bank.checksumFailures
-                     <<" complete="<<(bank.complete?"yes":"no")<<'\n';
-            for(const auto& p:bank.performances)print(p);return bank.complete?0:1;
+} // namespace
+
+int main(int argc, char** argv) {
+    if (argc < 2 || argc > 3) {
+        std::cerr << "Usage: cs1x_inspect <file.syx|file.bank> [--allow-invalid-checksums]\n";
+        return 2;
+    }
+    const bool allow = argc == 3 && std::string(argv[2]) == "--allow-invalid-checksums";
+    if (argc == 3 && !allow) {
+        std::cerr << "Unknown option: " << argv[2] << '\n';
+        return 2;
+    }
+    try {
+        const auto raw = read(argv[1]);
+        const auto messages = cs1x::splitSysEx(raw);
+        std::cout << "file=" << argv[1] << " bytes=" << raw.size()
+                  << " sysex_messages=" << messages.size() << '\n';
+
+        const auto bank = cs1x::parsePerformanceBank(messages, !allow);
+        if (bank.performances.size() > 1 || bank.complete) {
+            std::cout << "bank_records=" << bank.performances.size()
+                      << " prefix_messages=" << bank.prefixMessages.size()
+                      << " trailing_messages=" << bank.trailingMessages.size()
+                      << " checksum_failures=" << bank.checksumFailures
+                      << " complete=" << (bank.complete ? "yes" : "no") << '\n';
+            for (const auto& performance : bank.performances) print(performance);
+            return bank.complete ? 0 : 1;
         }
-        cs1x::Performance p;if(cs1x::parsePerformance(msgs,p,!allow)){print(p);return p.checksumValid?0:1;}
-        std::cerr<<"No complete CS1x Performance or 128-slot bank found.\n";return 1;
-    }catch(const std::exception& e){std::cerr<<"cs1x_inspect: "<<e.what()<<'\n';return 2;}
+
+        cs1x::Performance performance;
+        if (cs1x::parsePerformance(messages, performance, !allow)) {
+            print(performance);
+            return performance.checksumValid ? 0 : 1;
+        }
+        std::cerr << "No complete CS1x Performance or 128-slot bank found.\n";
+        return 1;
+    } catch (const std::exception& error) {
+        std::cerr << "cs1x_inspect: " << error.what() << '\n';
+        return 2;
+    }
 }
