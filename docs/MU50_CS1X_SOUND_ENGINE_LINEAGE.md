@@ -16,15 +16,22 @@ The CS1x Service Manual specifies AWM2 Wave ROM 4.5 MB and identifies:
 - Wave ROM 1: MX23C3210MC-12, 32 Mbit = 4 MiB, Yamaha part XR709A00.
 - Wave ROM 2: MSM534021B, 4 Mbit = 512 KiB, Yamaha part XS291A00.
 
+The strongest reference for CS1x Wave ROM 1 is now **Yamaha MU10**, not MU50:
+- The MAME MU10 source defines xr709a0.ic11 as a single 4 MiB SWP00-region ROM.
+- MAME gives this image CRC32 4261c0bc, SHA-1 5286b933976f9e3a9ca82523b8d591b616cf9479.
+- The CS1x service parts list assigns exactly the same Yamaha part number XR709A00 and the same 32-Mbit MX23C3210MC-12 physical ROM.
+- The QY700 service manual independently lists XR709A00 / MX23C3210MC-12 as its WAVE ROM.
+- MAME's MU10 driver comment says the model is essentially a screen-less MU50 with the same SWP00 and identical wave ROM, and that the 4 MiB MU10 image groups the separate MU10 ROM data.
+
+This same Yamaha part number / chip organization is strong evidence that the MU10 reference image is the intended direct match for the CS1x 4 MiB Wave ROM 1. It is still marked as a **reference candidate**, not a verified dump match, until a physical CS1x dump is hashed or compared byte-for-byte. Undocumented mask revisions or regional variants should be ruled out by that comparison.
+
 The MU50 Service Manual lists two 16-Mbit ROMs:
 - MB8316200 / Yamaha part XQ057B00, 2 MiB.
 - MX23C1610PC-12 / Yamaha part XQ058B00, 2 MiB.
 
-MAME's MU50 driver maps these into one 4 MiB `swp00` region:
-- `xq057c0.ic18`: offset 0x000000, length 0x200000, CRC32 d4adbc7e, SHA-1 32f653c7644d060f5a6d63a435ae3a7412386d92.
-- `xq058c0.ic19`: offset 0x200000, length 0x200000, CRC32 7b68f475, SHA-1 adf68689b4842ec5bc9b0ea1bb99cf66d2dec4de.
+MAME maps these into one 4 MiB swp00 region, at offsets 0x000000 and 0x200000. This is a useful secondary comparison/layout reference, but MU10's single XR709A00 image is the cleaner part-number match for CS1x Wave ROM 1.
 
-This gives us a concrete MU50 reference image of 4 MiB. It does **not** prove that the CS1x 4 MiB Wave ROM 1 is byte-identical to that image. The CS1x uses a different physical chip organization and has an additional 512 KiB Wave ROM. Treat shared wave content as a strong comparison hypothesis, not as a verified dump match.
+CS1x Wave ROM 2 remains a separate 512 KiB chip (XS291A00 / MSM534021B). No matching MAME reference hash has been identified for that chip yet.
 
 ## Relationship to the earlier SY family
 
@@ -51,6 +58,8 @@ The ROM interface therefore belongs directly to the SWP00 waveform path. The exi
 
 - Yamaha CS1x Service Manual (June 1996): https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf
 - Yamaha MU50 Service Manual: https://dosdays.co.uk/media/yamaha/yamaha_mu50_sm.pdf
-- MAME MU50 driver / ROM region: https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymmu50.cpp
+- MAME MU10 driver / direct XR709A00 ROM reference: https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymmu10.cpp
+- MAME MU50 driver / secondary 4 MiB SWP00 region: https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymmu50.cpp
+- Yamaha QY700 Service Manual, same XR709A00 Wave ROM: https://medias.audiofanzine.com/files/qy700-service-manual-481770.pdf
 - Electronic Musician, March 1997, “Voice Architecture”: https://www.worldradiohistory.com/Archive-All-Music/Electronic-Musician/1997/Electronic-Musician-1997-03.pdf#page=152
 - Yamaha history of AWM2 / SY77: https://usa.yamaha.com/musical-instruments/keyboards/explore/synth-50th/history/chapter003.html
