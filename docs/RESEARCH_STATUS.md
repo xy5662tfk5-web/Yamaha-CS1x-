@@ -56,13 +56,13 @@ Last updated: 2026-12-01
   - Synchord
   - SweepRun
 - TUTORPFM.MID: 128 records extracted; each record checksum-valid. The extracted records match the earlier TutorialPFM.syx bank 128/128.
-- The C++ CLI has been run against all six extracted individual snapshots and the reconstructed 128-slot bank.
+- The semantic C++ CLI has decoded all six extracted individual snapshots and all 128 entries of the reconstructed TUTORPFM bank: 134 real TD01 Performance records in total.
 
 ### Automated validation
 
 - CMake builds `cs1x_core`, `cs1x_inspect`, `cs1x_swp00_test` and `cs1x_performance_test`.
 - CTest covers the SysEx checksum/Performance/bank parser, the SWP00 register map/ROM port/synthetic stereo PCM path, and the semantic Performance decoder plus four-layer note router.
-- GitHub Actions run `46484526521` completed successfully for the SWP00 core and all paired-register tests. The Performance semantic decoder is under validation on both synthetic current/user records and the real TD01 fixtures; the latest run is recorded in GitHub Actions.
+- GitHub Actions run `46487371288` completed successfully on the semantic decoder and inspector commit: all three CTest tests passed, six real TD01 edit-buffer snapshots decoded, and all 128 TUTORPFM records decoded with valid checksums. The inspector reported 262 semantic decodes in total (six singles plus two passes over the 128-slot bank) with zero decode failures.
 
 ## Hardware identity — confirmed from the June 1996 CS1x Service Manual
 
@@ -84,7 +84,7 @@ Last updated: 2026-12-01
 
 ## Open blockers
 
-1. Confirm the actual target board revision and fitted IC markings against the service-manual revision and board photographs.
+1. Resolve the complete CS1x AWM2 voice-bank/program map (including bank MSB/LSB semantics) against the fitted ROM data.
 2. Legally obtain verified dumps of the CS1x Main ROM and both waveform ROMs; record chip provenance, raw size and hashes.
 3. Compare MU50's 4 MiB Wave ROM data with CS1x Wave ROM 1, including any byte-order/address transformation.
 4. Recover the PCM map: sample start/end, loop points, encoding, root key, key/velocity zones and multisample splits, especially for the additional 512 KiB region.
