@@ -22,14 +22,14 @@ The original MAME CPU, device, address-space, save-state, and audio-stream wrapp
     cmake --build build --parallel
     ctest --test-dir build --output-on-failure
 
-The SWP00 smoke test validates register-pair/channel decoding, MEG offset/constant access, the SWP00 waveform-ROM byte port, the hardware phase reset value and deterministic silent rendering with no keyed voices. The end-to-end CI run 46483166353 passed both CTest tests and the archive/TD01 fixture validation.
+The SWP00 smoke test validates register-pair/channel decoding, MEG offset/constant access, the SWP00 waveform-ROM byte port, the hardware phase reset value, deterministic silence with no keyed voices, and nonzero left/right output from a synthetic 16-bit PCM voice. This synthetic data is created inside the test and is not an original Yamaha sample dump. CI run 46484235967 passed both CTest tests and the archive/TD01 fixture validation.
 
 ## Known gaps
 
 - No verified CS1x waveform ROMs have been included; set_wave_rom() accepts user-supplied bytes only.
 - The CS1x's 4 MiB + 512 KiB ROM physical layout and any bus/address transformations are not yet represented as a named CS1x ROM map.
 - No CS1x Performance-to-register translator exists yet.
-- No real-CS1x audio comparison has been performed.
+- The synthetic PCM test validates the internal audio path only; no real-CS1x audio comparison has been performed.
 - The MAME MEG block itself is a reimplementation of an internal DSP program, as documented upstream; this port does not make it more cycle-accurate.
 - This is not yet integrated into AU/VST3/Standalone and must not be advertised as a finished sound plugin.
 
