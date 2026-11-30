@@ -2,7 +2,7 @@
 
 An independent research and development project for a software instrument inspired by, and aiming for behavioral compatibility with, the Yamaha CS1x.
 
-**Current status: portable SWP00 sound core ported; CS1x instrument integration is still in progress.** No Yamaha firmware or waveform ROM images are included. The project deliberately does not replace missing ROM content with unrelated samples or claim that placeholder DSP is authentic AWM2.
+**Current status: portable SWP00 sound core ported; CS1x instrument integration is still in progress.** No Yamaha firmware or waveform ROM images are included. The project deliberately does not replace missing ROM content with unrelated samples or claim that placeholder DSP is authentic AWM2. The CS1x uses the SWP00 family shared with the MU50, but its physical Wave ROM organization differs; the MU50 ROM image is treated only as a comparison candidate.
 
 ## Goals
 
