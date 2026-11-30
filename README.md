@@ -22,9 +22,9 @@ The June 1996 CS1x Service Manual confirms that the CS1x uses the same `TC170C12
 
 ```text
 include/cs1x/     Public C++ interfaces
-src/              Portable SysEx/ROM tools and SWP00 voice + MEG DSP core
+src/              SysEx, Performance, voice-map, physical ROM inventory and SWP00 DSP core
 tests/            Smoke tests
-roms/             Empty location for user-supplied ROM dumps; binaries are ignored
+roms/             Local ROM dump location; binaries are ignored by Git
 tools/            ROM hash/size audit utility
 docs/             Hardware, ROM, DSP and research notes
 ```
@@ -39,7 +39,7 @@ cmake --build build --config Release
 ctest --test-dir build --output-on-failure
 ```
 
-On an Intel Mac, use an x86_64 terminal/toolchain. The portable SWP00 core renders 44.1 kHz stereo float audio when supplied waveform bytes and valid SWP00 register programming. The repository now decodes documented CS1x Performance/Common/Layer parameters, normalizes layer program numbers correctly (raw SysEx 0..127 to Data List 1..128), resolves PRE00–PRE12 and XG/SFX bank families, with populated PRE01–PRE11 and XG Normal voice names and routes MIDI note-ons through the four layer key/velocity windows. It does not yet translate those high-level controls into the exact SWP00 voice/sample addresses and native register curves, and it contains no verified CS1x Wave ROMs; it is therefore not yet a usable CS1x instrument and does not yet build an AU/VST3/Standalone plugin. See [the portable SWP00 migration note](docs/PORTABLE_SWP00_CORE.md).
+On an Intel Mac, use an x86_64 terminal/toolchain. The portable SWP00 core renders 44.1 kHz stereo float audio when supplied waveform bytes and valid SWP00 register programming. A separate physical Wave ROM inventory now accepts CS1x Wave ROM 1 (4 MiB) and Wave ROM 2 (512 KiB), validates each chip's exact size and keeps their address spaces independent. The repository now decodes documented CS1x Performance/Common/Layer parameters, normalizes layer program numbers correctly (raw SysEx 0..127 to Data List 1..128), resolves PRE00–PRE12 and XG/SFX bank families, with populated PRE01–PRE11 and XG Normal voice names and routes MIDI note-ons through the four layer key/velocity windows. It does not yet translate those high-level controls into the exact SWP00 voice/sample addresses and native register curves, recover the physical-to-SWP00 bus/address mapping, or contain verified CS1x Wave ROM dumps; it is therefore not yet a usable CS1x instrument and does not yet build an AU/VST3/Standalone plugin. See [the portable SWP00 migration note](docs/PORTABLE_SWP00_CORE.md).
 
 ## Inspect a ROM dump
 
