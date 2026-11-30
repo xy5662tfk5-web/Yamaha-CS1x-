@@ -39,7 +39,7 @@ cmake --build build --config Release
 ctest --test-dir build --output-on-failure
 ```
 
-On an Intel Mac, use an x86_64 terminal/toolchain. The portable SWP00 core renders 44.1 kHz stereo float audio when supplied waveform bytes and valid SWP00 register programming. The repository does not yet contain verified CS1x waveform ROMs or a CS1x Performance-to-register translator, so this is not yet a usable CS1x instrument and does not yet build an AU/VST3/Standalone plugin. See [the portable SWP00 migration note](docs/PORTABLE_SWP00_CORE.md).
+On an Intel Mac, use an x86_64 terminal/toolchain. The portable SWP00 core renders 44.1 kHz stereo float audio when supplied waveform bytes and valid SWP00 register programming. The repository now decodes documented CS1x Performance/Common/Layer parameters and routes MIDI note-ons through the four layer key/velocity windows. It does not yet translate those high-level controls into the exact SWP00 voice/sample addresses and native register curves, and it contains no verified CS1x Wave ROMs; it is therefore not yet a usable CS1x instrument and does not yet build an AU/VST3/Standalone plugin. See [the portable SWP00 migration note](docs/PORTABLE_SWP00_CORE.md).
 
 ## Inspect a ROM dump
 
@@ -67,7 +67,7 @@ See `docs/RESEARCH_STATUS.md` before making assumptions about compatibility.
 
 ## Licensing
 
-Original project files are offered under the MIT License. Third-party code and documentation remain under their own licenses. No MAME source has been copied into this initial scaffold; if MAME code is incorporated later, preserve its BSD-3-Clause notice and document the provenance of each imported file.
+Original project files are offered under the MIT License. Third-party code and documentation remain under their own licenses. The portable SWP00 voice/DSP source is adapted from MAME and is covered by the BSD-3-Clause notice in THIRD_PARTY_NOTICES.md and third_party/licenses/BSD-3-Clause-MAME.txt. Other repository files are governed by their own license/provenance notices.
 
 
 ## TD01 tutorial disk and SysEx importer
@@ -87,4 +87,4 @@ Inspect files:
     build/cs1x_inspect path/to/performance.syx
     build/cs1x_inspect path/to/bank.syx
 
-This is a Performance/SysEx importer, not yet an audible AWM2 engine. Firmware and waveform ROM are not included.
+This now includes a Data List-based Performance decoder and a four-layer note router. The router produces validated intermediate layer/voice requests; it is not yet an exact SWP00 register programmer or audible CS1x preset player. Firmware and waveform ROM are not included.
