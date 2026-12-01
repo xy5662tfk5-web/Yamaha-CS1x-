@@ -86,6 +86,7 @@ public:
     std::uint8_t velocityLimitHigh() const noexcept { return extendedRaw_[0x6e - extendedOffset]; }
     bool receivesPitchBend() const noexcept { return extendedRaw_[0x30 - extendedOffset] != 0; }
     bool receivesChannelAftertouch() const noexcept { return extendedRaw_[0x31 - extendedOffset] != 0; }
+    bool receivesNoteMessages() const noexcept { return extendedRaw_[0x35 - extendedOffset] != 0; }
     bool receivesProgramChange() const noexcept { return extendedRaw_[0x32 - extendedOffset] != 0; }
     bool receivesKeyAftertouch() const noexcept { return extendedRaw_[0x34 - extendedOffset] != 0; }
     bool receivesControlChange() const noexcept { return extendedRaw_[0x33 - extendedOffset] != 0; }
