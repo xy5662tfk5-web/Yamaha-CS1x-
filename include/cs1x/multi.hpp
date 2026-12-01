@@ -90,6 +90,7 @@ public:
     bool receivesProgramChange() const noexcept { return extendedRaw_[0x32 - extendedOffset] != 0; }
     bool receivesKeyAftertouch() const noexcept { return extendedRaw_[0x34 - extendedOffset] != 0; }
     bool receivesControlChange() const noexcept { return extendedRaw_[0x33 - extendedOffset] != 0; }
+    bool receivesHold1() const noexcept { return extendedRaw_[0x3c - extendedOffset] != 0; }
     bool receivesBankSelect() const noexcept { return extendedRaw_[0x40 - extendedOffset] != 0; }
     const MultiPartLiveControllerState& liveControllers() const noexcept {
         return liveControllers_;
@@ -131,6 +132,8 @@ struct MultiPartNoteRequest {
     std::uint8_t volume{};
     std::uint8_t panRaw{};
     MultiPartLiveControllerState liveControllers{};
+    bool receivesHold1{};
+    bool hold1Down{};
     std::array<std::uint8_t, 2> detuneRaw{{0x08, 0x00}};
     std::int16_t detuneTenthsHz{};
     std::array<std::uint8_t, MultiPartState::rawSize> rawParameters{};
