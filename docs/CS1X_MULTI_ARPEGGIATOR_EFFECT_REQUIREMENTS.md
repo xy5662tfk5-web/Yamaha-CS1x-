@@ -150,3 +150,8 @@ CS1x Multi Mode implements timestamped CC121. It resets Pitch Bend, Aftertouch, 
 ## XG EFFECT1 parser milestone
 
 XG Parameter Change messages with model ID 4C and address 02 01 xx are routed to a global XgEffect1State rather than rejected as non-Part data. The raw 0x00..0x75 address image and a per-byte presence bitmap preserve the distinction between an explicitly supplied value and an algorithm-dependent default that Yamaha does not define in the parameter table. XG System On resets this global effect state to documented defaults. The implementation does not claim XG Effect1 Bulk Dump support or audible MEG programming yet.
+
+
+## Multi Part mixer conversion
+
+The six XG Part mixer parameters now have an optional provenance-gated calibration interface: Volume 0B→SWP00 GLO 2E, Pan 0E→PAN 2F, Dry 11→DRY 2B, Chorus 12→CHO 2C, Reverb 13→REV 2A and Variation 14→VAR 2D. Calibration is a separate 128-entry raw-register curve for each parameter and is accepted only with DumpVerified evidence and source provenance. Key On applies configured values over the AWM2 profile; CC7/CC10 update active voices; an explicit mixer refresh handles SysEx send edits. Partial curves preserve any uncalibrated profile byte. No real CS1x conversion curves are present in the repository yet; synthetic arrays are test-only and no guessed level/pan/send mapping is enabled.
