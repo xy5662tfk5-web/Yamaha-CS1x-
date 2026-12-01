@@ -73,6 +73,48 @@ private:
     std::array<bool, rawSize> present_{};
 };
 
+// Two documented CS1x XG Drum Setups. Each setup contains per-note
+// 16-byte records for MIDI note numbers 00..5B. Factory XG Drum1 values are
+// intentionally not fabricated here; hasValue() distinguishes received
+// overrides from the missing base drum-kit defaults.
+class XgDrumSetupState {
+public:
+    static constexpr std::size_t setupCount = 2;
+    static constexpr std::uint8_t maxNoteNumber = 0x5b;
+    static constexpr std::size_t noteCount = maxNoteNumber + 1;
+    static constexpr std::size_t parameterCount = 0x10;
+
+    XgDrumSetupState() noexcept { resetAll(); }
+    void resetAll() noexcept;
+    bool resetSetup(std::uint8_t setupIndex) noexcept;
+
+    MultiPartUpdateResult applyParameterChange(
+        std::uint8_t setupIndex, std::uint8_t noteNumber,
+        std::uint8_t parameterOffset, const std::uint8_t* data,
+        std::size_t dataSize) noexcept;
+    MultiPartUpdateResult replaceFromBulkData(
+        std::uint8_t setupIndex, std::uint8_t noteNumber,
+        const std::uint8_t* data, std::size_t dataSize) noexcept;
+
+    bool hasValue(std::uint8_t setupIndex, std::uint8_t noteNumber,
+                  std::uint8_t parameterOffset) const noexcept;
+    std::uint8_t value(std::uint8_t setupIndex, std::uint8_t noteNumber,
+                       std::uint8_t parameterOffset) const noexcept;
+    const std::array<std::uint8_t, parameterCount>* noteData(
+        std::uint8_t setupIndex, std::uint8_t noteNumber) const noexcept;
+
+private:
+    struct NoteRecord {
+        std::array<std::uint8_t, parameterCount> raw{};
+        std::array<bool, parameterCount> present{};
+    };
+
+    static bool validValueAt(std::uint8_t parameterOffset,
+                             std::uint8_t value) noexcept;
+
+    std::array<std::array<NoteRecord, noteCount>, setupCount> setups_{};
+};
+
 struct MultiPartLiveControllerState {
     std::uint16_t pitchBend{8192}; // 14-bit center
     std::uint8_t channelAftertouch{};
@@ -242,6 +284,8 @@ public:
 
     const XgEffect1State& effect1() const noexcept { return effect1_; }
     XgEffect1State& effect1() noexcept { return effect1_; }
+    const XgDrumSetupState& drumSetups() const noexcept { return drumSetups_; }
+    XgDrumSetupState& drumSetups() noexcept { return drumSetups_; }
 
     MultiPartUpdateResult applyXgParameterChange(const SysExMessage& message) noexcept;
     MultiPartUpdateResult applyXgBulkDump(const SysExMessage& message) noexcept;
@@ -263,6 +307,7 @@ public:
 
 private:
     XgEffect1State effect1_{};
+    XgDrumSetupState drumSetups_{};
     std::array<MultiPartState, partCount> parts_{};
 };
 
