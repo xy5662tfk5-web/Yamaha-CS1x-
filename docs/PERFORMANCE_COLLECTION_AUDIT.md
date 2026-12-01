@@ -28,7 +28,7 @@ The categories below are mutually exclusive in the current diagnostic precedence
 | Structural classification | Files | Observed reason |
 |---|---:|---|
 | no-complete-sysex-framing | 12 | The files contain no F0…F7 framed messages. Their first byte is 0x64, not the required SysEx start byte 0xF0; the original files are not rewritten. |
-| packet-length-vs-declared-count-mismatch | 12 | Seven packet boundaries can be found, but one or more packet lengths do not match the declared data-byte count. All 12 also report invalid checksum packets. |
+| crlf-expanded-packet-length | 12 | Seven packet boundaries are complete; one LF follows a CR inside a packet payload. Removing that LF in a derived copy restores the declared packet length, but none of the 12 candidates passes all seven checksums. |
 | performance-slot-address-mismatch | 2 | The Performance header slot differs from one or more common/layer packet address bytes. |
 | common-blocks-only-no-layer-packets | 1 | Only the three common blocks are present; all four layer parameter blocks are absent. |
 | **Total** | **27** | — |
@@ -36,9 +36,26 @@ The categories below are mutually exclusive in the current diagnostic precedence
 ### Examples of each category
 
 - Missing SysEx framing: CS1Xtreme/Bros.syx, Jarre.syx, ambirak.syx, amtrance.syx, crybass.syx, cs01dist.syx, drbitch.syx, filtsek.syx, foggyday.syx, magchoir.syx, strange.syx, wigglinx.syx.
-- Packet length/count mismatch: CS1Xtreme/Churchor.syx, Hammond.syx, Hammond2.syx, bubblens.syx, cookkit.syx, goa2.syx, jarre1.syx, newsquid.syx, reverse.syx, strdrops.syx, underwrl.syx, xfiles.syx.
+- CRLF-expanded packet length: CS1Xtreme/Churchor.syx, Hammond.syx, Hammond2.syx, bubblens.syx, cookkit.syx, goa2.syx, jarre1.syx, newsquid.syx, reverse.syx, strdrops.syx, underwrl.syx, xfiles.syx.
 - Slot mismatch: Ete 2.2/CO_EuroKit.SYX and Ete 2.3/PD_MW 2 Pad.SYX.
 - Common-only: Extra_Perf/LD_UniLead.SYX.
+
+### CRLF-derived candidate validation
+
+Snapshot: CI run [46620501033](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46620501033). The inspector builds a separate candidate by removing LF only when it immediately follows CR inside one of the seven packet payloads and the resulting packet length matches the declared byte count. The original source file is never changed.
+
+All 12 derived candidates passed the checksum-bypassed semantic decoder, but none passed all seven packet checksums:
+
+| Post-normalization checksum result | Files | Candidate files |
+|---|---:|---|
+| 0 of 7 packets valid | 3 | Churchor, Hammond, Hammond2 |
+| 6 of 7 packets valid | 7 | bubblens, goa2, newsquid, reverse, strdrops, underwrl, xfiles |
+| 5 of 7 packets valid | 2 | cookkit, jarre1 |
+| **7 of 7 packets valid** | **0** | **No candidate** |
+
+The current inspector now runs the strict C++ parser first. It writes a derivative under `crlf_recovery_checksum_valid/` only when the strict parse succeeds **and** the independent packet-checksum audit says all checksums are valid. Candidates that decode only with `--allow-invalid-checksums` remain under `crlf_recovery_candidates/` with their per-packet checksum results. In the current snapshot, `crlf_checksum_valid_recoveries` is zero. No transformed copy is merged into the verified Performance set.
+
+A CRLF pattern is a recovery hypothesis, not provenance proof: the original `0D 0A` pair could in principle be legitimate data, and a derived candidate must remain distinguishable from the source file.
 
 ## Raw parameter coverage
 
@@ -56,7 +73,7 @@ These rows include duplicated/overlapping records from individual files, banks a
 
 - Successful structural-diagnostics workflow: https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46570234212
 - Raw structural diagnostics are included in td01-review/performance-collection-manifest.json in that run's artifact.
-- The current branch also aggregates invalid classifications into the top-level invalid_classifications manifest field.
+- The current branch aggregates invalid classifications and CRLF candidate checksum diagnostics in the top-level manifest; every rejected source remains byte-for-byte unchanged.
 - Re-run via the GitHub Actions workflow after updating the extracted archive or the inspector.
 
 ## Interpretation boundary
