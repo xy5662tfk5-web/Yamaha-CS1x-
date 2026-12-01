@@ -32,7 +32,8 @@ enum class Cs1xPanelStatus : std::uint8_t {
     InvalidValue,
     InvalidSelection,
     UnsupportedMode,
-    UnsupportedAssignment
+    UnsupportedAssignment,
+    SceneLocked
 };
 
 struct Cs1xPanelSnapshot {
@@ -54,6 +55,8 @@ struct Cs1xPanelSnapshot {
     std::uint8_t selectedPartPan{};
     bool assign1Supported{true};
     bool assign2Supported{true};
+    bool sceneLocked{};
+    std::uint8_t sceneMorphValue{};
 };
 
 // UI-to-core adapter. It owns no DSP state: edits are applied to the existing
@@ -75,6 +78,8 @@ public:
                             std::uint8_t value) noexcept;
     Cs1xPanelStatus recallScene(std::uint8_t scene) noexcept;
     Cs1xPanelStatus storeScene(std::uint8_t scene) noexcept;
+    Cs1xPanelStatus setSceneMorph(std::uint8_t value) noexcept;
+    void clearSceneSelection() noexcept;
 
     // Data List layer parameter byte offset (00..28). Values retain the
     // original Yamaha 7-bit encoding; Note Shift/Detune ranges are validated.
@@ -144,6 +149,8 @@ private:
     std::uint8_t selectedPart_{};
     std::uint8_t masterVolume_{127};
     std::uint8_t activeScene_{0xff};
+    std::uint8_t sceneMorphValue_{};
+    bool sceneLocked_{};
     bool assign1Supported_{true};
     bool assign2Supported_{true};
 };
