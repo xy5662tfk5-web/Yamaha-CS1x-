@@ -53,7 +53,7 @@ All 12 derived candidates passed the checksum-bypassed semantic decoder, but non
 | 5 of 7 packets valid | 2 | cookkit, jarre1 |
 | **7 of 7 packets valid** | **0** | **No candidate** |
 
-The current inspector now runs the strict C++ parser first. It writes a derivative under `crlf_recovery_checksum_valid/` only when the strict parse succeeds **and** the independent packet-checksum audit says all checksums are valid. Candidates that decode only with `--allow-invalid-checksums` remain under `crlf_recovery_candidates/` with their per-packet checksum results. In the current snapshot, `crlf_checksum_valid_recoveries` is zero. No transformed copy is merged into the verified Performance set.
+The current inspector now runs the strict C++ parser first. It writes a derivative under `crlf_recovery_checksum_valid/` only when the strict parse succeeds **and** the independent packet-checksum audit says all checksums are valid. Candidates that decode only with `--allow-invalid-checksums` remain under `crlf_recovery_candidates/` with their per-packet checksum results. The manifest records the source SHA-256, derived-candidate SHA-256 and each removed byte offset so the source and transformed copy remain independently identifiable. In the current snapshot, `crlf_checksum_valid_recoveries` is zero. No transformed copy is merged into the verified Performance set.
 
 A CRLF pattern is a recovery hypothesis, not provenance proof: the original `0D 0A` pair could in principle be legitimate data, and a derived candidate must remain distinguishable from the source file.
 
