@@ -122,6 +122,7 @@ struct MultiPartNoteRequest {
     std::uint8_t inputNote{};
     std::uint8_t outputNote{};
     std::uint8_t velocity{};
+    std::int16_t pitchModulationCents{};
     std::uint8_t bankMsb{};
     std::uint8_t bankLsb{};
     std::uint8_t programNumberRaw{};
