@@ -27,7 +27,7 @@ MAME's SWP00 streaming block stores pitch as a 16-bit word with a signed 4-bit e
 
 `step = ((word & 0x0FFF) << (8 + sign_extend(word >> 12))) >> 4`
 
-The new `decodeSwp00PitchStep()`, `encodeSwp00PitchStep()` and `transposeSwp00PitchWord()` functions implement this formula and convert a calibrated root pitch by the note-relative semitone offset and fine tuning in cents. The prepared plan retains both the calibrated root word and the resulting word. `applySwp00PitchRegisterWrite()` writes the channel-specific 0x34/0x35 pair only after validating that the word still matches its root/offset metadata; it does not issue Key On.
+The new `decodeSwp00PitchStep()`, `encodeSwp00PitchStep()` and `transposeSwp00PitchWord()` functions implement this formula and convert a calibrated root pitch by the note-relative semitone offset and fine tuning in cents. The prepared plan retains both the calibrated root word and the resulting word. `applySwp00PitchRegisterWrite()` writes the channel-specific 0x34/0x35 pair only after validating that the word still matches its root/offset metadata; it does not issue Key On. `applySwp00PlaybackRegisters()` validates both the eight sample-block writes and the two pitch writes before applying any of the ten writes, avoiding a partially configured sample/pitch state.
 
 This solves the generic SWP00 register math, not the CS1x-specific root pitch data. Every real AWM2 zone still needs its actual root pitch value recovered from the ROM/sample directory or measured from the firmware/keyboard behavior. The unit tests use the documented unity-step test value 0x0800 only as a synthetic fixture; no actual preset zone is populated.
 
