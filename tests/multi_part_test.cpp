@@ -165,8 +165,8 @@ int main() {
     const auto programBlocked = midiState.applyMidiProgramChange(0, 100);
     assert(programBlocked.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch);
     assert(midiState.findPart(0)->programNumberRaw() == 42);
-    assert(midiState.applyMidiControlChange(0, 1, 64).status ==
-           MultiPartMidiUpdateStatus::UnsupportedController);
+    assert(midiState.applyMidiControlChange(0, 2, 64).status ==
+           MultiPartMidiUpdateStatus::UnsupportedController); // Breath Controller not mapped yet
     assert(midiState.applyMidiControlChange(0, 0, 128).status ==
            MultiPartMidiUpdateStatus::InvalidValue);
     assert(midiState.applyMidiProgramChange(16, 1).status ==
