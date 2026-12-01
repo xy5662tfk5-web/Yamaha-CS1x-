@@ -15,7 +15,7 @@ int main() {
     sample.id = "test-piano-zone";
     sample.name = "Synthetic test sample";
     sample.dataAddress = 0x1000;
-    sample.encodedByteLength = 0x80;
+    sample.encodedByteLength = 0x82; // 64 PCM16 pre-loop samples + 2-byte interpolation guard
     sample.loopAnchorAddress = 0x1080;
     sample.preLoopSamples = 64;
     sample.loopSamples = 0;
