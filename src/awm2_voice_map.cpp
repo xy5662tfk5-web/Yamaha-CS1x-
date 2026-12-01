@@ -34,7 +34,8 @@ Awm2VoiceMapStatus Awm2VoiceMap::addZone(const Awm2VoiceZone& zone,
     if (zone.id.empty() || zone.sampleId.empty() || zone.sourceNote.empty() ||
         zone.programNumber < 1 || zone.programNumber > 128 ||
         zone.keyLow > zone.keyHigh || zone.velocityLow > zone.velocityHigh ||
-        zone.rootKey > 127 || zone.bankMsb > 127 || zone.bankLsb > 127) {
+        zone.rootKey > 127 || zone.rootPitchWord == 0 ||
+        zone.bankMsb > 127 || zone.bankLsb > 127) {
         return fail(error, Awm2VoiceMapStatus::InvalidZone,
                     "Voice zone has an invalid ID, source, selector or key/velocity range");
     }
@@ -127,6 +128,13 @@ Awm2VoiceMapResult Awm2VoiceMap::prepareLayerNote(
         static_cast<std::int16_t>(static_cast<int>(request.outputNote) -
                                   static_cast<int>(selected->rootKey));
     plan.fineTuneCents = selected->fineTuneCents;
+    plan.rootPitchWord = selected->rootPitchWord;
+    const auto pitchWord = transposeSwp00PitchWord(
+        selected->rootPitchWord, plan.semitoneOffset, selected->fineTuneCents);
+    if (!pitchWord)
+        return result(Awm2VoiceMapStatus::InvalidRequest,
+                      "Root pitch cannot be represented by the SWP00 pitch register");
+    plan.pitchRegisterWord = *pitchWord;
     plan.sampleAddress = sample->loopAnchorAddress;
     plan.preLoopSamples = static_cast<std::uint16_t>(sample->preLoopSamples);
     plan.loopSamples = static_cast<std::uint16_t>(sample->loopSamples);
@@ -199,6 +207,33 @@ bool applySwp00SampleRegisterWrites(
     for (const auto& write : plan.sampleRegisterWrites)
         swp.write_register(write.address, write.value);
 
+    return true;
+}
+
+bool applySwp00PitchRegisterWrite(
+    Swp00& swp,
+    const Awm2VoicePlaybackPlan& plan,
+    std::string* error) {
+    if (error) error->clear();
+    if (plan.channel >= 32) {
+        if (error) *error = "Prepared pitch plan has an invalid SWP00 channel";
+        return false;
+    }
+    const auto expected = transposeSwp00PitchWord(
+        plan.rootPitchWord, plan.semitoneOffset, plan.fineTuneCents);
+    if (!expected || *expected != plan.pitchRegisterWord) {
+        if (error) *error = "Prepared pitch word does not match canonical root pitch/transposition";
+        return false;
+    }
+
+    const auto channelRegister = [channel = plan.channel](std::uint8_t reg) {
+        return static_cast<std::uint16_t>(
+            ((reg & 0x3eU) << 5) | (reg & 1U) | ((channel & 0x1fU) << 1));
+    };
+    swp.write_register(channelRegister(0x34),
+                       static_cast<std::uint8_t>(plan.pitchRegisterWord >> 8));
+    swp.write_register(channelRegister(0x35),
+                       static_cast<std::uint8_t>(plan.pitchRegisterWord));
     return true;
 }
 
