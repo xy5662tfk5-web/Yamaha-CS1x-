@@ -73,6 +73,46 @@ class WaveRomAuditTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "exactly 0x80000"):
                 compare.audit_wave2(path)
 
+    def test_exact_subimage_search_reports_unaligned_matches(self) -> None:
+        needle = b"wave-rom2-content"
+        haystack = b"prefix" + needle + b"middle" + needle + b"suffix"
+        self.assertEqual(
+            compare.find_exact_subimage_offsets(needle, haystack),
+            [6, 29],
+        )
+
+    def test_wave2_searches_inside_mu10_reference(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            wave2 = base / "wave2.bin"
+            reference = base / "mu10.bin"
+            payload = bytearray(compare.WAVE2_SIZE)
+            payload[0x1a2b] = 0x5A
+            reference_data = bytearray(compare.WAVE1_SIZE)
+            offset = 0x12345  # deliberately not aligned to a ROM block boundary
+            reference_data[offset:offset + len(payload)] = payload
+            wave2.write_bytes(payload)
+            reference.write_bytes(reference_data)
+
+            report = compare.audit_wave2(wave2, reference)
+            search = report["mu10_reference_search"]
+            self.assertTrue(search["exact_subimage_found"])
+            self.assertEqual(search["matching_offsets"], [f"0x{offset:06X}"])
+            self.assertFalse(search["reference"]["matches_known_mu10_reference_hashes"])
+
+    def test_wave2_reports_no_exact_reference_subimage(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            wave2 = base / "wave2.bin"
+            reference = base / "mu10.bin"
+            wave2.write_bytes(bytes([0xA5]) * compare.WAVE2_SIZE)
+            reference.write_bytes(bytes([0x5A]) * compare.WAVE1_SIZE)
+
+            report = compare.audit_wave2(wave2, reference)
+            search = report["mu10_reference_search"]
+            self.assertFalse(search["exact_subimage_found"])
+            self.assertEqual(search["matching_offsets"], [])
+
     def test_wave1_reference_byte_comparison(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             base = pathlib.Path(tmp)
