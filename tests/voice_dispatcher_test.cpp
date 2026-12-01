@@ -98,6 +98,14 @@ int main() {
     addProgramZone(voices, 3);
 
     Swp00 swp;
+    // Seed channel envelope defaults so the dispatcher must restore these
+    // after a release write overwrites Decay Speed/Level.
+    for (std::uint8_t channel = 0; channel < 32; ++channel) {
+        swp.write_register(channelRegister(0x28, channel),
+                           static_cast<std::uint8_t>(0x03 + channel));
+        swp.write_register(channelRegister(0x29, channel),
+                           static_cast<std::uint8_t>(0x10 + (channel & 0x0fU)));
+    }
     Swp00VoiceDispatcher dispatcher(swp, voices, samples, bus);
     const auto performance = makePerformance(3);
 
@@ -163,6 +171,9 @@ int main() {
     const auto naturallyExpired = dispatcher.noteOn(performance, 4, 60, 100, true);
     assert(naturallyExpired.startedVoiceCount == 3);
     assert(naturallyExpired.layers[0].channel == 0);
+    // A released channel's pre-release decay pair is restored before Key On.
+    assert(swp.read_register(channelRegister(0x28, 0)) == 0x03);
+    assert(swp.read_register(channelRegister(0x29, 0)) == 0x10);
     swp.reset(); // Simulate all three one-shot envelopes becoming inactive.
     const auto reused = dispatcher.noteOn(performance, 4, 62, 100, true);
     assert(reused.startedVoiceCount == 3);

@@ -207,3 +207,5 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - Source: Yamaha-hosted CS1x Data List, MIDI Data Table 2-6: https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf (page 25).
 
 - Added PerformanceLayerControlOffsets and copied it intact through LayerNoteRequest into Awm2VoicePlaybackPlan. The full raw 41-byte payload remains preserved alongside signed semantic offsets, allowing the next control mapper to operate without reparsing or losing source bytes.
+
+- Added per-channel pre-release Decay Speed/Level baselines to the dispatcher. Note Off saves the original 0x28/0x29 pair before writing the SWP00 release command; when the channel later becomes inactive and is reassigned, the dispatcher restores that pair before Key On. This prevents the SWP00 immediate-release bit from carrying into a newly started voice.

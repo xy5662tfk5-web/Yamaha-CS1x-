@@ -5,6 +5,12 @@
 #include <utility>
 
 namespace cs1x {
+namespace {
+std::uint16_t channelRegister(std::uint8_t reg, std::uint8_t channel) noexcept {
+    return static_cast<std::uint16_t>(
+        ((reg & 0x3eU) << 5U) | (reg & 1U) | ((channel & 0x1fU) << 1U));
+}
+} // namespace
 
 Swp00VoiceDispatcher::Swp00VoiceDispatcher(
     Swp00& swp,
@@ -79,6 +85,17 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
                                    return lease.channel == *channel;
                                }),
                 leases.end());
+        }
+
+        // A prior Note Off overwrites Decay Speed with bit 7 set and the
+        // maximum Decay Level. Restore the pre-release pair before this
+        // channel is keyed again, otherwise SWP00 keyon() treats it as an
+        // immediate-release voice.
+        auto& baseline = envelopeBaselines_[*channel];
+        if (baseline.valid) {
+            swp_.write_register(channelRegister(0x29, *channel), baseline.decayLevel);
+            swp_.write_register(channelRegister(0x28, *channel), baseline.decaySpeed);
+            baseline.valid = false;
         }
 
         const auto prepared = voices_.prepareLayerNote(
@@ -163,13 +180,22 @@ Swp00NoteOffResult Swp00VoiceDispatcher::noteOff(
         } else if (!envelope.active) {
             layerResult.status = Swp00LayerReleaseStatus::AlreadyInactive;
             ++result.alreadyInactiveVoiceCount;
-        } else if (!triggerSwp00VoiceRelease(
-                       swp_, lease.channel, releaseSpeedByLayer[lease.layerIndex], &error)) {
-            layerResult.status = Swp00LayerReleaseStatus::Failed;
-            layerResult.message = std::move(error);
         } else {
-            layerResult.status = Swp00LayerReleaseStatus::Released;
-            ++result.releasedVoiceCount;
+            const auto decaySpeedAddress = channelRegister(0x28, lease.channel);
+            const auto decayLevelAddress = channelRegister(0x29, lease.channel);
+            const auto priorDecaySpeed = swp_.read_register(decaySpeedAddress);
+            const auto priorDecayLevel = swp_.read_register(decayLevelAddress);
+            if (!triggerSwp00VoiceRelease(
+                    swp_, lease.channel, releaseSpeedByLayer[lease.layerIndex], &error)) {
+                layerResult.status = Swp00LayerReleaseStatus::Failed;
+                layerResult.message = std::move(error);
+            } else {
+                envelopeBaselines_[lease.channel] = {
+                    priorDecaySpeed, priorDecayLevel, true
+                };
+                layerResult.status = Swp00LayerReleaseStatus::Released;
+                ++result.releasedVoiceCount;
+            }
         }
         result.layers.push_back(std::move(layerResult));
     }

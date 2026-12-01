@@ -118,11 +118,18 @@ private:
         std::vector<VoiceLease> voices;
     };
 
+    struct EnvelopeBaseline {
+        std::uint8_t decaySpeed{};
+        std::uint8_t decayLevel{};
+        bool valid{};
+    };
+
     Swp00& swp_;
     const Awm2VoiceMap& voices_;
     const Awm2SampleMap& samples_;
     const Swp00WaveBusMap& busMap_;
     std::vector<HeldNote> heldNotes_;
+    std::array<EnvelopeBaseline, 32> envelopeBaselines_{};
 };
 
 } // namespace cs1x
