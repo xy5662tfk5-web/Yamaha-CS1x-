@@ -529,6 +529,107 @@ int main() {
     assert(allSoundOffDispatcher.noteOffMultiPart(
         0, 62, partRelease).releasedVoiceCount == 1);
 
+    // CS1x Mono/Poly commands perform immediate All Sounds Off and
+    // set the matching Part's Mono/Poly Data List parameter. They bypass
+    // ordinary Rcv Control Change and preserve the remembered MIDI key group.
+    for (const auto modeCase : {
+             std::array<std::uint8_t, 3>{{126, 16, 0}},
+             std::array<std::uint8_t, 3>{{127, 0, 1}}}) {
+        Swp00 modeSwp;
+        Swp00VoiceDispatcher modeDispatcher(modeSwp, voices, samples, bus);
+        Swp00MidiEventQueue modeQueue;
+        MultiModeState modeMulti;
+        assert(modeMulti.applyXgParameterChange(
+            xgPart(0, 0x01, {63})).applied());
+        assert(modeMulti.applyXgParameterChange(
+            xgPart(0, 0x02, {0})).applied());
+        assert(modeMulti.applyXgParameterChange(
+            xgPart(0, 0x33, {0x00})).applied()); // Channel Mode bypasses Rcv CC
+
+        const auto modeNote = modeDispatcher.noteOnMultiPart(
+            modeMulti, 0, 60, 90, true);
+        assert(modeNote.status == Swp00NoteOnStatus::Started);
+        const auto modeChannel = modeNote.layers[0].channel;
+
+        Swp00ScheduledMidiEvent modeEvent{};
+        modeEvent.type = Swp00MidiEventType::ControlChange;
+        modeEvent.absoluteFrame = 0;
+        modeEvent.midiChannel = 0;
+        modeEvent.controller = modeCase[0];
+        modeEvent.value = modeCase[1];
+        modeEvent.releaseSpeedByPart = partRelease;
+        assert(modeQueue.enqueue(modeEvent));
+
+        std::array<float, 1> modeLeft{};
+        std::array<float, 1> modeRight{};
+        const auto modeRendered = renderSwp00MultiPartMidiBlock(
+            modeSwp, modeDispatcher, modeQueue, modeMulti, 0,
+            modeLeft.data(), modeRight.data(), 1, true);
+        assert(modeRendered.status == Swp00MidiBlockStatus::Rendered);
+        assert(modeRendered.eventsProcessed == 1);
+        assert(modeRendered.rejectedEvents == 0);
+        assert(modeQueue.empty());
+        assert(modeDispatcher.heldNoteCount() == 1);
+
+        const auto* modePart = modeMulti.findPart(0);
+        assert(modePart != nullptr);
+        assert(modePart->monoPolyRaw() == modeCase[2]);
+        assert(modePart->isMonoMode() == (modeCase[2] == 0));
+
+        Swp00EnvelopeStatus modeEnvelope{};
+        assert(readSwp00VoiceEnvelopeStatus(modeSwp, modeChannel, modeEnvelope));
+        assert(!modeEnvelope.active);
+        assert(modeEnvelope.mode == 3); // same immediate silence as CC120
+
+        // The original key-off consumes the retained MIDI key group but
+        // cannot run a Release write against the already-silenced SWP00 slot.
+        const auto oldModeKeyOff = modeDispatcher.noteOffMultiPart(
+            0, 60, partRelease);
+        assert(oldModeKeyOff.releasedVoiceCount == 0);
+        assert(modeDispatcher.heldNoteCount() == 0);
+    }
+
+    // Mono accepts 0..16; Poly accepts only data 00. Invalid commands do
+    // not silence the current voice or change the Part's mode byte.
+    Swp00 invalidModeSwp;
+    Swp00VoiceDispatcher invalidModeDispatcher(
+        invalidModeSwp, voices, samples, bus);
+    Swp00MidiEventQueue invalidModeQueue;
+    MultiModeState invalidModeMulti;
+    assert(invalidModeMulti.applyXgParameterChange(
+        xgPart(0, 0x01, {63})).applied());
+    assert(invalidModeMulti.applyXgParameterChange(
+        xgPart(0, 0x02, {0})).applied());
+    const auto invalidModeVoice = invalidModeDispatcher.noteOnMultiPart(
+        invalidModeMulti, 0, 61, 90, true);
+    assert(invalidModeVoice.status == Swp00NoteOnStatus::Started);
+    for (std::size_t index = 0; index < 2; ++index) {
+        Swp00ScheduledMidiEvent invalidMode{};
+        invalidMode.type = Swp00MidiEventType::ControlChange;
+        invalidMode.absoluteFrame = index;
+        invalidMode.midiChannel = 0;
+        invalidMode.controller = index == 0 ? 126 : 127;
+        invalidMode.value = index == 0 ? 17 : 1;
+        invalidMode.releaseSpeedByPart = partRelease;
+        assert(invalidModeQueue.enqueue(invalidMode));
+    }
+    std::array<float, 2> invalidModeLeft{};
+    std::array<float, 2> invalidModeRight{};
+    const auto invalidModeRendered = renderSwp00MultiPartMidiBlock(
+        invalidModeSwp, invalidModeDispatcher, invalidModeQueue,
+        invalidModeMulti, 0, invalidModeLeft.data(), invalidModeRight.data(),
+        2, true);
+    assert(invalidModeRendered.eventsProcessed == 2);
+    assert(invalidModeRendered.rejectedEvents == 2);
+    assert(invalidModeDispatcher.heldNoteCount() == 1);
+    assert(invalidModeMulti.findPart(0)->monoPolyRaw() == 0x01);
+    Swp00EnvelopeStatus invalidModeEnvelope{};
+    assert(readSwp00VoiceEnvelopeStatus(
+        invalidModeSwp, invalidModeVoice.layers[0].channel, invalidModeEnvelope));
+    assert(invalidModeEnvelope.active);
+    assert(invalidModeDispatcher.noteOffMultiPart(
+        0, 61, partRelease).releasedVoiceCount == 1);
+
     // CS1x Channel Mode CC123/124/125 all release Multi Part notes,
     // even when the ordinary per-Part Rcv Control Change switch is disabled.
     // Use a fresh SWP00 pool for each code: released envelope tails correctly
