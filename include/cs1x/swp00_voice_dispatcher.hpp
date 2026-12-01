@@ -253,6 +253,9 @@ private:
     Swp00NoteOffResult releaseHeldNote(
         std::vector<HeldNote>::iterator held,
         const std::array<std::uint8_t, 16>& releaseSpeedByOwner);
+    Swp00MultiPartPitchUpdateResult updateHeldMultiPartPitch(
+        const MultiModeState& multi, std::uint8_t midiChannel,
+        const MultiPartMidiUpdateResult& midiState);
 
 };
 
