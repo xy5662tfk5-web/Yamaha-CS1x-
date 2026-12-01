@@ -35,6 +35,28 @@ class CompareStreamsTests(unittest.TestCase):
         self.assertEqual(result["difference_count"], 1)
         self.assertFalse(result["byte_identical"])
 
+    def test_long_length_mismatch_drains_full_tail(self) -> None:
+        result = compare.compare_streams(
+            io.BytesIO(b"abcdefghi"), io.BytesIO(b"ab"), chunk_size=2
+        )
+        self.assertTrue(result["length_mismatch"])
+        self.assertEqual(result["difference_count"], 7)
+        self.assertEqual(
+            result["reported_ranges"],
+            [{"start": 2, "end_exclusive": 9}],
+        )
+
+    def test_reverse_long_length_mismatch_drains_full_tail(self) -> None:
+        result = compare.compare_streams(
+            io.BytesIO(b"ab"), io.BytesIO(b"abcdefghi"), chunk_size=2
+        )
+        self.assertTrue(result["length_mismatch"])
+        self.assertEqual(result["difference_count"], 7)
+        self.assertEqual(
+            result["reported_ranges"],
+            [{"start": 2, "end_exclusive": 9}],
+        )
+
 
 class WaveRomAuditTests(unittest.TestCase):
     def test_wave1_requires_exact_size(self) -> None:
