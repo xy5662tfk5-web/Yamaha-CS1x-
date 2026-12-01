@@ -33,7 +33,8 @@ void addSyntheticSample(Awm2SampleMap& samples, Swp00WaveBusMap& bus) {
     assert(samples.add(sample, bus, true).valid());
 }
 
-void addProgramZone(Awm2VoiceMap& voices, std::uint8_t program, bool withControlProfile = true) {
+void addProgramZone(Awm2VoiceMap& voices, std::uint8_t program, bool withControlProfile = true,
+                    std::uint8_t decaySpeed = 0x03, std::uint8_t decayLevel = 0x10) {
     Awm2VoiceZone zone;
     zone.id = "dispatcher-program-" + std::to_string(program);
     zone.bankMsb = 63;
@@ -52,7 +53,7 @@ void addProgramZone(Awm2VoiceMap& voices, std::uint8_t program, bool withControl
         Awm2VoiceControlBlock controls;
         controls.registers = {{
             0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0x00,
-            0x03, 0x10, 0xff, 0x00, 0xff, 0xff, 0x00, 0x00
+            decaySpeed, decayLevel, 0xff, 0x00, 0xff, 0xff, 0x00, 0x00
         }};
         controls.evidence = WaveMapEvidence::Hypothesis;
         controls.sourceNote = "synthetic SWP00 register fixture only; not measured CS1x data";
@@ -245,7 +246,11 @@ int main() {
     audioSwp.write_register(0x200 + 0xbe * 2 + 1, 0x80);
     audioSwp.write_register(0x200 + 0x01 * 2, 0x00);
     audioSwp.write_register(0x200 + 0x01 * 2 + 1, 0x80);
-    Swp00VoiceDispatcher audioDispatcher(audioSwp, voices, samples, bus);
+    Awm2VoiceMap audioVoices;
+    addProgramZone(audioVoices, 1, true, 0x00, 0x00);
+    addProgramZone(audioVoices, 2, true, 0x00, 0x00);
+    addProgramZone(audioVoices, 3, true, 0x00, 0x00);
+    Swp00VoiceDispatcher audioDispatcher(audioSwp, audioVoices, samples, bus);
     const auto audioStarted = audioDispatcher.noteOn(performance, 0, 60, 100, true);
     assert(audioStarted.status == Swp00NoteOnStatus::Started);
     std::array<float, 128> left{};
