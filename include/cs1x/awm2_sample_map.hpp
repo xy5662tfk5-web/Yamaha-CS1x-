@@ -77,12 +77,18 @@ bool encodeSwp00SampleRegisterWrites(
 
 class Awm2SampleMap {
 public:
-    // Minimum packed data length implied by sample count and SWP00 format.
-    // 12-bit data is packed as 4 samples per 6 bytes; hardware reads can need
-    // adjacent packed words at interpolation boundaries, so a ROM record may
-    // reserve additional guard bytes in encodedByteLength.
+    // Packed bytes for a contiguous run of samples (without a following
+    // interpolation guard sample).
     static std::size_t minimumEncodedBytes(std::uint64_t sampleCount,
                                            Swp00SampleFormat format) noexcept;
+
+    // Minimum physical span around loopAnchorAddress. preLoopSamples are
+    // stored before the anchor; loopSamples plus one interpolation guard
+    // sample are stored at/after it. PCM12 rounds each side to 4-sample/6-byte
+    // packed groups independently, conservatively covering adjacent words.
+    static std::size_t minimumEncodedSpanBytes(std::uint64_t preLoopSamples,
+                                               std::uint64_t loopSamples,
+                                               Swp00SampleFormat format) noexcept;
 
     SampleMapValidation validate(const Awm2SampleRecord& record,
                                  const Swp00WaveBusMap& busMap,
