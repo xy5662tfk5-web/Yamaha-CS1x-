@@ -179,3 +179,8 @@ The project now has an exact-state calibration path from global XG Effect1 to th
 
 
 XG Drum Setup now has a separate two-setup state and note router. Each setup retains per-note 16-byte overrides for MIDI notes 0D..5B; Parameter Change, exact 16-byte per-note Bulk Dump, scoped setup reset and XG All Parameter Reset are supported. Drum1 and Drum2 Part modes select Setup 1 and Setup 2 respectively. The separate drum router applies channel and Receive Note Message checks, Part velocity limits/sensitivity, and explicit per-note Receive Note On/Off overrides. Unknown drum-kit defaults remain absent rather than being treated as disabled. Drum Thru remains distinct from internal Drum1/Drum2 routing. Actual kit/program sample-map lookup, drum voice allocation and native SWP00 playback are not yet implemented; drum requests are not sent through the melodic AWM2 resolver.
+
+
+## XG Drum1/Drum2 playback
+
+Multi Part Drum1/Drum2 Parts now route per-note Drum Setup records through a dedicated AWM2 Drum Setup resolver and the shared SWP00 allocator. Implemented per-note Receive Note On/Off, Pitch Coarse/Fine, Level, Pan and effect-send overrides are applied only when explicitly present. With Receive Note Off disabled the one-shot keeps sounding naturally and retains its SWP00/Element Reserve ownership until its envelope ends. Drum and melodic Parts on one channel/key share a held-note group, so one Note Off services both. Drum notes are limited to 0D..5B; absent note records do not create fabricated factory defaults. Factory kit mappings, per-key filter/EG, Alternate Group choke and Key Assign arbitration remain open and require verified ROM/capture data.
