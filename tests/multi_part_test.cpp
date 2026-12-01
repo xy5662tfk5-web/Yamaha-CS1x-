@@ -215,6 +215,59 @@ int main() {
     assert(controllerState.findPart(0)->volume() == 92);
     assert(controllerState.applyMidiControlChange(0, 10, 64).applied());
 
+    // Pitch Bend and both Aftertouch classes are receive-switch filtered
+    // independently for each XG Part. Default Bend Pitch Control is +2 semitones.
+    MultiModeState pitchState;
+    auto pitchCentered = pitchState.routeNoteOn(0, 60, 100);
+    assert(pitchCentered.routed());
+    assert(pitchCentered.requests[0].pitchModulationCents == 0);
+
+    const auto bendUp = pitchState.applyMidiPitchBend(0, 0x7f, 0x7f);
+    assert(bendUp.applied() && bendUp.pitchBend);
+    assert(bendUp.value14 == 16383);
+    assert(bendUp.updatedPartCount == 1);
+    auto bendUpRoute = pitchState.routeNoteOn(0, 60, 100);
+    assert(bendUpRoute.requests[0].pitchModulationCents == 200);
+
+    const auto bendDown = pitchState.applyMidiPitchBend(0, 0x00, 0x00);
+    assert(bendDown.applied() && bendDown.value14 == 0);
+    auto bendDownRoute = pitchState.routeNoteOn(0, 60, 100);
+    assert(bendDownRoute.requests[0].pitchModulationCents == -200);
+
+    assert(pitchState.applyXgParameterChange(xgPart(0, 0x30, {0x00})).applied());
+    const auto bendIgnored = pitchState.applyMidiPitchBend(0, 0x7f, 0x7f);
+    assert(bendIgnored.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch);
+    assert(pitchState.routeNoteOn(0, 60, 100).requests[0].pitchModulationCents == 0);
+
+    // Channel Aftertouch pitch control = +1 semitone; Key Aftertouch = -1.
+    assert(pitchState.applyXgParameterChange(xgPart(0, 0x4d, {0x41})).applied());
+    assert(pitchState.applyXgParameterChange(xgPart(0, 0x53, {0x3f})).applied());
+    const auto channelAt = pitchState.applyMidiChannelAftertouch(0, 127);
+    assert(channelAt.applied() && channelAt.aftertouch);
+    auto channelAtRoute = pitchState.routeNoteOn(0, 60, 100);
+    assert(channelAtRoute.requests[0].pitchModulationCents == 100);
+
+    const auto keyAt = pitchState.applyMidiKeyAftertouch(0, 60, 127);
+    assert(keyAt.applied() && keyAt.aftertouch);
+    auto combinedAtRoute = pitchState.routeNoteOn(0, 60, 100);
+    assert(combinedAtRoute.requests[0].pitchModulationCents == 0);
+    assert(pitchState.routeNoteOn(0, 61, 100).requests[0].pitchModulationCents == 100);
+
+    assert(pitchState.applyXgParameterChange(xgPart(0, 0x31, {0x00})).applied());
+    const auto channelAtIgnored = pitchState.applyMidiChannelAftertouch(0, 0);
+    assert(channelAtIgnored.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch);
+    assert(pitchState.routeNoteOn(0, 61, 100).requests[0].pitchModulationCents == 100);
+    assert(pitchState.applyXgParameterChange(xgPart(0, 0x34, {0x00})).applied());
+    const auto keyAtIgnored = pitchState.applyMidiKeyAftertouch(0, 60, 0);
+    assert(keyAtIgnored.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch);
+    assert(pitchState.routeNoteOn(0, 60, 100).requests[0].pitchModulationCents == 100);
+    assert(pitchState.applyMidiPitchBend(0, 128, 0).status ==
+           MultiPartMidiUpdateStatus::InvalidValue);
+    assert(pitchState.applyMidiChannelAftertouch(16, 10).status ==
+           MultiPartMidiUpdateStatus::InvalidMidiChannel);
+    assert(pitchState.applyMidiKeyAftertouch(0, 128, 10).status ==
+           MultiPartMidiUpdateStatus::InvalidValue);
+
     MultiModeState broadcast;
     assert(broadcast.applyXgParameterChange(xgPart(1, 0x04, {0x10})).applied());
     const auto omniProgram = broadcast.applyMidiProgramChange(0, 7);
