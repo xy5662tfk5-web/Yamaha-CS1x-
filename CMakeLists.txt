@@ -14,6 +14,7 @@ add_library(cs1x_core STATIC
     src/swp00_midi_block_processor.cpp
     src/swp00_pitch.cpp
     src/swp00_mixer_calibration.cpp
+    src/swp00_portamento_calibration.cpp
     src/swp00_meg_effect_calibration.cpp
     src/sysex.cpp
     src/performance.cpp
