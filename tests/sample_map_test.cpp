@@ -154,10 +154,16 @@ int main() {
     assert(writes[7].address == reg(0x37, 7) && writes[7].value == 0x00);
 
     assert(!encodeSwp00SampleRegisterWrites(record, 32, verifiedBus, writes, false, &encodeError));
+    Swp00WaveBusMap largeVerifiedBus;
+    assert(largeVerifiedBus.addWindow({
+        WaveRomChip::WaveRom1_32Mbit, 0x000000, 0x000000,
+        0x400000, WaveMapEvidence::DumpVerified, "synthetic full-ROM test window"
+    }, &error));
     auto tooLongStart = record;
     tooLongStart.preLoopSamples = 0x10000;
     tooLongStart.encodedByteLength = 0x20000;
-    assert(!encodeSwp00SampleRegisterWrites(tooLongStart, 7, verifiedBus, writes, false, &encodeError));
+    tooLongStart.loopAnchorAddress = tooLongStart.dataAddress + tooLongStart.encodedByteLength;
+    assert(!encodeSwp00SampleRegisterWrites(tooLongStart, 7, largeVerifiedBus, writes, false, &encodeError));
     assert(!encodeSwp00SampleRegisterWrites(record, 7, bus, writes, false, &encodeError));
     assert(samples.find("unit-test-pcm16") != nullptr);
     assert(samples.add(record, verifiedBus).status == SampleMapStatus::DuplicateId);
