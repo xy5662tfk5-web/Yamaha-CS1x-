@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 namespace cs1x {
 
@@ -33,7 +34,8 @@ enum class Cs1xPanelStatus : std::uint8_t {
     InvalidSelection,
     UnsupportedMode,
     UnsupportedAssignment,
-    SceneLocked
+    SceneLocked,
+    UnknownControl
 };
 
 struct Cs1xPanelSnapshot {
@@ -69,6 +71,8 @@ public:
                      MultiModeState& multi) noexcept;
 
     Cs1xPanelMode mode() const noexcept { return mode_; }
+    Cs1xPanelStatus handleControl(std::string_view control,
+                                  std::uint8_t value) noexcept;
     void setMode(Cs1xPanelMode mode) noexcept { mode_ = mode; }
     bool selectLayer(std::uint8_t layer) noexcept;
     bool selectPart(std::uint8_t part) noexcept;
