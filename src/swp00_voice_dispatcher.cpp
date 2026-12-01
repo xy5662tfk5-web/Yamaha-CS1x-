@@ -937,7 +937,7 @@ Swp00NoteOffResult Swp00VoiceDispatcher::releasePendingMultiPartVoices(
             continue;
         }
 
-        if (lease->monophonicPartVoice &&
+        if ((lease->monophonicPartVoice || lease->sameNoteSingleVoice) &&
             restoreMonophonicPartFallback(held, *lease)) {
             ++result.resumedMonophonicVoiceCount;
             lease = held->voices.erase(lease);
@@ -987,7 +987,8 @@ Swp00NoteOffResult Swp00VoiceDispatcher::noteOffMultiPart(
 bool Swp00VoiceDispatcher::restoreMonophonicPartFallback(
     std::vector<HeldNote>::iterator current,
     const VoiceLease& activeLease) {
-    if (!current->multiPart || !activeLease.monophonicPartVoice)
+    if (!current->multiPart ||
+        (!activeLease.monophonicPartVoice && !activeLease.sameNoteSingleVoice))
         return false;
 
     // Last-note priority: the closest older key group for the same Part that
@@ -996,14 +997,14 @@ bool Swp00VoiceDispatcher::restoreMonophonicPartFallback(
          candidate != heldNotes_.rend(); ++candidate) {
         if (!candidate->multiPart ||
             candidate->midiChannel != current->midiChannel ||
-            candidate->pendingRelease)
+            candidate->pendingRelease ||
+            (!activeLease.monophonicPartVoice && candidate->note != current->note))
             continue;
 
         const auto snapshot = std::find_if(
             candidate->monoPartVoices.begin(), candidate->monoPartVoices.end(),
             [&](const MonoPartVoiceSnapshot& item) {
                 return item.partIndex == activeLease.layerIndex &&
-                       item.lease.monophonicPartVoice &&
                        item.lease.channel == activeLease.channel;
             });
         if (snapshot == candidate->monoPartVoices.end())
@@ -1015,6 +1016,8 @@ bool Swp00VoiceDispatcher::restoreMonophonicPartFallback(
             return false;
 
         auto resumed = snapshot->lease;
+        resumed.monophonicPartVoice = activeLease.monophonicPartVoice;
+        resumed.sameNoteSingleVoice = activeLease.sameNoteSingleVoice;
         resumed.pendingRelease = false;
         resumed.releaseSpeed = 0;
         candidate->voices.push_back(resumed);
