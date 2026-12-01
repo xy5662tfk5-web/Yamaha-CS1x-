@@ -181,6 +181,47 @@ int main() {
     assertEnvelopeMode(swp, 0, 2);
     assert(dispatcher.heldNoteCount() == 0);
 
+    // Pitch Bend and Aftertouch update SWP00 pitch registers for voices that
+    // are already sounding. The baseline is retained so repeated updates do
+    // not accumulate rounding drift.
+    MultiModeState pitchMulti;
+    const auto pitchVoice = dispatcher.noteOnMultiPart(
+        pitchMulti, 0, 60, 100, true);
+    assert(pitchVoice.status == Swp00NoteOnStatus::Started);
+    const auto pitchChannel = pitchVoice.layers[0].channel;
+    const auto readPitchWord = [&swp](std::uint8_t channel) {
+        const auto high = swp.read_register(channelRegister(0x34, channel));
+        const auto low = swp.read_register(channelRegister(0x35, channel));
+        return static_cast<std::uint16_t>(
+            (static_cast<std::uint16_t>(high) << 8U) | low);
+    };
+    const auto pitchBaseWord = readPitchWord(pitchChannel);
+    const auto bend = dispatcher.dispatchMultiPartPitchBend(
+        pitchMulti, 0, 0x7f, 0x7f);
+    assert(bend.midiState.applied());
+    assert(bend.updatedVoiceCount == 1);
+    const auto bendExpected = transposeSwp00PitchWord(pitchBaseWord, 0, 200);
+    assert(bendExpected && readPitchWord(pitchChannel) == *bendExpected);
+
+    assert(pitchMulti.applyXgParameterChange(xgPart(0, 0x4d, {0x41})).applied());
+    assert(pitchMulti.applyXgParameterChange(xgPart(0, 0x53, {0x3f})).applied());
+    const auto channelPressure = dispatcher.dispatchMultiPartChannelAftertouch(
+        pitchMulti, 0, 127);
+    assert(channelPressure.midiState.applied());
+    assert(channelPressure.updatedVoiceCount == 1);
+    const auto channelPressureExpected =
+        transposeSwp00PitchWord(pitchBaseWord, 0, 300);
+    assert(channelPressureExpected &&
+           readPitchWord(pitchChannel) == *channelPressureExpected);
+
+    const auto keyPressure = dispatcher.dispatchMultiPartKeyAftertouch(
+        pitchMulti, 0, 60, 127);
+    assert(keyPressure.midiState.applied());
+    assert(keyPressure.updatedVoiceCount == 1);
+    assert(readPitchWord(pitchChannel) == *bendExpected); // +2 -1 +1 semitones
+    const auto pitchRelease = dispatcher.noteOffMultiPart(0, 60, releaseSpeeds);
+    assert(pitchRelease.releasedVoiceCount == 1);
+
     // Bank Select MSB/LSB + Program Change modify the selected Part and the
     // updated selector must resolve to a distinct AWM2 zone before Key On.
     MultiModeState selectedProgram;
