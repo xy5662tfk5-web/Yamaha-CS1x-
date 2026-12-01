@@ -446,7 +446,7 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
             baseline.valid = false;
         }
 
-        const auto prepared = voices_.prepareLayerNote(
+        auto prepared = voices_.prepareLayerNote(
             request, channel, samples_, busMap_, allowHypothesis);
         layerResult.voiceMapStatus = prepared.status;
         if (!prepared.prepared()) {
