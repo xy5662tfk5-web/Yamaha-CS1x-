@@ -25,6 +25,17 @@
             cx="320" cy="300" r="18" tabindex="0" role="slider"
             aria-label="Assign 2" aria-valuemin="0" aria-valuemax="127"/>
   </g>
+  <g id="cs1x-mode-hit-targets" fill="transparent" stroke="transparent" pointer-events="all">
+    <rect id="panel-performance-mode" data-control="performance_mode" data-kind="button"
+          x="421" y="257" width="20" height="9" tabindex="0" role="button"
+          aria-label="Performance mode"/>
+    <rect id="panel-multi-mode" data-control="multi_mode" data-kind="button"
+          x="439" y="262" width="15" height="9" tabindex="0" role="button"
+          aria-label="Multi mode"/>
+    <rect id="panel-scene-button" data-control="scene" data-kind="button"
+          x="125" y="311" width="34" height="12" tabindex="0" role="button"
+          aria-label="Scene 1, Scene 2, or return to live knobs"/>
+  </g>
   <g id="cs1x-display-hit-targets" fill="transparent" stroke="transparent"
      pointer-events="all">
     <rect id="panel-data-encoder" data-control="data_encoder" data-kind="encoder"
