@@ -296,6 +296,60 @@ bool applySwp00PlaybackRegisters(
     return true;
 }
 
+
+std::optional<Swp00KeyOnCommand> swp00KeyOnCommand(std::uint8_t channel) noexcept {
+    if (channel >= 32)
+        return std::nullopt;
+    return Swp00KeyOnCommand{
+        static_cast<std::uint16_t>(0x0bU - (channel >> 3U)),
+        static_cast<std::uint8_t>(1U << (channel & 0x07U))
+    };
+}
+
+bool triggerSwp00VoiceKeyOn(
+    Swp00& swp, std::uint8_t channel, std::string* error) {
+    if (error) error->clear();
+    const auto command = swp00KeyOnCommand(channel);
+    if (!command) {
+        if (error) *error = "SWP00 Key On channel must be in the range 0..31";
+        return false;
+    }
+    swp.write_register(command->registerAddress, command->voiceMask);
+    return true;
+}
+
+bool triggerSwp00VoiceRelease(
+    Swp00& swp, std::uint8_t channel, std::uint8_t releaseSpeed,
+    std::string* error) {
+    if (error) error->clear();
+    if (channel >= 32) {
+        if (error) *error = "SWP00 release channel must be in the range 0..31";
+        return false;
+    }
+    if (releaseSpeed > 0x7f) {
+        if (error) *error = "SWP00 release speed must be a 7-bit value";
+        return false;
+    }
+
+    const auto channelRegister = [channel](std::uint8_t reg) {
+        return static_cast<std::uint16_t>(
+            ((reg & 0x3eU) << 5) | (reg & 1U) | ((channel & 0x1fU) << 1));
+    };
+    // The SWP00 envelope reaches silence by moving to the maximum attenuation.
+    // Set the target first; setting bit 7 on Decay Speed then enters release.
+    swp.write_register(channelRegister(0x29), 0xff);
+    swp.write_register(channelRegister(0x28),
+                       static_cast<std::uint8_t>(0x80U | releaseSpeed));
+    return true;
+}
+
+bool applySwp00PlaybackAndKeyOn(
+    Swp00& swp, const Awm2VoicePlaybackPlan& plan, std::string* error) {
+    if (!applySwp00PlaybackRegisters(swp, plan, error))
+        return false;
+    return triggerSwp00VoiceKeyOn(swp, plan.channel, error);
+}
+
 std::string_view awm2VoiceMapStatusName(Awm2VoiceMapStatus status) noexcept {
     switch (status) {
     case Awm2VoiceMapStatus::Prepared: return "prepared";

@@ -171,3 +171,12 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - A feature is “implemented” only when code exists and a reproducible test passes.
 - A ROM is “verified” only when provenance, size, chip identity, bus transformation and cryptographic hashes are recorded.
 - A sound is “CS1x-matched” only after comparison against a real CS1x recording or measured behavior.
+
+
+### SWP00 Key On and envelope release control
+
+- Added a tested SWP00 Key On channel mapper: channels 0-7 write a one-bit mask to 0x0B, 8-15 to 0x0A, 16-23 to 0x09, and 24-31 to 0x08. The portable helper rejects channels outside 0..31.
+- Added the MAME-documented release path: set the per-channel Decay Level (register 0x29) to 0xFF, then write Decay Speed (0x28) with bit 7 set and the caller-supplied 7-bit release speed. No Yamaha CS1x AEG-to-release-speed conversion is assumed.
+- Added applySwp00PlaybackAndKeyOn(): it validates and applies the eight sample-stream writes and the 0x34/0x35 pitch pair before issuing the one-bit Key On command. The existing configuration-only helpers still do not trigger a voice.
+- Before reusing a released channel, the caller must restore that voice's normal decay speed/level with bit 7 cleared before Key On; the full CS1x AEG/FEG/filter/LFO/mixer byte conversion remains unimplemented pending exact parameter mapping.
+- The smoke test now starts its synthetic PCM voice through the Key On helper and still verifies non-zero stereo output. This validates the SWP00 register path, not an original CS1x waveform or preset.

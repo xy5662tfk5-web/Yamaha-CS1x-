@@ -6,6 +6,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -132,6 +133,28 @@ bool applySwp00PlaybackRegisters(
     Swp00& swp,
     const Awm2VoicePlaybackPlan& plan,
     std::string* error = nullptr);
+
+
+// SWP00 has one key-on control register per group of eight channels:
+// CH 0..7 -> 0x0B, 8..15 -> 0x0A, 16..23 -> 0x09, 24..31 -> 0x08.
+struct Swp00KeyOnCommand {
+    std::uint16_t registerAddress{};
+    std::uint8_t voiceMask{};
+};
+std::optional<Swp00KeyOnCommand> swp00KeyOnCommand(std::uint8_t channel) noexcept;
+bool triggerSwp00VoiceKeyOn(
+    Swp00& swp, std::uint8_t channel, std::string* error = nullptr);
+
+// SWP00 releases a voice through its per-channel envelope: write target 0xFF
+// to 0x29, then write 0x80 | releaseSpeed to 0x28. releaseSpeed is raw 7-bit.
+bool triggerSwp00VoiceRelease(
+    Swp00& swp, std::uint8_t channel, std::uint8_t releaseSpeed,
+    std::string* error = nullptr);
+
+// Validate and program sample-stream + pitch registers, then issue Key On.
+// Envelope/filter/LFO/mixer programming remains a separate control path.
+bool applySwp00PlaybackAndKeyOn(
+    Swp00& swp, const Awm2VoicePlaybackPlan& plan, std::string* error = nullptr);
 
 std::string_view awm2VoiceMapStatusName(Awm2VoiceMapStatus status) noexcept;
 

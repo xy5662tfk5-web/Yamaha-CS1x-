@@ -1,4 +1,5 @@
 #include "cs1x/swp00.hpp"
+#include "cs1x/awm2_voice_map.hpp"
 
 #include <array>
 #include <cassert>
@@ -121,7 +122,7 @@ int main()
     voice.write_register(0x200 + 0x01 * 2, 0x00);
     voice.write_register(0x200 + 0x01 * 2 + 1, 0x80);
 
-    voice.write_register(0x0b, 0x01); // key on voice 0
+    assert(cs1x::triggerSwp00VoiceKeyOn(voice, 0)); // key on voice 0 via the channel mapper
     std::array<float, 128> voice_left{};
     std::array<float, 128> voice_right{};
     voice.render(voice_left.data(), voice_right.data(), voice_left.size());

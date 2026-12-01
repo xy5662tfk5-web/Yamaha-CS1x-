@@ -178,6 +178,44 @@ int main() {
     assert(combinedSwp.read_register(combinedPitchLow) ==
            static_cast<std::uint8_t>(prepared.plan.pitchRegisterWord));
 
+
+    // SWP00 key-on control is grouped by eight channels. Cover all 32 channels,
+    // including the group boundaries and highest mask bit.
+    for (std::uint8_t channel = 0; channel < 32; ++channel) {
+        const auto command = swp00KeyOnCommand(channel);
+        assert(command);
+        assert(command->registerAddress == static_cast<std::uint16_t>(0x0bU - (channel >> 3U)));
+        assert(command->voiceMask == static_cast<std::uint8_t>(1U << (channel & 0x07U)));
+    }
+    assert(!swp00KeyOnCommand(32));
+
+    // Release is a two-register envelope operation. The speed bit 7 is the
+    // SWP00 release trigger; the raw release parameter remains caller-owned.
+    Swp00 released;
+    constexpr std::uint8_t releaseChannel = 7;
+    const auto decaySpeedAddress = static_cast<std::uint16_t>(
+        ((0x28U & 0x3eU) << 5) | (releaseChannel << 1U));
+    const auto decayLevelAddress = static_cast<std::uint16_t>(
+        ((0x29U & 0x3eU) << 5) | 1U | (releaseChannel << 1U));
+    assert(triggerSwp00VoiceRelease(released, releaseChannel, 0x35, &error));
+    assert(released.read_register(decayLevelAddress) == 0xff);
+    assert(released.read_register(decaySpeedAddress) == 0xb5);
+    assert(!triggerSwp00VoiceRelease(released, releaseChannel, 0x80, &error));
+    assert(released.read_register(decayLevelAddress) == 0xff);
+    assert(released.read_register(decaySpeedAddress) == 0xb5);
+    assert(!triggerSwp00VoiceRelease(released, 32, 0x20, &error));
+
+    // The combined start helper validates the whole playback plan and issues
+    // Key On only after the sample stream and pitch pairs are programmed.
+    Swp00 started;
+    assert(applySwp00PlaybackAndKeyOn(started, prepared.plan, &error));
+    for (const auto& write : prepared.plan.sampleRegisterWrites)
+        assert(started.read_register(write.address) == write.value);
+    assert(started.read_register(pitchHighReg) ==
+           static_cast<std::uint8_t>(prepared.plan.pitchRegisterWord >> 8));
+    assert(started.read_register(pitchLowReg) ==
+           static_cast<std::uint8_t>(prepared.plan.pitchRegisterWord));
+
     auto wrongKey = request;
     wrongKey.outputNote = 90;
     assert(voices.prepareLayerNote(wrongKey, 5, samples, bus, true).status ==
