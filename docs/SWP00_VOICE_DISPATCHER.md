@@ -214,3 +214,12 @@ The documented CS1x NRPN MSB 01 entries write Part raw offsets for Vibrato Rate/
 
 
 The current active-pitch path combines the zone/sample pitch base, CS1x Part Detune, RPN Coarse Tune semitones, RPN Fine Tune raw delta and live pitch bend/aftertouch before encoding the SWP00 16-bit pitch word. Fine Tune is not rounded to a whole-cent integer; the packed RPN value is retained as a raw delta around 0x2000.
+
+
+## Channel Mode CC120 All Sound Off
+
+CC120 is not sent through the normal Multi Note Off path. The dispatcher calls Swp00::silence_voice_immediately() for every currently active Multi voice owned by the requested MIDI input channel. The SWP00 envelope is moved straight to its terminal inactive state (level 0xFFF, mode DECAY_DONE), so the render loop skips the voice immediately rather than applying a GLO attenuation ramp or the configured Release envelope.
+
+The MIDI HeldNote group and Part/channel pedal/controller state are retained: CC120 silences sound, not the host's remembered key/controller state. Voice ownership is cleared so the SWP00 element can be reused; the next Note On removes any stale lease for that channel before writing a new profile. A later Note Off for the pre-CC120 key therefore cannot release a new voice that reused the same channel. CC120 bypasses Rcv Control Change and requires data byte 00. CC123/124/125 remain separate Release-based operations that respect Hold1/Sostenuto/Sustain.
+
+CC126/127 are not currently aliased to CC120: Yamaha documents them as All Sounds Off plus a Mono/Poly mode change. Their mode state and mono note-priority/legato allocator are still open.
