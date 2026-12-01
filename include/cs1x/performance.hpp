@@ -177,6 +177,7 @@ struct LayerNoteRequest {
     std::uint8_t inputNote{};
     std::uint8_t outputNote{};
     std::uint8_t inputVelocity{};
+    std::int16_t pitchModulationCents{};
     std::uint8_t volume{};
     std::uint8_t panRaw{};
     std::uint8_t velocitySensitivityDepth{};
