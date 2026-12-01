@@ -854,6 +854,7 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
     if (rpnSelector || nrpnSelector || dataEntry || dataStep) {
         bool matchedChannel = false;
         bool matchedReceiveSwitch = false;
+        bool anyReceiveSwitch = false;
         bool unsupportedSelectedParameter = false;
         bool activeParameterSelection = false;
 
@@ -861,8 +862,8 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
             if (!receivesOnMidiChannel(part, midiChannel))
                 continue;
             matchedChannel = true;
-            if (part.receivesRpn() || part.receivesNrpn())
-                matchedReceiveSwitch = true;
+            anyReceiveSwitch = anyReceiveSwitch ||
+                part.receivesRpn() || part.receivesNrpn();
 
             if (rpnSelector) {
                 if (!part.receivesRpn())
@@ -997,7 +998,7 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
         } else if (unsupportedSelectedParameter) {
             result.status = MultiPartMidiUpdateStatus::UnsupportedController;
         } else if (matchedChannel && !activeParameterSelection &&
-                   matchedReceiveSwitch) {
+                   anyReceiveSwitch && (dataEntry || dataStep)) {
             result.status = MultiPartMidiUpdateStatus::IgnoredNoParameterSelected;
         } else {
             result.status = matchedChannel
