@@ -232,3 +232,12 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - Added Swp00MidiEventQueue: fixed 256-event capacity, insertion ordering by absolute audio frame, stable ordering for equal frame positions, half-open block extraction with exact sample offsets, late-event clamping and MIDI payload validation. Added CTest coverage for sorting, equal-time order, block boundaries, late events, payload validation and capacity. The queue is an allocation-free ordering primitive only; dispatcher calls are still not real-time certified.
 
 - Added renderSwp00MidiBlock(), which drains the fixed event queue, splits SWP00 rendering at each exact sample offset, dispatches MIDI Note On/Off, Sustain and All Notes Off, then renders the remaining block. A 32-frame integration test checks silence before frame 8, stereo PCM after Note On at frame 8, Release transition after Note Off at frame 24, and no rejected/late events. This is a deterministic integration path; full dispatcher real-time allocation safety remains a separate requirement.
+
+
+### Full CS1x hardware inventory (service-manual cross-check)
+
+- Added a full hardware requirements matrix from the 1996 Service Manual: main H8/3002 (16 MHz), separate MKS2 keyboard-side HD63B05V0D73P controller, SWP00 (33.8688 MHz), Main ROM, Wave ROM 1/2, SRAM/DRAM, DAC, LCD and board-level panel/keyboard assemblies.
+- The H8/3002 LSI table explicitly maps RXD0/TXD0 to MIDI IN/OUT and RXD1 to keyboard receive data. The block diagram shows the MKS2 keyboard assembly on a separate 8 MHz resonator; the MKS2 BOM identifies HD63B05V0D73P / XR951A00 as a CPU. Its keyboard-scanner role is strongly indicated by the board topology but the serial scan protocol still needs to be traced.
+- Hitachi's HD6305V0 family handbook specifies 4 KiB internal ROM and 192 bytes RAM. The CS1x-specific HD63B05V0D73P image is not present in this repository and must not be substituted with the distinct AN1x pks image.
+- The full machine-boot target therefore has four distinct code/data requirements: 1 MiB H8 Main ROM, 4 KiB MKS2 MCU mask ROM, 4 MiB Wave ROM 1 and 512 KiB Wave ROM 2. Wave ROM 1 has a strong same-part-number MU10 reference candidate, not yet a verified CS1x physical dump.
+- The recommended native AU/VST3 path does not need either original CPU firmware if we implement the documented CS1x controls directly and accept MIDI from the host. It does need genuine wave data, correct SWP00 bus mapping, exact Performance-to-register translation, effects, arpeggiator and real-time-safe rendering.

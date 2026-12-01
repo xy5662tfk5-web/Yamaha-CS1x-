@@ -38,10 +38,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Install LHA reader
+      - name: Install LHA reader (retry transient Ubuntu mirror errors)
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y lhasa
+          sudo apt-get -o Acquire::Retries=4 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update -qq
+          sudo apt-get -o Acquire::Retries=6 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y lhasa
       - name: Build C++ SysEx parser and run tests
         run: |
           cmake -S . -B build/cpp -DCMAKE_BUILD_TYPE=Debug

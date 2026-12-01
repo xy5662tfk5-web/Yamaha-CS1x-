@@ -45,3 +45,12 @@ This 4 MiB image is a useful comparison candidate for the CS1x 4 MiB Wave ROM 1.
 - Any mismatch between expected and observed size/hash
 
 Never overwrite the untouched raw dump with a transformed image. Keep Wave ROM 1 and Wave ROM 2 as independent physical files; the current code does not presume their concatenation or SWP00 chip-select mapping.
+
+
+## Embedded keyboard-controller firmware (not a separate ROM IC)
+
+| Target | Device | Capacity | Status | Notes |
+|---|---|---:|---|---|
+| CS1X-MKS2-CPU | HD63B05V0D73P / Yamaha XR951A00 | 4,096 bytes internal mask ROM (HD6305V0 family) | No CS1x dump in this repository | CPU resides on the MKS2 keyboard board; firmware is integrated into the MCU, not a socketed ROM file |
+
+The Hitachi HD6305V0 family handbook specifies 4 KiB ROM and 192 bytes RAM. The CS1x service manual identifies the actual fitted model as HD63B05V0D73P. Any dump must retain the exact chip marking, board revision and extraction method. A ROM from another Yamaha HD6305V0-based instrument is not interchangeable without a byte comparison and evidence of identical firmware.

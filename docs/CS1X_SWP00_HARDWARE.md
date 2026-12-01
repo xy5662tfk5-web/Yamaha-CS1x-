@@ -70,3 +70,12 @@ The target is a native Intel macOS plugin, not necessarily a complete MAME machi
 - MAME MU50 driver and ROM declarations: https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymmu50.cpp
 - Sound On Sound CS1x review: https://www.soundonsound.com/reviews/yamaha-cs1x
 - Electronic Musician (March 1997) CS1x review archive: https://www.worldradiohistory.com/Archive-All-Music/Electronic-Musician/1997/Electronic-Musician-1997-03.pdf
+
+
+## Additional processor and board-control finding
+
+The full control-board audit has identified a second processor in the MKS2 keyboard assembly: **HD63B05V0D73P (Yamaha XR951A00)**. The H8/3002 pin table labels RXD1 as "Receive data (Keyboard)", while the block diagram shows the MKS2 keyboard block with its own 8 MHz resonator. The most likely role is a keyboard scanner/serializer; its exact scan and serial protocol must be confirmed against the circuit sheet or firmware trace. The Hitachi HD6305V0 family has integrated 4 KiB mask ROM and 192 bytes RAM, so this is a separate embedded firmware dump target, not a socketed ROM IC.
+
+For the recommended native MIDI plugin this MCU can be bypassed. For a full CS1x boot it must be emulated, and the CS1x-specific 4 KiB mask-ROM contents must be recovered. MAME's AN1x uses the related HD6305V0 as a separate PKS device but declares a different model's 4 KiB image NO_DUMP; do not reuse it as CS1x firmware.
+
+See [CS1X_FULL_HARDWARE_REQUIREMENTS.md](CS1X_FULL_HARDWARE_REQUIREMENTS.md) for the complete board, memory, processor, ROM and implementation-tier inventory.
