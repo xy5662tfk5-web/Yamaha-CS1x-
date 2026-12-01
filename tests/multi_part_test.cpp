@@ -271,6 +271,39 @@ int main() {
     assert(controllerState.findPart(0)->extendedRaw()[0x67 - 0x30] == 1);
     assert(controllerState.findPart(0)->extendedRaw()[0x68 - 0x30] == 47);
 
+    // XG effect-depth controllers are part-level data updates. CC91 maps
+    // to Reverb Send, CC93 to Chorus Send, and CC94 to Variation Send only
+    // while the global Variation connection is set to System effect.
+    MultiModeState effectDepthState;
+    assert(effectDepthState.applyMidiControlChange(0, 91, 77).applied());
+    assert(effectDepthState.findPart(0)->raw()[0x13] == 77);
+    assert(effectDepthState.applyMidiControlChange(0, 93, 88).applied());
+    assert(effectDepthState.findPart(0)->raw()[0x12] == 88);
+    const auto insertionVariationDepth =
+        effectDepthState.applyMidiControlChange(0, 94, 99);
+    assert(insertionVariationDepth.status ==
+           MultiPartMidiUpdateStatus::IgnoredByEffectMode);
+    assert(effectDepthState.findPart(0)->raw()[0x14] == 0);
+    assert(effectDepthState.applyXgParameterChange(
+        xgEffect(0x5a, {0x01})).applied()); // Variation -> System effect
+    assert(effectDepthState.effect1().variationIsSystemEffect());
+    assert(effectDepthState.applyMidiControlChange(0, 94, 99).applied());
+    assert(effectDepthState.findPart(0)->raw()[0x14] == 99);
+
+    // All three effect-depth CCs are gated by the general Rcv Control Change
+    // switch; the Data List defines no per-effect receive switch.
+    assert(effectDepthState.applyXgParameterChange(
+        xgPart(0, 0x33, {0x00})).applied());
+    assert(effectDepthState.applyMidiControlChange(0, 91, 12).status ==
+           MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch);
+    assert(effectDepthState.findPart(0)->raw()[0x13] == 77);
+    assert(effectDepthState.applyMidiControlChange(0, 93, 13).status ==
+           MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch);
+    assert(effectDepthState.findPart(0)->raw()[0x12] == 88);
+    assert(effectDepthState.applyMidiControlChange(0, 94, 14).status ==
+           MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch);
+    assert(effectDepthState.findPart(0)->raw()[0x14] == 99);
+
     // General Receive Control Change gates all CCs; a dedicated receive
     // switch can further disable one controller family.
     assert(controllerState.applyXgParameterChange(xgPart(0, 0x33, {0x00})).applied());
@@ -304,6 +337,11 @@ int main() {
     assert(resetState.applyMidiControlChange(0, 64, 127).applied());
     assert(resetState.applyMidiControlChange(0, 66, 127).applied());
     assert(resetState.applyMidiControlChange(0, 67, 99).applied());
+    assert(resetState.applyXgParameterChange(
+        xgEffect(0x5a, {0x01})).applied()); // Variation System effect
+    assert(resetState.applyMidiControlChange(0, 93, 0x23).applied());
+    assert(resetState.applyMidiControlChange(0, 91, 0x34).applied());
+    assert(resetState.applyMidiControlChange(0, 94, 0x45).applied());
     assert(resetState.applyMidiPitchBend(0, 0x7f, 0x7f).applied());
     assert(resetState.applyMidiChannelAftertouch(0, 81).applied());
     assert(resetState.applyMidiKeyAftertouch(0, 60, 91).applied());
@@ -356,6 +394,7 @@ int main() {
     assert(resetPartAfter->raw()[0x13] == reverbBeforeReset);
     assert(resetPartAfter->raw()[0x14] == variationBeforeReset);
     assert(resetPartAfter->raw() == rawBeforeReset);
+    assert(resetState.effect1().variationIsSystemEffect()); // CC121 does not reset global effect mode
     auto expectedExtendedAfterReset = extBeforeReset;
     expectedExtendedAfterReset[0x33 - 0x30] = 0; // Rcv Control Change was disabled above.
     expectedExtendedAfterReset[0x67 - 0x30] = 0;
