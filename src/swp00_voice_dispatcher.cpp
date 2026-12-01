@@ -347,7 +347,11 @@ Swp00MultiPartMixerUpdateResult Swp00VoiceDispatcher::refreshMultiPartMixer(
             if (!envelope.active)
                 continue;
 
-            const auto writes = applyMultiPartMixerValues(*part, lease.channel);
+            const auto writes = lease.drumSetupVoice
+                ? applyMultiPartMixerValues(
+                      *part, multi.drumSetups(), lease.drumSetupIndex,
+                      held.note, lease.channel)
+                : applyMultiPartMixerValues(*part, lease.channel);
             if (writes != 0) {
                 ++result.updatedVoiceCount;
                 result.updatedRegisterCount += writes;
