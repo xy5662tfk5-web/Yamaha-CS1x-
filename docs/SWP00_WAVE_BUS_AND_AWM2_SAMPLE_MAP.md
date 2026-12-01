@@ -28,6 +28,8 @@ The map is deliberately empty by default. A caller must add explicit windows tha
 
 Windows may not overlap on the SWP00 bus and may not exceed the physical chip or 24-bit address-space bounds. Hypothesis windows are blocked by default at read time; tests can opt in explicitly. There is no built-in assumption that the extra 512 KiB chip follows Wave ROM 1 contiguously.
 
+`materializeAddressSpace()` creates a 16 MiB, byte-addressable SWP00 view from the explicit windows, filling unmapped gaps with 0xFF. It refuses hypothesis-only windows by default and leaves the caller's previous output untouched on failure. `bindToSwp00()` moves that image into the SWP00 core without a second full-size copy. This keeps the per-sample DSP path as a direct vector lookup rather than a runtime callback. The physical ROM images remain separate in `Cs1xWaveRomSet`; materialization is only the logical bus view.
+
 ### `Awm2SampleMap`
 
 Each sample record stores:
@@ -52,6 +54,8 @@ The CS1x Service Manual pin description confirms MA0–MA23 (24 address bits) an
 The new CTest target uses synthetic ROM bytes and explicitly hypothetical mapping windows. It exercises:
 - no implicit default mapping;
 - per-chip bus windows and reads;
+- 16 MiB materialization and zero-copy ownership transfer into SWP00;
+- refusal to bind hypothesis-only windows by default and atomic failure behavior;
 - refusal to read hypothesis mappings unless explicitly allowed;
 - overlap, chip-range, zero-size and 24-bit overflow rejection;
 - one-shot and looping sample-record validation;
