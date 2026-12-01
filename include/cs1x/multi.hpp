@@ -15,7 +15,9 @@ enum class MultiPartUpdateStatus : std::uint8_t {
     InvalidPart,
     InvalidParameter,
     InvalidLength,
-    InvalidValue
+    InvalidValue,
+    NotXgBulkDump,
+    InvalidChecksum
 };
 
 struct MultiPartUpdateResult {
@@ -42,6 +44,8 @@ public:
         std::uint8_t parameterOffset,
         const std::uint8_t* data,
         std::size_t dataSize) noexcept;
+    MultiPartUpdateResult replaceFromBulkData(
+        const std::uint8_t* data, std::size_t dataSize) noexcept;
 
     const std::array<std::uint8_t, rawSize>& raw() const noexcept { return raw_; }
 
@@ -77,6 +81,7 @@ public:
     void resetToDataListDefaults() noexcept;
 
     MultiPartUpdateResult applyXgParameterChange(const SysExMessage& message) noexcept;
+    MultiPartUpdateResult applyXgBulkDump(const SysExMessage& message) noexcept;
 
     const MultiPartState* findPart(std::size_t index) const noexcept;
     MultiPartState* findPart(std::size_t index) noexcept;

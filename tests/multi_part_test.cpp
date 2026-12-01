@@ -16,6 +16,21 @@ cs1x::SysExMessage xgPart(std::uint8_t part, std::uint8_t offset,
     return message;
 }
 
+cs1x::SysExMessage xgBulk(std::uint8_t part,
+                           const std::array<std::uint8_t, cs1x::MultiPartState::rawSize>& data) {
+    cs1x::SysExMessage message;
+    message.bytes = {0xf0, 0x43, 0x00, 0x4c, 0x00,
+                     static_cast<std::uint8_t>(cs1x::MultiPartState::rawSize),
+                     0x08, part, 0x00};
+    message.bytes.insert(message.bytes.end(), data.begin(), data.end());
+    std::uint32_t sum = 0;
+    for (std::size_t i = 4; i < message.bytes.size(); ++i)
+        sum += message.bytes[i];
+    message.bytes.push_back(static_cast<std::uint8_t>((0U - sum) & 0x7fU));
+    message.bytes.push_back(0xf7);
+    return message;
+}
+
 } // namespace
 
 int main() {
@@ -86,6 +101,47 @@ int main() {
     assert(badValue.status == MultiPartUpdateStatus::InvalidValue);
     auto badMidiData = multi.applyXgParameterChange(xgPart(0, 0x0b, {0x80}));
     assert(badMidiData.status == MultiPartUpdateStatus::InvalidValue);
+
+    // XG bulk dump: 14-bit byte count, address 08 pp 00, 41 bytes and checksum.
+    auto bulkPayload = multi.findPart(0)->raw();
+    bulkPayload[0x01] = 0x62;
+    bulkPayload[0x03] = 0x22;
+    bulkPayload[0x0b] = 0x55;
+    auto bulk = multi.applyXgBulkDump(xgBulk(5, bulkPayload));
+    assert(bulk.applied());
+    assert(bulk.partIndex == 5 && bulk.bytesWritten == MultiPartState::rawSize);
+    assert(multi.findPart(5)->bankMsb() == 0x62);
+    assert(multi.findPart(5)->programNumberOneBased() == 0x23);
+    assert(multi.findPart(5)->volume() == 0x55);
+
+    auto badBulkChecksum = xgBulk(6, bulkPayload);
+    badBulkChecksum.bytes[12] ^= 0x01;
+    assert(multi.applyXgBulkDump(badBulkChecksum).status ==
+           MultiPartUpdateStatus::InvalidChecksum);
+    assert(multi.findPart(6)->bankMsb() == 0x00);
+
+    auto badBulkData = xgBulk(7, bulkPayload);
+    badBulkData.bytes[15] = 0x80;
+    assert(multi.applyXgBulkDump(badBulkData).status == MultiPartUpdateStatus::InvalidValue);
+    assert(multi.findPart(7)->bankMsb() == 0x00);
+
+    auto badBulkPart = xgBulk(16, bulkPayload);
+    assert(multi.applyXgBulkDump(badBulkPart).status == MultiPartUpdateStatus::InvalidPart);
+    auto badBulkModel = xgBulk(0, bulkPayload);
+    badBulkModel.bytes[3] = 0x4b;
+    assert(multi.applyXgBulkDump(badBulkModel).status ==
+           MultiPartUpdateStatus::NotXgBulkDump);
+
+    // XG System On resets the complete 16-part state to documented defaults.
+    SysExMessage xgSystemOn;
+    xgSystemOn.bytes = {0xf0, 0x43, 0x10, 0x4c, 0x00, 0x00, 0x7e, 0x00, 0xf7};
+    const auto reset = multi.applyXgParameterChange(xgSystemOn);
+    assert(reset.applied());
+    assert(reset.parameterOffset == 0x7e);
+    assert(multi.findPart(0)->bankMsb() == 0x00);
+    assert(multi.findPart(0)->volume() == 0x64);
+    assert(multi.findPart(9)->bankMsb() == 0x7f);
+    assert(multi.findPart(9)->partModeRaw() == 0x01);
 
     std::cout << "CS1x XG Multi Part tests passed.\n";
     return 0;

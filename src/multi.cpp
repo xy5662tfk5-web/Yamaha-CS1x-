@@ -102,6 +102,21 @@ MultiPartUpdateResult MultiPartState::applyParameterChange(
             static_cast<std::uint8_t>(dataSize)};
 }
 
+MultiPartUpdateResult MultiPartState::replaceFromBulkData(
+    const std::uint8_t* data, std::size_t dataSize) noexcept {
+    if (data == nullptr || dataSize != rawSize)
+        return {MultiPartUpdateStatus::InvalidLength, 0xff, 0x00, 0};
+    for (std::size_t i = 0; i < rawSize; ++i) {
+        if (!validValue(static_cast<std::uint8_t>(i), data[i]))
+            return {MultiPartUpdateStatus::InvalidValue, 0xff,
+                    static_cast<std::uint8_t>(i), 0};
+    }
+    std::copy(data, data + rawSize, raw_.begin());
+    return {MultiPartUpdateStatus::Applied, 0xff, 0x00,
+            static_cast<std::uint8_t>(rawSize)};
+}
+
+
 bool MultiPartState::centeredOffset(std::uint8_t offset, int& value) const noexcept {
     switch (offset) {
     case 0x08: case 0x15: case 0x16: case 0x17:
@@ -132,6 +147,14 @@ MultiPartUpdateResult MultiModeState::applyXgParameterChange(
         (bytes[2] & 0xf0) != 0x10)
         return {MultiPartUpdateStatus::NotXgParameterChange, 0xff, 0xff, 0};
 
+    // XG System On: address 00 00 7E, data 00 resets the Multi state.
+    if (bytes[4] == 0x00 && bytes[5] == 0x00 && bytes[6] == 0x7e) {
+        if (bytes.size() != 9 || bytes[7] != 0x00)
+            return {MultiPartUpdateStatus::InvalidLength, 0xff, 0x7e, 0};
+        resetToDataListDefaults();
+        return {MultiPartUpdateStatus::Applied, 0xff, 0x7e, 1};
+    }
+
     if (bytes[4] != kMultiPartAddressHigh)
         return {MultiPartUpdateStatus::UnsupportedAddress, 0xff, bytes[6], 0};
 
@@ -144,6 +167,44 @@ MultiPartUpdateResult MultiModeState::applyXgParameterChange(
     const auto updated = parts_[partIndex].applyParameterChange(
         offset, bytes.data() + 7, dataSize);
     return {updated.status, partIndex, offset, updated.bytesWritten};
+}
+
+MultiPartUpdateResult MultiModeState::applyXgBulkDump(
+    const SysExMessage& message) noexcept {
+    const auto& bytes = message.bytes;
+    if (bytes.size() < 11 || bytes.front() != 0xf0 || bytes.back() != 0xf7 ||
+        bytes[1] != 0x43 || bytes[3] != kXgModelId ||
+        (bytes[2] & 0xf0) != 0x00)
+        return {MultiPartUpdateStatus::NotXgBulkDump, 0xff, 0xff, 0};
+
+    const std::size_t dataSize =
+        (static_cast<std::size_t>(bytes[4]) << 7) | bytes[5];
+    if (dataSize != MultiPartState::rawSize ||
+        bytes.size() != dataSize + 11U)
+        return {MultiPartUpdateStatus::InvalidLength, 0xff, bytes[8], 0};
+
+    if (bytes[6] != kMultiPartAddressHigh || bytes[8] != 0x00)
+        return {MultiPartUpdateStatus::UnsupportedAddress, 0xff, bytes[8], 0};
+
+    for (std::size_t i = 4; i <= 9U + dataSize; ++i) {
+        if (bytes[i] > 0x7f)
+            return {MultiPartUpdateStatus::InvalidValue, 0xff, bytes[8], 0};
+    }
+
+    const auto partIndex = bytes[7];
+    if (partIndex >= partCount)
+        return {MultiPartUpdateStatus::InvalidPart, partIndex, 0x00, 0};
+
+    // Yamaha XG checksum: Byte Count + Start Address + Data + Checksum == 0 mod 128.
+    std::uint32_t sum = 0;
+    for (std::size_t i = 4; i <= 9U + dataSize; ++i)
+        sum += bytes[i];
+    if ((sum & 0x7fU) != 0)
+        return {MultiPartUpdateStatus::InvalidChecksum, partIndex, 0x00, 0};
+
+    const auto updated = parts_[partIndex].replaceFromBulkData(
+        bytes.data() + 9, dataSize);
+    return {updated.status, partIndex, 0x00, updated.bytesWritten};
 }
 
 const MultiPartState* MultiModeState::findPart(std::size_t index) const noexcept {

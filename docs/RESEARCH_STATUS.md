@@ -251,3 +251,5 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - Checked public search for the 1-MiB IC15 firmware: a Gearspace thread opened 2026-09-26 asks for any 8-Mbit CS1x Main ROM image and had zero replies when checked 2026-12-01. A claimed 1.05 version in the question is unverified; no dump was added. See the Main firmware note in docs/CS1X_FULL_HARDWARE_REQUIREMENTS.md.
 
 - Implemented an initial 16-part XG MultiModeState with Data List default values and strict XG Parameter Change decoding for address 08 pp xx. It preserves all 0x29 raw parameter bytes, validates documented enums/ranges, handles the two-byte Detune at offset 09 and exposes centered signed offsets only where documented. It does not yet route Multi Part notes into the 32-voice SWP00 dispatcher.
+
+- Added XG Multi Part Bulk Dump handling: address 08 pp 00, 41-byte payload, 14-bit byte count and Yamaha checksum. Full payload validation occurs before replacement, preventing partial state updates. Added XG System On handling at 00 00 7E 00 to reset all 16 parts to Data List defaults.

@@ -30,7 +30,7 @@ The CS1x Data List defines 16 independent parts. The MIDI Parameter Change table
 
 The documented Multi Part SysEx address block begins at 08 nn 00, where nn selects the part. The exact table is Yamaha CS1x Data List MIDI Data Table 1-5. Part 10 has special defaults (drum bank/part mode), and its parameters are not identical to ordinary melodic parts.
 
-The repository now has a 16-entry MultiPartState that parses and validates XG Multi Part Parameter Change messages while preserving the raw 0x29-byte part data. It does not yet have the Multi Part note dispatcher that converts each part's Bank/Program/receive-channel and performance controls into the shared 32-voice allocator. This remains a separate engine subsystem, not simply a wider Performance.
+The repository now has a 16-entry MultiPartState that parses XG Multi Part Parameter Change and Bulk Dump messages while preserving the raw 0x29-byte part data. Bulk Dump includes byte-count, address and Yamaha checksum validation; XG System On resets all 16 parts to Data List defaults. It does not yet have the Multi Part note dispatcher that converts each part's Bank/Program/receive-channel and performance controls into the shared 32-voice allocator. This remains a separate engine subsystem, not simply a wider Performance.
 
 ## XG and Drum Setup data
 
