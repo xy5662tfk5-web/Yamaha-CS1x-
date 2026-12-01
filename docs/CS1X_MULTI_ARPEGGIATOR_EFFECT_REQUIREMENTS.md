@@ -102,7 +102,7 @@ The hardware/service specifications list 11 reverb types, 11 chorus types and 43
 ## Implementation order
 
 1. Add a mode state machine: Performance vs Multi, active MIDI channel routing and receive filters.
-2. Complete Multi Part DSP fidelity: Element Reserve/voice-priority allocation, velocity-sense mapping, per-Part volume/pan/sends, tone controls and effect routing into measured SWP00 writes.
+2. Complete remaining Multi Part DSP fidelity: original voice-priority/stealing, multi-element voice expansion, per-Part volume/pan/sends, velocity-to-amplitude mapping, tone controls and effect routing into measured SWP00 writes.
 3. Extend SysEx routing to XG System, Multi Effect and Drum Setup address families, including per-note Drum Setup parameters.
 4. Implement the 30 named arpeggiator patterns with exact sample-frame scheduling; preserve the two unresolved type codes as unknown.
 5. Add effect type/parameter translation into SWP00 MEG registers and sends.
