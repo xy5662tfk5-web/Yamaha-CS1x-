@@ -778,7 +778,7 @@ int main() {
     assert(dispatcher.dispatchMultiPartControlChange(
         resetMulti, 0, 1, 100, releaseSpeeds).accepted());
     assert(dispatcher.dispatchMultiPartControlChange(
-        resetMulti, 0, 4, 90, releaseSpeeds).accepted());
+        resetMulti, 0, 16, 90, releaseSpeeds).accepted());
     assert(dispatcher.dispatchMultiPartControlChange(
         resetMulti, 0, 5, 41, releaseSpeeds).accepted());
     assert(dispatcher.dispatchMultiPartControlChange(
