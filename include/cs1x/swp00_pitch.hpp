@@ -14,6 +14,14 @@ std::uint32_t decodeSwp00PitchStep(std::uint16_t pitchWord) noexcept;
 // Ties prefer the normalized mantissa form when possible.
 std::optional<std::uint16_t> encodeSwp00PitchStep(std::uint32_t step) noexcept;
 
+// Interpolate SWP00 pitch in logarithmic frequency space. elapsedFrames is
+// clamped to totalFrames; zero duration returns the target immediately.
+std::optional<std::uint16_t> interpolateSwp00PitchWord(
+    std::uint16_t startPitchWord,
+    std::uint16_t targetPitchWord,
+    std::uint32_t elapsedFrames,
+    std::uint32_t totalFrames) noexcept;
+
 // Apply note-relative semitone offset plus fine tuning in cents to a
 // calibrated root-key SWP00 pitch word.
 std::optional<std::uint16_t> transposeSwp00PitchWord(
