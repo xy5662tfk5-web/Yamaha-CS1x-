@@ -9,7 +9,7 @@ The Performance decoder exposes a layer's bank MSB/LSB, normalized program numbe
 Every `Awm2VoiceZone` records:
 - bank MSB/LSB and 1-based CS1x Data List program number;
 - inclusive key and velocity ranges;
-- root key, optional fine tune in cents, and a calibrated root-key SWP00 pitch word;
+- root key, optional fine tune in cents, and a calibrated root-key SWP00 pitch word (required; never guessed);
 - referenced `Awm2SampleMap` sample ID;
 - evidence grade and source note.
 
