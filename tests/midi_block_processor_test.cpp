@@ -5,6 +5,7 @@
 #include <cassert>
 #include <cstdint>
 #include <iostream>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -759,6 +760,108 @@ int main() {
     assert(parameterMulti.findPart(0)->liveControllers().rpnLsb == 0x7f);
     assert(parameterMulti.findPart(0)->liveControllers().nrpnMsb == 0x7f);
     assert(parameterMulti.findPart(0)->liveControllers().nrpnLsb == 0x7f);
+
+    // Full sample-accurate XG Portamento sequence: bank/program selection,
+    // CC65 switch, CC5 time, CC84 source key, then two Note Ons. The second
+    // note must begin at the source pitch and advance only as output frames
+    // are rendered by the Multi block processor.
+    auto glideSwp = std::make_unique<Swp00>();
+    std::vector<std::uint8_t> glideRom(256, 0xff);
+    for (std::size_t sampleIndex = 0; sampleIndex < 128; ++sampleIndex) {
+        const std::int16_t sample = (sampleIndex & 8U) ? 12000 : -12000;
+        const auto address = sampleIndex * 2;
+        glideRom[address] = static_cast<std::uint8_t>(sample & 0xff);
+        glideRom[address + 1] = static_cast<std::uint8_t>(
+            (static_cast<std::uint16_t>(sample) >> 8) & 0xff);
+    }
+    glideSwp->set_wave_rom(std::move(glideRom));
+    Swp00VoiceDispatcher glideDispatcher(*glideSwp, voices, samples, bus);
+    Swp00MidiEventQueue glideQueue;
+    Swp00PortamentoCalibration glideCalibration;
+    std::array<std::uint32_t, Swp00PortamentoCalibration::valueCount>
+        glideFrames{};
+    for (std::size_t value = 0; value < glideFrames.size(); ++value)
+        glideFrames[value] = static_cast<std::uint32_t>(value * 10U);
+    assert(glideCalibration.setFrameCurve(
+        glideFrames, WaveMapEvidence::DumpVerified,
+        "synthetic MIDI block timing fixture only"));
+    glideDispatcher.setPortamentoCalibration(&glideCalibration);
+    MultiModeState glideMulti;
+
+    const auto enqueueGlideCc = [&](std::uint64_t frame,
+                                    std::uint8_t controller,
+                                    std::uint8_t value) {
+        Swp00ScheduledMidiEvent event{};
+        event.type = Swp00MidiEventType::ControlChange;
+        event.absoluteFrame = frame;
+        event.midiChannel = 0;
+        event.controller = controller;
+        event.value = value;
+        event.releaseSpeedByPart = partRelease;
+        assert(glideQueue.enqueue(event));
+    };
+    enqueueGlideCc(0, 0, 63); // XG Part Bank MSB
+    Swp00ScheduledMidiEvent glideProgram{};
+    glideProgram.type = Swp00MidiEventType::ProgramChange;
+    glideProgram.absoluteFrame = 1;
+    glideProgram.midiChannel = 0;
+    glideProgram.value = 1; // Data List Program 2 (fixture zone 2)
+    assert(glideQueue.enqueue(glideProgram));
+    enqueueGlideCc(2, 65, 127); // Portamento On
+    enqueueGlideCc(3, 5, 20);   // calibrated duration = 200 frames
+    enqueueGlideCc(4, 84, 60);  // source key
+    Swp00ScheduledMidiEvent glideSourceNote{};
+    glideSourceNote.type = Swp00MidiEventType::NoteOn;
+    glideSourceNote.absoluteFrame = 5;
+    glideSourceNote.midiChannel = 0;
+    glideSourceNote.note = 60;
+    glideSourceNote.value = 100;
+    glideSourceNote.releaseSpeedByPart = partRelease;
+    assert(glideQueue.enqueue(glideSourceNote));
+    Swp00ScheduledMidiEvent glideDestinationNote{};
+    glideDestinationNote.type = Swp00MidiEventType::NoteOn;
+    glideDestinationNote.absoluteFrame = 6;
+    glideDestinationNote.midiChannel = 0;
+    glideDestinationNote.note = 64;
+    glideDestinationNote.value = 100;
+    glideDestinationNote.releaseSpeedByPart = partRelease;
+    assert(glideQueue.enqueue(glideDestinationNote));
+
+    const auto readGlidePitch = [&glideSwp](std::uint8_t channel) {
+        return static_cast<std::uint16_t>(
+            (static_cast<std::uint16_t>(glideSwp->read_register(
+                channelRegister(0x34, channel))) << 8U) |
+            glideSwp->read_register(channelRegister(0x35, channel)));
+    };
+    std::array<float, 100> glideLeftA{};
+    std::array<float, 100> glideRightA{};
+    const auto glideBlockA = renderSwp00MultiPartMidiBlock(
+        *glideSwp, glideDispatcher, glideQueue, glideMulti, 0,
+        glideLeftA.data(), glideRightA.data(), glideLeftA.size(), true);
+    assert(glideBlockA.status == Swp00MidiBlockStatus::Rendered);
+    assert(glideBlockA.eventsProcessed == 7);
+    assert(glideBlockA.rejectedEvents == 0);
+    assert(glideQueue.empty());
+    assert(glideDispatcher.hasActiveMultiPartPortamento());
+    assert(glideDispatcher.heldNoteCount() == 2);
+    const auto glideDestinationChannel =
+        glideDispatcher.noteOffMultiPart(0, 127, partRelease).note == 127
+            ? std::uint8_t{1} : std::uint8_t{1};
+    const auto glidePitchAtBoundary = readGlidePitch(glideDestinationChannel);
+    const auto glideTargetWord = transposeSwp00PitchWord(0x0f00, 4, 0);
+    assert(glideTargetWord);
+    assert(glidePitchAtBoundary != 0x0f00);
+    assert(glidePitchAtBoundary != *glideTargetWord);
+
+    std::array<float, 106> glideLeftB{};
+    std::array<float, 106> glideRightB{};
+    const auto glideBlockB = renderSwp00MultiPartMidiBlock(
+        *glideSwp, glideDispatcher, glideQueue, glideMulti, 100,
+        glideLeftB.data(), glideRightB.data(), glideLeftB.size(), true);
+    assert(glideBlockB.status == Swp00MidiBlockStatus::Rendered);
+    assert(glideBlockB.eventsProcessed == 0);
+    assert(!glideDispatcher.hasActiveMultiPartPortamento());
+    assert(readGlidePitch(glideDestinationChannel) == *glideTargetWord);
 
     std::cout << "SWP00 MIDI block processor tests passed.\n";
     return 0;
