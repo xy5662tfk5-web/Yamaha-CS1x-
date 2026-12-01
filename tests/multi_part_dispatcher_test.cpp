@@ -1,0 +1,192 @@
+#include "cs1x/swp00_voice_dispatcher.hpp"
+#include "cs1x/swp00.hpp"
+
+#include <array>
+#include <cassert>
+#include <cstdint>
+#include <iostream>
+#include <string>
+
+namespace {
+using namespace cs1x;
+
+std::uint16_t channelRegister(std::uint8_t reg, std::uint8_t channel) {
+    return static_cast<std::uint16_t>(
+        ((reg & 0x3eU) << 5U) | (reg & 1U) | ((channel & 0x1fU) << 1U));
+}
+
+SysExMessage xgPart(std::uint8_t part, std::uint8_t offset,
+                    std::initializer_list<std::uint8_t> data) {
+    SysExMessage message;
+    message.bytes = {0xf0, 0x43, 0x10, 0x4c, 0x08, part, offset};
+    message.bytes.insert(message.bytes.end(), data.begin(), data.end());
+    message.bytes.push_back(0xf7);
+    return message;
+}
+
+void addSyntheticSample(Awm2SampleMap& samples, Swp00WaveBusMap& bus) {
+    std::string error;
+    assert(bus.addWindow({
+        WaveRomChip::WaveRom1_32Mbit, 0x000000, 0x000000,
+        0x400000, WaveMapEvidence::Hypothesis,
+        "Multi Part dispatcher test-only window"
+    }, &error));
+
+    Awm2SampleRecord sample;
+    sample.id = "multi-part-sample";
+    sample.name = "Synthetic Multi Part sample";
+    sample.dataAddress = 0x0000;
+    sample.encodedByteLength = 0x100;
+    sample.loopAnchorAddress = 0x0080;
+    sample.preLoopSamples = 64;
+    sample.loopSamples = 0;
+    sample.format = Swp00SampleFormat::Pcm16;
+    sample.formatControl = 0x00;
+    sample.evidence = WaveMapEvidence::DumpVerified;
+    sample.sourceNote = "synthetic fixture only; not a Yamaha ROM sample";
+    assert(samples.add(sample, bus, true).valid());
+}
+
+void addXgProgramZone(Awm2VoiceMap& voices) {
+    Awm2VoiceZone zone;
+    zone.id = "xg-bank0-program1";
+    zone.bankMsb = 0;
+    zone.bankLsb = 0;
+    zone.programNumber = 1;
+    zone.keyLow = 0;
+    zone.keyHigh = 127;
+    zone.velocityLow = 1;
+    zone.velocityHigh = 127;
+    zone.rootKey = 60;
+    zone.rootPitchWord = 0x0f00;
+    zone.sampleId = "multi-part-sample";
+    zone.evidence = WaveMapEvidence::DumpVerified;
+    zone.sourceNote = "synthetic XG mapping fixture only";
+
+    Awm2VoiceControlBlock controls;
+    controls.registers = {{
+        0x27, 0xff, 0x00, 0x00, 0x80, 0x00, 0xff, 0x00,
+        0x03, 0x10, 0xff, 0x00, 0xff, 0xff, 0x00, 0x00
+    }};
+    controls.evidence = WaveMapEvidence::Hypothesis;
+    controls.sourceNote = "synthetic SWP00 voice profile only";
+    zone.swp00Controls = controls;
+
+    std::string error;
+    assert(voices.addZone(zone, &error) == Awm2VoiceMapStatus::Prepared);
+}
+
+void assertEnvelopeMode(Swp00& swp, std::uint8_t channel,
+                        std::uint8_t expectedMode) {
+    Swp00EnvelopeStatus status{};
+    std::string error;
+    assert(readSwp00VoiceEnvelopeStatus(swp, channel, status, &error));
+    assert(status.mode == expectedMode);
+}
+} // namespace
+
+int main() {
+    using namespace cs1x;
+
+    Awm2SampleMap samples;
+    Swp00WaveBusMap bus;
+    addSyntheticSample(samples, bus);
+
+    Awm2VoiceMap voices;
+    addXgProgramZone(voices);
+
+    Swp00 swp;
+    Swp00VoiceDispatcher dispatcher(swp, voices, samples, bus);
+    MultiModeState multi;
+    std::array<std::uint8_t, 16> releaseSpeeds{};
+    releaseSpeeds[0] = 0x55;
+
+    // A default Multi Part Note On now reaches the same SWP00 allocator used
+    // by Performance mode; the test uses synthetic ROM/map/control fixtures.
+    const auto started = dispatcher.noteOnMultiPart(multi, 0, 60, 100, true);
+    assert(started.status == Swp00NoteOnStatus::Started);
+    assert(started.startedVoiceCount == 1);
+    assert(started.layers.size() == 1);
+    assert(started.layers[0].layerIndex == 0); // Multi Part index
+    assert(started.layers[0].channel == 0);
+    assert(dispatcher.heldNoteCount() == 1);
+    assert(swp.read_register(channelRegister(0x30, 0)) == 0x00);
+    assert(swp.read_register(channelRegister(0x31, 0)) == 0x00);
+    assert(swp.read_register(channelRegister(0x32, 0)) == 0x00);
+    assert(swp.read_register(channelRegister(0x33, 0)) == 0x80);
+    assert(swp.read_register(channelRegister(0x34, 0)) == 0x0f);
+    assert(swp.read_register(channelRegister(0x35, 0)) == 0x00);
+    assertEnvelopeMode(swp, 0, 0);
+
+    const auto released = dispatcher.noteOffMultiPart(0, 60, releaseSpeeds);
+    assert(released.status == Swp00NoteOffStatus::Released);
+    assert(released.releasedVoiceCount == 1);
+    assert(released.layers.size() == 1);
+    assert(released.layers[0].layerIndex == 0);
+    assert(swp.read_register(channelRegister(0x29, 0)) == 0xff);
+    assert(swp.read_register(channelRegister(0x28, 0)) == 0xd5);
+    assertEnvelopeMode(swp, 0, 2);
+    assert(dispatcher.heldNoteCount() == 0);
+
+    // Part 2 is assigned to the same MIDI channel. Both parts allocate separate
+    // voices and retain their own owner index/release speed.
+    MultiModeState twoParts;
+    assert(twoParts.applyXgParameterChange(xgPart(1, 0x04, {0x00})).applied());
+    const auto layered = dispatcher.noteOnMultiPart(twoParts, 0, 64, 90, true);
+    assert(layered.status == Swp00NoteOnStatus::Started);
+    assert(layered.startedVoiceCount == 2);
+    assert(layered.layers[0].layerIndex == 0);
+    assert(layered.layers[1].layerIndex == 1);
+    assert(layered.layers[0].channel != layered.layers[1].channel);
+    releaseSpeeds[0] = 0x21;
+    releaseSpeeds[1] = 0x32;
+    const auto layeredOff = dispatcher.noteOffMultiPart(0, 64, releaseSpeeds);
+    assert(layeredOff.releasedVoiceCount == 2);
+    assert(dispatcher.heldNoteCount() == 0);
+
+    // Sustain stores the 16-entry Part release table with the deferred Note Off.
+    assert(dispatcher.setSustainPedal(0, 127).status == Swp00SustainStatus::Updated);
+    const auto sustained = dispatcher.noteOnMultiPart(multi, 0, 67, 100, true);
+    assert(sustained.status == Swp00NoteOnStatus::Started);
+    releaseSpeeds[0] = 0x44;
+    const auto deferred = dispatcher.noteOffMultiPart(0, 67, releaseSpeeds);
+    assert(deferred.status == Swp00NoteOffStatus::DeferredBySustain);
+    assert(dispatcher.heldNoteCount() == 1);
+    assertEnvelopeMode(swp, sustained.layers[0].channel, 0);
+    const auto pedalUp = dispatcher.setSustainPedal(0, 0);
+    assert(pedalUp.releasedNoteGroups == 1);
+    assert(pedalUp.releasedVoiceCount == 1);
+    assert(dispatcher.heldNoteCount() == 0);
+    assert(swp.read_register(channelRegister(0x28, sustained.layers[0].channel)) == 0xc4);
+
+    // The MIDI adapter maps Note On velocity zero to the Multi Part Note Off path.
+    const auto adapterStart = dispatcher.dispatchMidiNoteOnMultiPart(
+        multi, 0, 69, 100, releaseSpeeds, true);
+    assert(adapterStart.noteOn.status == Swp00NoteOnStatus::Started);
+    const auto adapterOff = dispatcher.dispatchMidiNoteOnMultiPart(
+        multi, 0, 69, 0, releaseSpeeds, true);
+    assert(adapterOff.interpretedAsNoteOff);
+    assert(adapterOff.noteOff.status == Swp00NoteOffStatus::Released);
+    assert(adapterOff.noteOff.releasedVoiceCount == 1);
+
+    // CC123 releases every non-pending Multi Part note group on this channel.
+    const auto allOffA = dispatcher.noteOnMultiPart(multi, 0, 70, 100, true);
+    const auto allOffB = dispatcher.noteOnMultiPart(multi, 0, 71, 100, true);
+    assert(allOffA.status == Swp00NoteOnStatus::Started);
+    assert(allOffB.status == Swp00NoteOnStatus::Started);
+    const auto allOff = dispatcher.allNotesOffMultiPart(0, releaseSpeeds);
+    assert(allOff.status == Swp00AllNotesOffStatus::Completed);
+    assert(allOff.noteGroupsReleased == 2);
+    assert(allOff.releasedVoiceCount == 2);
+    assert(dispatcher.heldNoteCount() == 0);
+
+    // Invalid Part release values are rejected before any release write.
+    releaseSpeeds[15] = 0x80;
+    assert(dispatcher.noteOffMultiPart(0, 60, releaseSpeeds).status ==
+           Swp00NoteOffStatus::InvalidReleaseSpeed);
+    assert(dispatcher.allNotesOffMultiPart(0, releaseSpeeds).status ==
+           Swp00AllNotesOffStatus::InvalidReleaseSpeed);
+
+    std::cout << "SWP00 Multi Part dispatcher tests passed.\n";
+    return 0;
+}
