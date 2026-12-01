@@ -63,12 +63,9 @@ Swp00MidiBlockResult renderSwp00MidiBlock(
             break;
         }
         case Swp00MidiEventType::SustainPedal: {
-            // In XG Multi, the sustain pedal is Part-specific CC64, not the
-            // channel-global Performance pedal adapter.
-            const auto sustain = dispatcher.dispatchMultiPartControlChange(
-                multi, event.midiChannel, 64, event.value,
-                event.releaseSpeedByPart);
-            accepted = sustain.accepted();
+            const auto sustain = dispatcher.setSustainPedal(
+                event.midiChannel, event.value);
+            accepted = sustain.status != Swp00SustainStatus::InvalidMidiChannel;
             break;
         }
         case Swp00MidiEventType::AllNotesOff: {
@@ -157,9 +154,12 @@ Swp00MidiBlockResult renderSwp00MultiPartMidiBlock(
             break;
         }
         case Swp00MidiEventType::SustainPedal: {
-            const auto sustain = dispatcher.setSustainPedal(
-                event.midiChannel, event.value);
-            accepted = sustain.status != Swp00SustainStatus::InvalidMidiChannel;
+            // In XG Multi, Sustain is Part-specific CC64 rather than the
+            // channel-global Performance pedal adapter.
+            const auto sustain = dispatcher.dispatchMultiPartControlChange(
+                multi, event.midiChannel, 64, event.value,
+                event.releaseSpeedByPart);
+            accepted = sustain.accepted();
             break;
         }
         case Swp00MidiEventType::AllNotesOff: {
