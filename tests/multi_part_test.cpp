@@ -952,6 +952,82 @@ int main() {
     assert(drumState.applyXgParameterChange(resetAllParameters).applied());
     assert(!drumState.drumSetups().hasValue(1, 38, 0x02));
 
+    // CS1x note-addressed Drum NRPNs (MSB 14..1F, LSB = MIDI note)
+    // write the existing per-key Drum1/Drum2 override records. The parameter
+    // addresses come directly from the CS1x Owner's Manual table.
+    MultiModeState drumNrpn;
+    assert(drumNrpn.applyXgParameterChange(xgPart(9, 0x04, {0x09})).applied());
+    assert(drumNrpn.applyXgParameterChange(xgPart(9, 0x07, {0x02})).applied()); // Drum1 -> Setup 0
+    assert(drumNrpn.applyXgParameterChange(xgPart(9, 0x35, {0x01})).applied());
+    assert(drumNrpn.applyXgParameterChange(xgPart(9, 0x37, {0x01})).applied()); // Rcv NRPN
+    assert(drumNrpn.applyXgParameterChange(xgPart(9, 0x33, {0x00})).applied()); // general Rcv CC off
+
+    const std::array<std::array<std::uint8_t, 2>, 11> drumNrpnMap{{
+        {{0x14,0x0c}}, {{0x15,0x0d}}, {{0x16,0x0e}}, {{0x17,0x0f}},
+        {{0x18,0x00}}, {{0x19,0x01}}, {{0x1a,0x02}}, {{0x1c,0x04}},
+        {{0x1d,0x05}}, {{0x1e,0x06}}, {{0x1f,0x07}}
+    }};
+    for (const auto mapping : drumNrpnMap) {
+        assert(drumNrpn.applyMidiControlChange(9, 99, mapping[0]).applied());
+        assert(drumNrpn.applyMidiControlChange(9, 98, 36).applied());
+        const auto drumDataEntry = drumNrpn.applyMidiControlChange(9, 6, 0x55);
+        assert(drumDataEntry.applied());
+        assert(drumDataEntry.updatedPartCount == 1);
+        assert(drumDataEntry.updatedDrumNoteCount == 1);
+        assert(drumNrpn.drumSetups().hasValue(0, 36, mapping[1]));
+        assert(drumNrpn.drumSetups().value(0, 36, mapping[1]) == 0x55);
+    }
+    // Data Increment/Decrement changes an explicitly configured drum field;
+    // an absent per-key field is not assigned an invented kit default.
+    assert(drumNrpn.applyMidiControlChange(9, 99, 0x18).applied());
+    assert(drumNrpn.applyMidiControlChange(9, 98, 36).applied());
+    assert(drumNrpn.applyMidiControlChange(9, 6, 0x50).applied());
+    assert(drumNrpn.applyMidiControlChange(9, 96, 0x7f).applied());
+    assert(drumNrpn.drumSetups().value(0, 36, 0x00) == 0x51);
+    assert(drumNrpn.applyMidiControlChange(9, 97, 0x00).applied());
+    assert(drumNrpn.drumSetups().value(0, 36, 0x00) == 0x50);
+    assert(drumNrpn.applyMidiControlChange(9, 38, 0x7f).applied());
+    assert(drumNrpn.drumSetups().value(0, 36, 0x00) == 0x50);
+
+    // Drum NRPN LSB is a note number, not a general parameter index. The
+    // CS1x-supported per-key note range remains 0D..5B.
+    assert(drumNrpn.applyMidiControlChange(9, 99, 0x14).applied());
+    assert(drumNrpn.applyMidiControlChange(9, 98, 0x0c).applied());
+    assert(drumNrpn.applyMidiControlChange(9, 6, 0x40).status ==
+           MultiPartMidiUpdateStatus::InvalidValue);
+
+    // Drum2 uses its own NRPN setup and remains isolated from Drum1.
+    assert(drumNrpn.applyXgParameterChange(xgPart(10, 0x04, {0x0a})).applied());
+    assert(drumNrpn.applyXgParameterChange(xgPart(10, 0x07, {0x03})).applied()); // Drum2 -> Setup 1
+    assert(drumNrpn.applyMidiControlChange(10, 99, 0x1f).applied());
+    assert(drumNrpn.applyMidiControlChange(10, 98, 38).applied());
+    const auto drum2Variation = drumNrpn.applyMidiControlChange(10, 6, 0x62);
+    assert(drum2Variation.applied());
+    assert(drum2Variation.updatedDrumNoteCount == 1);
+    assert(drumNrpn.drumSetups().value(1, 38, 0x07) == 0x62);
+    assert(!drumNrpn.drumSetups().hasValue(0, 38, 0x07));
+
+    // Rcv NRPN on the Drum Part gates its own drum-note parameter family.
+    assert(drumNrpn.applyXgParameterChange(xgPart(9, 0x37, {0x00})).applied());
+    assert(drumNrpn.applyMidiControlChange(9, 99, 0x14).status ==
+           MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch);
+    assert(drumNrpn.applyMidiControlChange(9, 98, 36).status ==
+           MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch);
+    assert(drumNrpn.applyMidiControlChange(9, 6, 0x40).status ==
+           MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch);
+    assert(drumNrpn.drumSetups().value(0, 36, 0x0c) == 0x55);
+
+    // The new Drum NRPN values are surfaced by the existing Drum note router.
+    assert(drumNrpn.applyXgParameterChange(
+        xgDrumSetup(0, 36, 0x0a, {0x01})).applied());
+    const auto drumNrpnRoute = drumNrpn.routeDrumNoteOn(9, 36, 100);
+    assert(drumNrpnRoute.routed() && drumNrpnRoute.requestCount == 1);
+    assert(drumNrpnRoute.requests[0].setupIndex == 0);
+    assert(drumNrpnRoute.requests[0].parameterPresent[0x0c]);
+    assert(drumNrpnRoute.requests[0].parameterOverrides[0x0c] == 0x55);
+    assert(drumNrpnRoute.requests[0].parameterPresent[0x00]);
+    assert(drumNrpnRoute.requests[0].parameterOverrides[0x00] == 0x50);
+
     // Drum1 / Drum2 note routing is independent of the melodic voice
     // router. Part mode 2 selects Drum Setup 1; mode 3 selects Setup 2.
     MultiModeState drumRouting;
