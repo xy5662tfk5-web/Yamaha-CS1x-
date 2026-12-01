@@ -1,0 +1,68 @@
+# Full CS1x Performance Collection Audit
+
+## Source collection
+
+The CI workflow extracts the CS1x Editor Performance library and scans all .syx / .sx files with the repository's cs1x_inspect executable.
+
+The scan preserves source files unchanged. A strict pass requires the current parser's exact seven-packet Performance or complete 128-slot bank structure and valid Yamaha checksums. A second, explicitly unverified pass uses the --allow-invalid-checksums option; it is only accepted if the full semantic decoder still reports parameter_decode=valid.
+
+## Collection counts
+
+Snapshot: CI run 46570234212 (before the additional aggregate count field was added; the same per-file diagnostic logic was already active).
+
+| Classification | Files | Treatment |
+|---|---:|---|
+| Checksum-valid individual Performances | 878 | Stored under verified/ |
+| Checksum-valid Performance banks | 16 | Stored under verified/ |
+| Structurally decoded, checksum-invalid/missing | 74 | Stored separately under unverified/ |
+| Not semantically decoded | 27 | Kept in manifest with structural reason |
+| Too large / skipped | 0 | — |
+| **Total candidate files** | **995** | — |
+
+The unverified set is not mixed into the verified reports. It is available for exploratory comparison only, because a failed checksum means the bytes cannot be treated as authoritative.
+
+## Diagnostic categories for the 27 rejected files
+
+The categories below are mutually exclusive in the current diagnostic precedence. Checksum-invalid packet indices and packet-length details are also retained separately in the JSON manifest.
+
+| Structural classification | Files | Observed reason |
+|---|---:|---|
+| no-complete-sysex-framing | 12 | The files contain no F0…F7 framed messages. Their first byte is 0x64, not the required SysEx start byte 0xF0; the original files are not rewritten. |
+| packet-length-vs-declared-count-mismatch | 12 | Seven packet boundaries can be found, but one or more packet lengths do not match the declared data-byte count. All 12 also report invalid checksum packets. |
+| performance-slot-address-mismatch | 2 | The Performance header slot differs from one or more common/layer packet address bytes. |
+| common-blocks-only-no-layer-packets | 1 | Only the three common blocks are present; all four layer parameter blocks are absent. |
+| **Total** | **27** | — |
+
+### Examples of each category
+
+- Missing SysEx framing: CS1Xtreme/Bros.syx, Jarre.syx, ambirak.syx, amtrance.syx, crybass.syx, cs01dist.syx, drbitch.syx, filtsek.syx, foggyday.syx, magchoir.syx, strange.syx, wigglinx.syx.
+- Packet length/count mismatch: CS1Xtreme/Churchor.syx, Hammond.syx, Hammond2.syx, bubblens.syx, cookkit.syx, goa2.syx, jarre1.syx, newsquid.syx, reverse.syx, strdrops.syx, underwrl.syx, xfiles.syx.
+- Slot mismatch: Ete 2.2/CO_EuroKit.SYX and Ete 2.3/PD_MW 2 Pad.SYX.
+- Common-only: Extra_Perf/LD_UniLead.SYX.
+
+## Raw parameter coverage
+
+The expanded collection and TD01 material currently produce:
+
+| Dataset | Layer rows | Unique 41-byte payloads | Bank/Program selectors |
+|---|---:|---:|---:|
+| Verified Performance collection | 11,704 | 5,064 | 1,835 |
+| Checksum-unverified but decoded collection | 296 | 274 | 167 |
+| Combined CI analysis including TD01 material | 13,048 | 5,348 | 1,846 |
+
+These rows include duplicated/overlapping records from individual files, banks and TD01 fixtures; they are not independent physical measurements. The raw layer analyzer groups the 41-byte Data List block by byte offset and by Bank MSB/LSB/Program Change. It does not infer parameter scaling or SWP00 register curves.
+
+## Reproduction and artifacts
+
+- Successful structural-diagnostics workflow: https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46570234212
+- Raw structural diagnostics are included in td01-review/performance-collection-manifest.json in that run's artifact.
+- The current branch also aggregates invalid classifications into the top-level invalid_classifications manifest field.
+- Re-run via the GitHub Actions workflow after updating the extracted archive or the inspector.
+
+## Interpretation boundary
+
+1. The 74 checksum-unverified files are useful to explore, but their bytes are not considered verified factory data.
+2. The 12 files with byte 0x64 at offset zero are not automatically repaired by prepending 0xF0. Such a transformation would modify the source and needs independent provenance.
+3. Slot-index mismatches are not normalized automatically; the expected/actual addresses remain in the manifest.
+4. The common-only file is a partial Performance, not a complete four-layer voice definition.
+5. No file in this audit has been converted to SWP00 envelope/filter/LFO values. It is a source-quality and raw-parameter coverage report only.
