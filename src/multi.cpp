@@ -1,4 +1,5 @@
 #include "cs1x/multi.hpp"
+#include "cs1x/performance.hpp"
 
 #include <algorithm>
 
@@ -10,13 +11,39 @@ constexpr std::uint8_t kMultiPartAddressHigh = 0x08;
 constexpr std::uint8_t kDetuneOffset = 0x09;
 constexpr std::uint8_t kDetuneSecondByte = 0x0a;
 constexpr std::uint8_t kLastMultiPartOffset = 0x28;
+constexpr std::uint8_t kLastExtendedOffset = 0x6e;
+
+bool validParameterOffset(std::uint8_t offset) noexcept {
+    return offset <= kLastMultiPartOffset ||
+           (offset >= MultiPartState::extendedOffset && offset <= kLastExtendedOffset);
+}
 
 bool validValue(std::uint8_t offset, std::uint8_t value) noexcept {
     if (value > 0x7f)
         return false;
 
+    if (offset >= MultiPartState::extendedOffset) {
+        switch (offset) {
+        case 0x30: case 0x31: case 0x32: case 0x33: case 0x34:
+        case 0x35: case 0x36: case 0x37: case 0x38: case 0x39:
+        case 0x3a: case 0x3b: case 0x3c: case 0x3d: case 0x3e:
+        case 0x3f: case 0x40:
+        case 0x67:
+            return value <= 0x01; // Receive switches / Portamento switch
+        case 0x4d: case 0x53: case 0x5a: case 0x61:
+            return value >= 0x28 && value <= 0x58; // Pitch controls: -24..+24
+        case 0x59: case 0x60:
+            return value <= 0x5f; // AC1/AC2 controller number
+        case 0x6d: case 0x6e:
+            return value >= 0x01; // Velocity limit: 1..127
+        default:
+            return true;
+        }
+    }
+
     switch (offset) {
     case 0x00: return value <= 0x20;                  // Element Reserve: 0..32
+    case 0x04: return value <= 0x10 || value == 0x7f; // Receive channel or Omni/off
     case 0x05: return value <= 0x01;                  // Mono/Poly
     case 0x06: return value <= 0x02;                  // Same-note Key-On assignment
     case 0x07: return value <= 0x03;                  // Normal / Drum Thru / Drum 1 / Drum 2
@@ -35,6 +62,7 @@ MultiPartState::MultiPartState() noexcept {
 
 void MultiPartState::resetToDataListDefaults(std::uint8_t partIndex) noexcept {
     raw_.fill(0);
+    extendedRaw_.fill(0);
 
     raw_[0x00] = (partIndex == 9) ? 0x00 : 0x02; // Element Reserve
     raw_[0x01] = (partIndex == 9) ? 0x7f : 0x00; // Bank MSB; Part 10 is drum part
@@ -77,11 +105,39 @@ void MultiPartState::resetToDataListDefaults(std::uint8_t partIndex) noexcept {
     raw_[0x26] = 0x00;                           // Bend LFO Pitch Depth
     raw_[0x27] = 0x00;                           // Bend LFO Filter Depth
     raw_[0x28] = 0x00;                           // Bend LFO Amp Depth
+
+    // XG Multi Part MIDI Data Table 1-6 (address offsets 30..6E).
+    // Each part receives all standard MIDI messages by default in XG mode.
+    for (std::size_t i = 0; i <= 0x10; ++i)
+        extendedRaw_[i] = 0x01;                  // Receive switches 30..40
+    extendedRaw_[0x37 - 0x30] = 0x01;            // Receive NRPN: XG default
+    for (std::size_t i = 0x41 - 0x30; i <= 0x4c - 0x30; ++i)
+        extendedRaw_[i] = 0x40;                  // Scale tuning: equal temperament
+    extendedRaw_[0x4d - 0x30] = 0x40;
+    extendedRaw_[0x4e - 0x30] = 0x40;
+    extendedRaw_[0x4f - 0x30] = 0x40;
+    extendedRaw_[0x53 - 0x30] = 0x40;
+    extendedRaw_[0x54 - 0x30] = 0x40;
+    extendedRaw_[0x55 - 0x30] = 0x40;
+    extendedRaw_[0x59 - 0x30] = 0x10;            // AC1 controller number
+    extendedRaw_[0x5a - 0x30] = 0x40;
+    extendedRaw_[0x5b - 0x30] = 0x40;
+    extendedRaw_[0x5c - 0x30] = 0x40;
+    extendedRaw_[0x60 - 0x30] = 0x11;            // AC2 controller number
+    extendedRaw_[0x61 - 0x30] = 0x40;
+    extendedRaw_[0x62 - 0x30] = 0x40;
+    extendedRaw_[0x63 - 0x30] = 0x7f;            // AC2 Amp Control
+    extendedRaw_[0x67 - 0x30] = 0x00;            // Portamento off
+    extendedRaw_[0x68 - 0x30] = 0x00;            // Portamento time
+    for (std::size_t i = 0x69 - 0x30; i <= 0x6c - 0x30; ++i)
+        extendedRaw_[i] = 0x40;                  // Pitch EG neutral
+    extendedRaw_[0x6d - 0x30] = 0x01;            // Velocity Limit Low
+    extendedRaw_[0x6e - 0x30] = 0x7f;            // Velocity Limit High
 }
 
 MultiPartUpdateResult MultiPartState::applyParameterChange(
     std::uint8_t offset, const std::uint8_t* data, std::size_t dataSize) noexcept {
-    if (offset > kLastMultiPartOffset || offset == kDetuneSecondByte)
+    if (!validParameterOffset(offset) || offset == kDetuneSecondByte)
         return {MultiPartUpdateStatus::InvalidParameter, 0xff, offset, 0};
     if (data == nullptr)
         return {MultiPartUpdateStatus::InvalidLength, 0xff, offset, 0};
@@ -92,12 +148,18 @@ MultiPartUpdateResult MultiPartState::applyParameterChange(
 
     for (std::size_t i = 0; i < dataSize; ++i) {
         const auto parameterOffset = static_cast<std::uint8_t>(offset + i);
-        if (parameterOffset > kLastMultiPartOffset ||
+        if (!validParameterOffset(parameterOffset) ||
             !validValue(parameterOffset, data[i]))
             return {MultiPartUpdateStatus::InvalidValue, 0xff, offset, 0};
     }
 
-    std::copy(data, data + dataSize, raw_.begin() + offset);
+    if (offset < MultiPartState::extendedOffset) {
+        std::copy(data, data + dataSize, raw_.begin() + offset);
+    } else {
+        const auto extendedIndex = static_cast<std::size_t>(
+            offset - MultiPartState::extendedOffset);
+        std::copy(data, data + dataSize, extendedRaw_.begin() + extendedIndex);
+    }
     return {MultiPartUpdateStatus::Applied, 0xff, offset,
             static_cast<std::uint8_t>(dataSize)};
 }
@@ -116,6 +178,21 @@ MultiPartUpdateResult MultiPartState::replaceFromBulkData(
             static_cast<std::uint8_t>(rawSize)};
 }
 
+MultiPartUpdateResult MultiPartState::replaceExtendedFromBulkData(
+    const std::uint8_t* data, std::size_t dataSize) noexcept {
+    if (data == nullptr || dataSize != extendedRawSize)
+        return {MultiPartUpdateStatus::InvalidLength, 0xff,
+                extendedOffset, 0};
+    for (std::size_t i = 0; i < extendedRawSize; ++i) {
+        const auto offset = static_cast<std::uint8_t>(extendedOffset + i);
+        if (!validValue(offset, data[i]))
+            return {MultiPartUpdateStatus::InvalidValue, 0xff, offset, 0};
+    }
+    std::copy(data, data + extendedRawSize, extendedRaw_.begin());
+    return {MultiPartUpdateStatus::Applied, 0xff, extendedOffset,
+            static_cast<std::uint8_t>(extendedRawSize)};
+}
+
 
 bool MultiPartState::centeredOffset(std::uint8_t offset, int& value) const noexcept {
     switch (offset) {
@@ -126,8 +203,25 @@ bool MultiPartState::centeredOffset(std::uint8_t offset, int& value) const noexc
         value = static_cast<int>(raw_[offset]) - 0x40;
         return true;
     default:
-        return false;
+        break;
     }
+
+    if (offset >= extendedOffset && offset <= kLastExtendedOffset) {
+        switch (offset) {
+        case 0x41: case 0x42: case 0x43: case 0x44: case 0x45: case 0x46:
+        case 0x47: case 0x48: case 0x49: case 0x4a: case 0x4b: case 0x4c:
+        case 0x4d: case 0x4e: case 0x4f:
+        case 0x53: case 0x54: case 0x55:
+        case 0x5a: case 0x5b: case 0x5c:
+        case 0x61: case 0x62: case 0x63:
+        case 0x69: case 0x6a: case 0x6b: case 0x6c:
+            value = static_cast<int>(extendedRaw_[offset - extendedOffset]) - 0x40;
+            return true;
+        default:
+            return false;
+        }
+    }
+    return false;
 }
 
 MultiModeState::MultiModeState() noexcept {
@@ -179,11 +273,14 @@ MultiPartUpdateResult MultiModeState::applyXgBulkDump(
 
     const std::size_t dataSize =
         (static_cast<std::size_t>(bytes[4]) << 7) | bytes[5];
-    if (dataSize != MultiPartState::rawSize ||
-        bytes.size() != dataSize + 11U)
+    const bool baseBlock = bytes[8] == 0x00 &&
+                           dataSize == MultiPartState::rawSize;
+    const bool extendedBlock = bytes[8] == MultiPartState::extendedOffset &&
+                               dataSize == MultiPartState::extendedRawSize;
+    if ((!baseBlock && !extendedBlock) || bytes.size() != dataSize + 11U)
         return {MultiPartUpdateStatus::InvalidLength, 0xff, bytes[8], 0};
 
-    if (bytes[6] != kMultiPartAddressHigh || bytes[8] != 0x00)
+    if (bytes[6] != kMultiPartAddressHigh)
         return {MultiPartUpdateStatus::UnsupportedAddress, 0xff, bytes[8], 0};
 
     for (std::size_t i = 4; i <= 9U + dataSize; ++i) {
@@ -202,9 +299,85 @@ MultiPartUpdateResult MultiModeState::applyXgBulkDump(
     if ((sum & 0x7fU) != 0)
         return {MultiPartUpdateStatus::InvalidChecksum, partIndex, 0x00, 0};
 
-    const auto updated = parts_[partIndex].replaceFromBulkData(
-        bytes.data() + 9, dataSize);
-    return {updated.status, partIndex, 0x00, updated.bytesWritten};
+    const auto updated = baseBlock
+        ? parts_[partIndex].replaceFromBulkData(bytes.data() + 9, dataSize)
+        : parts_[partIndex].replaceExtendedFromBulkData(bytes.data() + 9, dataSize);
+    return {updated.status, partIndex, bytes[8], updated.bytesWritten};
+}
+
+MultiPartNoteRouteResult MultiModeState::routeNoteOn(
+    std::uint8_t midiChannel, std::uint8_t note, std::uint8_t velocity) const noexcept {
+    MultiPartNoteRouteResult result;
+    result.midiChannel = midiChannel;
+    result.note = note;
+    result.velocity = velocity;
+
+    if (midiChannel > 15) {
+        result.status = MultiPartNoteRouteStatus::InvalidMidiChannel;
+        return result;
+    }
+    if (note > 127) {
+        result.status = MultiPartNoteRouteStatus::InvalidNote;
+        return result;
+    }
+    if (velocity == 0 || velocity > 127) {
+        result.status = MultiPartNoteRouteStatus::InvalidVelocity;
+        return result;
+    }
+
+    for (std::size_t index = 0; index < parts_.size(); ++index) {
+        const auto& part = parts_[index];
+        const auto receiveChannel = part.receiveChannelRaw();
+        if (receiveChannel == 0x7f ||
+            (receiveChannel != 0x10 && receiveChannel != midiChannel))
+            continue;
+        if (!part.receivesNoteMessages())
+            continue;
+
+        // Drum Thru / Drum 1 / Drum 2 require the separate Drum Setup path;
+        // never misroute them through a melodic AWM2 voice map.
+        if (part.partModeRaw() != 0) {
+            ++result.unsupportedPartModeCount;
+            continue;
+        }
+
+        if (part.noteLimitLow() > part.noteLimitHigh() ||
+            note < part.noteLimitLow() || note > part.noteLimitHigh() ||
+            part.velocityLimitLow() > part.velocityLimitHigh() ||
+            velocity < part.velocityLimitLow() || velocity > part.velocityLimitHigh())
+            continue;
+
+        const int shifted = static_cast<int>(note) +
+                            static_cast<int>(part.raw()[0x08]) - 0x40;
+        if (shifted < 0 || shifted > 127) {
+            ++result.shiftedOutOfRangeCount;
+            continue;
+        }
+
+        MultiPartNoteRequest request;
+        request.partIndex = static_cast<std::uint8_t>(index);
+        request.midiChannel = midiChannel;
+        request.inputNote = note;
+        request.outputNote = static_cast<std::uint8_t>(shifted);
+        request.velocity = velocity;
+        request.bankMsb = part.bankMsb();
+        request.bankLsb = part.bankLsb();
+        request.programNumberRaw = part.programNumberRaw();
+        request.programNumberOneBased = part.programNumberOneBased();
+        request.volume = part.volume();
+        request.panRaw = part.panRaw();
+        request.detuneRaw = {{part.raw()[0x09], part.raw()[0x0a]}};
+        request.detuneTenthsHz = static_cast<std::int16_t>(
+            decodeCs1xDetuneTenthsHz(request.detuneRaw));
+        request.rawParameters = part.raw();
+        request.extendedParameters = part.extendedRaw();
+        result.requests[result.requestCount++] = request;
+    }
+
+    result.status = result.requestCount != 0
+        ? MultiPartNoteRouteStatus::Routed
+        : MultiPartNoteRouteStatus::NoMatchingParts;
+    return result;
 }
 
 const MultiPartState* MultiModeState::findPart(std::size_t index) const noexcept {
