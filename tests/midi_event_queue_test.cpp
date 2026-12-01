@@ -1,0 +1,101 @@
+#include "cs1x/swp00_midi_event_queue.hpp"
+
+#include <array>
+#include <cassert>
+#include <cstdint>
+#include <iostream>
+
+using namespace cs1x;
+
+int main() {
+    Swp00MidiEventQueue queue;
+    Swp00ScheduledMidiEvent event{};
+
+    // Insert out of time order. Events at frame 104 retain their enqueue order.
+    Swp00ScheduledMidiEvent noteOn{};
+    noteOn.type = Swp00MidiEventType::NoteOn;
+    noteOn.absoluteFrame = 108;
+    noteOn.midiChannel = 1;
+    noteOn.note = 60;
+    noteOn.value = 100;
+    assert(queue.enqueue(noteOn));
+
+    Swp00ScheduledMidiEvent sustain{};
+    sustain.type = Swp00MidiEventType::SustainPedal;
+    sustain.absoluteFrame = 104;
+    sustain.midiChannel = 1;
+    sustain.value = 127;
+    assert(queue.enqueue(sustain));
+
+    Swp00ScheduledMidiEvent noteOff{};
+    noteOff.type = Swp00MidiEventType::NoteOff;
+    noteOff.absoluteFrame = 104;
+    noteOff.midiChannel = 1;
+    noteOff.note = 60;
+    assert(queue.enqueue(noteOff));
+    assert(queue.size() == 3);
+
+    // Half-open block [100,108): offset 4 events are emitted; frame 108 is deferred.
+    assert(queue.popNextEventInBlock(100, 8, event));
+    assert(event.type == Swp00MidiEventType::SustainPedal);
+    assert(event.absoluteFrame == 104 && event.sampleOffset == 4 && !event.late);
+
+    assert(queue.popNextEventInBlock(100, 8, event));
+    assert(event.type == Swp00MidiEventType::NoteOff);
+    assert(event.absoluteFrame == 104 && event.sampleOffset == 4 && !event.late);
+    assert(!queue.popNextEventInBlock(100, 8, event));
+    assert(queue.size() == 1);
+
+    // The boundary event appears at offset zero in the next block.
+    assert(queue.popNextEventInBlock(108, 16, event));
+    assert(event.type == Swp00MidiEventType::NoteOn);
+    assert(event.sampleOffset == 0 && !event.late);
+    assert(queue.empty());
+
+    // Events that arrived late are not lost; they are clamped to block offset zero.
+    Swp00ScheduledMidiEvent late{};
+    late.type = Swp00MidiEventType::NoteOff;
+    late.absoluteFrame = 90;
+    late.midiChannel = 2;
+    late.note = 64;
+    assert(queue.enqueue(late));
+    assert(queue.popNextEventInBlock(100, 32, event));
+    assert(event.late && event.sampleOffset == 0);
+
+    // Event payload validation is MIDI-range aware.
+    late.midiChannel = 16;
+    assert(!queue.enqueue(late));
+    late.midiChannel = 2;
+    late.note = 128;
+    assert(!queue.enqueue(late));
+    late.note = 64;
+    late.absoluteFrame = 101;
+    late.type = Swp00MidiEventType::SustainPedal;
+    late.value = 128;
+    assert(!queue.enqueue(late));
+    late.type = Swp00MidiEventType::AllNotesOff;
+    late.value = 0;
+    late.releaseSpeedByLayer = {{0, 1, 0x80, 0}};
+    assert(!queue.enqueue(late));
+
+    // Fixed capacity is enforced without growing an internal container.
+    late.type = Swp00MidiEventType::NoteOn;
+    late.releaseSpeedByLayer = {{0, 0, 0, 0}};
+    late.note = 60;
+    late.value = 100;
+    for (std::size_t i = 0; i < Swp00MidiEventQueue::kCapacity; ++i) {
+        late.absoluteFrame = 200 + i;
+        assert(queue.enqueue(late));
+    }
+    assert(queue.size() == Swp00MidiEventQueue::kCapacity);
+    assert(!queue.enqueue(late));
+
+    queue.clear();
+    assert(queue.empty());
+    assert(queue.enqueue(noteOn));
+    assert(queue.popNextEventInBlock(108, 16, event));
+    assert(event.sampleOffset == 0);
+
+    std::cout << "SWP00 MIDI event queue tests passed.\n";
+    return 0;
+}

@@ -61,3 +61,23 @@ its own saved release-speed array. Repeated identical notes therefore remain
 paired FIFO, and each Performance layer keeps the release setting associated
 with its own Note Off. This is host-side MIDI behavior; it is not claimed as a
 reconstruction of the CS1x's internal sustain-pedal CPU routine.
+
+
+## Sample-frame MIDI event queue
+
+`Swp00MidiEventQueue` is a fixed-capacity (256 events), allocation-free
+ordering stage for absolute audio-frame events. It validates MIDI channel,
+note, controller and per-layer release-speed ranges, sorts by absolute frame,
+and preserves insertion order for events at the same frame.
+
+The host asks for events in the half-open block interval
+`[blockStart, blockStart + blockFrames)`. Each popped event carries its exact
+`sampleOffset`; events at the block end remain queued for offset zero in the
+next block. Late events are not dropped: they are clamped to offset zero and
+marked `late`. The host can render from its current cursor to the event offset,
+dispatch the event, then continue rendering the remainder of the block.
+
+The queue itself does not render audio or dispatch SWP00 events. It is not
+internally synchronized and must be accessed serially by the host. The current
+voice dispatcher still uses dynamic result/held-note containers and is not yet
+certified real-time safe for direct use from an audio callback.

@@ -228,3 +228,5 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - Added MIDI CC64 sustain state per input channel. Note Off is deferred while sustain is down, with release-speed bytes stored per held-note group; pedal-up flushes the pending groups and releases each layer. Tests cover two repeated same-key notes, per-note release values, envelope state and invalid channel handling.
 
 - Sustain regression coverage now includes All Notes Off (CC123) while CC64 is engaged: all note groups become deferred, and pedal-up releases them without a premature envelope change.
+
+- Added Swp00MidiEventQueue: fixed 256-event capacity, insertion ordering by absolute audio frame, stable ordering for equal frame positions, half-open block extraction with exact sample offsets, late-event clamping and MIDI payload validation. Added CTest coverage for sorting, equal-time order, block boundaries, late events, payload validation and capacity. The queue is an allocation-free ordering primitive only; dispatcher calls are still not real-time certified.

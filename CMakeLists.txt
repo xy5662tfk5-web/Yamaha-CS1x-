@@ -10,6 +10,7 @@ add_library(cs1x_core STATIC
     src/awm2_sample_map.cpp
     src/awm2_voice_map.cpp
     src/swp00_voice_dispatcher.cpp
+    src/swp00_midi_event_queue.cpp
     src/swp00_pitch.cpp
     src/sysex.cpp
     src/performance.cpp
@@ -62,6 +63,10 @@ if(CS1X_BUILD_TESTS)
     add_executable(cs1x_voice_dispatcher_test tests/voice_dispatcher_test.cpp)
     target_link_libraries(cs1x_voice_dispatcher_test PRIVATE cs1x_core)
     add_test(NAME cs1x_voice_dispatcher_test COMMAND cs1x_voice_dispatcher_test)
+
+    add_executable(cs1x_midi_event_queue_test tests/midi_event_queue_test.cpp)
+    target_link_libraries(cs1x_midi_event_queue_test PRIVATE cs1x_core)
+    add_test(NAME cs1x_midi_event_queue_test COMMAND cs1x_midi_event_queue_test)
 
     add_executable(cs1x_swp00_pitch_test tests/swp00_pitch_test.cpp)
     target_link_libraries(cs1x_swp00_pitch_test PRIVATE cs1x_core)
