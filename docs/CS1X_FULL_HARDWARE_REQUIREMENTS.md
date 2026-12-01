@@ -155,3 +155,8 @@ Photos are useful for identifying board assemblies and connector placement; they
 ## Cross-model source lead for the MKS2 controller
 
 The MKS2 keyboard-side HD63B05 has close donor candidates. The CS2x service manual lists HD63B05V0F073P with the same Yamaha custom part code XR951A00 used by the CS1x; the PSR-520 MKS board lists the exact HD63B05V0D73P Hitachi marking used in the CS1x, but with Yamaha part code XJ450A00. These are candidates for a physical donor and serial-protocol comparison, not verified interchangeable firmware. See [MKS2 cross-model scanner research](MKS2_SCANNER_CROSS_MODEL_RESEARCH.md).
+
+
+## Closest host-CPU/SWP00 reference: MAME MU10
+
+MAME's MU10 driver is more useful than MU50 for the CS1x host-control path: it uses H8/3002 and SWP00 together, and declares the exact 4-MiB XR709A00 Wave ROM 1 reference image used in the CS1x service-manual parts list. However, MU10 uses a 12-MHz CPU, a 512-KiB Main ROM, 32-KiB RAM, and MIDI on SCI1. The CS1x uses 16 MHz, a 1-MiB Main ROM, two SRAM devices, and the service manual assigns MIDI to RXD0/TXD0 while RXD1 is keyboard data. See [MAME MU10 host/SWP00 comparison](MU10_HOST_REFERENCE.md). Do not transplant the MU10 memory map or SCI port unchanged.
