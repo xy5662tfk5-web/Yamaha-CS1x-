@@ -30,8 +30,18 @@ struct MultiPartUpdateResult {
     }
 };
 
+struct MultiPartLiveControllerState {
+    std::uint8_t modulation{};
+    std::uint8_t expression{127};
+    std::uint8_t hold1{};
+    std::uint8_t portamento{};
+    std::uint8_t sostenuto{};
+    std::uint8_t softPedal{};
+};
+
 // Raw Data List 1-5 record for one XG Multi Part. The 0x29-byte payload is
 // retained verbatim; only fields whose encodings are documented are decoded.
+// Live MIDI controller state is kept separately from the two SysEx data blocks.
 // No SWP00 register conversion occurs in this layer.
 class MultiPartState {
 public:
@@ -72,15 +82,22 @@ public:
     std::uint8_t velocityLimitHigh() const noexcept { return extendedRaw_[0x6e - extendedOffset]; }
     bool receivesNoteMessages() const noexcept { return extendedRaw_[0x35 - extendedOffset] != 0; }
     bool receivesProgramChange() const noexcept { return extendedRaw_[0x32 - extendedOffset] != 0; }
+    bool receivesControlChange() const noexcept { return extendedRaw_[0x33 - extendedOffset] != 0; }
     bool receivesBankSelect() const noexcept { return extendedRaw_[0x40 - extendedOffset] != 0; }
+    const MultiPartLiveControllerState& liveControllers() const noexcept {
+        return liveControllers_;
+    }
 
     // Returns raw-0x40 only for parameters that the Data List documents as
     // signed/centered around 0x40. False means the offset is not centered.
     bool centeredOffset(std::uint8_t parameterOffset, int& value) const noexcept;
 
 private:
+    void setLiveController(std::uint8_t controller, std::uint8_t value) noexcept;
+
     std::array<std::uint8_t, rawSize> raw_{};
     std::array<std::uint8_t, extendedRawSize> extendedRaw_{};
+    MultiPartLiveControllerState liveControllers_{};
 };
 
 enum class MultiPartNoteRouteStatus : std::uint8_t {
@@ -103,6 +120,7 @@ struct MultiPartNoteRequest {
     std::uint16_t programNumberOneBased{};
     std::uint8_t volume{};
     std::uint8_t panRaw{};
+    MultiPartLiveControllerState liveControllers{};
     std::array<std::uint8_t, 2> detuneRaw{{0x08, 0x00}};
     std::int16_t detuneTenthsHz{};
     std::array<std::uint8_t, MultiPartState::rawSize> rawParameters{};
