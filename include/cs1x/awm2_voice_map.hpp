@@ -101,6 +101,7 @@ struct Awm2VoicePlaybackPlan {
     // Exact source bytes are retained for future CS1x-specific control mapping.
     std::array<std::uint8_t, 0x29> rawLayerParameterBytes{};
     PerformanceLayerControlOffsets controlOffsets{};
+    PerformanceCommon commonParameters{};
     std::optional<Awm2VoiceControlBlock> swp00Controls;
 
     // Sample-stream writes are prepared separately from the pitch pair.
