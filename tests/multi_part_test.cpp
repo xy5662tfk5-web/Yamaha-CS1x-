@@ -174,6 +174,47 @@ int main() {
     assert(midiState.applyMidiProgramChange(0, 128).status ==
            MultiPartMidiUpdateStatus::InvalidValue);
 
+    MultiModeState controllerState;
+    assert(controllerState.applyMidiControlChange(0, 1, 88).applied()); // Modulation
+    assert(controllerState.applyMidiControlChange(0, 7, 92).applied()); // Volume
+    assert(controllerState.applyMidiControlChange(0, 10, 24).applied()); // Pan
+    assert(controllerState.applyMidiControlChange(0, 11, 111).applied()); // Expression
+    assert(controllerState.applyMidiControlChange(0, 5, 47).applied()); // Portamento time
+    assert(controllerState.applyMidiControlChange(0, 65, 127).applied()); // Portamento on
+    assert(controllerState.applyMidiControlChange(0, 64, 127).applied()); // Hold 1
+    assert(controllerState.applyMidiControlChange(0, 66, 63).applied()); // Sostenuto off
+    assert(controllerState.applyMidiControlChange(0, 67, 127).applied()); // Soft pedal
+    const auto liveControlRoute = controllerState.routeNoteOn(0, 60, 100);
+    assert(liveControlRoute.routed() && liveControlRoute.requestCount == 1);
+    const auto& livePart = liveControlRoute.requests[0];
+    assert(livePart.volume == 92);
+    assert(livePart.panRaw == 24);
+    assert(livePart.liveControllers.modulation == 88);
+    assert(livePart.liveControllers.expression == 111);
+    assert(livePart.liveControllers.portamento == 1);
+    assert(livePart.liveControllers.portamentoTime == 47);
+    assert(livePart.liveControllers.hold1 == 127);
+    assert(livePart.liveControllers.sostenuto == 63);
+    assert(livePart.liveControllers.softPedal == 127);
+    assert(controllerState.findPart(0)->extendedRaw()[0x67 - 0x30] == 1);
+    assert(controllerState.findPart(0)->extendedRaw()[0x68 - 0x30] == 47);
+
+    // General Receive Control Change gates all CCs; a dedicated receive
+    // switch can further disable one controller family.
+    assert(controllerState.applyXgParameterChange(xgPart(0, 0x33, {0x00})).applied());
+    const auto allCcBlocked = controllerState.applyMidiControlChange(0, 7, 10);
+    assert(allCcBlocked.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch);
+    assert(controllerState.findPart(0)->volume() == 92);
+    // Program Change is independently gated and still works while CC is off.
+    assert(controllerState.applyMidiProgramChange(0, 9).applied());
+    assert(controllerState.findPart(0)->programNumberRaw() == 9);
+    assert(controllerState.applyXgParameterChange(xgPart(0, 0x33, {0x01})).applied());
+    assert(controllerState.applyXgParameterChange(xgPart(0, 0x39, {0x00})).applied());
+    const auto volumeBlocked = controllerState.applyMidiControlChange(0, 7, 10);
+    assert(volumeBlocked.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch);
+    assert(controllerState.findPart(0)->volume() == 92);
+    assert(controllerState.applyMidiControlChange(0, 10, 64).applied());
+
     MultiModeState broadcast;
     assert(broadcast.applyXgParameterChange(xgPart(1, 0x04, {0x10})).applied());
     const auto omniProgram = broadcast.applyMidiProgramChange(0, 7);
