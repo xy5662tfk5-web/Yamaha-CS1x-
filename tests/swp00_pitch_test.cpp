@@ -44,10 +44,13 @@ int main() {
     const auto minusStep = decodeSwp00PitchStep(*detuneMinusOneHz);
     assert(plusStep > 32768 && plusStep < 33000);
     assert(minusStep < 32768 && minusStep > 32500);
+    const auto fineTuneBase = transposeSwp00PitchWord(0x0800, 0, 25);
+    assert(fineTuneBase);
     const auto detuneWithFineTune =
-        offsetSwp00PitchWordByDetuneTenthsHz(0x0800, 69, 25, 10);
+        offsetSwp00PitchWordByDetuneTenthsHz(*fineTuneBase, 69, 25, 10);
     assert(detuneWithFineTune);
-    assert(decodeSwp00PitchStep(*detuneWithFineTune) > plusStep);
+    assert(decodeSwp00PitchStep(*detuneWithFineTune) >
+           decodeSwp00PitchStep(*fineTuneBase));
     assert(!offsetSwp00PitchWordByDetuneTenthsHz(0x0800, 0, 0, -128));
     assert(!offsetSwp00PitchWordByDetuneTenthsHz(0x0000, 69, 0, 10));
 
