@@ -63,6 +63,27 @@
 
   document.querySelectorAll("[data-kind='knob']").forEach(bindKnob);
 
+  let sceneCycle = -1;
+  document.querySelectorAll("[data-kind='button']").forEach((target) => {
+    target.addEventListener("click", () => {
+      const control = target.dataset.control;
+      if (control === "scene") {
+        sceneCycle = (sceneCycle + 1) % 3;
+        emit("scene", sceneCycle); // 0=Scene 1, 1=Scene 2, 2=live knob mode
+      } else if (control === "performance_mode") {
+        emit("mode", 0);
+      } else if (control === "multi_mode") {
+        emit("mode", 1);
+      }
+    });
+    target.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        target.click();
+      }
+    });
+  });
+
   window.addEventListener("message", (event) => {
     const state = event.data;
     if (!state || state.type !== "cs1x-panel-state" || !state.values) return;
