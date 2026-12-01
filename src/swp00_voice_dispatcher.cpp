@@ -654,11 +654,12 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         bool blockedByElementReserve = false;
         const bool monoPart = part.rawParameters[0x05] == 0x00;
         std::uint8_t channel = 0xff;
+        std::array<std::uint8_t, 32> monoSupersededChannels{};
+        std::size_t monoSupersededCount = 0;
 
-        // A Mono Part owns one active SWP00 element. A new key takes over
-        // that same channel instead of consuming another element. The older
-        // key group remains present but loses ownership of the re-keyed voice,
-        // so its later Note Off cannot stop the newer note.
+        // A Mono Part owns one active SWP00 element. Prefer the most recently
+        // held active voice for this Part, including voices that were started
+        // while the Part was still Poly and then switched to Mono.
         if (monoPart) {
             for (auto note = heldNotes_.rbegin();
                  note != heldNotes_.rend() && channel == 0xff; ++note) {
@@ -667,7 +668,7 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
                 for (auto lease = note->voices.rbegin();
                      lease != note->voices.rend(); ++lease) {
                     if (lease->layerIndex != part.partIndex ||
-                        !lease->monophonicPartVoice)
+                        lease->drumSetupVoice)
                         continue;
                     Swp00EnvelopeStatus envelope{};
                     if (!readSwp00VoiceEnvelopeStatus(
@@ -677,6 +678,30 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
                     if (envelope.active)
                         channel = lease->channel;
                     break;
+                }
+            }
+            if (channel != 0xff) {
+                // If several Poly voices were active when Mono was selected,
+                // retain the newest one and silence the others after the new
+                // key has been prepared successfully.
+                for (const auto& previousNote : heldNotes_) {
+                    if (!previousNote.multiPart ||
+                        previousNote.midiChannel != midiChannel)
+                        continue;
+                    for (const auto& lease : previousNote.voices) {
+                        if (lease.layerIndex != part.partIndex ||
+                            lease.drumSetupVoice || lease.channel == channel)
+                            continue;
+                        if (std::find(monoSupersededChannels.begin(),
+                                      monoSupersededChannels.begin() +
+                                          static_cast<std::ptrdiff_t>(monoSupersededCount),
+                                      lease.channel) ==
+                            monoSupersededChannels.begin() +
+                                static_cast<std::ptrdiff_t>(monoSupersededCount)) {
+                            monoSupersededChannels[monoSupersededCount++] =
+                                lease.channel;
+                        }
+                    }
                 }
             }
         }
@@ -740,15 +765,33 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         layerResult.channel = channel;
         result.layers.push_back(std::move(layerResult));
 
-        // Detach the previous key-group lease only after the new playback
-        // image and Key On succeeded. This keeps the old note recoverable if
-        // sample-zone preparation or a register write fails.
+        // Detach old key-group leases only after the new playback image and
+        // Key On succeeded. For a Poly->Mono transition, terminate the other
+        // active Part voices so the Mono Part truly owns only one element.
+        for (std::size_t victimIndex = 0;
+             victimIndex < monoSupersededCount; ++victimIndex) {
+            const auto victim = monoSupersededChannels[victimIndex];
+            if (!swp_.silence_voice_immediately(victim)) {
+                layerResult.message =
+                    "Mono Part started, but an older Poly voice could not be silenced";
+            } else {
+                voiceOwners_[victim] = {};
+            }
+        }
         for (auto& previousNote : heldNotes_) {
             auto& leases = previousNote.voices;
             leases.erase(
                 std::remove_if(leases.begin(), leases.end(),
-                               [channel](const VoiceLease& lease) {
-                                   return lease.channel == channel;
+                               [&](const VoiceLease& lease) {
+                                   if (lease.channel == channel)
+                                       return true;
+                                   return std::find(
+                                       monoSupersededChannels.begin(),
+                                       monoSupersededChannels.begin() +
+                                           static_cast<std::ptrdiff_t>(monoSupersededCount),
+                                       lease.channel) !=
+                                       monoSupersededChannels.begin() +
+                                           static_cast<std::ptrdiff_t>(monoSupersededCount);
                                }),
                 leases.end());
         }
