@@ -110,7 +110,7 @@ int main() {
     assert(panel.setKnob(Cs1xPanelKnob::Attack, 64) == Cs1xPanelStatus::Applied);
 
     assert(panel.setPerformanceLayerParameter(0, 17, 70) == Cs1xPanelStatus::Applied);
-    assert(performance.layers[0].filterCutoffRaw == 127); // main Cutoff offset remains active
+    assert(performance.layers[0].filterCutoffRaw == 70); // Scene unlocked; base knob is centered
     assert(panel.setPerformanceLayerParameter(0, 11, 120) == Cs1xPanelStatus::Applied);
     assert(panel.setPerformanceLayerParameter(0, 12, 100) == Cs1xPanelStatus::InvalidValue);
     assert(performance.layers[0].noteLimitHigh == 127); // rejected edit is atomic
