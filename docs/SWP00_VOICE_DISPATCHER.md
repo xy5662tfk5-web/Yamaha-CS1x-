@@ -244,3 +244,12 @@ When a held Drum voice is retuned by Part Pitch Bend/Aftertouch/RPN or a per-key
 When a held Drum1/Drum2 voice receives note-addressed NRPN Level, Pan, Reverb, Chorus or Variation Data Entry, the dispatcher refreshes its active SWP00 mixer registers through the installed Swp00MultiPartMixerCalibration. The mapping is strictly evidence-gated: only DumpVerified curves are accepted. Per-key Setup offsets 02/04/05/06/07 take precedence over Part Volume/Pan/Reverb/Chorus/Variation; absent per-key bytes use the owning Part. Dry SWP00 register 2B remains Part-level because the per-key Drum Setup has no Dry parameter. The refresh rereads the current held note and setup index, so Drum1/Drum2 voices cannot borrow another key's overrides. If a trusted curve is not installed for a parameter, that register is left unchanged; the code does not approximate the transfer.
 
 The test uses synthetic 128-entry curves only to assert register address/value routing. These are not CS1x captures and are not shipped as production calibration.
+
+
+## Mono Part channel reuse and last-note priority
+
+The Multi dispatcher reads Part Mono/Poly offset 05. Poly (01) uses the regular allocator. Mono (00) reuses the active channel owned by that Part for each new key, so a monophonic Part cannot consume one SWP00 element per held key. The current key group owns the active lease; older still-held Mono keys retain prepared AWM2/SWP00 playback snapshots without a live channel lease.
+
+On Note Off of the active Mono key, the dispatcher searches older held groups for the closest still-held snapshot for the same Part and MIDI channel. It restores that AWM2 sample address, voice-control block and pitch pair and triggers Key On on the same channel, then transfers the lease to the resumed key group. A Note Off for a superseded lower key simply removes its snapshot. Sustain and Hold1/Sostenuto deferrals run before the fallback; a held upper key therefore remains active until its hold is lifted.
+
+If a Part switches from Poly to Mono while multiple voices are active, the next note uses the most recent Part channel and silences other Part-owned channels only after the new playback plan is ready. Failed silence keeps the old lease attached. Live RPN/Bend pitch, Hold1 and verified mixer calibration are copied into suspended snapshots so fallback resumes current controller/mixer values, not stale ones. This does not implement Portamento glide: pitch interpolation remains separate.
