@@ -3,6 +3,7 @@
 #include "cs1x/voice_map.hpp"
 
 #include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <iterator>
 #include <stdexcept>
@@ -18,6 +19,16 @@ std::vector<std::uint8_t> read(const std::string& path) {
         bytes.push_back(static_cast<std::uint8_t>(static_cast<unsigned char>(*it)));
     if (in.bad()) throw std::runtime_error("Read error " + path);
     return bytes;
+}
+
+void printRawLayerPayload(const std::array<std::uint8_t, 0x29>& bytes) {
+    const auto oldFlags = std::cout.flags();
+    const auto oldFill = std::cout.fill();
+    std::cout << " raw_layer=" << std::hex << std::setfill('0');
+    for (const auto value : bytes)
+        std::cout << std::setw(2) << static_cast<unsigned>(value);
+    std::cout.flags(oldFlags);
+    std::cout.fill(oldFill);
 }
 
 void print(const cs1x::Performance& performance, bool requireValidChecksums) {
@@ -63,7 +74,24 @@ void print(const cs1x::Performance& performance, bool requireValidChecksums) {
                   << " pan_raw=" << unsigned(layer.panRaw)
                   << " sends=" << unsigned(layer.chorusSend) << '/'
                   << unsigned(layer.reverbSend) << '/' << unsigned(layer.variationSend)
-                  << '\n';
+                  << " detune_raw=" << unsigned(layer.detuneRaw[0]) << '/' << unsigned(layer.detuneRaw[1])
+                  << " filter_raw=" << unsigned(layer.filterCutoffRaw) << '/' << unsigned(layer.filterResonanceRaw)
+                  << " aeg_raw=" << unsigned(layer.ampEgAttackRaw) << '/'
+                  << unsigned(layer.ampEgDecayRaw) << '/' << unsigned(layer.ampEgReleaseRaw) << '/'
+                  << unsigned(layer.ampEgSustainLevelRaw)
+                  << " feg_raw=" << unsigned(layer.filterEgAttackRaw) << '/'
+                  << unsigned(layer.filterEgDecayRaw) << '/' << unsigned(layer.filterEgSustainRaw) << '/'
+                  << unsigned(layer.filterEgReleaseRaw)
+                  << " pitcheg_raw=" << unsigned(layer.pitchEgInitialLevelRaw) << '/'
+                  << unsigned(layer.pitchEgAttackTimeRaw) << '/' << unsigned(layer.pitchEgReleaseTimeRaw) << '/'
+                  << unsigned(layer.pitchEgReleaseLevelRaw) << '/' << unsigned(layer.pitchEgAttackLevelRaw) << '/'
+                  << unsigned(layer.pitchEgDecayTimeRaw)
+                  << " lfo_raw=" << unsigned(layer.lfoKeySync) << '/'
+                  << unsigned(layer.lfoSpeedRaw) << '/' << unsigned(layer.lfoWave) << '/'
+                  << unsigned(layer.lfoAmplitudeDepthRaw) << '/' << unsigned(layer.lfoPitchDepthRaw) << '/'
+                  << unsigned(layer.lfoFilterDepthRaw);
+        printRawLayerPayload(layer.raw);
+        std::cout << '\n';
     }
 }
 } // namespace
