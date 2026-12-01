@@ -140,6 +140,47 @@ int main() {
     auto invalidController = multi.applyXgParameterChange(xgPart(0, 0x60, {0x60}));
     assert(invalidController.status == MultiPartUpdateStatus::InvalidValue);
 
+    // Incoming MIDI Bank Select and Program Change update only parts whose
+    // corresponding XG receive switches are enabled.
+    MultiModeState midiState;
+    const auto bankMsb = midiState.applyMidiControlChange(0, 0, 63);
+    assert(bankMsb.applied() && bankMsb.updatedPartCount == 1);
+    const auto bankLsb = midiState.applyMidiControlChange(0, 32, 12);
+    assert(bankLsb.applied() && bankLsb.updatedPartCount == 1);
+    const auto programChange = midiState.applyMidiProgramChange(0, 42);
+    assert(programChange.applied() && programChange.programChange);
+    assert(programChange.updatedPartCount == 1);
+    const auto selected = midiState.routeNoteOn(0, 60, 100);
+    assert(selected.routed() && selected.requestCount == 1);
+    assert(selected.requests[0].bankMsb == 63);
+    assert(selected.requests[0].bankLsb == 12);
+    assert(selected.requests[0].programNumberRaw == 42);
+    assert(selected.requests[0].programNumberOneBased == 43);
+
+    assert(midiState.applyXgParameterChange(xgPart(0, 0x40, {0x00})).applied());
+    const auto bankSelectBlocked = midiState.applyMidiControlChange(0, 0, 1);
+    assert(bankSelectBlocked.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch);
+    assert(midiState.findPart(0)->bankMsb() == 63);
+    assert(midiState.applyXgParameterChange(xgPart(0, 0x32, {0x00})).applied());
+    const auto programBlocked = midiState.applyMidiProgramChange(0, 100);
+    assert(programBlocked.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch);
+    assert(midiState.findPart(0)->programNumberRaw() == 42);
+    assert(midiState.applyMidiControlChange(0, 1, 64).status ==
+           MultiPartMidiUpdateStatus::UnsupportedController);
+    assert(midiState.applyMidiControlChange(0, 0, 128).status ==
+           MultiPartMidiUpdateStatus::InvalidValue);
+    assert(midiState.applyMidiProgramChange(16, 1).status ==
+           MultiPartMidiUpdateStatus::InvalidMidiChannel);
+    assert(midiState.applyMidiProgramChange(0, 128).status ==
+           MultiPartMidiUpdateStatus::InvalidValue);
+
+    MultiModeState broadcast;
+    assert(broadcast.applyXgParameterChange(xgPart(1, 0x04, {0x10})).applied());
+    const auto omniProgram = broadcast.applyMidiProgramChange(4, 7);
+    assert(omniProgram.applied() && omniProgram.updatedPartCount == 2);
+    assert(broadcast.findPart(0)->programNumberRaw() == 7);
+    assert(broadcast.findPart(1)->programNumberRaw() == 7);
+
     // XG bulk dump: 14-bit byte count, address 08 pp 00, 41 bytes and checksum.
     auto bulkPayload = multi.findPart(0)->raw();
     bulkPayload[0x01] = 0x62;
