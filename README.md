@@ -111,3 +111,8 @@ The code now has an `Awm2VoiceMap` that resolves a routed Performance layer by b
 
 
 The AWM2 sample-map validator models SWP00's streaming block: start is the count of samples before the loop anchor, the sample address points at position zero, and a neighbouring sample is required for linear interpolation. Guard bytes and pre-loop coverage are checked before any register write plan is produced. `applySwp00SampleRegisterWrites()` then checks the playback plan's canonical sample address/start/loop/format fields and all eight register writes before applying the sample block to SWP00; it does not trigger Key On.
+
+
+## SWP00 pitch-word conversion
+
+The core now decodes/encodes the SWP00 16-bit exponent/mantissa pitch format and transposes a calibrated root pitch by semitones and cents. A voice zone must explicitly supply its root pitch word; this generic conversion does not invent CS1x root-pitch data. See [AWM2 Voice Zone Map](docs/AWM2_VOICE_ZONE_MAP.md).
