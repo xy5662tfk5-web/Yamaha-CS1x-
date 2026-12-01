@@ -1062,6 +1062,29 @@ Swp00MultiPartPitchUpdateResult Swp00VoiceDispatcher::updateHeldMultiPartPitch(
         if (!held.multiPart || held.midiChannel != midiChannel)
             continue;
 
+        // Keep suspended Mono key snapshots synchronized with live Bend,
+        // Aftertouch and RPN tuning so a later priority fallback resumes at
+        // the current Part pitch, not the pitch captured on its original keydown.
+        for (auto& snapshot : held.monoPartVoices) {
+            const auto* part = multi.findPart(snapshot.partIndex);
+            if (!part)
+                continue;
+            const auto modulationCents =
+                part->pitchModulationCentsForNote(held.note);
+            const auto pitchWord = transposeSwp00PitchWordWithRpnTuning(
+                snapshot.lease.pitchBaseRegisterWord,
+                part->rpnCoarseTuneSemitones(),
+                part->rpnFineTuneDelta(),
+                modulationCents);
+            if (!pitchWord)
+                continue;
+            snapshot.plan.pitchModulationCents = modulationCents;
+            snapshot.plan.rpnFineTuneDelta = part->rpnFineTuneDelta();
+            snapshot.plan.rpnCoarseTuneSemitones =
+                part->rpnCoarseTuneSemitones();
+            snapshot.plan.pitchRegisterWord = *pitchWord;
+        }
+
         for (const auto& lease : held.voices) {
             const auto* part = multi.findPart(lease.layerIndex);
             if (!part || lease.pitchBaseRegisterWord == 0) {
