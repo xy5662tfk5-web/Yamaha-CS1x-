@@ -150,3 +150,8 @@ Photos are useful for identifying board assemblies and connector placement; they
 - MAME SWP00 sound core: https://github.com/mamedev/mame/blob/master/src/devices/sound/swp00.cpp
 - CS1x Wave ROM 1 direct reference note: [CS1X_WAVE1_MU10_REFERENCE.md](CS1X_WAVE1_MU10_REFERENCE.md)
 - Main-board repair/teardown photos: https://audiodestrukt.wordpress.com/2012/05/19/yamaha-cs1x-teardown-and-repair/ and https://syntaur.com/keyboard.php?keyboard=Yamaha_CS1X
+
+
+## Cross-model source lead for the MKS2 controller
+
+The MKS2 keyboard-side HD63B05 has close donor candidates. The CS2x service manual lists HD63B05V0F073P with the same Yamaha custom part code XR951A00 used by the CS1x; the PSR-520 MKS board lists the exact HD63B05V0D73P Hitachi marking used in the CS1x, but with Yamaha part code XJ450A00. These are candidates for a physical donor and serial-protocol comparison, not verified interchangeable firmware. See [MKS2 cross-model scanner research](MKS2_SCANNER_CROSS_MODEL_RESEARCH.md).
