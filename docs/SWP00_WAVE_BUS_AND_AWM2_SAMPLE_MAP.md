@@ -1,0 +1,59 @@
+# SWP00 wave-bus map and AWM2 sample records
+
+## What MAME establishes
+
+The portable SWP00 core is based on MAME's SWP00 model. In the MAME source:
+- the waveform bus is 24-bit address / 8-bit data;
+- the streaming sample-address register holds a 24-bit byte address;
+- the sample format register selects 16-bit PCM, packed 12-bit PCM, 8-bit PCM, or compressed 8-bit PCM;
+- the `start` register is the count of samples before the loop point;
+- the `loop` register is the number of samples in the loop; zero means one-shot;
+- the address is byte-resolved.
+
+Relevant source comments and code: https://github.com/mamedev/mame/blob/master/src/devices/sound/swp00.cpp (streaming block and sample-address access).
+
+The sample-address register is the loop anchor: the stream starts at a negative sample position based on `start`, then advances to position zero. For a looping sample, position zero is the loop point and `loop` is the number of loop samples. For a one-shot, `loop=0` terminates playback when the pre-loop sample count reaches zero.
+
+## New code
+
+### `Swp00WaveBusMap`
+
+The map is deliberately empty by default. A caller must add explicit windows that describe:
+- physical ROM chip;
+- base address visible on SWP00's 24-bit bus;
+- byte offset inside that physical chip;
+- window length;
+- evidence level (`Hypothesis`, `SchematicVerified`, or `DumpVerified`);
+- evidence/provenance note.
+
+Windows may not overlap on the SWP00 bus and may not exceed the physical chip or 24-bit address-space bounds. Hypothesis windows are blocked by default at read time; tests can opt in explicitly. There is no built-in assumption that the extra 512 KiB chip follows Wave ROM 1 contiguously.
+
+### `Awm2SampleMap`
+
+Each sample record stores:
+- the logical SWP00 data span and its encoded byte length;
+- the loop-anchor address;
+- pre-loop sample count and loop sample count;
+- format (16/12/8-bit PCM or compressed 8-bit);
+- source/evidence status and note.
+
+The minimum encoded data size calculator follows the four SWP00 format families. For packed 12-bit data, MAME decodes four samples from each six-byte group. The encoded span may include additional guard bytes needed by interpolation, so the catalogue stores the verified byte length rather than treating the minimum as an exact physical extent.
+
+A sample record is not considered valid unless its entire encoded byte span is covered by eligible verified SWP00 bus windows. This keeps placeholder addresses out of the live playback path.
+
+## Current CS1x hardware knowledge
+
+The CS1x Service Manual pin description confirms MA0–MA23 (24 address bits) and MD0–MD7 (8 data bits) on SWP00. The DM board schematic places two Wave ROM devices on the same local sound section, but the precise chip-select / address-window connectivity has not yet been read with sufficient confidence to enter a production mapping. The new API therefore leaves the map empty until a schematic-verified or dump-verified window is supplied.
+
+## Tests
+
+The new CTest target uses synthetic ROM bytes and explicitly hypothetical mapping windows. It exercises:
+- no implicit default mapping;
+- per-chip bus windows and reads;
+- refusal to read hypothesis mappings unless explicitly allowed;
+- overlap, chip-range, zero-size and 24-bit overflow rejection;
+- one-shot and looping sample-record validation;
+- byte-length checks for all SWP00 sample formats;
+- duplicate record rejection and evidence-aware map coverage.
+
+No Yamaha sample bytes or actual CS1x bus addresses are asserted by these tests.
