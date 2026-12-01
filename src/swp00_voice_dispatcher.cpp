@@ -655,6 +655,7 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         const bool monoPart = part.rawParameters[0x05] == 0x00;
         std::uint8_t channel = 0xff;
         std::array<std::uint8_t, 32> monoSupersededChannels{};
+        std::array<bool, 32> monoSupersededSilenced{};
         std::size_t monoSupersededCount = 0;
 
         // A Mono Part owns one active SWP00 element. Prefer the most recently
@@ -771,11 +772,25 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         for (std::size_t victimIndex = 0;
              victimIndex < monoSupersededCount; ++victimIndex) {
             const auto victim = monoSupersededChannels[victimIndex];
+            Swp00EnvelopeStatus envelope{};
+            std::string silenceError;
+            if (!readSwp00VoiceEnvelopeStatus(
+                    swp_, victim, envelope, &silenceError)) {
+                layerResult.message =
+                    "Mono Part started, but an older Poly voice status could not be read";
+                continue;
+            }
+            if (!envelope.active) {
+                voiceOwners_[victim] = {};
+                monoSupersededSilenced[victimIndex] = true;
+                continue;
+            }
             if (!swp_.silence_voice_immediately(victim)) {
                 layerResult.message =
                     "Mono Part started, but an older Poly voice could not be silenced";
             } else {
                 voiceOwners_[victim] = {};
+                monoSupersededSilenced[victimIndex] = true;
             }
         }
         for (auto& previousNote : heldNotes_) {
@@ -785,13 +800,15 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
                                [&](const VoiceLease& lease) {
                                    if (lease.channel == channel)
                                        return true;
-                                   return std::find(
-                                       monoSupersededChannels.begin(),
-                                       monoSupersededChannels.begin() +
-                                           static_cast<std::ptrdiff_t>(monoSupersededCount),
-                                       lease.channel) !=
-                                       monoSupersededChannels.begin() +
-                                           static_cast<std::ptrdiff_t>(monoSupersededCount);
+                                   for (std::size_t victimIndex = 0;
+                                        victimIndex < monoSupersededCount;
+                                        ++victimIndex) {
+                                       if (monoSupersededChannels[victimIndex] ==
+                                               lease.channel &&
+                                           monoSupersededSilenced[victimIndex])
+                                           return true;
+                                   }
+                                   return false;
                                }),
                 leases.end());
         }
