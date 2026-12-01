@@ -133,3 +133,8 @@ The Multi Part event path also implements CC66 Sostenuto with the dedicated per-
 ## Element Reserve and pool protection
 
 The XG Part Element Reserve parameter at base offset 00 is now implemented as an aggregate 32-element budget. Parameter Change and base Bulk Dump cannot increase one Part's reserve beyond 32 minus the other 15 Parts' current reservations. The Multi allocator tracks Part ownership per SWP00 channel, counts channels in their Release tail as still allocated to the originating Part, and preserves enough idle channels for all other Parts to reach their unfilled reserves before allocating another element. It never steals an active voice. The currently modeled AWM2 zone consumes one SWP00 element; original multi-element voice expansion and the Yamaha priority/stealing algorithm remain open.
+
+
+## Velocity Sensitivity Depth/Offset
+
+The Multi Part state now applies the XG Depth/Offset curve after raw Velocity Limit filtering and before AWM2 velocity-zone selection. With Depth/Offset both 64, incoming velocity is unchanged; Depth changes the slope, Offset shifts the curve, and the output is clipped to 1..127. The dispatcher reports both values and the selected velocity zone. The current mapping follows Yamaha S03/QY700 diagrams with integer floor rounding; the exact firmware rounding still needs capture validation. This is not yet the per-element AEG/amplitude curve for a single broad zone; conversion of transformed velocity into calibrated SWP00 control writes remains open.
