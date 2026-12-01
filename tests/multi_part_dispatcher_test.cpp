@@ -258,6 +258,61 @@ int main() {
     assertEnvelopeMode(swp, 0, 2);
     assert(dispatcher.heldNoteCount() == 0);
 
+    // Mono Parts reuse their one active SWP00 channel for each new key.
+    // A stale Note Off for a superseded key must not release the latest note.
+    Swp00 monoSwp;
+    Swp00VoiceDispatcher monoDispatcher(monoSwp, voices, samples, bus);
+    MultiModeState monoMulti;
+    clearElementReserves(monoMulti);
+    assert(monoMulti.applyXgParameterChange(
+        xgPart(0, 0x05, {0x00})).applied()); // Mono
+    const auto monoFirst = monoDispatcher.noteOnMultiPart(
+        monoMulti, 0, 60, 100, true);
+    assert(monoFirst.status == Swp00NoteOnStatus::Started);
+    assert(monoFirst.layers[0].channel == 0);
+    const auto monoSecond = monoDispatcher.noteOnMultiPart(
+        monoMulti, 0, 64, 100, true);
+    assert(monoSecond.status == Swp00NoteOnStatus::Started);
+    assert(monoSecond.layers[0].channel == monoFirst.layers[0].channel);
+    assert(monoDispatcher.heldNoteCount() == 2);
+    assertEnvelopeMode(monoSwp, 0, 0);
+    const auto monoPitch = static_cast<std::uint16_t>(
+        (static_cast<std::uint16_t>(
+             monoSwp.read_register(channelRegister(0x34, 0))) << 8U) |
+        monoSwp.read_register(channelRegister(0x35, 0)));
+    assert(monoPitch != 0);
+
+    const auto supersededMonoOff = monoDispatcher.noteOffMultiPart(
+        0, 60, releaseSpeeds);
+    assert(supersededMonoOff.status == Swp00NoteOffStatus::Released);
+    assert(supersededMonoOff.releasedVoiceCount == 0);
+    assert(monoDispatcher.heldNoteCount() == 1);
+    assertEnvelopeMode(monoSwp, 0, 0); // Newer key still owns the mono voice.
+
+    const auto currentMonoOff = monoDispatcher.noteOffMultiPart(
+        0, 64, releaseSpeeds);
+    assert(currentMonoOff.status == Swp00NoteOffStatus::Released);
+    assert(currentMonoOff.releasedVoiceCount == 1);
+    assert(monoDispatcher.heldNoteCount() == 0);
+    assertEnvelopeMode(monoSwp, 0, 2);
+
+    // Poly Parts remain unchanged: simultaneous keys consume independent
+    // SWP00 elements and each Note Off releases only its own lease.
+    Swp00 polySwp;
+    Swp00VoiceDispatcher polyDispatcher(polySwp, voices, samples, bus);
+    MultiModeState polyMulti;
+    clearElementReserves(polyMulti);
+    assert(polyMulti.findPart(0)->raw()[0x05] == 0x01);
+    const auto polyFirst = polyDispatcher.noteOnMultiPart(
+        polyMulti, 0, 60, 100, true);
+    const auto polySecond = polyDispatcher.noteOnMultiPart(
+        polyMulti, 0, 64, 100, true);
+    assert(polyFirst.status == Swp00NoteOnStatus::Started);
+    assert(polySecond.status == Swp00NoteOnStatus::Started);
+    assert(polyFirst.layers[0].channel != polySecond.layers[0].channel);
+    assert(polyDispatcher.noteOffMultiPart(0, 60, releaseSpeeds).releasedVoiceCount == 1);
+    assert(polyDispatcher.noteOffMultiPart(0, 64, releaseSpeeds).releasedVoiceCount == 1);
+
     // Pitch Bend and Aftertouch update SWP00 pitch registers for voices that
     // are already sounding. The baseline is retained so repeated updates do
     // not accumulate rounding drift.
