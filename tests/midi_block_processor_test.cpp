@@ -809,15 +809,15 @@ int main() {
     assert(glideQueue.enqueue(glideProgram));
     enqueueGlideCc(2, 65, 127); // Portamento On
     enqueueGlideCc(3, 5, 20);   // calibrated duration = 200 frames
-    enqueueGlideCc(4, 84, 60);  // source key
     Swp00ScheduledMidiEvent glideSourceNote{};
     glideSourceNote.type = Swp00MidiEventType::NoteOn;
-    glideSourceNote.absoluteFrame = 5;
+    glideSourceNote.absoluteFrame = 4;
     glideSourceNote.midiChannel = 0;
     glideSourceNote.note = 60;
     glideSourceNote.value = 100;
     glideSourceNote.releaseSpeedByPart = partRelease;
     assert(glideQueue.enqueue(glideSourceNote));
+    enqueueGlideCc(5, 84, 60); // Source key for the next Note On
     Swp00ScheduledMidiEvent glideDestinationNote{};
     glideDestinationNote.type = Swp00MidiEventType::NoteOn;
     glideDestinationNote.absoluteFrame = 6;
