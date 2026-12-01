@@ -169,3 +169,10 @@ References: [MAME SWP00 mixer implementation](https://github.com/mamedev/mame/bl
 On Multi Part Key On, configured curves selectively override the matching bytes in the selected voice's 0x20..0x2F SWP00 control profile before Key On. Unconfigured parameters are left byte-for-byte as supplied by the profile. `refreshMultiPartMixer()` applies configured mappings to currently active voices on a MIDI channel after XG SysEx changes. CC7 and CC10 trigger this refresh for live Volume and Pan edits. The sample-frame Multi renderer uses the same dispatcher route for timestamped CC7/CC10.
 
 No authentic CS1x conversion curves are checked into the project. Synthetic test tables only prove that the lookup is routed to the correct native registers; they must not be used as production curves. Native SWP00 GLO/PAN/DRY/REV/CHO/VAR register semantics are known, but the XG 0..127 to native raw-byte transfer law remains unavailable until a firmware-derived table or hardware register capture is supplied.
+
+
+## Evidence-gated XG Multi Part mixer calibration
+
+The dispatcher exposes Swp00MultiPartMixerCalibration for six mappings: XG Part Volume to SWP00 GLO 0x2E, Pan to packed PAN 0x2F, Dry Level to DRY 0x2B, Chorus Send to CHO 0x2C, Reverb Send to REV 0x2A and Variation Send to VAR 0x2D. Each mapping is a complete 128-entry XG value-to-raw-register table and is accepted only with DumpVerified provenance and a non-empty source note. No generic linear/inverted fallback exists.
+
+When a verified curve is installed, the Multi Note On path applies the mapped bytes to the selected voice's 0x20..0x2F control profile before Key On. Timestamped CC7/CC10 events refresh active Multi voices using the installed Volume/Pan curves. Call refreshMultiPartMixer() after a direct SysEx edit to Part mixer/send fields to update already sounding notes. With no calibration table installed, the helper is inert and the original zone register profile remains unchanged. No verified CS1x transfer curves are currently bundled, so this is an evidence-gated extension point, not a claim that Part Volume/Pan/sends already match the hardware.
