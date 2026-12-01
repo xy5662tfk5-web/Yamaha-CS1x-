@@ -1,4 +1,5 @@
 #include "cs1x/awm2_voice_map.hpp"
+#include "cs1x/swp00.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -143,6 +144,39 @@ Awm2VoiceMapResult Awm2VoiceMap::prepareLayerNote(
     out.status = Awm2VoiceMapStatus::Prepared;
     out.plan = std::move(plan);
     return out;
+}
+
+bool applySwp00SampleRegisterWrites(
+    Swp00& swp,
+    const Awm2VoicePlaybackPlan& plan,
+    std::string* error) {
+    if (error) error->clear();
+    if (plan.channel >= 32) {
+        if (error) *error = "Prepared sample plan has an invalid SWP00 channel";
+        return false;
+    }
+
+    constexpr std::array<std::uint8_t, 8> kRegisters{{
+        0x0a, 0x0b, 0x30, 0x31, 0x32, 0x33, 0x36, 0x37
+    }};
+    const auto channelRegister = [channel = plan.channel](std::uint8_t reg) {
+        return static_cast<std::uint16_t>(
+            ((reg & 0x3eU) << 5) | (reg & 1U) | ((channel & 0x1fU) << 1));
+    };
+
+    // Validate the whole write sequence before touching the DSP so a stale or
+    // modified playback plan cannot partially program another channel/block.
+    for (std::size_t i = 0; i < kRegisters.size(); ++i) {
+        if (plan.sampleRegisterWrites[i].address != channelRegister(kRegisters[i])) {
+            if (error) *error = "Prepared sample plan contains an unexpected SWP00 register address";
+            return false;
+        }
+    }
+
+    for (const auto& write : plan.sampleRegisterWrites)
+        swp.write_register(write.address, write.value);
+
+    return true;
 }
 
 std::string_view awm2VoiceMapStatusName(Awm2VoiceMapStatus status) noexcept {
