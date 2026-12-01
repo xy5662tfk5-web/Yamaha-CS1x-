@@ -308,6 +308,109 @@ int main() {
            MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch);
     assert(effectDepthState.findPart(0)->raw()[0x14] == 99);
 
+    // CS1x RPN/NRPN selectors are per Part and use the dedicated Rcv
+    // RPN/Rcv NRPN switches, independently of the general Rcv CC switch.
+    MultiModeState rpnNrpnState;
+    const auto rpnDefault = rpnNrpnState.findPart(0)->liveControllers();
+    assert(rpnDefault.rpnMsb == 0x7f && rpnDefault.rpnLsb == 0x7f);
+    assert(rpnDefault.nrpnMsb == 0x7f && rpnDefault.nrpnLsb == 0x7f);
+
+    assert(rpnNrpnState.applyMidiControlChange(0, 101, 0).applied()); // RPN MSB
+    assert(rpnNrpnState.applyMidiControlChange(0, 100, 0).applied()); // RPN LSB
+    assert(rpnNrpnState.findPart(0)->liveControllers().rpnMsb == 0);
+    assert(rpnNrpnState.findPart(0)->liveControllers().rpnLsb == 0);
+    assert(rpnNrpnState.findPart(0)->liveControllers().nrpnMsb == 0x7f);
+    assert(rpnNrpnState.applyMidiControlChange(0, 6, 24).applied());
+    assert(rpnNrpnState.findPart(0)->raw()[0x23] == 0x58);
+    assert(rpnNrpnState.applyMidiPitchBend(0, 0x7f, 0x7f).applied());
+    auto rpnPitchRoute = rpnNrpnState.routeNoteOn(0, 60, 100);
+    assert(rpnPitchRoute.routed());
+    assert(rpnPitchRoute.requests[0].pitchModulationCents == 2400);
+    assert(rpnNrpnState.applyMidiControlChange(0, 6, 12).applied());
+    assert(rpnNrpnState.findPart(0)->raw()[0x23] == 0x4c);
+    rpnPitchRoute = rpnNrpnState.routeNoteOn(0, 60, 100);
+    assert(rpnPitchRoute.requests[0].pitchModulationCents == 1200);
+    assert(rpnNrpnState.applyMidiControlChange(0, 96, 0).applied()); // Increment ignores data
+    assert(rpnNrpnState.findPart(0)->raw()[0x23] == 0x4d);
+    assert(rpnNrpnState.applyMidiControlChange(0, 97, 127).applied()); // Decrement ignores data
+    assert(rpnNrpnState.findPart(0)->raw()[0x23] == 0x4c);
+    assert(rpnNrpnState.applyMidiControlChange(0, 6, 25).status ==
+           MultiPartMidiUpdateStatus::InvalidValue);
+
+    // RPN 7F/7F is Null: it cancels parameter selection but leaves the
+    // underlying Part Bend Pitch Control unchanged.
+    assert(rpnNrpnState.applyMidiControlChange(0, 101, 0x7f).applied());
+    assert(rpnNrpnState.applyMidiControlChange(0, 100, 0x7f).applied());
+    assert(rpnNrpnState.findPart(0)->liveControllers().rpnMsb == 0x7f);
+    assert(rpnNrpnState.findPart(0)->liveControllers().rpnLsb == 0x7f);
+    assert(rpnNrpnState.applyMidiControlChange(0, 6, 8).status ==
+           MultiPartMidiUpdateStatus::UnsupportedController);
+    assert(rpnNrpnState.findPart(0)->raw()[0x23] == 0x4c);
+
+    // NRPN 01:08..0A, 20..21 and 63..66 map exactly to the CS1x Multi Part
+    // vibrato/filter/EG parameter offsets 15..1C.
+    assert(rpnNrpnState.applyMidiControlChange(0, 99, 0x01).applied());
+    assert(rpnNrpnState.applyMidiControlChange(0, 98, 0x08).applied());
+    assert(rpnNrpnState.applyMidiControlChange(0, 6, 0x55).applied());
+    assert(rpnNrpnState.findPart(0)->raw()[0x15] == 0x55);
+    assert(rpnNrpnState.applyMidiControlChange(0, 98, 0x09).applied());
+    assert(rpnNrpnState.applyMidiControlChange(0, 6, 0x56).applied());
+    assert(rpnNrpnState.findPart(0)->raw()[0x16] == 0x56);
+    assert(rpnNrpnState.applyMidiControlChange(0, 98, 0x0a).applied());
+    assert(rpnNrpnState.applyMidiControlChange(0, 6, 0x57).applied());
+    assert(rpnNrpnState.findPart(0)->raw()[0x17] == 0x57);
+    assert(rpnNrpnState.applyMidiControlChange(0, 98, 0x20).applied());
+    assert(rpnNrpnState.applyMidiControlChange(0, 6, 0x58).applied());
+    assert(rpnNrpnState.findPart(0)->raw()[0x18] == 0x58);
+    assert(rpnNrpnState.applyMidiControlChange(0, 98, 0x21).applied());
+    assert(rpnNrpnState.applyMidiControlChange(0, 6, 0x59).applied());
+    assert(rpnNrpnState.findPart(0)->raw()[0x19] == 0x59);
+    assert(rpnNrpnState.applyMidiControlChange(0, 98, 0x63).applied());
+    assert(rpnNrpnState.applyMidiControlChange(0, 6, 0x5a).applied());
+    assert(rpnNrpnState.findPart(0)->raw()[0x1a] == 0x5a);
+    assert(rpnNrpnState.applyMidiControlChange(0, 98, 0x64).applied());
+    assert(rpnNrpnState.applyMidiControlChange(0, 6, 0x5b).applied());
+    assert(rpnNrpnState.findPart(0)->raw()[0x1b] == 0x5b);
+    assert(rpnNrpnState.applyMidiControlChange(0, 98, 0x66).applied());
+    assert(rpnNrpnState.applyMidiControlChange(0, 6, 0x5c).applied());
+    assert(rpnNrpnState.findPart(0)->raw()[0x1c] == 0x5c);
+
+    // NRPN Null 7F/7F cancels the selected NRPN without erasing its Part data.
+    assert(rpnNrpnState.applyMidiControlChange(0, 99, 0x7f).applied());
+    assert(rpnNrpnState.applyMidiControlChange(0, 98, 0x7f).applied());
+    assert(rpnNrpnState.findPart(0)->liveControllers().nrpnMsb == 0x7f);
+    assert(rpnNrpnState.findPart(0)->liveControllers().nrpnLsb == 0x7f);
+    assert(rpnNrpnState.applyMidiControlChange(0, 6, 0).status ==
+           MultiPartMidiUpdateStatus::UnsupportedController);
+    assert(rpnNrpnState.findPart(0)->raw()[0x15] == 0x55);
+
+    // Dedicated receive switches independently block RPN and NRPN.
+    assert(rpnNrpnState.applyXgParameterChange(xgPart(0, 0x36, {0x00})).applied());
+    assert(rpnNrpnState.applyMidiControlChange(0, 101, 0).status ==
+           MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch);
+    assert(rpnNrpnState.applyMidiControlChange(0, 100, 0).status ==
+           MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch);
+    assert(rpnNrpnState.applyXgParameterChange(xgPart(0, 0x37, {0x00})).applied());
+    assert(rpnNrpnState.applyMidiControlChange(0, 99, 1).status ==
+           MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch);
+    assert(rpnNrpnState.applyMidiControlChange(0, 98, 8).status ==
+           MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch);
+    assert(rpnNrpnState.applyMidiControlChange(0, 6, 0x7f).status ==
+           MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch);
+
+    // CC121 clears the selected parameter numbers but retains the values
+    // stored in the Multi Part parameter record.
+    assert(rpnNrpnState.applyXgParameterChange(xgPart(0, 0x36, {0x01})).applied());
+    assert(rpnNrpnState.applyXgParameterChange(xgPart(0, 0x37, {0x01})).applied());
+    assert(rpnNrpnState.applyMidiControlChange(0, 99, 1).applied());
+    assert(rpnNrpnState.applyMidiControlChange(0, 98, 0x20).applied());
+    assert(rpnNrpnState.applyMidiControlChange(0, 6, 0x50).applied());
+    assert(rpnNrpnState.applyMidiControlChange(0, 121, 0).applied());
+    const auto& resetRpnNrpn = rpnNrpnState.findPart(0)->liveControllers();
+    assert(resetRpnNrpn.rpnMsb == 0x7f && resetRpnNrpn.rpnLsb == 0x7f);
+    assert(resetRpnNrpn.nrpnMsb == 0x7f && resetRpnNrpn.nrpnLsb == 0x7f);
+    assert(rpnNrpnState.findPart(0)->raw()[0x18] == 0x50);
+
     // General Receive Control Change gates all CCs; a dedicated receive
     // switch can further disable one controller family.
     assert(controllerState.applyXgParameterChange(xgPart(0, 0x33, {0x00})).applied());
