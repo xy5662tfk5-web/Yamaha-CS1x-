@@ -54,6 +54,45 @@ int main() {
     assert(!offsetSwp00PitchWordByDetuneTenthsHz(0x0800, 0, 0, -128));
     assert(!offsetSwp00PitchWordByDetuneTenthsHz(0x0000, 69, 0, 10));
 
+    // RPN 00/01 keeps all 14-bit Fine Tune resolution: value 0x2000
+    // is center, 0x0000 is -100 cents and 0x3FFF is +99.9878 cents.
+    const auto rpnFineCenter =
+        transposeSwp00PitchWordWithRpnTuning(0x0800, 0, 0, 0);
+    assert(rpnFineCenter && *rpnFineCenter == 0x0800);
+    const auto rpnFineMin =
+        transposeSwp00PitchWordWithRpnTuning(0x0800, 0, -8192, 0);
+    const auto minusOneSemitone = transposeSwp00PitchWord(0x0800, -1, 0);
+    assert(rpnFineMin && minusOneSemitone &&
+           *rpnFineMin == *minusOneSemitone);
+    const auto rpnFineMax =
+        transposeSwp00PitchWordWithRpnTuning(0x0800, 0, 8191, 0);
+    const auto plusOneSemitone = transposeSwp00PitchWord(0x0800, 1, 0);
+    assert(rpnFineMax && plusOneSemitone);
+    const auto rpnFineMaxStep = decodeSwp00PitchStep(*rpnFineMax);
+    const auto plusOneSemitoneStep = decodeSwp00PitchStep(*plusOneSemitone);
+    const auto rpnFineQuantizationError =
+        rpnFineMaxStep > plusOneSemitoneStep
+            ? rpnFineMaxStep - plusOneSemitoneStep
+            : plusOneSemitoneStep - rpnFineMaxStep;
+    assert(rpnFineQuantizationError <= 1);
+
+    // RPN 00/02 is integer semitone tuning, centered at Data Entry 40h.
+    const auto rpnCoarseUp =
+        transposeSwp00PitchWordWithRpnTuning(0x0800, 24, 0, 0);
+    const auto twoOctavesUp = transposeSwp00PitchWord(0x0800, 24, 0);
+    const auto rpnCoarseDown =
+        transposeSwp00PitchWordWithRpnTuning(0x0800, -24, 0, 0);
+    const auto twoOctavesDown = transposeSwp00PitchWord(0x0800, -24, 0);
+    assert(rpnCoarseUp && twoOctavesUp && *rpnCoarseUp == *twoOctavesUp);
+    assert(rpnCoarseDown && twoOctavesDown && *rpnCoarseDown == *twoOctavesDown);
+    const auto combinedRpnTune =
+        transposeSwp00PitchWordWithRpnTuning(0x0800, 5, 4096, 0);
+    const auto combinedReference = transposeSwp00PitchWord(0x0800, 5, 50);
+    assert(combinedRpnTune && combinedReference &&
+           *combinedRpnTune == *combinedReference);
+    assert(!transposeSwp00PitchWordWithRpnTuning(0x0800, 25, 0, 0));
+    assert(!transposeSwp00PitchWordWithRpnTuning(0x0800, 0, 8192, 0));
+
     const auto halfSemitone = transposeSwp00PitchWord(0x0800, 0, 50);
     assert(halfSemitone);
     const auto halfStep = decodeSwp00PitchStep(*halfSemitone);
