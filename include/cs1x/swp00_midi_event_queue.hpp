@@ -10,7 +10,10 @@ enum class Swp00MidiEventType : std::uint8_t {
     NoteOn,
     NoteOff,
     SustainPedal,
-    AllNotesOff
+    AllNotesOff,
+    PitchBend,
+    ChannelAftertouch,
+    KeyAftertouch
 };
 
 struct Swp00ScheduledMidiEvent {
@@ -19,8 +22,12 @@ struct Swp00ScheduledMidiEvent {
     std::uint64_t insertionOrder{};
     std::uint8_t midiChannel{};
     std::uint8_t note{};
+    // For PitchBend, valueLsb is the low 7 bits and value is the high 7 bits.
+    // For Channel/Key Aftertouch, value is the 7-bit pressure.
     std::uint8_t value{};
+    std::uint8_t valueLsb{};
     std::array<std::uint8_t, 4> releaseSpeedByLayer{};
+    std::array<std::uint8_t, 16> releaseSpeedByPart{};
     std::size_t sampleOffset{};
     bool late{};
 };
