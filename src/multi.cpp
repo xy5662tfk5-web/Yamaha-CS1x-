@@ -63,6 +63,116 @@ bool receivesOnMidiChannel(const MultiPartState& part,
 
 } // namespace
 
+std::uint8_t XgEffect1State::parameterSizeAt(std::uint8_t offset) noexcept {
+    // XG EFFECT1 parameter groups from the CS1x Data List, Table 1-4.
+    if (offset == 0x00 || offset == 0x20 || offset == 0x40)
+        return 2; // Reverb / Chorus / Variation type MSB+LSB
+    if ((offset >= 0x02 && offset <= 0x0d) ||
+        (offset >= 0x10 && offset <= 0x15) ||
+        (offset >= 0x22 && offset <= 0x2e) ||
+        (offset >= 0x30 && offset <= 0x35) ||
+        (offset >= 0x56 && offset <= 0x60) ||
+        (offset >= 0x70 && offset <= 0x75))
+        return 1;
+    if (offset >= 0x42 && offset <= 0x54 && (offset & 1U) == 0)
+        return 2; // Variation's ten MSB/LSB parameter pairs
+    return 0; // Reserved gaps and second bytes of 2-byte parameters
+}
+
+bool XgEffect1State::validValueAt(
+    std::uint8_t offset, std::uint8_t value) noexcept {
+    if (value > 0x7f)
+        return false;
+    switch (offset) {
+    case 0x0d: case 0x2d: case 0x57:
+        return value >= 0x01; // Reverb / Chorus / Variation pan: 1..127
+    case 0x5a:
+        return value <= 0x01; // Variation connection: insertion / system
+    case 0x5b:
+        return value <= 0x1f || value == 0x7f; // Variation Part or off
+    case 0x5c: case 0x5d: case 0x5e: case 0x5f: case 0x60:
+        return value >= 0x01; // Variation controller depths: 1..127
+    default:
+        return true;
+    }
+}
+
+void XgEffect1State::resetToDataListDefaults() noexcept {
+    raw_.fill(0);
+    present_.fill(false);
+
+    const auto setKnown = [this](std::uint8_t offset, std::uint8_t value) {
+        raw_[offset] = value;
+        present_[offset] = true;
+    };
+
+    // Values explicitly printed in the CS1x Data List. Algorithm-dependent
+    // parameter defaults remain absent until an effect dump/change supplies them.
+    setKnown(0x00, 0x01); // Reverb HALL1
+    setKnown(0x01, 0x00);
+    setKnown(0x0c, 0x60); // Reverb Return
+    setKnown(0x0d, 0x40); // Reverb Pan
+
+    setKnown(0x20, 0x41); // Chorus1
+    setKnown(0x21, 0x00);
+    setKnown(0x2c, 0x60); // Chorus Return
+    setKnown(0x2d, 0x40); // Chorus Pan
+    setKnown(0x2e, 0x00); // Send Chorus To Reverb
+
+    setKnown(0x40, 0x05); // Delay L,C,R
+    setKnown(0x41, 0x00);
+    setKnown(0x56, 0x60); // Variation Return
+    setKnown(0x57, 0x40); // Variation Pan
+    setKnown(0x58, 0x00); // Send Variation To Reverb
+    setKnown(0x59, 0x00); // Send Variation To Chorus
+    setKnown(0x5a, 0x00); // Variation insertion connection
+    setKnown(0x5b, 0x7f); // Variation Part off
+    for (std::uint8_t offset = 0x5c; offset <= 0x60; ++offset)
+        setKnown(offset, 0x40); // Variation controller depths
+}
+
+MultiPartUpdateResult XgEffect1State::applyParameterChange(
+    std::uint8_t offset, const std::uint8_t* data,
+    std::size_t dataSize) noexcept {
+    if (data == nullptr || dataSize == 0 || dataSize > rawSize ||
+        static_cast<std::size_t>(offset) + dataSize > rawSize)
+        return {MultiPartUpdateStatus::InvalidLength, 0xff, offset, 0};
+
+    // Validate all parameter boundaries and values before mutating state.
+    std::size_t cursor = 0;
+    while (cursor < dataSize) {
+        const auto currentOffset = static_cast<std::uint8_t>(
+            static_cast<std::size_t>(offset) + cursor);
+        const auto parameterSize = parameterSizeAt(currentOffset);
+        if (parameterSize == 0)
+            return {MultiPartUpdateStatus::InvalidParameter, 0xff, currentOffset, 0};
+        if (cursor + parameterSize > dataSize)
+            return {MultiPartUpdateStatus::InvalidLength, 0xff, currentOffset, 0};
+        for (std::size_t byte = 0; byte < parameterSize; ++byte) {
+            const auto valueOffset = static_cast<std::uint8_t>(currentOffset + byte);
+            if (!validValueAt(valueOffset, data[cursor + byte]))
+                return {MultiPartUpdateStatus::InvalidValue, 0xff, valueOffset, 0};
+        }
+        cursor += parameterSize;
+    }
+
+    cursor = 0;
+    while (cursor < dataSize) {
+        const auto currentOffset = static_cast<std::uint8_t>(
+            static_cast<std::size_t>(offset) + cursor);
+        const auto parameterSize = parameterSizeAt(currentOffset);
+        for (std::size_t byte = 0; byte < parameterSize; ++byte) {
+            const auto valueOffset = static_cast<std::uint8_t>(currentOffset + byte);
+            raw_[valueOffset] = data[cursor + byte];
+            present_[valueOffset] = true;
+        }
+        cursor += parameterSize;
+    }
+
+    return {MultiPartUpdateStatus::Applied, 0xff, offset,
+            static_cast<std::uint8_t>(dataSize)};
+}
+
 MultiPartState::MultiPartState() noexcept {
     resetToDataListDefaults(0);
 }
@@ -272,6 +382,7 @@ MultiModeState::MultiModeState() noexcept {
 }
 
 void MultiModeState::resetToDataListDefaults() noexcept {
+    effect1_.resetToDataListDefaults();
     for (std::size_t i = 0; i < parts_.size(); ++i)
         parts_[i].resetToDataListDefaults(static_cast<std::uint8_t>(i));
 }
@@ -290,6 +401,15 @@ MultiPartUpdateResult MultiModeState::applyXgParameterChange(
             return {MultiPartUpdateStatus::InvalidLength, 0xff, 0x7e, 0};
         resetToDataListDefaults();
         return {MultiPartUpdateStatus::Applied, 0xff, 0x7e, 1};
+    }
+
+    // XG EFFECT1 is global at address 02 01 xx (Reverb, Chorus, Variation).
+    if (bytes[4] == 0x02 && bytes[5] == 0x01) {
+        const auto offset = bytes[6];
+        const std::size_t dataSize = bytes.size() - 8U;
+        const auto updated = effect1_.applyParameterChange(
+            offset, bytes.data() + 7, dataSize);
+        return {updated.status, 0xff, offset, updated.bytesWritten};
     }
 
     if (bytes[4] != kMultiPartAddressHigh)
