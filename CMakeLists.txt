@@ -15,6 +15,7 @@ add_library(cs1x_core STATIC
     src/swp00_pitch.cpp
     src/sysex.cpp
     src/performance.cpp
+    src/multi.cpp
     src/voice_map.cpp
     src/swp00.cpp
 )
@@ -72,6 +73,10 @@ if(CS1X_BUILD_TESTS)
     add_executable(cs1x_midi_event_queue_test tests/midi_event_queue_test.cpp)
     target_link_libraries(cs1x_midi_event_queue_test PRIVATE cs1x_core)
     add_test(NAME cs1x_midi_event_queue_test COMMAND cs1x_midi_event_queue_test)
+
+    add_executable(cs1x_multi_part_test tests/multi_part_test.cpp)
+    target_link_libraries(cs1x_multi_part_test PRIVATE cs1x_core)
+    add_test(NAME cs1x_multi_part_test COMMAND cs1x_multi_part_test)
 
     add_executable(cs1x_swp00_pitch_test tests/swp00_pitch_test.cpp)
     target_link_libraries(cs1x_swp00_pitch_test PRIVATE cs1x_core)

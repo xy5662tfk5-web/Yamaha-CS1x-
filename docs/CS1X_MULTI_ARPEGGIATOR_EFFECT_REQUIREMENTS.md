@@ -30,7 +30,7 @@ The CS1x Data List defines 16 independent parts. The MIDI Parameter Change table
 
 The documented Multi Part SysEx address block begins at 08 nn 00, where nn selects the part. The exact table is Yamaha CS1x Data List MIDI Data Table 1-5. Part 10 has special defaults (drum bank/part mode), and its parameters are not identical to ordinary melodic parts.
 
-The repository currently has Performance routing but no dedicated 16-entry MultiPartState/Part Dispatcher. This is a separate missing engine subsystem, not simply a wider Performance.
+The repository now has a 16-entry MultiPartState that parses and validates XG Multi Part Parameter Change messages while preserving the raw 0x29-byte part data. It does not yet have the Multi Part note dispatcher that converts each part's Bank/Program/receive-channel and performance controls into the shared 32-voice allocator. This remains a separate engine subsystem, not simply a wider Performance.
 
 ## XG and Drum Setup data
 
@@ -98,7 +98,7 @@ The hardware/service specifications list 11 reverb types, 11 chorus types and 43
 ## Implementation order
 
 1. Add a mode state machine: Performance vs Multi, active MIDI channel routing and receive filters.
-2. Add MultiPartState[16] and a Multi Part dispatcher that resolves bank/program/note/velocity and shares the same 32 SWP00 channels.
+2. Connect MultiPartState[16] to a Multi Part dispatcher that resolves bank/program/note/velocity and shares the same 32 SWP00 channels.
 3. Extend SysEx routing to XG System, Multi Effect, Multi Part and Drum Setup address families.
 4. Implement the 30 named arpeggiator patterns with exact sample-frame scheduling; preserve the two unresolved type codes as unknown.
 5. Add effect type/parameter translation into SWP00 MEG registers and sends.
