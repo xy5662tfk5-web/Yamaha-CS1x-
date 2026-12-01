@@ -98,3 +98,7 @@ Run the local comparison tool with legally obtained images:
     python3 tools/compare_cs1x_wave1_reference.py --wave1 /path/to/CS1x_Wave1.bin --reference /path/to/MU10_xr709a0.ic11 --wave2 /path/to/CS1x_Wave2.bin
 
 See [the MU10 reference note](docs/CS1X_WAVE1_MU10_REFERENCE.md). ROM images are not included in this repository.
+
+## Sample-map and SWP00 integration layer
+
+The core now includes an explicit, evidence-aware `Swp00WaveBusMap` and an `Awm2SampleMap`. The bus map has no hard-coded CS1x chip-select windows; each window must be backed by a schematic or dump reference. A validated sample record can be converted into SWP00's eight streaming-block register writes using `encodeSwp00SampleRegisterWrites()`. See [SWP00 Wave Bus and AWM2 Sample Map](docs/SWP00_WAVE_BUS_AND_AWM2_SAMPLE_MAP.md).
