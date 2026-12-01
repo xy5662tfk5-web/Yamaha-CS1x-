@@ -25,6 +25,22 @@ cs1x::SysExMessage xgEffect(std::uint8_t offset,
     return message;
 }
 
+cs1x::SysExMessage xgEffectBulk(
+    std::uint8_t offset,
+    std::initializer_list<std::uint8_t> data) {
+    cs1x::SysExMessage message;
+    message.bytes = {0xf0, 0x43, 0x00, 0x4c, 0x00,
+                     static_cast<std::uint8_t>(data.size()),
+                     0x02, 0x01, offset};
+    message.bytes.insert(message.bytes.end(), data.begin(), data.end());
+    std::uint32_t sum = 0;
+    for (std::size_t i = 4; i < message.bytes.size(); ++i)
+        sum += message.bytes[i];
+    message.bytes.push_back(static_cast<std::uint8_t>((0U - sum) & 0x7fU));
+    message.bytes.push_back(0xf7);
+    return message;
+}
+
 cs1x::SysExMessage xgBulk(
     std::uint8_t part,
     const std::array<std::uint8_t, cs1x::MultiPartState::rawSize>& data,
@@ -650,6 +666,84 @@ int main() {
     assert(effectState.applyXgParameterChange(
         xgEffect(0x70, {0x21,0x22,0x23,0x24,0x25,0x26})).applied());
     assert(effectState.effect1().value(0x75) == 0x26);
+
+    // XG Bulk Dump carries each Effect1 data group as an independent
+    // block with its own byte count, address and checksum.
+    MultiModeState bulkEffects;
+    const auto reverbBulk = bulkEffects.applyXgBulkDump(xgEffectBulk(
+        0x00, {
+            0x01,0x00, 1,2,3,4,5,6,7,8,9,10, 0x60,0x40
+        }));
+    assert(reverbBulk.applied());
+    assert(reverbBulk.parameterOffset == 0x00);
+    assert(reverbBulk.bytesWritten == 0x0e);
+    assert(bulkEffects.effect1().typeName(XgEffectSlot::Reverb) == "Hall1");
+    assert(bulkEffects.effect1().value(0x0b) == 10);
+    assert(bulkEffects.effect1().value(0x0c) == 0x60);
+    assert(bulkEffects.effect1().value(0x0d) == 0x40);
+    assert(bulkEffects.applyXgBulkDump(xgEffectBulk(
+        0x10, {11,12,13,14,15,16})).applied());
+    assert(bulkEffects.effect1().value(0x15) == 16);
+
+    const auto chorusBulk = bulkEffects.applyXgBulkDump(xgEffectBulk(
+        0x20, {
+            0x41,0x00, 10,20,30,40,50,60,70,80,90,100,
+            0x60,0x40,0x20
+        }));
+    assert(chorusBulk.applied());
+    assert(chorusBulk.bytesWritten == 0x0f);
+    assert(bulkEffects.effect1().typeName(XgEffectSlot::Chorus) == "Chorus1");
+    assert(bulkEffects.effect1().value(0x2b) == 100);
+    assert(bulkEffects.effect1().value(0x2e) == 0x20);
+    assert(bulkEffects.applyXgBulkDump(xgEffectBulk(
+        0x30, {0x11,0x12,0x13,0x14,0x15,0x16})).applied());
+    assert(bulkEffects.effect1().value(0x35) == 0x16);
+
+    const auto variationBulk = bulkEffects.applyXgBulkDump(xgEffectBulk(
+        0x40, {
+            0x05,0x00,
+            0x00,0x01, 0x00,0x02, 0x00,0x03, 0x00,0x04, 0x00,0x05,
+            0x00,0x06, 0x00,0x07, 0x00,0x08, 0x00,0x09, 0x00,0x0a,
+            0x60,0x40,0x10,0x20,0x01,0x03,0x40,0x41,0x42,0x43,0x44
+        }));
+    assert(variationBulk.applied());
+    assert(variationBulk.bytesWritten == 0x21);
+    assert(bulkEffects.effect1().typeName(XgEffectSlot::Variation) == "Delay L,C,R");
+    assert(bulkEffects.effect1().value(0x43) == 0x01);
+    assert(bulkEffects.effect1().value(0x55) == 0x0a);
+    assert(bulkEffects.effect1().value(0x5a) == 0x01);
+    assert(bulkEffects.effect1().value(0x5b) == 0x03);
+    assert(bulkEffects.applyXgBulkDump(xgEffectBulk(
+        0x70, {0x21,0x22,0x23,0x24,0x25,0x26})).applied());
+    assert(bulkEffects.effect1().value(0x75) == 0x26);
+
+    // All six exact block sizes are mandatory. A bad checksum, unsupported
+    // address, 7-bit violation or truncated two-byte pair is atomic.
+    const auto beforeBadBulk = bulkEffects.effect1().raw();
+    auto badEffectBulkChecksum = xgEffectBulk(0x00, {
+        0x01,0x00, 1,2,3,4,5,6,7,8,9,10, 0x60,0x40
+    });
+    badEffectBulkChecksum.bytes[12] ^= 0x01;
+    assert(bulkEffects.applyXgBulkDump(badEffectBulkChecksum).status ==
+           MultiPartUpdateStatus::InvalidChecksum);
+    assert(bulkEffects.applyXgBulkDump(xgEffectBulk(
+        0x00, {0x01,0x00})).status == MultiPartUpdateStatus::InvalidLength);
+    assert(bulkEffects.applyXgBulkDump(xgEffectBulk(
+        0x0e, {0x00})).status == MultiPartUpdateStatus::UnsupportedAddress);
+    assert(bulkEffects.effect1().raw() == beforeBadBulk);
+
+    auto badEffectBulkData = xgEffectBulk(0x20, {
+        0x41,0x00, 10,20,30,40,50,60,70,80,90,100,0x60,0x40,0x20
+    });
+    badEffectBulkData.bytes[9] = 0x80;
+    std::uint32_t invalidSum = 0;
+    for (std::size_t i = 4; i + 2 < badEffectBulkData.bytes.size(); ++i)
+        invalidSum += badEffectBulkData.bytes[i];
+    badEffectBulkData.bytes[badEffectBulkData.bytes.size() - 2] =
+        static_cast<std::uint8_t>((0U - invalidSum) & 0x7fU);
+    assert(bulkEffects.applyXgBulkDump(badEffectBulkData).status ==
+           MultiPartUpdateStatus::InvalidValue);
+    assert(bulkEffects.effect1().raw() == beforeBadBulk);
 
     // Data List parameter sizes and reserved gaps are strict. Type/Variation
     // MSB+LSB pairs cannot be written as a lone byte or starting at the LSB.
