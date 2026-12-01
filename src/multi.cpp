@@ -70,6 +70,7 @@ MultiPartState::MultiPartState() noexcept {
 void MultiPartState::resetToDataListDefaults(std::uint8_t partIndex) noexcept {
     raw_.fill(0);
     extendedRaw_.fill(0);
+    liveControllers_ = MultiPartLiveControllerState{};
 
     raw_[0x00] = (partIndex == 9) ? 0x00 : 0x02; // Element Reserve
     raw_[0x01] = (partIndex == 9) ? 0x7f : 0x00; // Bank MSB; Part 10 is drum part
@@ -140,6 +141,20 @@ void MultiPartState::resetToDataListDefaults(std::uint8_t partIndex) noexcept {
         extendedRaw_[i] = 0x40;                  // Pitch EG neutral
     extendedRaw_[0x6d - 0x30] = 0x01;            // Velocity Limit Low
     extendedRaw_[0x6e - 0x30] = 0x7f;            // Velocity Limit High
+}
+
+void MultiPartState::setLiveController(
+    std::uint8_t controller, std::uint8_t value) noexcept {
+    switch (controller) {
+    case 1: liveControllers_.modulation = value; break;
+    case 11: liveControllers_.expression = value; break;
+    case 64: liveControllers_.hold1 = value; break;
+    case 65: liveControllers_.portamento = value; break;
+    case 5: liveControllers_.portamentoTime = value; break;
+    case 66: liveControllers_.sostenuto = value; break;
+    case 67: liveControllers_.softPedal = value; break;
+    default: break;
+    }
 }
 
 MultiPartUpdateResult MultiPartState::applyParameterChange(
@@ -328,7 +343,19 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
         result.status = MultiPartMidiUpdateStatus::InvalidValue;
         return result;
     }
-    if (controller != 0 && controller != 32) {
+
+    std::uint8_t receiveSwitchOffset = 0xff;
+    switch (controller) {
+    case 0: case 32: receiveSwitchOffset = 0x40; break; // Bank Select
+    case 1: receiveSwitchOffset = 0x38; break;          // Modulation
+    case 5: case 65: receiveSwitchOffset = 0x3d; break; // Portamento time/switch
+    case 7: receiveSwitchOffset = 0x39; break;          // Volume
+    case 10: receiveSwitchOffset = 0x3a; break;         // Pan
+    case 11: receiveSwitchOffset = 0x3b; break;         // Expression
+    case 64: receiveSwitchOffset = 0x3c; break;         // Hold 1
+    case 66: receiveSwitchOffset = 0x3e; break;         // Sostenuto
+    case 67: receiveSwitchOffset = 0x3f; break;         // Soft pedal
+    default:
         result.status = MultiPartMidiUpdateStatus::UnsupportedController;
         return result;
     }
@@ -338,12 +365,46 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
         if (!receivesOnMidiChannel(part, midiChannel))
             continue;
         matchedChannel = true;
-        if (!part.receivesBankSelect())
+
+        // XG has both the general Rcv Control Change switch and a dedicated
+        // receive switch for the individual controller family.
+        if (!part.receivesControlChange() ||
+            part.extendedRaw()[receiveSwitchOffset - MultiPartState::extendedOffset] == 0)
             continue;
 
-        const auto parameterOffset = static_cast<std::uint8_t>(
-            controller == 0 ? 0x01 : 0x02);
-        const auto updated = part.applyParameterChange(parameterOffset, &value, 1);
+        MultiPartUpdateResult updated;
+        switch (controller) {
+        case 0: case 32: {
+            const auto parameterOffset = static_cast<std::uint8_t>(
+                controller == 0 ? 0x01 : 0x02);
+            updated = part.applyParameterChange(parameterOffset, &value, 1);
+            break;
+        }
+        case 1: case 11: case 64: case 66: case 67:
+            part.setLiveController(controller, value);
+            updated = {MultiPartUpdateStatus::Applied, 0xff, 0xff, 1};
+            break;
+        case 5:
+            updated = part.applyParameterChange(0x68, &value, 1);
+            if (updated.applied())
+                part.setLiveController(controller, value);
+            break;
+        case 65: {
+            const std::uint8_t enabled = value >= 64 ? 0x01 : 0x00;
+            updated = part.applyParameterChange(0x67, &enabled, 1);
+            if (updated.applied())
+                part.setLiveController(controller, enabled);
+            break;
+        }
+        case 7:
+            updated = part.applyParameterChange(0x0b, &value, 1);
+            break;
+        case 10:
+            updated = part.applyParameterChange(0x0e, &value, 1);
+            break;
+        default:
+            break;
+        }
         if (updated.applied())
             ++result.updatedPartCount;
     }
@@ -454,6 +515,7 @@ MultiPartNoteRouteResult MultiModeState::routeNoteOn(
         request.programNumberOneBased = part.programNumberOneBased();
         request.volume = part.volume();
         request.panRaw = part.panRaw();
+        request.liveControllers = part.liveControllers();
         request.detuneRaw = {{part.raw()[0x09], part.raw()[0x0a]}};
         request.detuneTenthsHz = static_cast<std::int16_t>(
             decodeCs1xDetuneTenthsHz(request.detuneRaw));
