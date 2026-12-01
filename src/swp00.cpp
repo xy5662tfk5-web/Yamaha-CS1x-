@@ -483,6 +483,14 @@ void Swp00::envelope_block::keyon()
 	}
 }
 
+void Swp00::envelope_block::silence_immediately()
+{
+	// Hardware envelope terminal state: no release ramp, no later streaming
+	// steps. The note lease stays in the host dispatcher until its Note Off.
+	m_envelope_level = 0xfff;
+	m_envelope_mode = DECAY_DONE;
+}
+
 u8 Swp00::envelope_block::status() const
 {
 	return (m_envelope_mode << 6) | (m_envelope_level >> 6);
@@ -1023,6 +1031,14 @@ void Swp00::set_wave_rom(std::vector<std::uint8_t>&& bytes)
 void Swp00::reset()
 {
 	reset_state();
+}
+
+bool Swp00::silence_voice_immediately(std::uint8_t channel) noexcept
+{
+	if (channel >= m_envelope.size())
+		return false;
+	m_envelope[channel].silence_immediately();
+	return true;
 }
 
 bool Swp00::istep(s32 &value, s32 limit, s32 step)
