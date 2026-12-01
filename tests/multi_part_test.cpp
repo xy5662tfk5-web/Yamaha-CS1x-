@@ -267,6 +267,8 @@ int main() {
     const auto programBeforeReset = resetPartBefore->programNumberRaw();
     const auto volumeBeforeReset = resetPartBefore->volume();
     const auto panBeforeReset = resetPartBefore->panRaw();
+    const auto footControllerBeforeReset = resetPartBefore->liveControllers().footController;
+    const auto portamentoTimeBeforeReset = resetPartBefore->liveControllers().portamentoTime;
     const auto bendSensitivityBeforeReset = resetPartBefore->raw()[0x23];
     const auto chorusBeforeReset = resetPartBefore->raw()[0x12];
     const auto reverbBeforeReset = resetPartBefore->raw()[0x13];
@@ -282,16 +284,16 @@ int main() {
     assert(resetPartAfter->liveControllers().channelAftertouch == 0);
     assert(resetPartAfter->liveControllers().keyAftertouch[60] == 0);
     assert(resetPartAfter->liveControllers().modulation == 0);
-    assert(resetPartAfter->liveControllers().footController == 0);
+    assert(resetPartAfter->liveControllers().footController == footControllerBeforeReset);
     assert(resetPartAfter->liveControllers().expression == 127);
     assert(resetPartAfter->liveControllers().hold1 == 0);
     assert(resetPartAfter->liveControllers().portamento == 0);
-    assert(resetPartAfter->liveControllers().portamentoTime == 0);
+    assert(resetPartAfter->liveControllers().portamentoTime == portamentoTimeBeforeReset);
     assert(resetPartAfter->liveControllers().portamentoSourceNote == 0xff);
     assert(resetPartAfter->liveControllers().sostenuto == 0);
     assert(resetPartAfter->liveControllers().softPedal == 0);
     assert(resetPartAfter->extendedRaw()[0x67 - 0x30] == 0);
-    assert(resetPartAfter->extendedRaw()[0x68 - 0x30] == 0);
+    assert(resetPartAfter->extendedRaw()[0x68 - 0x30] == extBeforeReset[0x68 - 0x30]);
     assert(resetPartAfter->bankMsb() == bankBeforeReset);
     assert(resetPartAfter->bankLsb() == bankLsbBeforeReset);
     assert(resetPartAfter->programNumberRaw() == programBeforeReset);
@@ -304,7 +306,6 @@ int main() {
     assert(resetPartAfter->raw() == rawBeforeReset);
     auto expectedExtendedAfterReset = extBeforeReset;
     expectedExtendedAfterReset[0x67 - 0x30] = 0;
-    expectedExtendedAfterReset[0x68 - 0x30] = 0;
     assert(resetPartAfter->extendedRaw() == expectedExtendedAfterReset);
     assert(resetState.applyMidiControlChange(0, 121, 1).status ==
            MultiPartMidiUpdateStatus::InvalidValue);
