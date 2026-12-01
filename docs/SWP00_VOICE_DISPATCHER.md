@@ -9,8 +9,9 @@ noteOn(performance, midiChannel, note, velocity):
 1. Calls routePerformanceNoteOn() and obtains the enabled Performance layers that pass key/velocity windows.
 2. Scans SWP00's internal envelope state for the first channel whose envelope is inactive.
 3. Resolves the layer's bank/program/key/velocity in Awm2VoiceMap and validates its sample record against the wave-bus map.
-4. Programs the eight sample registers and calibrated 0x34/0x35 pitch pair.
-5. Issues the grouped one-bit Key On command and records the channel against the originating MIDI input channel/note.
+4. Requires an explicit, evidence-tagged 16-byte SWP00 voice-control profile for registers 0x20..0x2F; if missing, reports MissingVoiceControlProfile and does not key on.
+5. Programs the sample registers, calibrated 0x34/0x35 pitch pair and the per-voice control profile.
+6. Issues the grouped one-bit Key On command and records the channel against the originating MIDI input channel/note.
 
 Every matching layer gets a distinct free SWP00 channel. An unmapped layer is reported but does not prevent another mapped layer from starting. If all 32 channels are active, the dispatcher reports NoIdleVoice; it never steals an active voice. The result includes per-layer status/channel diagnostics.
 
@@ -24,9 +25,9 @@ releaseSpeedByLayer contains four 7-bit SWP00 release-speed bytes indexed by Per
 
 - Allocation policy is first inactive SWP00 channel, ascending 0..31. No voice stealing, priority, mono legato, sustain pedal or arpeggiator scheduling is claimed.
 - One matching voice zone is selected for each Performance layer. Additional velocity/key splits are represented by non-overlapping Awm2VoiceZone records.
-- Velocity sensitivity, AEG/FEG/PitchEG, filter, LFO and per-voice mixer conversion are still not programmed from CS1x layer bytes.
+- Velocity sensitivity and CS1x-to-SWP00 AEG/FEG/PitchEG/filter/LFO/mixer conversion are still not inferred from layer bytes. Control registers must be supplied as explicit per-zone profiles with evidence; the current synthetic test profile is not Yamaha preset data.
 - When an inactive channel is reused, stale leases in older still-held MIDI note groups are removed. A pre-release Decay Speed/Level pair is also restored before Key On so the old release-trigger bit cannot cause an immediate-release retrigger. This prevents a late Note Off for an ended one-shot from releasing a newer voice on the reused channel.
 - Calls that inspect/write SWP00 state must be serialized against render() and other register access. No sample-accurate audio-thread scheduler is implemented.
-- Tests use invented PCM/sample addresses and synthetic Performance layers. They validate event/register plumbing only, not original CS1x waveform or preset sound.
+- Tests use invented PCM/sample addresses, a synthetic Performance and an explicitly hypothetical SWP00 control profile. They validate event/register plumbing only, not original CS1x waveform or preset sound.
 
 See AWM2_VOICE_ZONE_MAP.md and SWP00_KEYON_RELEASE.md.

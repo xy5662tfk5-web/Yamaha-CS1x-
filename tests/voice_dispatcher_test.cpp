@@ -32,7 +32,7 @@ void addSyntheticSample(Awm2SampleMap& samples, Swp00WaveBusMap& bus) {
     assert(samples.add(sample, bus, true).valid());
 }
 
-void addProgramZone(Awm2VoiceMap& voices, std::uint8_t program) {
+void addProgramZone(Awm2VoiceMap& voices, std::uint8_t program, bool withControlProfile = true) {
     Awm2VoiceZone zone;
     zone.id = "dispatcher-program-" + std::to_string(program);
     zone.bankMsb = 63;
@@ -47,6 +47,16 @@ void addProgramZone(Awm2VoiceMap& voices, std::uint8_t program) {
     zone.sampleId = "dispatcher-sample";
     zone.evidence = WaveMapEvidence::DumpVerified;
     zone.sourceNote = "synthetic mapping fixture only";
+    if (withControlProfile) {
+        Awm2VoiceControlBlock controls;
+        controls.registers = {{
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0x00,
+            0x03, 0x10, 0xff, 0x00, 0xff, 0xff, 0x00, 0x00
+        }};
+        controls.evidence = WaveMapEvidence::Hypothesis;
+        controls.sourceNote = "synthetic SWP00 register fixture only; not measured CS1x data";
+        zone.swp00Controls = controls;
+    }
     std::string error;
     assert(voices.addZone(zone, &error) == Awm2VoiceMapStatus::Prepared);
 }
@@ -96,6 +106,7 @@ int main() {
     addProgramZone(voices, 1);
     addProgramZone(voices, 2);
     addProgramZone(voices, 3);
+    addProgramZone(voices, 4, false); // map exists, but no verified/raw DSP control profile
 
     Swp00 swp;
     // Seed channel envelope defaults so the dispatcher must restore these
@@ -109,6 +120,17 @@ int main() {
     Swp00VoiceDispatcher dispatcher(swp, voices, samples, bus);
     const auto performance = makePerformance(3);
 
+    auto missingControlPerformance = makePerformance(1);
+    missingControlPerformance.layers[0].voiceNumberRaw = 3;
+    missingControlPerformance.layers[0].voiceNumber = 4;
+    const auto missingControl = dispatcher.noteOn(
+        missingControlPerformance, 1, 58, 100, true);
+    assert(missingControl.status == Swp00NoteOnStatus::NoVoiceStarted);
+    assert(missingControl.layers.size() == 1);
+    assert(missingControl.layers[0].status ==
+           Swp00LayerDispatchStatus::MissingVoiceControlProfile);
+    assert(dispatcher.heldNoteCount() == 0);
+
     // Three Performance layers allocate distinct SWP00 channels.
     const auto first = dispatcher.noteOn(performance, 2, 60, 100, true);
     assert(first.status == Swp00NoteOnStatus::Started);
@@ -121,6 +143,11 @@ int main() {
     assertMode(swp, 0, 0);
     assertMode(swp, 1, 0);
     assertMode(swp, 2, 0);
+    assert(swp.read_register(channelRegister(0x26, 0)) == 0xff); // attack speed
+    assert(swp.read_register(channelRegister(0x28, 0)) == 0x03); // decay speed
+    assert(swp.read_register(channelRegister(0x29, 0)) == 0x10); // decay target
+    assert(swp.read_register(channelRegister(0x2b, 0)) == 0x00); // dry path
+    assert(swp.read_register(channelRegister(0x2e, 0)) == 0x00); // global gain
 
     // Repeated equal notes are paired FIFO on the same MIDI input channel.
     const auto second = dispatcher.noteOn(performance, 2, 60, 90, true);

@@ -35,7 +35,8 @@ Awm2VoiceMapStatus Awm2VoiceMap::addZone(const Awm2VoiceZone& zone,
         zone.programNumber < 1 || zone.programNumber > 128 ||
         zone.keyLow > zone.keyHigh || zone.velocityLow > zone.velocityHigh ||
         zone.rootKey > 127 || zone.rootPitchWord == 0 ||
-        zone.bankMsb > 127 || zone.bankLsb > 127) {
+        zone.bankMsb > 127 || zone.bankLsb > 127 ||
+        (zone.swp00Controls && zone.swp00Controls->sourceNote.empty())) {
         return fail(error, Awm2VoiceMapStatus::InvalidZone,
                     "Voice zone has an invalid ID, source, selector, key/velocity range or missing root pitch word");
     }
@@ -147,6 +148,7 @@ Awm2VoiceMapResult Awm2VoiceMap::prepareLayerNote(
     plan.detuneRaw = request.detuneRaw;
     plan.rawLayerParameterBytes = request.rawLayerParameterBytes;
     plan.controlOffsets = request.controlOffsets;
+    plan.swp00Controls = selected->swp00Controls;
 
     std::string error;
     if (!encodeSwp00SampleRegisterWrites(*sample, channel, busMap,
@@ -385,6 +387,68 @@ bool applySwp00PlaybackAndKeyOn(
     return triggerSwp00VoiceKeyOn(swp, plan.channel, error);
 }
 
+namespace {
+bool validateVoiceControlBlock(const Awm2VoicePlaybackPlan& plan,
+                               bool allowHypothesis,
+                               std::string* error) {
+    if (plan.channel >= 32) {
+        if (error) *error = "Prepared voice-control plan has an invalid SWP00 channel";
+        return false;
+    }
+    if (!plan.swp00Controls) {
+        if (error) *error = "AWM2 zone has no explicit SWP00 voice-control register profile";
+        return false;
+    }
+    if (plan.swp00Controls->sourceNote.empty()) {
+        if (error) *error = "SWP00 voice-control profile has no provenance note";
+        return false;
+    }
+    if (plan.swp00Controls->evidence == WaveMapEvidence::Hypothesis && !allowHypothesis) {
+        if (error) *error = "SWP00 voice-control profile is hypothesis-only";
+        return false;
+    }
+    if (plan.swp00Controls->registers[8] & 0x80U) {
+        if (error) *error = "SWP00 Decay Speed profile has the release-trigger bit set; it cannot be used as a normal Key On profile";
+        return false;
+    }
+    return true;
+}
+} // namespace
+
+bool applySwp00VoiceControlRegisters(
+    Swp00& swp, const Awm2VoicePlaybackPlan& plan,
+    bool allowHypothesis, std::string* error) {
+    if (error) error->clear();
+    if (!validateVoiceControlBlock(plan, allowHypothesis, error))
+        return false;
+
+    for (std::uint8_t i = 0; i < 16; ++i) {
+        const auto reg = static_cast<std::uint8_t>(0x20U + i);
+        const auto address = static_cast<std::uint16_t>(
+            ((reg & 0x3eU) << 5U) | (reg & 1U) | ((plan.channel & 0x1fU) << 1U));
+        swp.write_register(address, plan.swp00Controls->registers[i]);
+    }
+    return true;
+}
+
+bool applySwp00CompletePlaybackAndKeyOn(
+    Swp00& swp, const Awm2VoicePlaybackPlan& plan,
+    bool allowHypothesis, std::string* error) {
+    if (error) error->clear();
+    if (!validateVoiceControlBlock(plan, allowHypothesis, error))
+        return false;
+    if (!applySwp00PlaybackRegisters(swp, plan, error))
+        return false;
+
+    for (std::uint8_t i = 0; i < 16; ++i) {
+        const auto reg = static_cast<std::uint8_t>(0x20U + i);
+        const auto address = static_cast<std::uint16_t>(
+            ((reg & 0x3eU) << 5U) | (reg & 1U) | ((plan.channel & 0x1fU) << 1U));
+        swp.write_register(address, plan.swp00Controls->registers[i]);
+    }
+    return triggerSwp00VoiceKeyOn(swp, plan.channel, error);
+}
+
 std::string_view awm2VoiceMapStatusName(Awm2VoiceMapStatus status) noexcept {
     switch (status) {
     case Awm2VoiceMapStatus::Prepared: return "prepared";
@@ -396,6 +460,7 @@ std::string_view awm2VoiceMapStatusName(Awm2VoiceMapStatus status) noexcept {
     case Awm2VoiceMapStatus::MissingSample: return "missing-sample";
     case Awm2VoiceMapStatus::InvalidSample: return "invalid-sample";
     case Awm2VoiceMapStatus::EvidenceNotVerified: return "evidence-not-verified";
+    case Awm2VoiceMapStatus::MissingVoiceControlProfile: return "missing-voice-control-profile";
     }
     return "unknown";
 }

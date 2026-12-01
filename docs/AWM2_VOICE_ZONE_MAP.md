@@ -44,3 +44,10 @@ The repository initially contains no CS1x wave dumps or recovered AWM2 multisamp
 ## Tests
 
 The test covers zone selector/range validation, duplicate/overlapping zones, matching and non-matching Performance layer requests, sample reference checks, evidence gating, root-key offset, mix-parameter passthrough, raw 0x29-byte layer-payload preservation, sample/pitch encoding and atomic ten-register playback setup.
+
+
+## Explicit SWP00 per-voice control profile
+
+A zone may carry an optional Awm2VoiceControlBlock containing the 16 raw SWP00 channel-register values 0x20..0x2F in ascending order. This is separate from the Yamaha Performance offsets: the Data List AEG/FEG/PitchEG/LFO values are not copied into these registers or converted by a guessed curve. A profile requires its own evidence grade and non-empty provenance note. Hypothesis-only control profiles are rejected unless explicitly enabled. The normal Key On profile cannot have bit 7 set in register 0x28 (Decay Speed), because SWP00 interprets it as the release trigger.
+
+The complete dispatcher requires this profile before starting a voice. If a zone lacks one, the layer result reports MissingVoiceControlProfile and no Key On is sent. The sample/pitch-only helper remains available for low-level tests and staged bring-up, but it is not considered a complete voice start.

@@ -209,3 +209,6 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - Added PerformanceLayerControlOffsets and copied it intact through LayerNoteRequest into Awm2VoicePlaybackPlan. The full raw 41-byte payload remains preserved alongside signed semantic offsets, allowing the next control mapper to operate without reparsing or losing source bytes.
 
 - Added per-channel pre-release Decay Speed/Level baselines to the dispatcher. Note Off saves the original 0x28/0x29 pair before writing the SWP00 release command; when the channel later becomes inactive and is reassigned, the dispatcher restores that pair before Key On. This prevents the SWP00 immediate-release bit from carrying into a newly started voice.
+
+- Added optional evidence-tagged per-zone SWP00 control profiles for the 16 per-voice registers 0x20..0x2F. The full dispatcher refuses to Key On a voice whose zone has no explicit profile; hypothesis-only profiles require opt-in. The normal Key On profile is rejected if its Decay Speed byte has the release-trigger bit set.
+- The dispatcher now saves the pre-release Decay Speed/Decay Level pair, restores it before reusing a released channel, and uses the full profile-aware start path. Sample/pitch-only start remains available as a lower-level bring-up helper, not a complete voice start.

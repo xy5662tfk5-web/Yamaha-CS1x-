@@ -108,7 +108,15 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
             continue;
         }
 
-        if (!applySwp00PlaybackAndKeyOn(swp_, prepared.plan, &error)) {
+        if (!prepared.plan.swp00Controls) {
+            layerResult.status = Swp00LayerDispatchStatus::MissingVoiceControlProfile;
+            layerResult.message = "The selected AWM2 zone has no explicit SWP00 0x20..0x2F control-register profile";
+            result.layers.push_back(std::move(layerResult));
+            continue;
+        }
+
+        if (!applySwp00CompletePlaybackAndKeyOn(
+                swp_, prepared.plan, allowHypothesis, &error)) {
             layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
             layerResult.message = std::move(error);
             result.layers.push_back(std::move(layerResult));

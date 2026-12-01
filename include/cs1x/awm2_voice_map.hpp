@@ -22,7 +22,15 @@ enum class Awm2VoiceMapStatus : std::uint8_t {
     NoMatchingZone,
     MissingSample,
     InvalidSample,
-    EvidenceNotVerified
+    EvidenceNotVerified,
+    MissingVoiceControlProfile
+};
+
+struct Awm2VoiceControlBlock {
+    std::array<std::uint8_t, 16> registers{};
+    WaveMapEvidence evidence{WaveMapEvidence::Hypothesis};
+    std::string sourceNote;
+    std::optional<Awm2VoiceControlBlock> swp00Controls;
 };
 
 struct Awm2VoiceZone {
@@ -79,6 +87,7 @@ struct Awm2VoicePlaybackPlan {
     // Exact source bytes are retained for future CS1x-specific control mapping.
     std::array<std::uint8_t, 0x29> rawLayerParameterBytes{};
     PerformanceLayerControlOffsets controlOffsets{};
+    std::optional<Awm2VoiceControlBlock> swp00Controls;
 
     // Sample-stream writes are prepared separately from the pitch pair.
     // rootPitchWord must come from a calibrated voice/sample record; it is
@@ -173,6 +182,13 @@ bool triggerSwp00VoiceRelease(
 // Envelope/filter/LFO/mixer programming remains a separate control path.
 bool applySwp00PlaybackAndKeyOn(
     Swp00& swp, const Awm2VoicePlaybackPlan& plan, std::string* error = nullptr);
+
+bool applySwp00VoiceControlRegisters(
+    Swp00& swp, const Awm2VoicePlaybackPlan& plan,
+    bool allowHypothesis = false, std::string* error = nullptr);
+bool applySwp00CompletePlaybackAndKeyOn(
+    Swp00& swp, const Awm2VoicePlaybackPlan& plan,
+    bool allowHypothesis = false, std::string* error = nullptr);
 
 std::string_view awm2VoiceMapStatusName(Awm2VoiceMapStatus status) noexcept;
 

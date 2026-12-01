@@ -14,6 +14,7 @@ enum class Swp00LayerDispatchStatus : std::uint8_t {
     Started,
     NoIdleVoice,
     VoiceMapRejected,
+    MissingVoiceControlProfile,
     RegisterWriteFailed
 };
 
