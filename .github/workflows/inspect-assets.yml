@@ -12,6 +12,8 @@ on:
       - "tools/inspect_td01_disk.py"
       - "tools/compare_cs1x_wave1_reference.py"
       - "tools/test_compare_cs1x_wave1_reference.py"
+      - "tools/summarize_cs1x_layer_payloads.py"
+      - "tools/test_summarize_cs1x_layer_payloads.py"
       - "CMakeLists.txt"
       - "include/**"
       - "src/**"
@@ -43,6 +45,8 @@ jobs:
           ctest --test-dir build/cpp --output-on-failure
       - name: Test CS1x Wave ROM 1 / MU10 comparison utility
         run: python3 -m unittest tools/test_compare_cs1x_wave1_reference.py -v
+      - name: Test raw CS1x Layer parameter summarizer
+        run: python3 -m unittest tools/test_summarize_cs1x_layer_payloads.py -v
       - name: Inspect uploaded archives and SysEx
         run: python3 tools/inspect_uploaded_assets.py --out build/asset-review
       - name: Inspect TD01 tutorial disk MIDI and extract Performance fixtures
@@ -51,9 +55,11 @@ jobs:
         run: |
           set -e
           for file in build/td01-review/extracted_performances/*.syx; do
-            build/cpp/cs1x_inspect "$file"
+            name="$(basename "$file")"
+            build/cpp/cs1x_inspect "$file" | tee "build/td01-review/$name.txt"
           done
-          build/cpp/cs1x_inspect build/td01-review/extracted_performances/TUTORPFM_extracted_bank.syx
+          build/cpp/cs1x_inspect build/td01-review/extracted_performances/TUTORPFM_extracted_bank.syx | tee "build/td01-review/TUTORPFM_extracted_bank.txt"
+          python3 tools/summarize_cs1x_layer_payloads.py --input build/td01-review --json build/td01-review/layer_parameter_distribution.json --markdown build/td01-review/layer_parameter_distribution.md
       - name: Upload inspection report and extracted data files
         uses: actions/upload-artifact@v4
         with:
