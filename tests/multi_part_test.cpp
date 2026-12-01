@@ -612,13 +612,16 @@ int main() {
     assert(multi.findPart(9)->partModeRaw() == 0x01);
 
     // CS1x exposes two XG Drum Setups. Each setup stores independent
-    // 16-byte records for MIDI notes 00..5B; missing base-kit values remain
+    // 16-byte records for MIDI notes 0D..5B; missing base-kit values remain
     // absent rather than being replaced with synthetic XG Drum1 bytes.
     MultiModeState drumState;
     assert(!drumState.drumSetups().hasValue(0, 60, 0x00));
     assert(!drumState.drumSetups().hasValue(1, 60, 0x02));
     assert(drumState.drumSetups().noteData(0, 60) != nullptr);
+    assert(drumState.drumSetups().noteData(0, 0x0c) == nullptr);
+    assert(drumState.drumSetups().noteData(0, 0x0d) != nullptr);
     assert(drumState.drumSetups().noteData(2, 60) == nullptr);
+    assert(!drumState.drumSetups().hasValue(0, 0x0c, 0x00));
 
     const auto drumPitch = drumState.applyXgParameterChange(
         xgDrumSetup(0, 60, 0x00, {0x42, 0x41}));
@@ -636,9 +639,12 @@ int main() {
     assert(drumState.drumSetups().value(1, 36, 0x09) == 0x01);
     assert(drumState.drumSetups().value(1, 36, 0x0a) == 0x00);
 
-    // Both lower and upper MIDI note addresses are valid; note 5C is reserved.
+    // MIDI notes 0D and 5B are valid; 0C and 5C are outside the Drum Setup map.
     assert(drumState.applyXgParameterChange(
-        xgDrumSetup(0, 0x00, 0x0b, {0x40})).applied());
+        xgDrumSetup(0, 0x0d, 0x0b, {0x40})).applied());
+    assert(drumState.applyXgParameterChange(
+        xgDrumSetup(0, 0x0c, 0x0b, {0x40})).status ==
+        MultiPartUpdateStatus::InvalidValue);
     assert(drumState.applyXgParameterChange(
         xgDrumSetup(0, 0x5b, 0x0f, {0x40})).applied());
     assert(drumState.applyXgParameterChange(
@@ -682,6 +688,9 @@ int main() {
     assert(drumState.applyXgBulkDump(xgDrumBulk(1, 38, drumRecord)).applied());
     auto badDrumSetupNote = xgDrumBulk(1, 0x5c, drumRecord);
     assert(drumState.applyXgBulkDump(badDrumSetupNote).status ==
+           MultiPartUpdateStatus::InvalidValue);
+    auto badLowDrumSetupNote = xgDrumBulk(1, 0x0c, drumRecord);
+    assert(drumState.applyXgBulkDump(badLowDrumSetupNote).status ==
            MultiPartUpdateStatus::InvalidValue);
     auto badDrumSetupOffset = xgDrumBulk(1, 38, drumRecord);
     badDrumSetupOffset.bytes[8] = 0x01;
