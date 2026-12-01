@@ -127,6 +127,10 @@ Awm2VoiceMapResult Awm2VoiceMap::prepareLayerNote(
         static_cast<std::int16_t>(static_cast<int>(request.outputNote) -
                                   static_cast<int>(selected->rootKey));
     plan.fineTuneCents = selected->fineTuneCents;
+    plan.sampleAddress = sample->loopAnchorAddress;
+    plan.preLoopSamples = static_cast<std::uint16_t>(sample->preLoopSamples);
+    plan.loopSamples = static_cast<std::uint16_t>(sample->loopSamples);
+    plan.sampleFormatControl = sample->formatControl;
     plan.volume = request.volume;
     plan.panRaw = request.panRaw;
     plan.chorusSend = request.chorusSend;
@@ -166,9 +170,24 @@ bool applySwp00SampleRegisterWrites(
 
     // Validate the whole write sequence before touching the DSP so a stale or
     // modified playback plan cannot partially program another channel/block.
+    const std::array<std::uint8_t, 8> expectedValues{{
+        static_cast<std::uint8_t>(plan.preLoopSamples >> 8),
+        static_cast<std::uint8_t>(plan.preLoopSamples),
+        plan.sampleFormatControl,
+        static_cast<std::uint8_t>(plan.sampleAddress >> 16),
+        static_cast<std::uint8_t>(plan.sampleAddress >> 8),
+        static_cast<std::uint8_t>(plan.sampleAddress),
+        static_cast<std::uint8_t>(plan.loopSamples >> 8),
+        static_cast<std::uint8_t>(plan.loopSamples)
+    }};
+
     for (std::size_t i = 0; i < kRegisters.size(); ++i) {
         if (plan.sampleRegisterWrites[i].address != channelRegister(kRegisters[i])) {
             if (error) *error = "Prepared sample plan contains an unexpected SWP00 register address";
+            return false;
+        }
+        if (plan.sampleRegisterWrites[i].value != expectedValues[i]) {
+            if (error) *error = "Prepared sample plan register value does not match its canonical sample fields";
             return false;
         }
     }
