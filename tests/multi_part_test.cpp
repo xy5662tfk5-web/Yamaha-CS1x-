@@ -41,6 +41,33 @@ cs1x::SysExMessage xgEffectBulk(
     return message;
 }
 
+cs1x::SysExMessage xgDrumSetup(
+    std::uint8_t setup, std::uint8_t note, std::uint8_t offset,
+    std::initializer_list<std::uint8_t> data) {
+    cs1x::SysExMessage message;
+    message.bytes = {0xf0, 0x43, 0x10, 0x4c,
+                     static_cast<std::uint8_t>(0x30U + setup), note, offset};
+    message.bytes.insert(message.bytes.end(), data.begin(), data.end());
+    message.bytes.push_back(0xf7);
+    return message;
+}
+
+cs1x::SysExMessage xgDrumBulk(
+    std::uint8_t setup, std::uint8_t note,
+    const std::array<std::uint8_t, cs1x::XgDrumSetupState::parameterCount>& data) {
+    cs1x::SysExMessage message;
+    message.bytes = {0xf0, 0x43, 0x00, 0x4c, 0x00,
+                     static_cast<std::uint8_t>(data.size()),
+                     static_cast<std::uint8_t>(0x30U + setup), note, 0x00};
+    message.bytes.insert(message.bytes.end(), data.begin(), data.end());
+    std::uint32_t sum = 0;
+    for (std::size_t i = 4; i < message.bytes.size(); ++i)
+        sum += message.bytes[i];
+    message.bytes.push_back(static_cast<std::uint8_t>((0U - sum) & 0x7fU));
+    message.bytes.push_back(0xf7);
+    return message;
+}
+
 cs1x::SysExMessage xgBulk(
     std::uint8_t part,
     const std::array<std::uint8_t, cs1x::MultiPartState::rawSize>& data,
@@ -583,6 +610,101 @@ int main() {
     assert(multi.findPart(0)->extendedRaw()[0x41 - 0x30] == 0x40);
     assert(multi.findPart(9)->bankMsb() == 0x7f);
     assert(multi.findPart(9)->partModeRaw() == 0x01);
+
+    // CS1x exposes two XG Drum Setups. Each setup stores independent
+    // 16-byte records for MIDI notes 00..5B; missing base-kit values remain
+    // absent rather than being replaced with synthetic XG Drum1 bytes.
+    MultiModeState drumState;
+    assert(!drumState.drumSetups().hasValue(0, 60, 0x00));
+    assert(!drumState.drumSetups().hasValue(1, 60, 0x02));
+    assert(drumState.drumSetups().noteData(0, 60) != nullptr);
+    assert(drumState.drumSetups().noteData(2, 60) == nullptr);
+
+    const auto drumPitch = drumState.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x00, {0x42, 0x41}));
+    assert(drumPitch.applied() && drumPitch.partIndex == 0);
+    assert(drumPitch.parameterOffset == 0x00 && drumPitch.bytesWritten == 2);
+    assert(drumState.drumSetups().value(0, 60, 0x00) == 0x42);
+    assert(drumState.drumSetups().value(0, 60, 0x01) == 0x41);
+    assert(drumState.drumSetups().hasValue(0, 60, 0x00));
+    assert(!drumState.drumSetups().hasValue(1, 60, 0x00));
+
+    assert(drumState.applyXgParameterChange(
+        xgDrumSetup(1, 36, 0x02, {100, 12, 64, 30, 0x01, 0x01, 0x00})).applied());
+    assert(drumState.drumSetups().value(1, 36, 0x02) == 100);
+    assert(drumState.drumSetups().value(1, 36, 0x08) == 0x01);
+    assert(drumState.drumSetups().value(1, 36, 0x09) == 0x01);
+    assert(drumState.drumSetups().value(1, 36, 0x0a) == 0x00);
+
+    // Both lower and upper MIDI note addresses are valid; note 5C is reserved.
+    assert(drumState.applyXgParameterChange(
+        xgDrumSetup(0, 0x00, 0x0b, {0x40})).applied());
+    assert(drumState.applyXgParameterChange(
+        xgDrumSetup(0, 0x5b, 0x0f, {0x40})).applied());
+    assert(drumState.applyXgParameterChange(
+        xgDrumSetup(0, 0x5c, 0x00, {0x40})).status ==
+        MultiPartUpdateStatus::InvalidValue);
+    assert(drumState.applyXgParameterChange(
+        xgDrumSetup(2, 60, 0x00, {0x40})).status ==
+        MultiPartUpdateStatus::UnsupportedAddress);
+
+    // Key Assign, Receive Note Off and Receive Note On are Boolean fields.
+    const auto beforeBadDrum = *drumState.drumSetups().noteData(0, 60);
+    assert(drumState.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x08, {0x02})).status ==
+        MultiPartUpdateStatus::InvalidValue);
+    assert(drumState.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x09, {0x00,0x02})).status ==
+        MultiPartUpdateStatus::InvalidValue);
+    assert(drumState.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x10, {0x00})).status ==
+        MultiPartUpdateStatus::InvalidParameter);
+    assert(drumState.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x0f, {0x80})).status ==
+        MultiPartUpdateStatus::InvalidValue);
+    assert(*drumState.drumSetups().noteData(0, 60) == beforeBadDrum);
+
+    std::array<std::uint8_t, XgDrumSetupState::parameterCount> drumRecord{{
+        0x41,0x42,100,12,64,30,40,50,1,1,0,0x20,0x21,0x22,0x23,0x24
+    }};
+    const auto drumBulk = drumState.applyXgBulkDump(xgDrumBulk(1, 38, drumRecord));
+    assert(drumBulk.applied());
+    assert(drumBulk.partIndex == 1 && drumBulk.parameterOffset == 38);
+    assert(drumBulk.bytesWritten == XgDrumSetupState::parameterCount);
+    assert(drumState.drumSetups().value(1, 38, 0x0e) == 0x23);
+    assert(drumState.drumSetups().value(1, 38, 0x0f) == 0x24);
+
+    const auto beforeBadDrumBulk = *drumState.drumSetups().noteData(1, 38);
+    auto badDrumChecksum = xgDrumBulk(1, 38, drumRecord);
+    badDrumChecksum.bytes[12] ^= 1;
+    assert(drumState.applyXgBulkDump(badDrumChecksum).status ==
+           MultiPartUpdateStatus::InvalidChecksum);
+    assert(drumState.applyXgBulkDump(xgDrumBulk(1, 38, drumRecord)).applied());
+    auto badDrumSetupNote = xgDrumBulk(1, 0x5c, drumRecord);
+    assert(drumState.applyXgBulkDump(badDrumSetupNote).status ==
+           MultiPartUpdateStatus::InvalidValue);
+    auto badDrumSetupOffset = xgDrumBulk(1, 38, drumRecord);
+    badDrumSetupOffset.bytes[8] = 0x01;
+    assert(drumState.applyXgBulkDump(badDrumSetupOffset).status ==
+           MultiPartUpdateStatus::UnsupportedAddress);
+    assert(*drumState.drumSetups().noteData(1, 38) == beforeBadDrumBulk);
+
+    // Drum Setup Reset is scoped: resetting setup 1 does not erase setup 2.
+    SysExMessage resetDrumSetup1;
+    resetDrumSetup1.bytes = {0xf0,0x43,0x10,0x4c,0x00,0x00,0x7d,0x00,0xf7};
+    assert(drumState.applyXgParameterChange(resetDrumSetup1).applied());
+    assert(!drumState.drumSetups().hasValue(0, 60, 0x00));
+    assert(drumState.drumSetups().hasValue(1, 38, 0x02));
+    SysExMessage resetDrumSetupInvalid;
+    resetDrumSetupInvalid.bytes = {0xf0,0x43,0x10,0x4c,0x00,0x00,0x7d,0x02,0xf7};
+    assert(drumState.applyXgParameterChange(resetDrumSetupInvalid).status ==
+           MultiPartUpdateStatus::InvalidValue);
+
+    // XG System On and All Parameter Reset clear both drum setups.
+    SysExMessage resetAllParameters;
+    resetAllParameters.bytes = {0xf0,0x43,0x10,0x4c,0x00,0x00,0x7f,0x00,0xf7};
+    assert(drumState.applyXgParameterChange(resetAllParameters).applied());
+    assert(!drumState.drumSetups().hasValue(1, 38, 0x02));
 
     // XG EFFECT1 is global at 02 01 xx. Its defaults include known
     // type/return/pan/routing fields, while algorithm-specific parameter
