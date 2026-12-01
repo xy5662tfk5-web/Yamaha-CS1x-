@@ -334,14 +334,14 @@ int main() {
         xgPart(0, 0x05, {0x00})).applied());
     const auto sustainLower = monoSustainDispatcher.noteOnMultiPart(
         monoSustainMulti, 0, 60, 100, true);
-    const auto sustainUpper = monoSustainDispatcher.noteOnMultiPart(
-        monoSustainMulti, 0, 64, 100, true);
-    assert(sustainLower.layers[0].channel == sustainUpper.layers[0].channel);
     const auto sustainPitch = static_cast<std::uint16_t>(
         (static_cast<std::uint16_t>(monoSustainSwp.read_register(
              channelRegister(0x34, sustainLower.layers[0].channel))) << 8U) |
         monoSustainSwp.read_register(
             channelRegister(0x35, sustainLower.layers[0].channel)));
+    const auto sustainUpper = monoSustainDispatcher.noteOnMultiPart(
+        monoSustainMulti, 0, 64, 100, true);
+    assert(sustainLower.layers[0].channel == sustainUpper.layers[0].channel);
     assert(monoSustainDispatcher.setSustainPedal(0, 127).status ==
            Swp00SustainStatus::Updated);
     const auto sustainUpperOff = monoSustainDispatcher.noteOffMultiPart(
