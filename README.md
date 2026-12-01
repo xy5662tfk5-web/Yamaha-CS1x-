@@ -87,7 +87,7 @@ Inspect files:
     build/cs1x_inspect path/to/performance.syx
     build/cs1x_inspect path/to/bank.syx
 
-This now includes a Data List-based Performance decoder and a four-layer note router. The router produces validated intermediate layer/voice requests; it is not yet an exact SWP00 register programmer or audible CS1x preset player. Firmware and waveform ROM are not included.
+This now includes a Data List-based Performance decoder and a four-layer note router; `cs1x_inspect` prints the grouped raw layer controls and the complete 41-byte layer payload in hex for reverse-engineering. The router produces validated intermediate layer/voice requests; it is not yet an exact SWP00 register programmer or audible CS1x preset player. Firmware and waveform ROM are not included.
 
 ## Wave ROM 1 comparison reference
 
