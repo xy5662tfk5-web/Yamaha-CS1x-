@@ -1135,7 +1135,8 @@ Swp00MultiPartControlChangeResult Swp00VoiceDispatcher::dispatchMultiPartControl
         return result;
     }
 
-    if (controller == 7 || controller == 10) {
+    if (controller == 7 || controller == 10 ||
+        controller == 91 || controller == 93 || controller == 94) {
         const auto mixerRefresh = refreshMultiPartMixer(multi, midiChannel);
         result.updatedVoiceCount = mixerRefresh.updatedVoiceCount;
         result.failedVoiceCount += mixerRefresh.failedVoiceCount;
