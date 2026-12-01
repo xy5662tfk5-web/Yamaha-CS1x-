@@ -13,6 +13,7 @@ add_library(cs1x_core STATIC
     src/swp00_midi_event_queue.cpp
     src/swp00_midi_block_processor.cpp
     src/swp00_pitch.cpp
+    src/swp00_mixer_calibration.cpp
     src/sysex.cpp
     src/performance.cpp
     src/multi.cpp
@@ -86,6 +87,10 @@ if(CS1X_BUILD_TESTS)
     target_link_libraries(cs1x_swp00_pitch_test PRIVATE cs1x_core)
     add_test(NAME cs1x_swp00_pitch_test COMMAND cs1x_swp00_pitch_test)
 
+    add_executable(cs1x_swp00_mixer_calibration_test tests/swp00_mixer_calibration_test.cpp)
+    target_link_libraries(cs1x_swp00_mixer_calibration_test PRIVATE cs1x_core)
+    add_test(NAME cs1x_swp00_mixer_calibration_test COMMAND cs1x_swp00_mixer_calibration_test)
+
     # Tests currently use assert() as both checks and fixture operations. Keep
     # assertions enabled in Release as well so those test operations execute.
     set(CS1X_TEST_TARGETS
@@ -102,6 +107,7 @@ if(CS1X_BUILD_TESTS)
         cs1x_multi_part_test
         cs1x_multi_part_dispatcher_test
         cs1x_swp00_pitch_test
+        cs1x_swp00_mixer_calibration_test
     )
     if(MSVC)
         foreach(test_target IN LISTS CS1X_TEST_TARGETS)
