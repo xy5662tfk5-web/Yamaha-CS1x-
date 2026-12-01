@@ -630,7 +630,7 @@ int main() {
     assert(!drumState.drumSetups().hasValue(1, 60, 0x00));
 
     assert(drumState.applyXgParameterChange(
-        xgDrumSetup(1, 36, 0x02, {100, 12, 64, 30, 0x01, 0x01, 0x00})).applied());
+        xgDrumSetup(1, 36, 0x02, {100, 12, 64, 30, 40, 50, 0x01, 0x01, 0x00})).applied());
     assert(drumState.drumSetups().value(1, 36, 0x02) == 100);
     assert(drumState.drumSetups().value(1, 36, 0x08) == 0x01);
     assert(drumState.drumSetups().value(1, 36, 0x09) == 0x01);
