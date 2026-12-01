@@ -83,9 +83,14 @@ struct Swp00MidiNoteDispatchResult {
     Swp00NoteOffResult noteOff{};
 };
 
+enum class Swp00SustainStatus : std::uint8_t {
+    Updated,
+    Unchanged,
+    InvalidMidiChannel
+};
+
 struct Swp00SustainResult {
-    enum class Status : std::uint8_t { Updated, Unchanged, InvalidMidiChannel };
-    Status status{Status::Unchanged};
+    Swp00SustainStatus status{Swp00SustainStatus::Unchanged};
     std::uint8_t midiChannel{};
     bool pedalDown{};
     std::size_t releasedNoteGroups{};
