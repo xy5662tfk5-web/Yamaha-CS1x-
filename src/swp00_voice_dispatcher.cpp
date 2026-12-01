@@ -1,4 +1,6 @@
 #include "cs1x/swp00_voice_dispatcher.hpp"
+
+#include <iterator>
 #include "cs1x/swp00.hpp"
 
 #include <algorithm>
