@@ -87,6 +87,8 @@ int main() {
     request.reverbSend = 0x28;
     request.variationSend = 0x7f;
     request.detuneRaw = {0x08, 0x00};
+    for (std::size_t i = 0; i < request.rawLayerParameterBytes.size(); ++i)
+        request.rawLayerParameterBytes[i] = static_cast<std::uint8_t>(i ^ 0x5aU);
 
     auto prepared = voices.prepareLayerNote(request, 5, samples, bus, false);
     assert(prepared.status == Awm2VoiceMapStatus::EvidenceNotVerified);
@@ -113,6 +115,7 @@ int main() {
     assert(prepared.plan.reverbSend == 0x28);
     assert(prepared.plan.variationSend == 0x7f);
     assert(prepared.plan.detuneRaw[0] == 0x08);
+    assert(prepared.plan.rawLayerParameterBytes == request.rawLayerParameterBytes);
     assert(prepared.plan.sampleRegisterWrites[2].value == 0x00);
 
     // Apply only the eight sample-block writes. The helper validates the
