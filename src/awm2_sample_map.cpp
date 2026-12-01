@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <utility>
 
 namespace cs1x {
 namespace {
@@ -65,9 +66,16 @@ SampleMapValidation Awm2SampleMap::validate(const Awm2SampleRecord& record,
     if (minimumBytes == 0 || record.encodedByteLength < minimumBytes)
         return invalid(SampleMapStatus::InvalidLength, "Encoded data span is shorter than required by sample count/format");
 
+    if (record.evidence == WaveMapEvidence::Hypothesis && !allowHypothesis)
+        return invalid(SampleMapStatus::EvidenceNotVerified,
+                       "Sample record is hypothesis-only and is blocked by default");
+
+    if (!busMap.covers(record.dataAddress, record.encodedByteLength, true))
+        return invalid(SampleMapStatus::Unmapped,
+                       "Sample data is not fully covered by any SWP00 wave-bus windows");
     if (!busMap.covers(record.dataAddress, record.encodedByteLength, allowHypothesis))
         return invalid(SampleMapStatus::EvidenceNotVerified,
-                       "Sample data is not fully covered by eligible verified SWP00 wave-bus windows");
+                       "Sample data is covered only by hypothesis-level wave-bus windows");
 
     return {SampleMapStatus::Valid, {}};
 }
