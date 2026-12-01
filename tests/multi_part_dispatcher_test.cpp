@@ -270,31 +270,57 @@ int main() {
         monoMulti, 0, 60, 100, true);
     assert(monoFirst.status == Swp00NoteOnStatus::Started);
     assert(monoFirst.layers[0].channel == 0);
+    const auto readMonoPitch = [&monoSwp]() {
+        return static_cast<std::uint16_t>(
+            (static_cast<std::uint16_t>(
+                 monoSwp.read_register(channelRegister(0x34, 0))) << 8U) |
+            monoSwp.read_register(channelRegister(0x35, 0)));
+    };
+    const auto firstMonoPitch = readMonoPitch();
     const auto monoSecond = monoDispatcher.noteOnMultiPart(
         monoMulti, 0, 64, 100, true);
     assert(monoSecond.status == Swp00NoteOnStatus::Started);
     assert(monoSecond.layers[0].channel == monoFirst.layers[0].channel);
     assert(monoDispatcher.heldNoteCount() == 2);
     assertEnvelopeMode(monoSwp, 0, 0);
-    const auto monoPitch = static_cast<std::uint16_t>(
-        (static_cast<std::uint16_t>(
-             monoSwp.read_register(channelRegister(0x34, 0))) << 8U) |
-        monoSwp.read_register(channelRegister(0x35, 0)));
-    assert(monoPitch != 0);
+    const auto secondMonoPitch = readMonoPitch();
+    assert(firstMonoPitch != secondMonoPitch);
 
+    // Last-note priority: releasing the top key restores the previous held
+    // key on the same voice, including its stored AWM2 sample/pitch plan.
+    const auto currentMonoOff = monoDispatcher.noteOffMultiPart(
+        0, 64, releaseSpeeds);
+    assert(currentMonoOff.status == Swp00NoteOffStatus::Released);
+    assert(currentMonoOff.releasedVoiceCount == 0);
+    assert(currentMonoOff.resumedMonophonicVoiceCount == 1);
+    assert(monoDispatcher.heldNoteCount() == 1);
+    assertEnvelopeMode(monoSwp, 0, 0);
+    assert(readMonoPitch() == firstMonoPitch);
+
+    const auto restoredMonoOff = monoDispatcher.noteOffMultiPart(
+        0, 60, releaseSpeeds);
+    assert(restoredMonoOff.status == Swp00NoteOffStatus::Released);
+    assert(restoredMonoOff.releasedVoiceCount == 1);
+    assert(monoDispatcher.heldNoteCount() == 0);
+    assertEnvelopeMode(monoSwp, 0, 2);
+
+    // A Note Off for a superseded lower key cannot stop the current top key.
+    const auto monoLower = monoDispatcher.noteOnMultiPart(
+        monoMulti, 0, 60, 100, true);
+    const auto monoUpper = monoDispatcher.noteOnMultiPart(
+        monoMulti, 0, 64, 100, true);
+    assert(monoLower.status == Swp00NoteOnStatus::Started);
+    assert(monoUpper.status == Swp00NoteOnStatus::Started);
+    assert(monoLower.layers[0].channel == monoUpper.layers[0].channel);
     const auto supersededMonoOff = monoDispatcher.noteOffMultiPart(
         0, 60, releaseSpeeds);
     assert(supersededMonoOff.status == Swp00NoteOffStatus::Released);
     assert(supersededMonoOff.releasedVoiceCount == 0);
     assert(monoDispatcher.heldNoteCount() == 1);
-    assertEnvelopeMode(monoSwp, 0, 0); // Newer key still owns the mono voice.
-
-    const auto currentMonoOff = monoDispatcher.noteOffMultiPart(
-        0, 64, releaseSpeeds);
-    assert(currentMonoOff.status == Swp00NoteOffStatus::Released);
-    assert(currentMonoOff.releasedVoiceCount == 1);
+    assertEnvelopeMode(monoSwp, monoUpper.layers[0].channel, 0);
+    assert(monoDispatcher.noteOffMultiPart(
+        0, 64, releaseSpeeds).releasedVoiceCount == 1);
     assert(monoDispatcher.heldNoteCount() == 0);
-    assertEnvelopeMode(monoSwp, 0, 2);
 
     // Poly Parts remain unchanged: simultaneous keys consume independent
     // SWP00 elements and each Note Off releases only its own lease.
