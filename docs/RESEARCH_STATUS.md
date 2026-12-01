@@ -28,6 +28,13 @@ Last updated: 2026-12-01
 - MAME's MU50 4 MiB SWP00 region is recorded with both chip offsets and hashes as a comparison candidate. Exact sample-image identity with CS1x remains unverified.
 - The SY77 relationship is documented as the historical AWM2 technology origin, not a drop-in hardware/ROM match.
 
+### AWM2 voice-zone map and Performance-to-sample preparation
+
+- Added `Awm2VoiceMap` to resolve each routed Performance layer by bank MSB/LSB, normalized program 1–128, output key and velocity into an explicit multisample zone.
+- Each zone references an `Awm2SampleMap` record and carries root key, fine tune, evidence grade and source note. Duplicate IDs, invalid selectors/ranges and overlapping key+velocity rectangles for one program are rejected.
+- `prepareLayerNote()` validates the selected sample against the wave-bus map, then returns a playback plan with the 8 sample-register writes, layer volume/pan/sends, raw detune, root key and semitone offset.
+- Pitch-to-register conversion, exact velocity-sensitivity curve and Performance AEG/FEG/filter/LFO conversion remain intentionally unimplemented until the CS1x control mapping is measured/recovered. The zone catalog is empty by default; tests use synthetic data only.
+
 ### SWP00 bus map and AWM2 sample metadata
 
 - Added an explicit `Swp00WaveBusMap`; it has no default chip-select windows. Each window records physical chip, SWP00 bus base, chip offset, length and provenance/evidence level.
@@ -102,8 +109,8 @@ Last updated: 2026-12-01
 
 ### Automated validation
 
-- CMake builds `cs1x_core`, `cs1x_inspect`, `cs1x_swp00_test`, `cs1x_performance_test`, `cs1x_voice_map_test`, `cs1x_wave_rom_set_test` and `cs1x_sample_map_test`.
-- CTest covers the SysEx checksum/Performance/bank parser, the SWP00 register map/ROM port/synthetic stereo PCM path, the semantic Performance decoder/four-layer note router, the CS1x bank/program resolver, two-chip Wave ROM inventory and evidence-aware SWP00 bus/AWM2 sample-map validation including end-to-end synthetic PCM playback.
+- CMake builds `cs1x_core`, `cs1x_inspect`, `cs1x_swp00_test`, `cs1x_performance_test`, `cs1x_voice_map_test`, `cs1x_wave_rom_set_test`, `cs1x_sample_map_test` and `cs1x_voice_prepare_test`.
+- CTest covers the SysEx checksum/Performance/bank parser, the SWP00 register map/ROM port/synthetic stereo PCM path, the semantic Performance decoder/four-layer note router, the CS1x bank/program resolver, two-chip Wave ROM inventory, evidence-aware SWP00 bus/AWM2 sample-map validation including end-to-end synthetic PCM playback, and Performance-layer-to-sample-zone preparation.
 - GitHub Actions run `46562031523` completed successfully on the ROM-to-SWP00 integration commit: all six CTest tests passed, the Wave ROM comparison Python tests passed, and archive/TD01 inspection plus semantic parsing of real Performance fixtures succeeded. The new sample-map test also rendered synthetic PCM16 audio through the materialized two-chip SWP00 address space. The prior Voice Map CI emitted 1,048 real Performance layer summaries, with 534 bank/program pairs resolved to catalogued names.
 
 ## Hardware identity — confirmed from the June 1996 CS1x Service Manual
