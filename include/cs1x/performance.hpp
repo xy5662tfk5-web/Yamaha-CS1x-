@@ -135,6 +135,8 @@ struct LayerNoteRequest {
     std::uint8_t reverbSend{};
     std::uint8_t variationSend{};
     std::array<std::uint8_t, 2> detuneRaw{};
+    // Exact 41-byte Yamaha SysEx layer payload, including unknown controls.
+    std::array<std::uint8_t, 0x29> rawLayerParameterBytes{};
 };
 
 // Decodes the seven native CS1x data packets into named Data List parameters.
