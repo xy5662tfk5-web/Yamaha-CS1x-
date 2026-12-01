@@ -398,6 +398,31 @@ int main() {
     assert(rpnNrpnState.applyMidiControlChange(0, 6, 0x7f).status ==
            MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch);
 
+    // If a parameter is selected and its dedicated receive switch is
+    // subsequently turned off, Data Entry is ignored rather than reported
+    // as an unsupported parameter merely because the other selector is on.
+    MultiModeState selectedReceiveOff;
+    assert(selectedReceiveOff.applyMidiControlChange(0, 101, 0).applied());
+    assert(selectedReceiveOff.applyMidiControlChange(0, 100, 0).applied());
+    assert(selectedReceiveOff.applyXgParameterChange(
+        xgPart(0, 0x36, {0x00})).applied());
+    assert(selectedReceiveOff.applyXgParameterChange(
+        xgPart(0, 0x37, {0x01})).applied());
+    assert(selectedReceiveOff.applyMidiControlChange(0, 6, 12).status ==
+           MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch);
+    assert(selectedReceiveOff.findPart(0)->raw()[0x23] == 0x42);
+
+    MultiModeState selectedNrpnReceiveOff;
+    assert(selectedNrpnReceiveOff.applyMidiControlChange(0, 99, 1).applied());
+    assert(selectedNrpnReceiveOff.applyMidiControlChange(0, 98, 0x20).applied());
+    assert(selectedNrpnReceiveOff.applyXgParameterChange(
+        xgPart(0, 0x37, {0x00})).applied());
+    assert(selectedNrpnReceiveOff.applyXgParameterChange(
+        xgPart(0, 0x36, {0x01})).applied());
+    assert(selectedNrpnReceiveOff.applyMidiControlChange(0, 6, 0x55).status ==
+           MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch);
+    assert(selectedNrpnReceiveOff.findPart(0)->raw()[0x18] == 0x40);
+
     // CC121 clears the selected parameter numbers but retains the values
     // stored in the Multi Part parameter record.
     assert(rpnNrpnState.applyXgParameterChange(xgPart(0, 0x36, {0x01})).applied());
