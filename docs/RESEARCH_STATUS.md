@@ -28,6 +28,14 @@ Last updated: 2026-12-01
 - MAME's MU50 4 MiB SWP00 region is recorded with both chip offsets and hashes as a comparison candidate. Exact sample-image identity with CS1x remains unverified.
 - The SY77 relationship is documented as the historical AWM2 technology origin, not a drop-in hardware/ROM match.
 
+### SWP00 bus map and AWM2 sample metadata
+
+- Added an explicit `Swp00WaveBusMap`; it has no default chip-select windows. Each window records physical chip, SWP00 bus base, chip offset, length and provenance/evidence level.
+- Bus windows are bounds-checked against the 24-bit SWP00 address space and physical chip capacity; overlaps are rejected. Hypothesis-only mappings cannot be read unless a caller explicitly opts in.
+- Added `Awm2SampleMap` records for data span, encoded byte count, loop-anchor address, pre-loop sample count, loop sample count, format and provenance.
+- The sample-format sizing helper follows SWP00's 16/12/8/compressed-8 bit stream formats. It treats the calculated size as a minimum because interpolation may need guard bytes.
+- The sample validator requires the complete encoded data span to be covered by eligible wave-bus windows. Unit tests use synthetic ROM contents and hypothetical mappings only; no real CS1x bus window has been asserted.
+
 ### Physical CS1x Wave ROM inventory
 
 - Added `Cs1xWaveRomSet` with separate physical address spaces for Wave ROM 1 (MX23C3210MC-12, exactly 0x400000 bytes) and Wave ROM 2 (MSM534021B, exactly 0x080000 bytes).
@@ -92,8 +100,8 @@ Last updated: 2026-12-01
 
 ### Automated validation
 
-- CMake builds `cs1x_core`, `cs1x_inspect`, `cs1x_swp00_test`, `cs1x_performance_test`, `cs1x_voice_map_test` and `cs1x_wave_rom_set_test`.
-- CTest covers the SysEx checksum/Performance/bank parser, the SWP00 register map/ROM port/synthetic stereo PCM path, the semantic Performance decoder/four-layer note router, the CS1x bank/program resolver and the two-chip Wave ROM inventory.
+- CMake builds `cs1x_core`, `cs1x_inspect`, `cs1x_swp00_test`, `cs1x_performance_test`, `cs1x_voice_map_test`, `cs1x_wave_rom_set_test` and `cs1x_sample_map_test`.
+- CTest covers the SysEx checksum/Performance/bank parser, the SWP00 register map/ROM port/synthetic stereo PCM path, the semantic Performance decoder/four-layer note router, the CS1x bank/program resolver, two-chip Wave ROM inventory and evidence-aware SWP00 bus/AWM2 sample-map validation.
 - GitHub Actions run `46500526279` completed successfully: all five CTest tests passed, all six Wave ROM comparison Python tests passed, and the archive/TD01 inspection plus semantic parsing of real Performance fixtures succeeded. The prior Voice Map CI emitted 1,048 real Performance layer summaries, with 534 bank/program pairs resolved to catalogued names.
 
 ## Hardware identity — confirmed from the June 1996 CS1x Service Manual
@@ -120,7 +128,7 @@ Last updated: 2026-12-01
 2. Legally obtain verified dumps of the CS1x Main ROM and both waveform ROMs; record chip provenance, raw size and hashes.
 3. Compare CS1x Wave ROM 1 directly with the MAME MU10 XR709A00 4 MiB reference using SHA-1/CRC and byte-for-byte comparison; MU50 remains a secondary cross-check.
 4. Recover the PCM map: sample start/end, loop points, encoding, root key, key/velocity zones and multisample splits, especially for the additional 512 KiB region.
-5. Recover the CS1x AWM2 sample map and CS1x-to-SWP00 parameter conversion; the name catalog and ROM comparator do not infer PCM addresses or chip-select wiring.
+5. Recover actual CS1x chip-select/address windows, populate the new wave-bus map from verified schematic/dumps, then recover the AWM2 sample directory and CS1x-to-SWP00 parameter conversion.
 6. Reverse-engineer the remaining CS1x CPU-side control conversion: Performance/Layer parameters to SWP00 register writes, arpeggiator scheduling and note/voice allocation. A native plugin can implement this control layer without booting the original H8 firmware; a complete MAME machine would require it.
 7. Compare pitch, envelopes, filters, LFO, voice allocation, effects and output against a real CS1x or trusted captures.
 8. Add host integration and build AU/VST3/Standalone for Intel macOS Monterey after the audio core is sufficiently stable.
