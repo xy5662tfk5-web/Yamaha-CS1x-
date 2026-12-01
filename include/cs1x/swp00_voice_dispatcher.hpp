@@ -203,6 +203,10 @@ public:
     Swp00MultiPartPitchUpdateResult dispatchMultiPartKeyAftertouch(
         MultiModeState& multi, std::uint8_t midiChannel,
         std::uint8_t note, std::uint8_t pressure);
+    // Call after an XG SysEx edit that changes Bend/Aftertouch receive switches
+    // or Pitch Control depths; recomputes all currently held Multi Part voices.
+    Swp00MultiPartPitchUpdateResult refreshMultiPartPitch(
+        const MultiModeState& multi, std::uint8_t midiChannel);
 
     // Soft-release every held key on one MIDI input channel (MIDI CC 123 semantics).
     Swp00AllNotesOffResult allNotesOff(
