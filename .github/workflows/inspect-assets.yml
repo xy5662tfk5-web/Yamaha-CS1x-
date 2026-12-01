@@ -16,6 +16,8 @@ on:
       - "tools/test_summarize_cs1x_layer_payloads.py"
       - "tools/inspect_performance_collection.py"
       - "tools/test_inspect_performance_collection.py"
+      - "tools/recover_cs1x_crlf_duplicates.py"
+      - "tools/test_recover_cs1x_crlf_duplicates.py"
       - "CMakeLists.txt"
       - "include/**"
       - "src/**"
@@ -51,11 +53,21 @@ jobs:
         run: python3 -m unittest tools/test_summarize_cs1x_layer_payloads.py -v
       - name: Test batch Performance collection inspector
         run: python3 -m unittest tools/test_inspect_performance_collection.py -v
+      - name: Test exact-reference CR-to-LF Performance recovery
+        run: python3 -m unittest tools/test_recover_cs1x_crlf_duplicates.py -v
       - name: Inspect uploaded archives and SysEx
         run: python3 tools/inspect_uploaded_assets.py --out build/asset-review
       - name: Inspect full CS1x Performance SysEx collection
         run: |
           python3 tools/inspect_performance_collection.py --inspector build/cpp/cs1x_inspect --input build/asset-review/performances_zip/Performances --out build/td01-review/performance-collection --json build/td01-review/performance-collection-manifest.json
+      - name: Recover CRLF-derived candidates against checksum-valid same-name references
+        run: |
+          python3 tools/recover_cs1x_crlf_duplicates.py \\
+            --candidates build/td01-review/performance-collection/crlf_recovery_candidates \\
+            --references build/asset-review/performances_zip/Performances \\
+            --out build/td01-review/performance-collection/crlf_recovered_checksum_valid \\
+            --json build/td01-review/crlf_recovery_report.json \\
+            --markdown build/td01-review/crlf_recovery_report.md
       - name: Inspect TD01 tutorial disk MIDI and extract Performance fixtures
         run: python3 tools/inspect_td01_disk.py --out build/td01-review
       - name: Validate extracted real CS1x Performance data with C++ parser
@@ -74,6 +86,20 @@ jobs:
             python3 tools/summarize_cs1x_layer_payloads.py --input "$recovered" --compare-input build/td01-review/performance-collection/verified --json build/td01-review/layer_parameter_distribution_alternate_framing.json --markdown build/td01-review/layer_parameter_distribution_alternate_framing.md
           else
             echo "No checksum-valid alternate-framing recoveries to summarize."
+          fi
+      - name: Validate exact-reference CR-to-LF recovered Performances
+        run: |
+          set -e
+          recovered="build/td01-review/performance-collection/crlf_recovered_checksum_valid"
+          shopt -s nullglob
+          files=("$recovered"/CS1Xtreme/*.syx)
+          if [ ${#files[@]} -gt 0 ]; then
+            for file in "${files[@]}"; do
+              build/cpp/cs1x_inspect "$file" | tee "${file%.syx}.txt"
+            done
+            python3 tools/summarize_cs1x_layer_payloads.py --input "$recovered" --compare-input build/td01-review/performance-collection/verified --json build/td01-review/layer_parameter_distribution_crlf_recovered.json --markdown build/td01-review/layer_parameter_distribution_crlf_recovered.md
+          else
+            echo "No exact-reference CRLF Performance recoveries."
           fi
       - name: Upload inspection report and extracted data files
         uses: actions/upload-artifact@v4

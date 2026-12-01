@@ -94,3 +94,10 @@ These rows include duplicated/overlapping records from individual files, banks a
 3. Slot-index mismatches are not normalized automatically; the expected/actual addresses remain in the manifest.
 4. The common-only file is a partial Performance, not a complete four-layer voice definition.
 5. No file in this audit has been converted to SWP00 envelope/filter/LFO values. It is a source-quality and raw-parameter coverage report only.
+
+
+## Follow-up: exact same-name duplicate recovery
+
+The initial CRLF-derived-candidate check found 12 files with failing packet checksums. A stricter cross-reference pass now compares them against checksum-valid same-name .syx files elsewhere in the uploaded archive. Nine files (bubblens, cookkit, goa2, jarre1, newsquid, reverse, strdrops, underwrl, xfiles) are recovered by 11 exact payload substitutions from 0x0D to 0x0A. Each reconstructed stream passes the seven-packet CS1x edit-buffer structure and every Yamaha checksum; its SHA-256 is identical to the chosen valid reference. The duplicate copies in allpatch/ and Planet Groove/ agree. The other three (Churchor, Hammond, Hammond2) remain unresolved and are not modified.
+
+The reproducible implementation is tools/recover_cs1x_crlf_duplicates.py, with three unit tests. It writes only to crlf_recovered_checksum_valid/, never overwrites an input file, and rejects any candidate whose only supported change is not proven by a checksum-valid reference. See CRLF_PERFORMANCE_RECOVERY.md.

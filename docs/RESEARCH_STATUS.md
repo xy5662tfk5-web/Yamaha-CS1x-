@@ -20,8 +20,9 @@ Last updated: 2026-12-01
 - Eleven derived files (Bros, Jarre, ambirak, amtrance, cs01dist, drbitch, filtsek, foggyday, magchoir, strange and wigglinx) pass all seven Yamaha checksums and the strict C++ Performance parser. They remain in a separate derived set, not inside the 894 original valid files.
 - crybass.syx has one additional terminal NUL and seven invalid checksums after marker conversion; it remains an unverified candidate.
 - The 11 strict derivatives contribute 44 decoded layer rows, 44 distinct 41-byte payloads and 42 unique Bank/Program selectors. Automated comparison against 11,704 original verified layer rows found three exact payload duplicates in `FX_Omnivor`, 41 new payloads, and four new selectors: 0:0:96, 0:0:127, 0:1:54 and 0:40:53. CI emits this comparison separately.
-- The 12 CRLF-like candidates are a separate issue. None passes all seven packet checksums after LF normalization; their per-packet validity is 3 files at 0/7, 7 at 6/7 and 2 at 5/7.
-- The inspector preserves every source file and records source/candidate SHA-256 hashes and exact marker/byte offsets. Latest full recovery run: [46623702186](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46621998856).
+- The 12 CRLF-like candidates are a separate issue. The follow-up exact-reference pass recovers 9 by 11 payload-only 0x0D-to-0x0A substitutions. Each reconstructed seven-packet stream passes all Yamaha checksums and exactly matches a checksum-valid same-name reference by SHA-256; outputs remain a derived set and do not inflate the 894 original-file count.
+- `Churchor.syx`, `Hammond.syx` and `Hammond2.syx` remain unresolved because no checksum-valid same-name reference with matching packet framing exists. They are preserved unchanged; no checksum-only byte guessing is allowed.
+- The inspector and recovery tool preserve every source file and record source/reference/recovered SHA-256 hashes and exact byte offsets. See [CRLF recovery report](CRLF_PERFORMANCE_RECOVERY.md). Full collection workflow: [GitHub Actions](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/workflows/inspect-assets.yml).
 
 
 ### Direct Wave ROM 1 reference found (MU10 / XR709A00)
