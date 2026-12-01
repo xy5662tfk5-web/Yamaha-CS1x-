@@ -30,6 +30,36 @@ struct MultiPartUpdateResult {
     }
 };
 
+// XG EFFECT1 is a global address family at 02 01 xx. Unknown defaults that
+// depend on the selected effect type remain absent until explicit SysEx data
+// supplies them; this prevents fabricated parameter values entering the DSP.
+class XgEffect1State {
+public:
+    static constexpr std::size_t rawSize = 0x76;
+
+    XgEffect1State() noexcept { resetToDataListDefaults(); }
+    void resetToDataListDefaults() noexcept;
+
+    MultiPartUpdateResult applyParameterChange(
+        std::uint8_t offset, const std::uint8_t* data,
+        std::size_t dataSize) noexcept;
+
+    const std::array<std::uint8_t, rawSize>& raw() const noexcept { return raw_; }
+    bool hasValue(std::uint8_t offset) const noexcept {
+        return offset < rawSize && present_[offset];
+    }
+    std::uint8_t value(std::uint8_t offset) const noexcept {
+        return offset < rawSize ? raw_[offset] : 0;
+    }
+
+private:
+    static std::uint8_t parameterSizeAt(std::uint8_t offset) noexcept;
+    static bool validValueAt(std::uint8_t offset, std::uint8_t value) noexcept;
+
+    std::array<std::uint8_t, rawSize> raw_{};
+    std::array<bool, rawSize> present_{};
+};
+
 struct MultiPartLiveControllerState {
     std::uint16_t pitchBend{8192}; // 14-bit center
     std::uint8_t channelAftertouch{};
@@ -197,6 +227,9 @@ public:
     MultiModeState() noexcept;
     void resetToDataListDefaults() noexcept;
 
+    const XgEffect1State& effect1() const noexcept { return effect1_; }
+    XgEffect1State& effect1() noexcept { return effect1_; }
+
     MultiPartUpdateResult applyXgParameterChange(const SysExMessage& message) noexcept;
     MultiPartUpdateResult applyXgBulkDump(const SysExMessage& message) noexcept;
     MultiPartMidiUpdateResult applyMidiControlChange(
@@ -216,6 +249,7 @@ public:
     MultiPartState* findPart(std::size_t index) noexcept;
 
 private:
+    XgEffect1State effect1_{};
     std::array<MultiPartState, partCount> parts_{};
 };
 
