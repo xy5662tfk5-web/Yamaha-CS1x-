@@ -212,6 +212,55 @@ void Swp00VoiceDispatcher::setMultiPartMixerCalibration(
     mixerCalibration_ = calibration;
 }
 
+void Swp00VoiceDispatcher::setPortamentoCalibration(
+    const Swp00PortamentoCalibration* calibration) noexcept {
+    portamentoCalibration_ = calibration;
+}
+
+bool Swp00VoiceDispatcher::hasActiveMultiPartPortamento() const noexcept {
+    for (const auto& held : heldNotes_) {
+        if (!held.multiPart)
+            continue;
+        for (const auto& lease : held.voices) {
+            if (lease.portamento.active &&
+                lease.portamento.elapsedFrames < lease.portamento.totalFrames)
+                return true;
+        }
+    }
+    return false;
+}
+
+std::size_t Swp00VoiceDispatcher::advanceMultiPartPortamentoFrames(
+    std::uint32_t frames) noexcept {
+    if (frames == 0)
+        return 0;
+    std::size_t updated = 0;
+    for (auto& held : heldNotes_) {
+        if (!held.multiPart)
+            continue;
+        for (auto& lease : held.voices) {
+            auto& ramp = lease.portamento;
+            if (!ramp.active || ramp.totalFrames == 0)
+                continue;
+            const auto remaining = ramp.totalFrames - ramp.elapsedFrames;
+            ramp.elapsedFrames += frames < remaining ? frames : remaining;
+            const auto pitch = interpolateSwp00PitchWord(
+                ramp.startPitchWord, ramp.targetPitchWord,
+                ramp.elapsedFrames, ramp.totalFrames);
+            if (!pitch)
+                continue;
+            swp_.write_register(channelRegister(0x34, lease.channel),
+                                static_cast<std::uint8_t>(*pitch >> 8U));
+            swp_.write_register(channelRegister(0x35, lease.channel),
+                                static_cast<std::uint8_t>(*pitch));
+            if (ramp.elapsedFrames >= ramp.totalFrames)
+                ramp.active = false;
+            ++updated;
+        }
+    }
+    return updated;
+}
+
 bool Swp00VoiceDispatcher::applyMultiPartSystemEffect1(
     const MultiModeState& multi,
     const Swp00MegEffectCalibration& calibration,
