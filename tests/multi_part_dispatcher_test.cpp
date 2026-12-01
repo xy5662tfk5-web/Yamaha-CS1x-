@@ -47,12 +47,16 @@ void addSyntheticSample(Awm2SampleMap& samples, Swp00WaveBusMap& bus) {
     assert(samples.add(sample, bus, true).valid());
 }
 
-void addXgProgramZone(Awm2VoiceMap& voices) {
+void addXgProgramZone(Awm2VoiceMap& voices,
+                       std::uint8_t bankMsb = 0,
+                       std::uint8_t bankLsb = 0,
+                       std::uint8_t programNumber = 1) {
     Awm2VoiceZone zone;
-    zone.id = "xg-bank0-program1";
-    zone.bankMsb = 0;
-    zone.bankLsb = 0;
-    zone.programNumber = 1;
+    zone.id = "xg-" + std::to_string(bankMsb) + "-" +
+              std::to_string(bankLsb) + "-" + std::to_string(programNumber);
+    zone.bankMsb = bankMsb;
+    zone.bankLsb = bankLsb;
+    zone.programNumber = programNumber;
     zone.keyLow = 0;
     zone.keyHigh = 127;
     zone.velocityLow = 1;
@@ -141,6 +145,7 @@ int main() {
 
     Awm2VoiceMap voices;
     addXgProgramZone(voices);
+    addXgProgramZone(voices, 63, 12, 43);
     addPerformanceProgramZone(voices);
 
     Swp00 swp;
@@ -175,6 +180,21 @@ int main() {
     assert(swp.read_register(channelRegister(0x28, 0)) == 0xd5);
     assertEnvelopeMode(swp, 0, 2);
     assert(dispatcher.heldNoteCount() == 0);
+
+    // Bank Select MSB/LSB + Program Change modify the selected Part and the
+    // updated selector must resolve to a distinct AWM2 zone before Key On.
+    MultiModeState selectedProgram;
+    assert(selectedProgram.applyMidiControlChange(0, 0, 63).applied());
+    assert(selectedProgram.applyMidiControlChange(0, 32, 12).applied());
+    assert(selectedProgram.applyMidiProgramChange(0, 42).applied());
+    const auto selectedPlayback = dispatcher.noteOnMultiPart(
+        selectedProgram, 0, 60, 100, true);
+    assert(selectedPlayback.status == Swp00NoteOnStatus::Started);
+    assert(selectedPlayback.layers.size() == 1);
+    assert(selectedPlayback.layers[0].status == Swp00LayerDispatchStatus::Started);
+    const auto selectedPlaybackOff = dispatcher.noteOffMultiPart(
+        0, 60, releaseSpeeds);
+    assert(selectedPlaybackOff.releasedVoiceCount == 1);
 
     // Part 2 is assigned to the same MIDI channel. Both parts allocate separate
     // voices and retain their own owner index/release speed.
