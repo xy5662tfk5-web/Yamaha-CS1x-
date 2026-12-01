@@ -119,17 +119,11 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
         layerResult.layerIndex = request.layerIndex;
 
         std::string error;
-        bool blockedByElementReserve = false;
-        const auto channel = findInactiveVoiceForMultiPart(
-            multi, part.partIndex, error, blockedByElementReserve);
-        if (channel == 0xff) {
+        const auto channel = findFirstInactiveSwp00Voice(swp_, &error);
+        if (!channel) {
             if (!error.empty()) {
                 layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
                 layerResult.message = std::move(error);
-            } else if (blockedByElementReserve) {
-                layerResult.status = Swp00LayerDispatchStatus::NoVoiceDueToElementReserve;
-                layerResult.message = "Idle SWP00 elements are protected by other Multi Parts' Element Reserve";
-                ++result.reserveBlockedPartCount;
             } else {
                 layerResult.status = Swp00LayerDispatchStatus::NoIdleVoice;
                 layerResult.message = "All 32 SWP00 envelope channels are active";
@@ -273,11 +267,17 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         layerResult.layerIndex = part.partIndex;
 
         std::string error;
-        const auto channel = findFirstInactiveSwp00Voice(swp_, &error);
-        if (!channel) {
+        bool blockedByElementReserve = false;
+        const auto channel = findInactiveVoiceForMultiPart(
+            multi, part.partIndex, error, blockedByElementReserve);
+        if (channel == 0xff) {
             if (!error.empty()) {
                 layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
                 layerResult.message = std::move(error);
+            } else if (blockedByElementReserve) {
+                layerResult.status = Swp00LayerDispatchStatus::NoVoiceDueToElementReserve;
+                layerResult.message = "Idle SWP00 elements are protected by other Multi Parts' Element Reserve";
+                ++result.reserveBlockedPartCount;
             } else {
                 layerResult.status = Swp00LayerDispatchStatus::NoIdleVoice;
                 layerResult.message = "All 32 SWP00 envelope channels are active";
