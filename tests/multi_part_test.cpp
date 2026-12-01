@@ -715,6 +715,107 @@ int main() {
     assert(drumState.applyXgParameterChange(resetAllParameters).applied());
     assert(!drumState.drumSetups().hasValue(1, 38, 0x02));
 
+    // Drum1 / Drum2 note routing is independent of the melodic voice
+    // router. Part mode 2 selects Drum Setup 1; mode 3 selects Setup 2.
+    MultiModeState drumRouting;
+    assert(drumRouting.applyXgParameterChange(xgPart(0, 0x04, {0x00})).applied());
+    assert(drumRouting.applyXgParameterChange(xgPart(0, 0x07, {0x02})).applied());
+    assert(drumRouting.applyXgParameterChange(xgPart(1, 0x04, {0x00})).applied());
+    assert(drumRouting.applyXgParameterChange(xgPart(1, 0x07, {0x03})).applied());
+    assert(drumRouting.applyXgParameterChange(xgPart(2, 0x04, {0x00})).applied());
+    assert(drumRouting.applyXgParameterChange(xgPart(2, 0x07, {0x01})).applied()); // Drum Thru
+
+    // Explicit Setup 1 Receive Note On off excludes only Part 1. Setup 2
+    // still routes the same input key and preserves its own parameters.
+    assert(drumRouting.applyXgParameterChange(
+        xgDrumSetup(0, 38, 0x08, {0x01})).applied()); // Key Assign
+    assert(drumRouting.applyXgParameterChange(
+        xgDrumSetup(0, 38, 0x0a, {0x00})).applied()); // Rcv Note On off
+    assert(drumRouting.applyXgParameterChange(
+        xgDrumSetup(0, 38, 0x09, {0x01})).applied()); // Rcv Note Off on
+    assert(drumRouting.applyXgParameterChange(
+        xgDrumSetup(1, 38, 0x08, {0x00})).applied()); // Key Assign off
+    assert(drumRouting.applyXgParameterChange(
+        xgDrumSetup(1, 38, 0x09, {0x00})).applied()); // Rcv Note Off off
+    assert(drumRouting.applyXgParameterChange(
+        xgDrumSetup(1, 38, 0x0a, {0x01})).applied()); // Rcv Note On on
+    assert(drumRouting.applyXgParameterChange(
+        xgPart(1, 0x0c, {0x20})).applied()); // Part velocity depth = 32
+
+    const auto drumOneOff = drumRouting.routeDrumNoteOn(0, 38, 100);
+    assert(drumOneOff.routed());
+    assert(drumOneOff.requestCount == 1);
+    assert(drumOneOff.skippedByDrumReceiveSwitch == 1);
+    assert(drumOneOff.skippedNonDrumParts == 1);
+    assert(drumOneOff.requests[0].partIndex == 1);
+    assert(drumOneOff.requests[0].setupIndex == 1);
+    assert(drumOneOff.requests[0].inputNote == 38);
+    assert(drumOneOff.requests[0].receivedVelocity == 100);
+    assert(drumOneOff.requests[0].outputVelocity == 50);
+    assert(drumOneOff.requests[0].parameterPresent[0x08]);
+    assert(drumOneOff.requests[0].parameterOverrides[0x08] == 0);
+    assert(!drumOneOff.requests[0].keyAssignEnabled());
+    assert(drumOneOff.requests[0].receivesNoteOn());
+    assert(!drumOneOff.requests[0].receivesNoteOff());
+
+    const auto drumOff = drumRouting.routeDrumNoteOff(0, 38);
+    assert(drumOff.routed());
+    assert(drumOff.requestCount == 1);
+    assert(drumOff.requests[0].partIndex == 0);
+    assert(drumOff.requests[0].setupIndex == 0);
+    assert(drumOff.requests[0].receivesNoteOff());
+    assert(!drumOff.requests[0].receivesNoteOn());
+
+    // Turning Setup 1 Receive Note On back on admits both drum Parts, but
+    // the mode=Drum Thru Part remains outside the internal drum voice route.
+    assert(drumRouting.applyXgParameterChange(
+        xgDrumSetup(0, 38, 0x0a, {0x01})).applied());
+    const auto bothDrums = drumRouting.routeDrumNoteOn(0, 38, 100);
+    assert(bothDrums.routed() && bothDrums.requestCount == 2);
+    assert(bothDrums.requests[0].partIndex == 0);
+    assert(bothDrums.requests[0].setupIndex == 0);
+    assert(bothDrums.requests[1].partIndex == 1);
+    assert(bothDrums.requests[1].setupIndex == 1);
+    assert(bothDrums.requests[0].outputVelocity == 100);
+    assert(bothDrums.requests[1].outputVelocity == 50);
+
+    // Per-Part Receive Note Message and receive-channel match are applied
+    // before any Drum Setup lookup.
+    assert(drumRouting.applyXgParameterChange(xgPart(0, 0x35, {0x00})).applied());
+    const auto noteMessageOff = drumRouting.routeDrumNoteOn(0, 38, 100);
+    assert(noteMessageOff.requestCount == 1);
+    assert(noteMessageOff.requests[0].partIndex == 1);
+    assert(noteMessageOff.skippedByReceiveNoteMessage == 1);
+    assert(drumRouting.routeDrumNoteOn(1, 38, 100).status ==
+           XgDrumNoteRouteStatus::NoMatchingParts);
+    assert(drumRouting.routeDrumNoteOn(0, 0x0c, 100).status ==
+           XgDrumNoteRouteStatus::InvalidNote);
+    assert(drumRouting.routeDrumNoteOn(0, 0x5c, 100).status ==
+           XgDrumNoteRouteStatus::InvalidNote);
+    assert(drumRouting.routeDrumNoteOn(16, 38, 100).status ==
+           XgDrumNoteRouteStatus::InvalidMidiChannel);
+    assert(drumRouting.routeDrumNoteOn(0, 38, 0).status ==
+           XgDrumNoteRouteStatus::InvalidVelocity);
+    assert(drumRouting.routeDrumNoteOff(0, 0x0c).status ==
+           XgDrumNoteRouteStatus::InvalidNote);
+
+    // With no per-note override, Receive Note On/Off defaults are unknown,
+    // so the router carries an unconfigured request rather than treating it
+    // as a false switch. The underlying XG Drum voice map will supply defaults.
+    MultiModeState drumDefaultsUnknown;
+    assert(drumDefaultsUnknown.applyXgParameterChange(
+        xgPart(0, 0x04, {0x00})).applied());
+    assert(drumDefaultsUnknown.applyXgParameterChange(
+        xgPart(0, 0x07, {0x02})).applied());
+    const auto unknownDrumDefault = drumDefaultsUnknown.routeDrumNoteOn(
+        0, 60, 100);
+    assert(unknownDrumDefault.routed());
+    assert(unknownDrumDefault.requestCount == 1);
+    assert(!unknownDrumDefault.requests[0].parameterPresent[0x0a]);
+    assert(unknownDrumDefault.requests[0].receivesNoteOn());
+    assert(!unknownDrumDefault.requests[0].parameterPresent[0x09]);
+    assert(unknownDrumDefault.requests[0].receivesNoteOff());
+
     // XG EFFECT1 is global at 02 01 xx. Its defaults include known
     // type/return/pan/routing fields, while algorithm-specific parameter
     // defaults stay absent until supplied by an effect parameter change/dump.
