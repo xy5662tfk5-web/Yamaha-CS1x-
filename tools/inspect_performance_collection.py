@@ -159,7 +159,7 @@ def normalize_cs1x_alternate_framing_candidate(
     The candidate is accepted only when exactly seven packets have the CS1x
     edit-buffer data-count sequence 0x2E, 0x17, 0x09, 0x29 x 4, each packet
     has the same Yamaha/model header, and every packet ends at its declared
-    count boundary. A single terminal NUL is recorded and omitted as padding;
+    count boundary. A single trailing NUL is recorded as a derived-copy transformation, not assumed to be padding;
     no other trailing bytes are tolerated.
     """
     expected_counts = [0x2E, 0x17, 0x09, 0x29, 0x29, 0x29, 0x29]
@@ -196,11 +196,11 @@ def normalize_cs1x_alternate_framing_candidate(
         position = end
 
     trailing = data[position:]
-    if trailing not in (b"", b"\\x00"):
+    if trailing not in (b"", b"\x00"):
         return None
     return bytes(output), {
         "marker_replacements": marker_replacements,
-        "removed_terminal_padding_bytes": len(trailing),
+        "removed_terminal_nul_bytes": len(trailing),
     }
 
 
@@ -315,8 +315,8 @@ def diagnose_syx_bytes(data: bytes) -> dict[str, Any]:
             len(alternate_framing_candidate[1]["marker_replacements"])
             if alternate_framing_candidate else 0
         ),
-        "alternate_framing_removed_terminal_padding_bytes": (
-            alternate_framing_candidate[1]["removed_terminal_padding_bytes"]
+        "alternate_framing_removed_terminal_nul_bytes": (
+            alternate_framing_candidate[1]["removed_terminal_nul_bytes"]
             if alternate_framing_candidate else 0
         ),
         "slot_mismatches": slot_mismatches,
