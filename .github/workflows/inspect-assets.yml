@@ -71,7 +71,7 @@ jobs:
           python3 tools/summarize_cs1x_layer_payloads.py --input build/td01-review/performance-collection/unverified --json build/td01-review/layer_parameter_distribution_unverified.json --markdown build/td01-review/layer_parameter_distribution_unverified.md
           recovered="build/td01-review/performance-collection/alternate_framing_checksum_valid"
           if [ -d "$recovered" ] && find "$recovered" -type f -name '*.txt' -print -quit | grep -q .; then
-            python3 tools/summarize_cs1x_layer_payloads.py --input "$recovered" --json build/td01-review/layer_parameter_distribution_alternate_framing.json --markdown build/td01-review/layer_parameter_distribution_alternate_framing.md
+            python3 tools/summarize_cs1x_layer_payloads.py --input "$recovered" --compare-input build/td01-review/performance-collection/verified --json build/td01-review/layer_parameter_distribution_alternate_framing.json --markdown build/td01-review/layer_parameter_distribution_alternate_framing.md
           else
             echo "No checksum-valid alternate-framing recoveries to summarize."
           fi
