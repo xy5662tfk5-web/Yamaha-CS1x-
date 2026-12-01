@@ -170,14 +170,14 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
         }
 
         layerResult.voiceZoneId = prepared.plan.zoneId;
-        layerResult.calibratedMixerRegisterCount = static_cast<std::uint8_t>(
-            applyMultiPartMixerValues(part, prepared.plan.swp00Controls->registers));
         if (!prepared.plan.swp00Controls) {
             layerResult.status = Swp00LayerDispatchStatus::MissingVoiceControlProfile;
             layerResult.message = "The selected AWM2 zone has no explicit SWP00 0x20..0x2F control-register profile";
             result.layers.push_back(std::move(layerResult));
             continue;
         }
+        layerResult.calibratedMixerRegisterCount = static_cast<std::uint8_t>(
+            applyMultiPartMixerValues(part, prepared.plan.swp00Controls->registers));
 
         if (!applySwp00CompletePlaybackAndKeyOn(
                 swp_, prepared.plan, allowHypothesis, &error)) {
