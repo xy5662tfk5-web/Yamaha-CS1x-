@@ -855,11 +855,14 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
         bool matchedChannel = false;
         bool matchedReceiveSwitch = false;
         bool unsupportedSelectedParameter = false;
+        bool activeParameterSelection = false;
 
         for (auto& part : parts_) {
             if (!receivesOnMidiChannel(part, midiChannel))
                 continue;
             matchedChannel = true;
+            if (part.receivesRpn() || part.receivesNrpn())
+                matchedReceiveSwitch = true;
 
             if (rpnSelector) {
                 if (!part.receivesRpn())
@@ -899,6 +902,8 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
                 live.rpnMsb != 0x7f || live.rpnLsb != 0x7f;
             const bool selectedNrpn =
                 live.nrpnMsb != 0x7f || live.nrpnLsb != 0x7f;
+            activeParameterSelection =
+                activeParameterSelection || selectedRpn || selectedNrpn;
 
             if (selectedRpn && part.receivesRpn()) {
                 matchedReceiveSwitch = true;
@@ -991,6 +996,9 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
             result.status = MultiPartMidiUpdateStatus::Applied;
         } else if (unsupportedSelectedParameter) {
             result.status = MultiPartMidiUpdateStatus::UnsupportedController;
+        } else if (matchedChannel && !activeParameterSelection &&
+                   matchedReceiveSwitch) {
+            result.status = MultiPartMidiUpdateStatus::IgnoredNoParameterSelected;
         } else {
             result.status = matchedChannel
                 ? (matchedReceiveSwitch
