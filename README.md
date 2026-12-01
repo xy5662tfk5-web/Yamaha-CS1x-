@@ -187,3 +187,6 @@ Multi Part Drum1/Drum2 Parts now route per-note Drum Setup records through a ded
 
 
 CS1x Multi MIDI Control Change now also handles Effect1 Depth controls: CC91 updates the Part Reverb Send (Data List offset 13), CC93 updates Chorus Send (offset 12), and CC94 updates Variation Send (offset 14) only while the global Variation connection is System effect. CC91/93/94 are gated by the general Part Rcv Control Change switch and refresh active voices only through installed DumpVerified mixer curves; no guessed mixer transfer is used. The CS1x Data List assigns Foot Controller to CC16 (not generic MIDI CC4), and the Multi parser now follows that device-specific assignment.
+
+
+The sample-accurate XG Multi MIDI block path now handles CS1x Channel Mode CC123 (All Notes Off), CC124 (Omni Mode Off) and CC125 (Omni Mode On) as the same per-channel note-release operation. These messages bypass the ordinary Part Rcv Control Change switch and preserve the documented Hold 1/Sostenuto behavior through the normal Multi release path. CC120 All Sound Off and CC126/127 Mono/Poly remain separate operations; they are not aliased to All Notes Off.
