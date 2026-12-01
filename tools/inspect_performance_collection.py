@@ -8,6 +8,7 @@ files are recorded in the JSON manifest and do not abort the collection scan.
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import json
 import pathlib
 import subprocess
