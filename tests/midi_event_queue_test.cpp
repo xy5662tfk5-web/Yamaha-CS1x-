@@ -154,6 +154,18 @@ int main() {
     program.value = 128;
     assert(!queue.enqueue(program));
 
+    Swp00ScheduledMidiEvent resetControllers{};
+    resetControllers.type = Swp00MidiEventType::ControlChange;
+    resetControllers.absoluteFrame = 130;
+    resetControllers.midiChannel = 3;
+    resetControllers.controller = 121;
+    resetControllers.value = 0;
+    assert(queue.enqueue(resetControllers));
+    assert(queue.popNextEventInBlock(130, 1, event));
+    assert(event.controller == 121 && event.value == 0);
+    resetControllers.value = 1;
+    assert(!queue.enqueue(resetControllers));
+
     // Fixed capacity is enforced without growing an internal container.
     late.type = Swp00MidiEventType::NoteOn;
     late.releaseSpeedByLayer = {{0, 0, 0, 0}};
