@@ -86,6 +86,7 @@ struct Swp00NoteOffResult {
     std::size_t alreadyInactiveVoiceCount{};
     std::size_t ignoredByDrumNoteOffVoiceCount{};
     std::size_t deferredVoiceCount{};
+    std::size_t resumedMonophonicVoiceCount{};
     std::vector<Swp00LayerReleaseResult> layers;
 };
 
@@ -338,10 +339,18 @@ private:
         bool monophonicPartVoice{};
     };
 
+    struct MonoPartVoiceSnapshot {
+        std::uint8_t partIndex{};
+        VoiceLease lease{};
+        Awm2VoicePlaybackPlan plan{};
+        bool allowHypothesis{};
+    };
+
     struct HeldNote {
         std::uint8_t midiChannel{};
         std::uint8_t note{};
         std::vector<VoiceLease> voices;
+        std::vector<MonoPartVoiceSnapshot> monoPartVoices;
         bool multiPart{};
         bool pendingRelease{};
         std::array<std::uint8_t, 16> releaseSpeedByOwner{};
@@ -378,6 +387,9 @@ private:
                                              std::uint8_t releaseSpeed);
     Swp00NoteOffResult releasePendingMultiPartVoices(
         std::vector<HeldNote>::iterator held);
+    bool restoreMonophonicPartFallback(
+        std::vector<HeldNote>::iterator current,
+        const VoiceLease& activeLease);
     Swp00MultiPartControlChangeResult refreshMultiPartHold1Internal(
         const MultiModeState& multi, std::uint8_t midiChannel);
     Swp00MultiPartPitchUpdateResult updateHeldMultiPartPitch(
