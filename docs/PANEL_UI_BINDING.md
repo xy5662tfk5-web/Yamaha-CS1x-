@@ -8,7 +8,7 @@ The SVG artwork and hit-target overlay share a 1080x810 viewBox. Load the artwor
 - \`attack\`, \`release\`, \`cutoff\`, \`resonance\`: Performance Sound Control Knobs. Their positions are added to each Layer's centered AEG/filter offsets (raw 0x40 is neutral).
 - \`assign1\`: uses the Performance Common ASSIGN1 parameter selector.
 - \`assign2\`: uses up to four layer/parameter assignments and the four signed sensitivity values.
-- The single Scene control pictured in the supplied artwork does not distinguish Scene 1 from Scene 2. The binding API exposes both scenes; the eventual UI must provide a 1/2 selector or two separate hit targets.
+- The supplied artwork has one Scene button. The SVG bridge cycles Scene 1 → Scene 2 → live knobs; in live mode the Sound Control Knobs unlock. `setSceneMorph(0..127)` blends both stored Scene snapshots, matching the documented Mod Wheel/Foot Controller behavior.
 - The supplied keyboard drawing is a visual keybed, not yet a measured 61-key hit map. Host MIDI input is already represented by the event-queue functions; do not derive note numbers from the artwork until its key geometry is corrected.
 
 ## C++ adapter
@@ -20,5 +20,7 @@ The adapter preserves the original layer raw payloads while updating the semanti
 ## Fidelity boundary
 
 The adapter does not invent Yamaha-to-SWP00 register curves. Performance sound-control offsets and ASSIGN values are present in the routed model, but the selected voice's verified 16-byte SWP00 control profile remains authoritative until the missing AWM2/CPU transfer mapping is reconstructed. In Multi mode, the four direct Sound Control Knobs update the selected Part's documented Data List parameters. Existing mixer calibration remains required before live Part volume/pan/send changes affect SWP00 mixer registers.
+
+The SVG button protocol emits `scene` values 0, 1 and 2 (Scene 1, Scene 2 and live-knob mode), and `mode` values 0 and 1 (Performance/Multi). The native host maps those messages to `recallScene()`, `clearSceneSelection()`, and `setMode()`.
 
 The adapter is a portable core layer, not an AU/VST3 editor or a platform WebView host. The repository currently has no native plugin target. The small SVG/JS bridge defines the control protocol for that host without pretending the WebView is already connected to a compiled plugin.
