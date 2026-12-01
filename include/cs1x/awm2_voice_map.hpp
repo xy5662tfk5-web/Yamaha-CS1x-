@@ -99,6 +99,13 @@ private:
     std::vector<Awm2VoiceZone> zones_;
 };
 
+// Applies the validated sample-stream registers for a prepared plan. It does
+// not set pitch/envelopes, allocate a voice or trigger Key On.
+bool applySwp00SampleRegisterWrites(
+    Swp00& swp,
+    const Awm2VoicePlaybackPlan& plan,
+    std::string* error = nullptr);
+
 std::string_view awm2VoiceMapStatusName(Awm2VoiceMapStatus status) noexcept;
 
 } // namespace cs1x
