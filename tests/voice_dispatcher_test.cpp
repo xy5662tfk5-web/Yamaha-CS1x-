@@ -1,0 +1,172 @@
+#include "cs1x/swp00_voice_dispatcher.hpp"
+#include "cs1x/swp00.hpp"
+
+#include <array>
+#include <cassert>
+#include <cstdint>
+#include <iostream>
+#include <string>
+
+namespace {
+using namespace cs1x;
+
+void addSyntheticSample(Awm2SampleMap& samples, Swp00WaveBusMap& bus) {
+    std::string error;
+    assert(bus.addWindow({
+        WaveRomChip::WaveRom1_32Mbit, 0x000000, 0x000000,
+        0x400000, WaveMapEvidence::Hypothesis, "dispatcher unit-test window"
+    }, &error));
+
+    Awm2SampleRecord sample;
+    sample.id = "dispatcher-sample";
+    sample.name = "Synthetic dispatcher sample";
+    sample.dataAddress = 0x1000;
+    sample.encodedByteLength = 0x82;
+    sample.loopAnchorAddress = 0x1080;
+    sample.preLoopSamples = 64;
+    sample.loopSamples = 0;
+    sample.format = Swp00SampleFormat::Pcm16;
+    sample.formatControl = 0x00;
+    sample.evidence = WaveMapEvidence::DumpVerified;
+    sample.sourceNote = "synthetic fixture only; not a Yamaha sample dump";
+    assert(samples.add(sample, bus, true).valid());
+}
+
+void addProgramZone(Awm2VoiceMap& voices, std::uint8_t program) {
+    Awm2VoiceZone zone;
+    zone.id = "dispatcher-program-" + std::to_string(program);
+    zone.bankMsb = 63;
+    zone.bankLsb = 0;
+    zone.programNumber = program;
+    zone.keyLow = 0;
+    zone.keyHigh = 127;
+    zone.velocityLow = 1;
+    zone.velocityHigh = 127;
+    zone.rootKey = 60;
+    zone.rootPitchWord = 0x0800;
+    zone.sampleId = "dispatcher-sample";
+    zone.evidence = WaveMapEvidence::DumpVerified;
+    zone.sourceNote = "synthetic mapping fixture only";
+    std::string error;
+    assert(voices.addZone(zone, &error) == Awm2VoiceMapStatus::Prepared);
+}
+
+DecodedPerformance makePerformance(std::uint8_t layerCount) {
+    DecodedPerformance performance;
+    for (std::uint8_t i = 0; i < layerCount; ++i) {
+        auto& layer = performance.layers[i];
+        layer.voiceBankMsb = 63;
+        layer.voiceBankLsb = 0;
+        layer.voiceNumberRaw = i;
+        layer.voiceNumber = static_cast<std::uint8_t>(i + 1);
+        layer.noteShiftRaw = 0x40;
+        layer.noteLimitLow = 0;
+        layer.noteLimitHigh = 127;
+        layer.velocityLimitLow = 1;
+        layer.velocityLimitHigh = 127;
+        layer.receiveNoteMuteRaw = 1;
+        layer.volume = 0x64;
+        layer.panRaw = 0x40;
+        layer.raw[21] = static_cast<std::uint8_t>(0x10 + i);
+    }
+    return performance;
+}
+
+std::uint16_t channelRegister(std::uint8_t reg, std::uint8_t channel) {
+    return static_cast<std::uint16_t>(
+        ((reg & 0x3eU) << 5U) | (reg & 1U) | ((channel & 0x1fU) << 1U));
+}
+
+void assertMode(Swp00& swp, std::uint8_t channel, std::uint8_t expectedMode) {
+    Swp00EnvelopeStatus status{};
+    std::string error;
+    assert(readSwp00VoiceEnvelopeStatus(swp, channel, status, &error));
+    assert(status.mode == expectedMode);
+}
+} // namespace
+
+int main() {
+    using namespace cs1x;
+
+    Awm2SampleMap samples;
+    Swp00WaveBusMap bus;
+    addSyntheticSample(samples, bus);
+
+    Awm2VoiceMap voices;
+    addProgramZone(voices, 1);
+    addProgramZone(voices, 2);
+    addProgramZone(voices, 3);
+
+    Swp00 swp;
+    Swp00VoiceDispatcher dispatcher(swp, voices, samples, bus);
+    const auto performance = makePerformance(3);
+
+    // Three Performance layers allocate distinct SWP00 channels.
+    const auto first = dispatcher.noteOn(performance, 2, 60, 100, true);
+    assert(first.status == Swp00NoteOnStatus::Started);
+    assert(first.startedVoiceCount == 3);
+    assert(first.layers.size() == 3);
+    assert(first.layers[0].channel == 0);
+    assert(first.layers[1].channel == 1);
+    assert(first.layers[2].channel == 2);
+    assert(dispatcher.heldNoteCount() == 1);
+    assertMode(swp, 0, 0);
+    assertMode(swp, 1, 0);
+    assertMode(swp, 2, 0);
+
+    // Repeated equal notes are paired FIFO on the same MIDI input channel.
+    const auto second = dispatcher.noteOn(performance, 2, 60, 90, true);
+    assert(second.status == Swp00NoteOnStatus::Started);
+    assert(second.startedVoiceCount == 3);
+    assert(second.layers[0].channel == 3);
+    assert(second.layers[1].channel == 4);
+    assert(second.layers[2].channel == 5);
+    assert(dispatcher.heldNoteCount() == 2);
+
+    const std::array<std::uint8_t, 4> releaseFirst{{0x11, 0x22, 0x33, 0}};
+    const auto offFirst = dispatcher.noteOff(2, 60, releaseFirst);
+    assert(offFirst.status == Swp00NoteOffStatus::Released);
+    assert(offFirst.releasedVoiceCount == 3);
+    assert(offFirst.alreadyInactiveVoiceCount == 0);
+    assert(dispatcher.heldNoteCount() == 1);
+    assertMode(swp, 0, 2);
+    assertMode(swp, 1, 2);
+    assertMode(swp, 2, 2);
+    assertMode(swp, 3, 0);
+    assert(swp.read_register(channelRegister(0x28, 0)) == 0x91);
+    assert(swp.read_register(channelRegister(0x28, 1)) == 0xa2);
+    assert(swp.read_register(channelRegister(0x28, 2)) == 0xb3);
+
+    const std::array<std::uint8_t, 4> releaseSecond{{0x31, 0x32, 0x33, 0}};
+    const auto offSecond = dispatcher.noteOff(2, 60, releaseSecond);
+    assert(offSecond.releasedVoiceCount == 3);
+    assert(dispatcher.heldNoteCount() == 0);
+    assertMode(swp, 3, 2);
+    assertMode(swp, 4, 2);
+    assertMode(swp, 5, 2);
+
+    const auto unmatched = dispatcher.noteOff(2, 60, releaseSecond);
+    assert(unmatched.status == Swp00NoteOffStatus::NoMatchingHeldNote);
+
+    assert(dispatcher.noteOn(performance, 16, 60, 100, true).status ==
+           Swp00NoteOnStatus::InvalidMidiChannel);
+    assert(dispatcher.noteOn(performance, 2, 60, 0, true).status ==
+           Swp00NoteOnStatus::InvalidVelocity);
+    const std::array<std::uint8_t, 4> badRelease{{0, 0x80, 0, 0}};
+    assert(dispatcher.noteOff(2, 60, badRelease).status ==
+           Swp00NoteOffStatus::InvalidReleaseSpeed);
+
+    // Exhaust the remaining channels. No active channel may be stolen.
+    for (std::uint8_t channel = 6; channel < 32; ++channel)
+        assert(triggerSwp00VoiceKeyOn(swp, channel));
+    const auto exhausted = dispatcher.noteOn(performance, 2, 64, 100, true);
+    assert(exhausted.status == Swp00NoteOnStatus::NoVoiceStarted);
+    assert(exhausted.startedVoiceCount == 0);
+    assert(exhausted.layers.size() == 3);
+    for (const auto& layer : exhausted.layers)
+        assert(layer.status == Swp00LayerDispatchStatus::NoIdleVoice);
+    assert(dispatcher.heldNoteCount() == 0);
+
+    std::cout << "SWP00 Performance voice dispatcher tests passed.\n";
+    return 0;
+}

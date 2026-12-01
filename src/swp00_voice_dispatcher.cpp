@@ -1,0 +1,170 @@
+#include "cs1x/swp00_voice_dispatcher.hpp"
+#include "cs1x/swp00.hpp"
+
+#include <algorithm>
+#include <utility>
+
+namespace cs1x {
+
+Swp00VoiceDispatcher::Swp00VoiceDispatcher(
+    Swp00& swp,
+    const Awm2VoiceMap& voices,
+    const Awm2SampleMap& samples,
+    const Swp00WaveBusMap& busMap) noexcept
+    : swp_(swp), voices_(voices), samples_(samples), busMap_(busMap) {}
+
+Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
+    const DecodedPerformance& performance,
+    std::uint8_t midiChannel,
+    std::uint8_t note,
+    std::uint8_t velocity,
+    bool allowHypothesis) {
+    Swp00NoteOnResult result;
+    result.midiChannel = midiChannel;
+    result.note = note;
+    result.velocity = velocity;
+
+    if (midiChannel > 15) {
+        result.status = Swp00NoteOnStatus::InvalidMidiChannel;
+        return result;
+    }
+    if (note > 127) {
+        result.status = Swp00NoteOnStatus::InvalidNote;
+        return result;
+    }
+    if (velocity == 0 || velocity > 127) {
+        result.status = Swp00NoteOnStatus::InvalidVelocity;
+        return result;
+    }
+
+    const auto requests = routePerformanceNoteOn(performance, note, velocity);
+    if (requests.empty()) {
+        result.status = Swp00NoteOnStatus::NoMatchingLayers;
+        return result;
+    }
+
+    HeldNote held;
+    held.midiChannel = midiChannel;
+    held.note = note;
+    result.layers.reserve(requests.size());
+    held.voices.reserve(requests.size());
+
+    for (const auto& request : requests) {
+        Swp00LayerDispatchResult layerResult;
+        layerResult.layerIndex = request.layerIndex;
+
+        std::string error;
+        const auto channel = findFirstInactiveSwp00Voice(swp_, &error);
+        if (!channel) {
+            if (!error.empty()) {
+                layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
+                layerResult.message = std::move(error);
+            } else {
+                layerResult.status = Swp00LayerDispatchStatus::NoIdleVoice;
+                layerResult.message = "All 32 SWP00 envelope channels are active";
+            }
+            result.layers.push_back(std::move(layerResult));
+            continue;
+        }
+
+        const auto prepared = voices_.prepareLayerNote(
+            request, *channel, samples_, busMap_, allowHypothesis);
+        layerResult.voiceMapStatus = prepared.status;
+        if (!prepared.prepared()) {
+            layerResult.status = Swp00LayerDispatchStatus::VoiceMapRejected;
+            layerResult.message = prepared.message;
+            result.layers.push_back(std::move(layerResult));
+            continue;
+        }
+
+        if (!applySwp00PlaybackAndKeyOn(swp_, prepared.plan, &error)) {
+            layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
+            layerResult.message = std::move(error);
+            result.layers.push_back(std::move(layerResult));
+            continue;
+        }
+
+        layerResult.status = Swp00LayerDispatchStatus::Started;
+        layerResult.channel = *channel;
+        result.layers.push_back(std::move(layerResult));
+        held.voices.push_back({request.layerIndex, *channel});
+        ++result.startedVoiceCount;
+    }
+
+    if (held.voices.empty()) {
+        result.status = Swp00NoteOnStatus::NoVoiceStarted;
+        return result;
+    }
+
+    heldNotes_.push_back(std::move(held));
+    result.status = result.startedVoiceCount == requests.size()
+        ? Swp00NoteOnStatus::Started
+        : Swp00NoteOnStatus::PartiallyStarted;
+    return result;
+}
+
+Swp00NoteOffResult Swp00VoiceDispatcher::noteOff(
+    std::uint8_t midiChannel,
+    std::uint8_t note,
+    const std::array<std::uint8_t, 4>& releaseSpeedByLayer) {
+    Swp00NoteOffResult result;
+    result.midiChannel = midiChannel;
+    result.note = note;
+
+    if (midiChannel > 15) {
+        result.status = Swp00NoteOffStatus::InvalidMidiChannel;
+        return result;
+    }
+    if (note > 127) {
+        result.status = Swp00NoteOffStatus::NoMatchingHeldNote;
+        return result;
+    }
+    if (std::any_of(releaseSpeedByLayer.begin(), releaseSpeedByLayer.end(),
+                    [](std::uint8_t speed) { return speed > 0x7f; })) {
+        result.status = Swp00NoteOffStatus::InvalidReleaseSpeed;
+        return result;
+    }
+
+    const auto held = std::find_if(
+        heldNotes_.begin(), heldNotes_.end(),
+        [midiChannel, note](const HeldNote& candidate) {
+            return candidate.midiChannel == midiChannel && candidate.note == note;
+        });
+    if (held == heldNotes_.end()) {
+        result.status = Swp00NoteOffStatus::NoMatchingHeldNote;
+        return result;
+    }
+
+    result.layers.reserve(held->voices.size());
+    for (const auto& lease : held->voices) {
+        Swp00LayerReleaseResult layerResult;
+        layerResult.layerIndex = lease.layerIndex;
+        layerResult.channel = lease.channel;
+
+        Swp00EnvelopeStatus envelope{};
+        std::string error;
+        if (!readSwp00VoiceEnvelopeStatus(swp_, lease.channel, envelope, &error)) {
+            layerResult.status = Swp00LayerReleaseStatus::Failed;
+            layerResult.message = std::move(error);
+        } else if (!envelope.active) {
+            layerResult.status = Swp00LayerReleaseStatus::AlreadyInactive;
+            ++result.alreadyInactiveVoiceCount;
+        } else if (!triggerSwp00VoiceRelease(
+                       swp_, lease.channel, releaseSpeedByLayer[lease.layerIndex], &error)) {
+            layerResult.status = Swp00LayerReleaseStatus::Failed;
+            layerResult.message = std::move(error);
+        } else {
+            layerResult.status = Swp00LayerReleaseStatus::Released;
+            ++result.releasedVoiceCount;
+        }
+        result.layers.push_back(std::move(layerResult));
+    }
+
+    // The key has been released at the MIDI level. SWP00 retains its channels
+    // until their release envelopes become inactive.
+    heldNotes_.erase(held);
+    result.status = Swp00NoteOffStatus::Released;
+    return result;
+}
+
+} // namespace cs1x

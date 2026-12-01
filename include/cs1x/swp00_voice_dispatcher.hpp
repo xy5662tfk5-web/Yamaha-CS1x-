@@ -1,0 +1,128 @@
+#pragma once
+
+#include "cs1x/awm2_voice_map.hpp"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace cs1x {
+
+enum class Swp00LayerDispatchStatus : std::uint8_t {
+    Started,
+    NoIdleVoice,
+    VoiceMapRejected,
+    RegisterWriteFailed
+};
+
+struct Swp00LayerDispatchResult {
+    std::uint8_t layerIndex{};
+    Swp00LayerDispatchStatus status{Swp00LayerDispatchStatus::VoiceMapRejected};
+    Awm2VoiceMapStatus voiceMapStatus{Awm2VoiceMapStatus::InvalidRequest};
+    std::uint8_t channel{0xff};
+    std::string message;
+};
+
+enum class Swp00NoteOnStatus : std::uint8_t {
+    Started,
+    PartiallyStarted,
+    NoMatchingLayers,
+    NoVoiceStarted,
+    InvalidMidiChannel,
+    InvalidNote,
+    InvalidVelocity
+};
+
+struct Swp00NoteOnResult {
+    Swp00NoteOnStatus status{Swp00NoteOnStatus::NoVoiceStarted};
+    std::uint8_t midiChannel{};
+    std::uint8_t note{};
+    std::uint8_t velocity{};
+    std::size_t startedVoiceCount{};
+    std::vector<Swp00LayerDispatchResult> layers;
+};
+
+enum class Swp00LayerReleaseStatus : std::uint8_t {
+    Released,
+    AlreadyInactive,
+    Failed
+};
+
+struct Swp00LayerReleaseResult {
+    std::uint8_t layerIndex{};
+    std::uint8_t channel{};
+    Swp00LayerReleaseStatus status{Swp00LayerReleaseStatus::Failed};
+    std::string message;
+};
+
+enum class Swp00NoteOffStatus : std::uint8_t {
+    Released,
+    NoMatchingHeldNote,
+    InvalidMidiChannel,
+    InvalidReleaseSpeed
+};
+
+struct Swp00NoteOffResult {
+    Swp00NoteOffStatus status{Swp00NoteOffStatus::NoMatchingHeldNote};
+    std::uint8_t midiChannel{};
+    std::uint8_t note{};
+    std::size_t releasedVoiceCount{};
+    std::size_t alreadyInactiveVoiceCount{};
+    std::vector<Swp00LayerReleaseResult> layers;
+};
+
+// Connects the decoded four-layer Performance router, explicit AWM2 zone/sample
+// maps and the 32-channel SWP00 register interface. The dispatcher only uses
+// envelope-inactive channels; it never steals an active voice.
+//
+// Note Off requires caller-supplied SWP00 release-speed bytes by Performance
+// layer (0..3). This is deliberate: CS1x AEG Release -> SWP00 release-speed
+// conversion is not yet established and is not guessed here.
+//
+// Repeated equal notes are matched FIFO on each MIDI input channel. This is a
+// deterministic host-side policy, not a claim about the original CS1x firmware.
+// Calls that access SWP00 must be serialized against rendering/register access.
+class Swp00VoiceDispatcher {
+public:
+    Swp00VoiceDispatcher(
+        Swp00& swp,
+        const Awm2VoiceMap& voices,
+        const Awm2SampleMap& samples,
+        const Swp00WaveBusMap& busMap) noexcept;
+
+    Swp00NoteOnResult noteOn(
+        const DecodedPerformance& performance,
+        std::uint8_t midiChannel,
+        std::uint8_t note,
+        std::uint8_t velocity,
+        bool allowHypothesis = false);
+
+    Swp00NoteOffResult noteOff(
+        std::uint8_t midiChannel,
+        std::uint8_t note,
+        const std::array<std::uint8_t, 4>& releaseSpeedByLayer);
+
+    std::size_t heldNoteCount() const noexcept { return heldNotes_.size(); }
+
+private:
+    struct VoiceLease {
+        std::uint8_t layerIndex{};
+        std::uint8_t channel{};
+    };
+
+    struct HeldNote {
+        std::uint8_t midiChannel{};
+        std::uint8_t note{};
+        std::vector<VoiceLease> voices;
+    };
+
+    Swp00& swp_;
+    const Awm2VoiceMap& voices_;
+    const Awm2SampleMap& samples_;
+    const Swp00WaveBusMap& busMap_;
+    std::vector<HeldNote> heldNotes_;
+};
+
+} // namespace cs1x

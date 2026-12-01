@@ -185,3 +185,13 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - Added SWP00 internal envelope-status decoding through state selector 2 (register 0x01, address 0x40 | channel). The decoded activity flag mirrors the port's envelope_block::active() predicate: mode 3 plus attenuation >= 0x800 is inactive; other states are active.
 - Added findFirstInactiveSwp00Voice(), which scans all 32 SWP00 envelope channels and returns the first idle slot. It intentionally performs no voice stealing; Yamaha's original priority/stealing policy remains unknown.
 - Tests cover reset, Key On, release transition, invalid channel handling, and free-slot discovery while a note is active.
+
+
+### Performance-to-SWP00 32-voice dispatcher
+
+- Added Swp00VoiceDispatcher to connect routePerformanceNoteOn() output to Awm2VoiceMap, Awm2SampleMap, SWP00 sample/pitch register setup and grouped Key On.
+- For every routed layer, it finds the first envelope-inactive channel, validates the matching bank/program/key/velocity zone and sample span, programs the sample and calibrated pitch pairs, then triggers that channel. Each Performance layer receives a distinct SWP00 voice.
+- Per-layer diagnostics distinguish started voices, rejected mappings, register errors and full 32-channel exhaustion. Active channels are never stolen.
+- Note On groups are retained by MIDI input channel and key. Note Off matches repeated equal notes FIFO and applies a caller-supplied 7-bit SWP00 release speed per Performance layer. Channels already envelope-inactive are not released again.
+- The dispatcher deliberately does not convert raw CS1x AEG Release to SWP00 release speed; it also does not yet implement velocity sensitivity, AEG/FEG/PitchEG, filter, LFO, mixer, sustain pedal, arpeggiator timing or sample-accurate host event scheduling.
+- The new synthetic dispatcher test covers a three-layer Performance, unique channel allocation, repeated same-note FIFO pairing, per-layer release values, invalid MIDI parameters and exhaustion without voice stealing. These tests validate event/register wiring only, not original CS1x ROM or presets.
