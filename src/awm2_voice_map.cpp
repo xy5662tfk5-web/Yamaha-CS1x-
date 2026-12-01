@@ -141,12 +141,19 @@ Awm2VoiceMapResult Awm2VoiceMap::prepareLayerNote(
     if (!basePitchWord)
         return result(Awm2VoiceMapStatus::InvalidRequest,
                       "Root pitch cannot be represented by the SWP00 pitch register");
-    const auto pitchWord = offsetSwp00PitchWordByDetuneTenthsHz(
+    const auto pitchBaseWord = offsetSwp00PitchWordByDetuneTenthsHz(
         *basePitchWord, request.outputNote, selected->fineTuneCents,
         request.detuneTenthsHz);
-    if (!pitchWord)
+    if (!pitchBaseWord)
         return result(Awm2VoiceMapStatus::InvalidRequest,
                       "CS1x Detune would produce a non-positive or unrepresentable SWP00 pitch");
+    plan.pitchBaseRegisterWord = *pitchBaseWord;
+    plan.pitchModulationCents = request.pitchModulationCents;
+    const auto pitchWord = transposeSwp00PitchWord(
+        *pitchBaseWord, 0, request.pitchModulationCents);
+    if (!pitchWord)
+        return result(Awm2VoiceMapStatus::InvalidRequest,
+                      "Live Pitch Bend/Aftertouch would produce an unrepresentable SWP00 pitch");
     plan.pitchRegisterWord = *pitchWord;
     plan.sampleAddress = sample->loopAnchorAddress;
     plan.preLoopSamples = static_cast<std::uint16_t>(sample->preLoopSamples);
@@ -242,13 +249,17 @@ bool applySwp00PitchRegisterWrite(
     }
     const auto basePitch = transposeSwp00PitchWord(
         plan.rootPitchWord, plan.semitoneOffset, plan.fineTuneCents);
-    std::optional<std::uint16_t> expected;
+    std::optional<std::uint16_t> expectedBase;
     if (basePitch) {
-        expected = offsetSwp00PitchWordByDetuneTenthsHz(
+        expectedBase = offsetSwp00PitchWordByDetuneTenthsHz(
             *basePitch, plan.outputNote, plan.fineTuneCents, plan.detuneTenthsHz);
     }
-    if (!expected || *expected != plan.pitchRegisterWord) {
-        if (error) *error = "Prepared pitch word does not match canonical root pitch/transposition";
+    const auto expected = expectedBase
+        ? transposeSwp00PitchWord(*expectedBase, 0, plan.pitchModulationCents)
+        : std::nullopt;
+    if (!expectedBase || *expectedBase != plan.pitchBaseRegisterWord ||
+        !expected || *expected != plan.pitchRegisterWord) {
+        if (error) *error = "Prepared pitch word does not match canonical root pitch, Detune and live modulation";
         return false;
     }
 
@@ -309,13 +320,17 @@ bool applySwp00PlaybackRegisters(
     }
     const auto basePitch = transposeSwp00PitchWord(
         plan.rootPitchWord, plan.semitoneOffset, plan.fineTuneCents);
-    std::optional<std::uint16_t> expectedPitch;
+    std::optional<std::uint16_t> expectedBase;
     if (basePitch) {
-        expectedPitch = offsetSwp00PitchWordByDetuneTenthsHz(
+        expectedBase = offsetSwp00PitchWordByDetuneTenthsHz(
             *basePitch, plan.outputNote, plan.fineTuneCents, plan.detuneTenthsHz);
     }
-    if (!expectedPitch || *expectedPitch != plan.pitchRegisterWord) {
-        if (error) *error = "Prepared pitch word does not match canonical root pitch/transposition";
+    const auto expected = expectedBase
+        ? transposeSwp00PitchWord(*expectedBase, 0, plan.pitchModulationCents)
+        : std::nullopt;
+    if (!expectedBase || *expectedBase != plan.pitchBaseRegisterWord ||
+        !expected || *expected != plan.pitchRegisterWord) {
+        if (error) *error = "Prepared pitch word does not match canonical root pitch, Detune and live modulation";
         return false;
     }
 
