@@ -141,6 +141,10 @@ struct MultiPartLiveControllerState {
     std::uint8_t rpnLsb{0x7f};
     std::uint8_t nrpnMsb{0x7f};
     std::uint8_t nrpnLsb{0x7f};
+    // RPN 00/01 Fine Tune: packed 14-bit MSB:LSB, center 0x2000.
+    std::uint16_t rpnFineTune14{0x2000};
+    // RPN 00/02 Coarse Tune: -24..+24 semitones relative to 0.
+    std::int8_t rpnCoarseTuneSemitones{};
 };
 
 // Raw Data List 1-5 record for one XG Multi Part. The 0x29-byte payload is
@@ -204,6 +208,12 @@ public:
         return liveControllers_;
     }
     std::int16_t pitchModulationCentsForNote(std::uint8_t note) const noexcept;
+    std::int32_t rpnFineTuneDelta() const noexcept {
+        return static_cast<std::int32_t>(liveControllers_.rpnFineTune14) - 0x2000;
+    }
+    std::int16_t rpnCoarseTuneSemitones() const noexcept {
+        return liveControllers_.rpnCoarseTuneSemitones;
+    }
 
     // Returns raw-0x40 only for parameters that the Data List documents as
     // signed/centered around 0x40. False means the offset is not centered.
@@ -234,6 +244,8 @@ struct MultiPartNoteRequest {
     std::uint8_t velocity{}; // received MIDI velocity before Part sensitivity
     std::uint8_t outputVelocity{}; // XG Part depth/offset result used by voice-zone selection
     std::int16_t pitchModulationCents{};
+    std::int32_t rpnFineTuneDelta{};
+    std::int16_t rpnCoarseTuneSemitones{};
     std::uint8_t bankMsb{};
     std::uint8_t bankLsb{};
     std::uint8_t programNumberRaw{};
