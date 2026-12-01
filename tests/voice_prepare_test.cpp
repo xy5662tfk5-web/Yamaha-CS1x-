@@ -239,7 +239,10 @@ int main() {
     assert(envelopeStatus.active);
     assert(findFirstInactiveSwp00Voice(voicePool, &error) == 1);
     assert(!readSwp00VoiceEnvelopeStatus(voicePool, 32, envelopeStatus, &error));
-    assert(!findFirstInactiveSwp00Voice(voicePool, &error) == false);
+    // Fill the remaining envelope slots and verify the scanner reports no idle channel.
+    for (std::uint8_t channel = 1; channel < 32; ++channel)
+        assert(triggerSwp00VoiceKeyOn(voicePool, channel, &error));
+    assert(!findFirstInactiveSwp00Voice(voicePool, &error).has_value());
 
     auto wrongKey = request;
     wrongKey.outputNote = 90;
