@@ -169,3 +169,8 @@ The native sound engine also needs a mode layer above the four-layer Performance
 The Data List documents an arpeggiator tempo, subdivision (0–9), off/on/hold state and a Type selector. The page-17 type list names 30 patterns, while the parameter table's selector description refers to 0–31; the two top codes must remain unresolved until a device capture or firmware trace. The current project has sample-frame MIDI scheduling but no dedicated MultiPartState engine or ArpeggiatorEngine yet.
 
 See [CS1x mode, Multi and arpeggiator requirements](CS1X_MULTI_ARPEGGIATOR_EFFECT_REQUIREMENTS.md).
+
+
+## Main firmware dump search note (2026-12-01)
+
+A Gearspace thread dated 2026-09-26 specifically asks for any Yamaha CS1x IC15 8-Mbit Main ROM dump (.bin/.hex); the page showed zero replies when checked on 2026-12-01. The post mentions version 1.05 as a possible latest version, but this is unverified user wording, not a confirmed firmware revision. No verified 1-MiB CS1x Main ROM image was found in this research pass. Source: https://gearspace.com/threads/yamaha-cs1x-firmware-dump.1469082/

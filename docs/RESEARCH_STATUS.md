@@ -247,3 +247,5 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - Identified MAME MU10 as the closest H8/3002 + SWP00 host-reference driver and recorded its exact 4-MiB XR709A00 Wave ROM 1 checksum. Critical differences are documented: MU10 12 MHz/512-KiB Main ROM/32-KiB RAM/MIDI SCI1 versus CS1x 16 MHz/1-MiB Main ROM/two SRAM blocks/MIDI RXD0-TXD0 plus keyboard RXD1. See docs/MU10_HOST_REFERENCE.md.
 
 - Added official Data List requirements for 16-part Multi Mode, XG System/Multi Effect/Multi Part/Drum Setup SysEx, 30 named arpeggiator patterns, tempo/subdivide/hold and Performance Scenes. The Type List has 30 named rows while the MIDI parameter table describes 0–31; the top codes remain unresolved. No dedicated MultiPartState/ArpeggiatorEngine exists yet. See docs/CS1X_MULTI_ARPEGGIATOR_EFFECT_REQUIREMENTS.md.
+
+- Checked public search for the 1-MiB IC15 firmware: a Gearspace thread opened 2026-09-26 asks for any 8-Mbit CS1x Main ROM image and had zero replies when checked 2026-12-01. A claimed 1.05 version in the question is unverified; no dump was added. See the Main firmware note in docs/CS1X_FULL_HARDWARE_REQUIREMENTS.md.

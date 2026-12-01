@@ -54,3 +54,8 @@ Never overwrite the untouched raw dump with a transformed image. Keep Wave ROM 1
 | CS1X-MKS2-CPU | HD63B05V0D73P / Yamaha XR951A00 | 4,096 bytes internal mask ROM (HD6305V0 family) | No CS1x dump in this repository | CPU resides on the MKS2 keyboard board; firmware is integrated into the MCU, not a socketed ROM file |
 
 The Hitachi HD6305V0 family handbook specifies 4 KiB ROM and 192 bytes RAM. The CS1x service manual identifies the actual fitted model as HD63B05V0D73P. Any dump must retain the exact chip marking, board revision and extraction method. A ROM from another Yamaha HD6305V0-based instrument is not interchangeable without a byte comparison and evidence of identical firmware.
+
+
+## Main firmware public-search status
+
+As of 2026-12-01, no verified CS1x IC15 Main ROM image was found. A Gearspace thread started 2026-09-26 asks for any CS1x 8-Mbit IC15 firmware image and showed zero replies when checked; its mention of version 1.05 as possibly latest is unverified. Do not add a guessed version label or substitute MU10/MU50/AN1x firmware. Thread: https://gearspace.com/threads/yamaha-cs1x-firmware-dump.1469082/
