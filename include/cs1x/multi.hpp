@@ -36,6 +36,8 @@ struct MultiPartUpdateResult {
 class MultiPartState {
 public:
     static constexpr std::size_t rawSize = 0x29;
+    static constexpr std::uint8_t extendedOffset = 0x30;
+    static constexpr std::size_t extendedRawSize = 0x3f;
 
     MultiPartState() noexcept;
     void resetToDataListDefaults(std::uint8_t partIndex) noexcept;
@@ -46,8 +48,13 @@ public:
         std::size_t dataSize) noexcept;
     MultiPartUpdateResult replaceFromBulkData(
         const std::uint8_t* data, std::size_t dataSize) noexcept;
+    MultiPartUpdateResult replaceExtendedFromBulkData(
+        const std::uint8_t* data, std::size_t dataSize) noexcept;
 
     const std::array<std::uint8_t, rawSize>& raw() const noexcept { return raw_; }
+    const std::array<std::uint8_t, extendedRawSize>& extendedRaw() const noexcept {
+        return extendedRaw_;
+    }
 
     std::uint8_t bankMsb() const noexcept { return raw_[0x01]; }
     std::uint8_t bankLsb() const noexcept { return raw_[0x02]; }
@@ -61,6 +68,9 @@ public:
     std::uint8_t panRaw() const noexcept { return raw_[0x0e]; }
     std::uint8_t noteLimitLow() const noexcept { return raw_[0x0f]; }
     std::uint8_t noteLimitHigh() const noexcept { return raw_[0x10]; }
+    std::uint8_t velocityLimitLow() const noexcept { return extendedRaw_[0x6d - extendedOffset]; }
+    std::uint8_t velocityLimitHigh() const noexcept { return extendedRaw_[0x6e - extendedOffset]; }
+    bool receivesNoteMessages() const noexcept { return extendedRaw_[0x35 - extendedOffset] != 0; }
 
     // Returns raw-0x40 only for parameters that the Data List documents as
     // signed/centered around 0x40. False means the offset is not centered.
@@ -68,6 +78,46 @@ public:
 
 private:
     std::array<std::uint8_t, rawSize> raw_{};
+    std::array<std::uint8_t, extendedRawSize> extendedRaw_{};
+};
+
+enum class MultiPartNoteRouteStatus : std::uint8_t {
+    Routed,
+    NoMatchingParts,
+    InvalidMidiChannel,
+    InvalidNote,
+    InvalidVelocity
+};
+
+struct MultiPartNoteRequest {
+    std::uint8_t partIndex{};
+    std::uint8_t midiChannel{};
+    std::uint8_t inputNote{};
+    std::uint8_t outputNote{};
+    std::uint8_t velocity{};
+    std::uint8_t bankMsb{};
+    std::uint8_t bankLsb{};
+    std::uint8_t programNumberRaw{};
+    std::uint16_t programNumberOneBased{};
+    std::uint8_t volume{};
+    std::uint8_t panRaw{};
+    std::array<std::uint8_t, 2> detuneRaw{{0x08, 0x00}};
+    std::int16_t detuneTenthsHz{};
+    std::array<std::uint8_t, MultiPartState::rawSize> rawParameters{};
+    std::array<std::uint8_t, MultiPartState::extendedRawSize> extendedParameters{};
+};
+
+struct MultiPartNoteRouteResult {
+    MultiPartNoteRouteStatus status{MultiPartNoteRouteStatus::NoMatchingParts};
+    std::uint8_t midiChannel{};
+    std::uint8_t note{};
+    std::uint8_t velocity{};
+    std::size_t unsupportedPartModeCount{};
+    std::size_t shiftedOutOfRangeCount{};
+    std::array<MultiPartNoteRequest, 16> requests{};
+    std::size_t requestCount{};
+
+    bool routed() const noexcept { return status == MultiPartNoteRouteStatus::Routed; }
 };
 
 // 16-part XG Multi state. The XG Parameter Change wire format is
@@ -82,6 +132,8 @@ public:
 
     MultiPartUpdateResult applyXgParameterChange(const SysExMessage& message) noexcept;
     MultiPartUpdateResult applyXgBulkDump(const SysExMessage& message) noexcept;
+    MultiPartNoteRouteResult routeNoteOn(
+        std::uint8_t midiChannel, std::uint8_t note, std::uint8_t velocity) const noexcept;
 
     const MultiPartState* findPart(std::size_t index) const noexcept;
     MultiPartState* findPart(std::size_t index) noexcept;
