@@ -157,3 +157,8 @@ XG Parameter Change messages with model ID 4C and address 02 01 xx are routed to
 ## Multi Part mixer conversion
 
 The six XG Part mixer parameters now have an optional provenance-gated calibration interface: Volume 0B→SWP00 GLO 2E, Pan 0E→PAN 2F, Dry 11→DRY 2B, Chorus 12→CHO 2C, Reverb 13→REV 2A and Variation 14→VAR 2D. Calibration is a separate 128-entry raw-register curve for each parameter and is accepted only with DumpVerified evidence and source provenance. Key On applies configured values over the AWM2 profile; CC7/CC10 update active voices; an explicit mixer refresh handles SysEx send edits. Partial curves preserve any uncalibrated profile byte. No real CS1x conversion curves are present in the repository yet; synthetic arrays are test-only and no guessed level/pan/send mapping is enabled.
+
+
+## Effect1-to-MEG hardware transfer
+
+Effect1 SysEx parsing and all six global Bulk Dump blocks are already supported. The native SWP00 MEG interface is now characterized and can load an exact calibrated image: 64 offset words, 192 constant words, and the MEG control byte. Calibration profiles are keyed by all XG Effect1 bytes and their known/present state, and are accepted only when sourced from a verified hardware/firmware dump. This prevents old coefficients from being reused after any effect parameter changes. The SWP00 engine has four internal processing families selected by MEG control bits 7:6; they are not a one-to-one mapping for all CS1x XG Effect1 algorithms. Until authentic CS1x register captures or firmware tables are recovered, no production MEG image is installed and no guessed effect conversion is performed.
