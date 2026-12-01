@@ -602,7 +602,16 @@ int main() {
     assert(defaultEffects.typeName(XgEffectSlot::Chorus) == "Chorus1");
     assert(defaultEffects.typeName(XgEffectSlot::Variation) == "Delay L,C,R");
     assert(xgEffectTypeName(XgEffectSlot::Reverb, 0x02, 0x02) == "Room3");
+    assert(xgEffectTypeName(XgEffectSlot::Reverb, 0x05, 0x00) == "No Effect");
+    assert(xgEffectTypeName(XgEffectSlot::Reverb, 0x7f, 0x00) == "No Effect");
+    assert(xgEffectTypeName(XgEffectSlot::Reverb, 0x7f, 0x01).empty());
+    assert(xgEffectTypeName(XgEffectSlot::Chorus, 0x42, 0x08) == "Celeste");
     assert(xgEffectTypeName(XgEffectSlot::Chorus, 0x43, 0x08) == "Flanger3");
+    assert(xgEffectTypeName(XgEffectSlot::Chorus, 0x40, 0x00) == "No Effect");
+    assert(xgEffectTypeName(XgEffectSlot::Chorus, 0x7f, 0x00) == "No Effect");
+    assert(xgEffectTypeName(XgEffectSlot::Chorus, 0x7f, 0x01).empty());
+    assert(xgEffectTypeName(XgEffectSlot::Variation, 0x20, 0x00) ==
+           "No Effect (system) / THRU (insertion)");
     assert(xgEffectTypeName(XgEffectSlot::Variation, 0x4a, 0x00) == "Overdrive");
     assert(xgEffectTypeName(XgEffectSlot::Variation, 0x40, 0x00) == "THRU");
     assert(xgEffectTypeName(XgEffectSlot::Variation, 0x7f, 0x00) == "THRU");
