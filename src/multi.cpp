@@ -54,6 +54,13 @@ bool validValue(std::uint8_t offset, std::uint8_t value) noexcept {
     }
 }
 
+bool receivesOnMidiChannel(const MultiPartState& part,
+                           std::uint8_t midiChannel) noexcept {
+    const auto receiveChannel = part.receiveChannelRaw();
+    return receiveChannel != 0x7f &&
+           (receiveChannel == 0x10 || receiveChannel == midiChannel);
+}
+
 } // namespace
 
 MultiPartState::MultiPartState() noexcept {
@@ -306,6 +313,88 @@ MultiPartUpdateResult MultiModeState::applyXgBulkDump(
     return {updated.status, partIndex, bytes[8], updated.bytesWritten};
 }
 
+MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
+    std::uint8_t midiChannel, std::uint8_t controller, std::uint8_t value) noexcept {
+    MultiPartMidiUpdateResult result;
+    result.midiChannel = midiChannel;
+    result.controller = controller;
+    result.value = value;
+
+    if (midiChannel > 15) {
+        result.status = MultiPartMidiUpdateStatus::InvalidMidiChannel;
+        return result;
+    }
+    if (value > 127) {
+        result.status = MultiPartMidiUpdateStatus::InvalidValue;
+        return result;
+    }
+    if (controller != 0 && controller != 32) {
+        result.status = MultiPartMidiUpdateStatus::UnsupportedController;
+        return result;
+    }
+
+    bool matchedChannel = false;
+    for (auto& part : parts_) {
+        if (!receivesOnMidiChannel(part, midiChannel))
+            continue;
+        matchedChannel = true;
+        if (!part.receivesBankSelect())
+            continue;
+
+        const auto parameterOffset = static_cast<std::uint8_t>(
+            controller == 0 ? 0x01 : 0x02);
+        const auto updated = part.applyParameterChange(parameterOffset, &value, 1);
+        if (updated.applied())
+            ++result.updatedPartCount;
+    }
+
+    if (result.updatedPartCount != 0)
+        result.status = MultiPartMidiUpdateStatus::Applied;
+    else
+        result.status = matchedChannel
+            ? MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch
+            : MultiPartMidiUpdateStatus::NoMatchingParts;
+    return result;
+}
+
+MultiPartMidiUpdateResult MultiModeState::applyMidiProgramChange(
+    std::uint8_t midiChannel, std::uint8_t program) noexcept {
+    MultiPartMidiUpdateResult result;
+    result.midiChannel = midiChannel;
+    result.value = program;
+    result.programChange = true;
+
+    if (midiChannel > 15) {
+        result.status = MultiPartMidiUpdateStatus::InvalidMidiChannel;
+        return result;
+    }
+    if (program > 127) {
+        result.status = MultiPartMidiUpdateStatus::InvalidValue;
+        return result;
+    }
+
+    bool matchedChannel = false;
+    for (auto& part : parts_) {
+        if (!receivesOnMidiChannel(part, midiChannel))
+            continue;
+        matchedChannel = true;
+        if (!part.receivesProgramChange())
+            continue;
+
+        const auto updated = part.applyParameterChange(0x03, &program, 1);
+        if (updated.applied())
+            ++result.updatedPartCount;
+    }
+
+    if (result.updatedPartCount != 0)
+        result.status = MultiPartMidiUpdateStatus::Applied;
+    else
+        result.status = matchedChannel
+            ? MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch
+            : MultiPartMidiUpdateStatus::NoMatchingParts;
+    return result;
+}
+
 MultiPartNoteRouteResult MultiModeState::routeNoteOn(
     std::uint8_t midiChannel, std::uint8_t note, std::uint8_t velocity) const noexcept {
     MultiPartNoteRouteResult result;
@@ -328,9 +417,7 @@ MultiPartNoteRouteResult MultiModeState::routeNoteOn(
 
     for (std::size_t index = 0; index < parts_.size(); ++index) {
         const auto& part = parts_[index];
-        const auto receiveChannel = part.receiveChannelRaw();
-        if (receiveChannel == 0x7f ||
-            (receiveChannel != 0x10 && receiveChannel != midiChannel))
+        if (!receivesOnMidiChannel(part, midiChannel))
             continue;
         if (!part.receivesNoteMessages())
             continue;
