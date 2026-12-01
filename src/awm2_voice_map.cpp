@@ -159,6 +159,10 @@ bool applySwp00SampleRegisterWrites(
         if (error) *error = "Prepared sample plan has an invalid SWP00 channel";
         return false;
     }
+    if (plan.sampleAddress >= Swp00WaveBusMap::addressSpaceBytes) {
+        if (error) *error = "Prepared sample plan address exceeds the SWP00 24-bit bus";
+        return false;
+    }
 
     constexpr std::array<std::uint8_t, 8> kRegisters{{
         0x0a, 0x0b, 0x30, 0x31, 0x32, 0x33, 0x36, 0x37
