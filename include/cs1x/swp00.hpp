@@ -11,6 +11,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -31,6 +32,7 @@ class Swp00
 public:
 	Swp00();
 	void set_wave_rom(const std::vector<std::uint8_t>& bytes);
+	void set_wave_rom(std::vector<std::uint8_t>&& bytes);
 	void reset();
 	void write_register(std::uint16_t address, std::uint8_t data);
 	std::uint8_t read_register(std::uint16_t address);
