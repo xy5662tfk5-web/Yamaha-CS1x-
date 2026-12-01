@@ -337,6 +337,41 @@ int main() {
     assert(rpnNrpnState.applyMidiControlChange(0, 6, 25).status ==
            MultiPartMidiUpdateStatus::InvalidValue);
 
+    // RPN 00/01 Fine Tune uses two 7-bit Data Entry bytes. Its 14-bit
+    // center is 40:00; each step is exactly 100/8192 cent.
+    assert(rpnNrpnState.applyMidiControlChange(0, 101, 0).applied());
+    assert(rpnNrpnState.applyMidiControlChange(0, 100, 1).applied());
+    assert(rpnNrpnState.applyMidiControlChange(0, 6, 0x7f).applied());
+    assert(rpnNrpnState.applyMidiControlChange(0, 38, 0x7f).applied());
+    assert(rpnNrpnState.findPart(0)->rpnFineTuneDelta() == 8191);
+    assert(rpnNrpnState.findPart(0)->liveControllers().rpnFineTune14 == 0x3fff);
+    assert(rpnNrpnState.applyMidiControlChange(0, 96, 0x00).applied());
+    assert(rpnNrpnState.findPart(0)->liveControllers().rpnFineTune14 == 0x3fff);
+    assert(rpnNrpnState.applyMidiControlChange(0, 97, 0x7f).applied());
+    assert(rpnNrpnState.findPart(0)->liveControllers().rpnFineTune14 == 0x3ffe);
+    assert(rpnNrpnState.applyMidiControlChange(0, 6, 0x00).applied());
+    assert(rpnNrpnState.applyMidiControlChange(0, 38, 0x00).applied());
+    assert(rpnNrpnState.findPart(0)->rpnFineTuneDelta() == -8192);
+    assert(rpnNrpnState.findPart(0)->liveControllers().rpnFineTune14 == 0x0000);
+
+    // RPN 00/02 Coarse Tune maps 28..58 around 40 to -24..+24 semitones.
+    assert(rpnNrpnState.applyMidiControlChange(0, 101, 0).applied());
+    assert(rpnNrpnState.applyMidiControlChange(0, 100, 2).applied());
+    assert(rpnNrpnState.applyMidiControlChange(0, 6, 0x45).applied());
+    assert(rpnNrpnState.findPart(0)->rpnCoarseTuneSemitones() == 5);
+    assert(rpnNrpnState.applyMidiControlChange(0, 96, 0x7f).applied());
+    assert(rpnNrpnState.findPart(0)->rpnCoarseTuneSemitones() == 6);
+    assert(rpnNrpnState.applyMidiControlChange(0, 97, 0x00).applied());
+    assert(rpnNrpnState.findPart(0)->rpnCoarseTuneSemitones() == 5);
+    assert(rpnNrpnState.applyMidiControlChange(0, 6, 0x28).applied());
+    assert(rpnNrpnState.findPart(0)->rpnCoarseTuneSemitones() == -24);
+    assert(rpnNrpnState.applyMidiControlChange(0, 6, 0x58).applied());
+    assert(rpnNrpnState.findPart(0)->rpnCoarseTuneSemitones() == 24);
+    assert(rpnNrpnState.applyMidiControlChange(0, 6, 0x27).status ==
+           MultiPartMidiUpdateStatus::InvalidValue);
+    assert(rpnNrpnState.applyMidiControlChange(0, 6, 0x59).status ==
+           MultiPartMidiUpdateStatus::InvalidValue);
+
     // RPN 7F/7F is Null: it cancels parameter selection but leaves the
     // underlying Part Bend Pitch Control unchanged.
     assert(rpnNrpnState.applyMidiControlChange(0, 101, 0x7f).applied());
@@ -435,6 +470,8 @@ int main() {
     assert(resetRpnNrpn.rpnMsb == 0x7f && resetRpnNrpn.rpnLsb == 0x7f);
     assert(resetRpnNrpn.nrpnMsb == 0x7f && resetRpnNrpn.nrpnLsb == 0x7f);
     assert(rpnNrpnState.findPart(0)->raw()[0x18] == 0x50);
+    assert(rpnNrpnState.findPart(0)->rpnFineTuneDelta() == -8192);
+    assert(rpnNrpnState.findPart(0)->rpnCoarseTuneSemitones() == 24);
 
     // General Receive Control Change gates all CCs; a dedicated receive
     // switch can further disable one controller family.
