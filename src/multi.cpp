@@ -1176,6 +1176,157 @@ MultiPartNoteRouteResult MultiModeState::routeNoteOn(
     return result;
 }
 
+XgDrumNoteRouteResult MultiModeState::routeDrumNoteOn(
+    std::uint8_t midiChannel, std::uint8_t note,
+    std::uint8_t velocity) const noexcept {
+    XgDrumNoteRouteResult result;
+    result.midiChannel = midiChannel;
+    result.note = note;
+    result.velocity = velocity;
+
+    if (midiChannel > 15) {
+        result.status = XgDrumNoteRouteStatus::InvalidMidiChannel;
+        return result;
+    }
+    if (note < XgDrumSetupState::minNoteNumber ||
+        note > XgDrumSetupState::maxNoteNumber) {
+        result.status = XgDrumNoteRouteStatus::InvalidNote;
+        return result;
+    }
+    if (velocity == 0 || velocity > 127) {
+        result.status = XgDrumNoteRouteStatus::InvalidVelocity;
+        return result;
+    }
+
+    for (std::size_t index = 0; index < parts_.size(); ++index) {
+        const auto& part = parts_[index];
+        if (!receivesOnMidiChannel(part, midiChannel))
+            continue;
+        if (!part.receivesNoteMessages()) {
+            ++result.skippedByReceiveNoteMessage;
+            continue;
+        }
+
+        const auto mode = part.partModeRaw();
+        if (mode == 0x01) {
+            // Drum Thru forwards MIDI outside the internal drum generator;
+            // it is not a Drum Setup voice request.
+            ++result.skippedNonDrumParts;
+            continue;
+        }
+        if (mode != 0x02 && mode != 0x03) {
+            ++result.skippedNonDrumParts;
+            continue;
+        }
+
+        if (note < part.noteLimitLow() || note > part.noteLimitHigh() ||
+            velocity < part.velocityLimitLow() ||
+            velocity > part.velocityLimitHigh())
+            continue;
+
+        const auto setupIndex = static_cast<std::uint8_t>(mode - 0x02);
+        const auto* raw = drumSetups_.noteData(setupIndex, note);
+        if (!raw)
+            continue;
+
+        XgDrumNoteRequest request;
+        request.partIndex = static_cast<std::uint8_t>(index);
+        request.midiChannel = midiChannel;
+        request.setupIndex = setupIndex;
+        request.inputNote = note;
+        request.receivedVelocity = velocity;
+        request.outputVelocity = part.applyVelocitySensitivity(velocity);
+        request.parameterOverrides = *raw;
+        for (std::size_t parameter = 0;
+             parameter < XgDrumSetupState::parameterCount; ++parameter) {
+            request.parameterPresent[parameter] = drumSetups_.hasValue(
+                setupIndex, note, static_cast<std::uint8_t>(parameter));
+        }
+
+        // An absent per-note Rcv Note On byte is not treated as zero: the
+        // underlying drum voice/kit default is not bundled or reconstructed.
+        if (!request.receivesNoteOn()) {
+            ++result.skippedByDrumReceiveSwitch;
+            continue;
+        }
+        result.requests[result.requestCount++] = request;
+    }
+
+    result.status = result.requestCount != 0
+        ? XgDrumNoteRouteStatus::Routed
+        : XgDrumNoteRouteStatus::NoMatchingParts;
+    return result;
+}
+
+XgDrumNoteRouteResult MultiModeState::routeDrumNoteOff(
+    std::uint8_t midiChannel, std::uint8_t note) const noexcept {
+    XgDrumNoteRouteResult result;
+    result.midiChannel = midiChannel;
+    result.note = note;
+
+    if (midiChannel > 15) {
+        result.status = XgDrumNoteRouteStatus::InvalidMidiChannel;
+        return result;
+    }
+    if (note < XgDrumSetupState::minNoteNumber ||
+        note > XgDrumSetupState::maxNoteNumber) {
+        result.status = XgDrumNoteRouteStatus::InvalidNote;
+        return result;
+    }
+
+    for (std::size_t index = 0; index < parts_.size(); ++index) {
+        const auto& part = parts_[index];
+        if (!receivesOnMidiChannel(part, midiChannel))
+            continue;
+        if (!part.receivesNoteMessages()) {
+            ++result.skippedByReceiveNoteMessage;
+            continue;
+        }
+
+        const auto mode = part.partModeRaw();
+        if (mode == 0x01) {
+            ++result.skippedNonDrumParts;
+            continue;
+        }
+        if (mode != 0x02 && mode != 0x03) {
+            ++result.skippedNonDrumParts;
+            continue;
+        }
+        if (note < part.noteLimitLow() || note > part.noteLimitHigh())
+            continue;
+
+        const auto setupIndex = static_cast<std::uint8_t>(mode - 0x02);
+        const auto* raw = drumSetups_.noteData(setupIndex, note);
+        if (!raw)
+            continue;
+
+        XgDrumNoteRequest request;
+        request.partIndex = static_cast<std::uint8_t>(index);
+        request.midiChannel = midiChannel;
+        request.setupIndex = setupIndex;
+        request.inputNote = note;
+        request.parameterOverrides = *raw;
+        for (std::size_t parameter = 0;
+             parameter < XgDrumSetupState::parameterCount; ++parameter) {
+            request.parameterPresent[parameter] = drumSetups_.hasValue(
+                setupIndex, note, static_cast<std::uint8_t>(parameter));
+        }
+
+        // Rcv Note Off defaults remain unknown without the underlying drum
+        // voice data; only an explicit zero suppresses this event.
+        if (!request.receivesNoteOff()) {
+            ++result.skippedByDrumReceiveSwitch;
+            continue;
+        }
+        result.requests[result.requestCount++] = request;
+    }
+
+    result.status = result.requestCount != 0
+        ? XgDrumNoteRouteStatus::Routed
+        : XgDrumNoteRouteStatus::NoMatchingParts;
+    return result;
+}
+
 const MultiPartState* MultiModeState::findPart(std::size_t index) const noexcept {
     return index < parts_.size() ? &parts_[index] : nullptr;
 }
