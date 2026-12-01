@@ -112,7 +112,7 @@ int main() {
     record.id = "unit-test-pcm16";
     record.name = "Synthetic PCM16 validation record";
     record.dataAddress = 0x001100;
-    record.encodedByteLength = 0x20;
+    record.encodedByteLength = 0x22; // 16 PCM16 samples + one interpolation guard sample
     record.loopAnchorAddress = 0x001120;
     record.preLoopSamples = 16;
     record.loopSamples = 0;
@@ -124,7 +124,26 @@ int main() {
     assert(Awm2SampleMap::minimumEncodedBytes(8, Swp00SampleFormat::Pcm12) == 12);
     assert(Awm2SampleMap::minimumEncodedBytes(8, Swp00SampleFormat::Pcm8) == 8);
     assert(Awm2SampleMap::minimumEncodedBytes(8, Swp00SampleFormat::Compressed8) == 8);
+    assert(Awm2SampleMap::minimumEncodedSpanBytes(16, 0, Swp00SampleFormat::Pcm16) == 34);
+    assert(Awm2SampleMap::minimumEncodedSpanBytes(8, 0, Swp00SampleFormat::Pcm12) == 18);
+    assert(Awm2SampleMap::minimumEncodedSpanBytes(16, 0, Swp00SampleFormat::Pcm8) == 17);
+    assert(Awm2SampleMap::minimumEncodedSpanBytes(16, 0, Swp00SampleFormat::Compressed8) == 17);
+    assert(Awm2SampleMap::minimumEncodedSpanBytes(0, 1, Swp00SampleFormat::Pcm16) == 4);
+    assert(Awm2SampleMap::minimumEncodedBytes(UINT64_MAX, Swp00SampleFormat::Pcm16) == 0);
     assert(samples.validate(record, verifiedBus).valid());
+
+    auto missingInterpolationGuard = record;
+    missingInterpolationGuard.id = "missing-interpolation-guard";
+    missingInterpolationGuard.encodedByteLength = 0x20;
+    assert(samples.validate(missingInterpolationGuard, verifiedBus).status ==
+           SampleMapStatus::InvalidLength);
+
+    auto missingPreLoopBytes = record;
+    missingPreLoopBytes.id = "missing-preloop-bytes";
+    missingPreLoopBytes.dataAddress = 0x001110;
+    missingPreLoopBytes.encodedByteLength = 0x12;
+    assert(samples.validate(missingPreLoopBytes, verifiedBus).status ==
+           SampleMapStatus::InvalidLength);
 
     // Preserve the entire format-control byte: top two bits select sample
     // format; low six bits carry loop adjustment or compressed-mode/scale data.
@@ -133,7 +152,7 @@ int main() {
     packed12.format = Swp00SampleFormat::Pcm12;
     packed12.formatControl = 0x40;
     packed12.preLoopSamples = 8;
-    packed12.encodedByteLength = 12;
+    packed12.encodedByteLength = 18; // 8 samples before anchor + one packed guard group
     packed12.loopAnchorAddress = packed12.dataAddress + 12;
     assert(samples.validate(packed12, verifiedBus).valid());
 
@@ -142,7 +161,7 @@ int main() {
     pcm8.format = Swp00SampleFormat::Pcm8;
     pcm8.formatControl = 0x80;
     pcm8.preLoopSamples = 16;
-    pcm8.encodedByteLength = 16;
+    pcm8.encodedByteLength = 17; // 16 pre-loop bytes + one interpolation guard
     pcm8.loopAnchorAddress = pcm8.dataAddress + 16;
     assert(samples.validate(pcm8, verifiedBus).valid());
 
@@ -151,7 +170,7 @@ int main() {
     compressed.format = Swp00SampleFormat::Compressed8;
     compressed.formatControl = 0xc0 | 0x1d; // retain codec mode/scale bits
     compressed.preLoopSamples = 16;
-    compressed.encodedByteLength = 16;
+    compressed.encodedByteLength = 17; // 16 DPCM pre-loop bytes + one guard byte
     compressed.loopAnchorAddress = compressed.dataAddress + 16;
     assert(samples.validate(compressed, verifiedBus).valid());
 
