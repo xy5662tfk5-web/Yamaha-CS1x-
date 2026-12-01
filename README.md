@@ -190,3 +190,6 @@ CS1x Multi MIDI Control Change now also handles Effect1 Depth controls: CC91 upd
 
 
 The sample-accurate XG Multi MIDI block path now handles CS1x Channel Mode CC123 (All Notes Off), CC124 (Omni Mode Off) and CC125 (Omni Mode On) as the same per-channel note-release operation. These messages bypass the ordinary Part Rcv Control Change switch and preserve the documented Hold 1/Sostenuto behavior through the normal Multi release path. CC120 All Sound Off and CC126/127 Mono/Poly remain separate operations; they are not aliased to All Notes Off.
+
+
+CS1x Multi now tracks per-Part RPN/NRPN selection (CC101/100 and CC99/98) with the dedicated Rcv RPN/Rcv NRPN switches. RPN 00/00 Pitch Bend Sensitivity accepts 0..24 semitones and updates the Part Bend Pitch Control value; Data Entry and Increment/Decrement immediately refresh active SWP00 pitch registers. The documented CS1x NRPN MSB 01 entries for Vibrato Rate/Depth/Delay, Filter Cutoff/Resonance and EG Attack/Decay/Release write their matching Multi Part Data List offsets. RPN 00/01 Master Fine Tune and 00/02 Master Coarse Tune are deliberately not converted into a per-Part SWP00 pitch offset yet; NRPN Filter/Vibrato/EG values are stored correctly but still need the verified native voice-register conversion to affect timbre.
