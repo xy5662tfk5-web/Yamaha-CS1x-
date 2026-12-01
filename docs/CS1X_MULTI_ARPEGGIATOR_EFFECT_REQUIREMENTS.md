@@ -28,9 +28,13 @@ The CS1x Data List defines 16 independent parts. The MIDI Parameter Change table
 - Filter cutoff/resonance and EG attack/decay/release.
 - Mod-wheel and pitch-bend controls for pitch, filter, amp and LFO depths.
 
-The documented Multi Part SysEx address block begins at 08 nn 00, where nn selects the part. The exact table is Yamaha CS1x Data List MIDI Data Table 1-5. Part 10 has special defaults (drum bank/part mode), and its parameters are not identical to ordinary melodic parts.
+The documented Multi Part data is split into two independently sized blocks per part (nn = 00..0F):
+- Address 08 nn 00: Data List 1-5, offsets 00..28, 0x29 (41) bytes.
+- Address 08 nn 30: Data List 1-6, offsets 30..6E, 0x3F (63) bytes.
 
-The repository now has a 16-entry MultiPartState that parses XG Multi Part Parameter Change and Bulk Dump messages while preserving the raw 0x29-byte part data. Bulk Dump includes byte-count, address and Yamaha checksum validation; XG System On resets all 16 parts to Data List defaults. It does not yet have the Multi Part note dispatcher that converts each part's Bank/Program/receive-channel and performance controls into the shared 32-voice allocator. This remains a separate engine subsystem, not simply a wider Performance.
+The extended block contains 17 MIDI receive switches (including Receive Note Message at 35), 12 scale-tuning offsets, channel/key aftertouch controls, AC1/AC2 assignments and depths, portamento, Pitch EG and velocity limits. The two blocks are not concatenated: the gap 29..2F is reserved and is not silently materialized as invented bytes.
+
+The repository now stores both raw blocks independently, validates documented enumerations/ranges, parses XG Parameter Change for both address ranges, and accepts each corresponding XG Multi Part Bulk Dump with its own byte count and checksum. XG System On resets both blocks for all 16 parts to Data List defaults. A deterministic Multi Part Note On router now applies receive-channel matching (including Omni/off), Receive Note Message, key and velocity windows and Note Shift. It emits intermediate per-part note requests only: drum modes are reported as unsupported by this melodic path, and requests are not yet connected to the shared 32-voice SWP00 allocator. Velocity-sense curves and conversion of Part controls to native SWP00 registers remain unimplemented rather than guessed.
 
 ## XG and Drum Setup data
 
