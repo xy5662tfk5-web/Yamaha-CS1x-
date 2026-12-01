@@ -199,7 +199,8 @@ public:
         std::uint8_t midiChannel,
         std::uint8_t note,
         std::uint8_t velocity,
-        bool allowHypothesis = false);
+        bool allowHypothesis = false,
+        bool mergeWithPreviousGroup = false);
 
     Swp00NoteOnResult noteOnMultiPart(
         const MultiModeState& multi,
