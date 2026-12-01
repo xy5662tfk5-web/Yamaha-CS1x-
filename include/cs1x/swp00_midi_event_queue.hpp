@@ -13,7 +13,9 @@ enum class Swp00MidiEventType : std::uint8_t {
     AllNotesOff,
     PitchBend,
     ChannelAftertouch,
-    KeyAftertouch
+    KeyAftertouch,
+    ControlChange,
+    ProgramChange
 };
 
 struct Swp00ScheduledMidiEvent {
@@ -26,6 +28,7 @@ struct Swp00ScheduledMidiEvent {
     // For Channel/Key Aftertouch, value is the 7-bit pressure.
     std::uint8_t value{};
     std::uint8_t valueLsb{};
+    std::uint8_t controller{};
     std::array<std::uint8_t, 4> releaseSpeedByLayer{};
     std::array<std::uint8_t, 16> releaseSpeedByPart{};
     std::size_t sampleOffset{};
