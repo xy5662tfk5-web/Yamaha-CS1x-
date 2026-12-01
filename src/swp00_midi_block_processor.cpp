@@ -117,13 +117,29 @@ Swp00MidiBlockResult renderSwp00MultiPartMidiBlock(
         return result;
     }
 
+    const auto renderMultiSegment = [&](std::size_t offset,
+                                         std::size_t frames) {
+        if (frames == 0)
+            return;
+        if (!dispatcher.hasActiveMultiPartPortamento()) {
+            swp.render(left + offset, right + offset, frames);
+            return;
+        }
+        // Portamento is sample-frame based. Split only while an active ramp
+        // exists; ordinary segments retain the SWP00 block renderer fast path.
+        for (std::size_t frame = 0; frame < frames; ++frame) {
+            dispatcher.advanceMultiPartPortamentoFrames(1);
+            swp.render(left + offset + frame, right + offset + frame, 1);
+        }
+    };
+
     std::size_t renderCursor = 0;
     Swp00ScheduledMidiEvent event{};
     while (queue.popNextEventInBlock(blockStartFrame, blockFrames, event)) {
         const auto eventOffset = event.sampleOffset;
         if (eventOffset > renderCursor) {
             const auto segmentFrames = eventOffset - renderCursor;
-            swp.render(left + renderCursor, right + renderCursor, segmentFrames);
+            renderMultiSegment(renderCursor, segmentFrames);
             renderCursor = eventOffset;
         }
 
@@ -296,7 +312,7 @@ Swp00MidiBlockResult renderSwp00MultiPartMidiBlock(
 
     if (renderCursor < blockFrames) {
         const auto segmentFrames = blockFrames - renderCursor;
-        swp.render(left + renderCursor, right + renderCursor, segmentFrames);
+        renderMultiSegment(renderCursor, segmentFrames);
     }
 
     result.outputFrames = blockFrames;
