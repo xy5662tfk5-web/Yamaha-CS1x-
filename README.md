@@ -196,3 +196,6 @@ CS1x Multi tracks per-Part RPN/NRPN selection (CC101/100 and CC99/98) with the d
 
 
 The XG Multi sample-accurate MIDI path now handles CS1x Channel Mode CC120 All Sound Off separately from CC123/124/125. CC120 immediately terminates the active SWP00 envelope for every Multi voice owned by the input channel; it does not synthesize Note Off, enter the Release ramp, clear the held MIDI key-group, or reset Hold1/Sostenuto/Sustain controller state. The released SWP00 channel becomes reusable immediately, and stale leases are detached before reuse so a later Note Off for the old key cannot affect a new voice. CC123/124/125 remain release-based. CC126/127 Mono/Poly mode switching is still separate and not yet implemented.
+
+
+The XG Multi sample-accurate MIDI block renderer now handles CS1x Channel Mode CC126 Mono and CC127 Poly. Both first perform the same immediate SWP00 silence operation as CC120, preserving the host's held-key groups; valid Mono data 0..16 sets matching Part Mono/Poly Data List offset 05 to 00, and Poly data 00 sets it to 01. Invalid data is rejected without silencing voices or changing mode. The mode byte is now tracked per Part; the monophonic one-voice/priority allocator and exact held-note fallback behavior remain open and are not claimed as implemented.
