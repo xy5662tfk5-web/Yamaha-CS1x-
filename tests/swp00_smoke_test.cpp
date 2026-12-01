@@ -1,6 +1,7 @@
 #include "cs1x/swp00.hpp"
 #include "cs1x/awm2_voice_map.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cstdint>
