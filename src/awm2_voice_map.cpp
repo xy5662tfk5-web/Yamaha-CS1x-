@@ -37,7 +37,7 @@ Awm2VoiceMapStatus Awm2VoiceMap::addZone(const Awm2VoiceZone& zone,
         zone.rootKey > 127 || zone.rootPitchWord == 0 ||
         zone.bankMsb > 127 || zone.bankLsb > 127) {
         return fail(error, Awm2VoiceMapStatus::InvalidZone,
-                    "Voice zone has an invalid ID, source, selector or key/velocity range");
+                    "Voice zone has an invalid ID, source, selector, key/velocity range or missing root pitch word");
     }
 
     for (const auto& existing : zones_) {
