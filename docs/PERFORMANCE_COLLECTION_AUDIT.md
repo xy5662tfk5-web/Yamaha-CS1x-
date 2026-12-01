@@ -42,7 +42,7 @@ The categories below are mutually exclusive in the current diagnostic precedence
 
 ### CRLF-derived candidate validation
 
-Snapshot: CI run [46620501033](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46620501033). The inspector builds a separate candidate by removing LF only when it immediately follows CR inside one of the seven packet payloads and the resulting packet length matches the declared byte count. The original source file is never changed.
+Snapshot: CI run [46620639669](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46620501033). The inspector builds a separate candidate by removing LF only when it immediately follows CR inside one of the seven packet payloads and the resulting packet length matches the declared byte count. The original source file is never changed.
 
 All 12 derived candidates passed the checksum-bypassed semantic decoder, but none passed all seven packet checksums:
 
