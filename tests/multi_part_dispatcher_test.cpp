@@ -994,6 +994,41 @@ int main() {
     assert(drumMulti.routeDrumNoteOn(10, 0x0c, 90).status ==
            XgDrumNoteRouteStatus::InvalidNote);
 
+    // A single MIDI key on a shared channel can address both a melodic
+    // Part and Drum1. Merge the two voice allocations into one held-note group
+    // so a single Note Off releases every receiving Part exactly once.
+    MultiModeState mixedDrumMulti;
+    clearElementReserves(mixedDrumMulti);
+    assert(mixedDrumMulti.applyXgParameterChange(xgPart(0, 0x04, {0x09})).applied());
+    assert(mixedDrumMulti.applyXgParameterChange(xgPart(9, 0x04, {0x09})).applied());
+    assert(mixedDrumMulti.applyXgParameterChange(xgPart(9, 0x07, {0x02})).applied());
+    assert(mixedDrumMulti.applyXgParameterChange(xgPart(9, 0x01, {0x7f})).applied());
+    assert(mixedDrumMulti.applyXgParameterChange(xgPart(9, 0x02, {0x00})).applied());
+    assert(mixedDrumMulti.applyXgParameterChange(xgPart(9, 0x03, {0x00})).applied());
+    assert(mixedDrumMulti.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x09, {0x01})).applied());
+    assert(mixedDrumMulti.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x0a, {0x01})).applied());
+
+    const auto mixedMelodic = drumDispatcher.noteOnMultiPart(
+        mixedDrumMulti, 9, 60, 100, true);
+    assert(mixedMelodic.status == Swp00NoteOnStatus::Started);
+    assert(drumDispatcher.heldNoteCount() == 1);
+    const auto mixedDrum = drumDispatcher.noteOnDrumSetup(
+        mixedDrumMulti, 9, 60, 100, true, true);
+    assert(mixedDrum.status == Swp00NoteOnStatus::Started);
+    assert(mixedDrum.layers[0].drumSetupIndex == 0);
+    assert(drumDispatcher.heldNoteCount() == 1); // merged, not a second key group
+
+    const auto mixedDrumOff = drumDispatcher.noteOffMultiPart(
+        9, 60, releaseSpeeds);
+    assert(mixedDrumOff.status == Swp00NoteOffStatus::Released);
+    assert(mixedDrumOff.releasedVoiceCount == 2);
+    assert(mixedDrumOff.ignoredByDrumNoteOffVoiceCount == 0);
+    assert(drumDispatcher.heldNoteCount() == 0);
+    assertEnvelopeMode(drumSwp, mixedMelodic.layers[0].channel, 2);
+    assertEnvelopeMode(drumSwp, mixedDrum.layers[0].channel, 2);
+
     // Invalid Part release values are rejected before any release write.
     releaseSpeeds[15] = 0x80;
     assert(dispatcher.noteOffMultiPart(0, 60, releaseSpeeds).status ==
