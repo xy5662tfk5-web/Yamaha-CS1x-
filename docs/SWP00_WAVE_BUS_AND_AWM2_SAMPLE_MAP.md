@@ -37,7 +37,7 @@ Each sample record stores:
 - format (16/12/8-bit PCM or compressed 8-bit);
 - source/evidence status and note.
 
-The minimum encoded data size calculator follows the four SWP00 format families. For packed 12-bit data, MAME decodes four samples from each six-byte group. The encoded span may include additional guard bytes needed by interpolation, so the catalogue stores the verified byte length rather than treating the minimum as an exact physical extent.
+The minimum encoded data size calculator follows the four SWP00 format families. Validation checks that the top two format-control bits agree with the selected format while retaining all lower bits verbatim. For packed 12-bit data, MAME decodes four samples from each six-byte group. The encoded span may include additional guard bytes needed by interpolation, so the catalogue stores the verified byte length rather than treating the minimum as an exact physical extent.
 
 A sample record is not considered valid unless its entire encoded byte span is covered by eligible verified SWP00 bus windows. This keeps placeholder addresses out of the live playback path.
 
