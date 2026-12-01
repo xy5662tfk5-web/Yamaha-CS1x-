@@ -167,3 +167,8 @@ Effect1 SysEx parsing and all six global Bulk Dump blocks are already supported.
 ## Drum Setup parser and note routing milestone
 
 The current state model covers two independent Drum Setup records. Each supported MIDI note has 16 raw override bytes and a per-field presence flag; the supported CS1x range is 0D..5B. Explicit received Rcv Note On/Off zero values suppress the relevant event; an absent field is left unresolved until the underlying drum voice/kit default is known. Drum1 Part mode selects Setup index 0; Drum2 selects Setup index 1. The dedicated drum router preserves input MIDI note and both received/transformed velocity and includes the full raw override image/presence mask in the request. It currently stops at a typed request: no XG Drum Voice sample bank/program resolver or SWP00 drum playback is claimed.
+
+
+## Drum Setup note playback status
+
+The Drum1/Drum2 event path now reaches the AWM2 Drum Setup voice resolver and shared SWP00 allocator. It applies only explicitly-present per-key Pitch Coarse/Fine, Level, Pan, Reverb/Chorus/Variation, and per-key Receive Note On/Off. Receive Note Off disabled leaves a one-shot sounding and keeps the voice owned through its release/natural tail; a matching melodic+drum key event shares one held-note group for correct Note Off. Drum Setup note addresses are restricted to 0D..5B and absent data is not replaced with invented factory defaults. Still required: verified factory kit sample maps, Alternate Group choking, Key Assign/polyphony rules, and per-key filter/FEG/AEG translation into SWP00.
