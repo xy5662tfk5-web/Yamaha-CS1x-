@@ -161,3 +161,8 @@ Multi Mode also handles the CS1x-specific Reset All Controllers (CC121) channel 
 
 
 The global XG EFFECT1 address family (02 01 xx) is now represented by a raw-preserving state object. The CS1x parser validates the documented Reverb, Chorus and Variation parameter ranges, two-byte type/Variation fields, send/return/pan/routing controls and reserved address gaps. XG System On restores only published defaults; algorithm-dependent parameter defaults remain explicitly unknown. This is control-state support, not yet MEG DSP programming: exact effect parameter-to-SWP00/MEG coefficient mapping and audible effect routing still require firmware/register evidence.
+
+
+## Multi Part mixer calibration boundary
+
+The XG Part mixer register path is implemented through Swp00MultiPartMixerCalibration, with separate 128-value tables for Volume/GLO, Pan, Dry, Chorus, Reverb and Variation. A table must carry DumpVerified evidence and a source note before the dispatcher will apply it. Partial calibration is supported: uncalibrated mixer bytes retain the source AWM2 voice-control profile. CC7/CC10 can update active voices when the corresponding curves are supplied; explicit refresh applies SysEx send edits. The repository currently contains no authentic CS1x XG-to-SWP00 mixer curves; synthetic arrays exist only in tests, so no guessed transfer law is enabled by default.
