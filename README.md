@@ -155,3 +155,6 @@ XG Multi Part Velocity Sensitivity Depth/Offset is now applied before AWM2 veloc
 
 
 The latest validated Multi core includes per-Part Hold1 and Sostenuto capture, aggregate Element Reserve enforcement, and the XG Velocity Sensitivity curve before AWM2 velocity-zone selection. The current project status deliberately distinguishes parameter-state handling from native SWP00 register conversion: Part Volume/Pan/Expression/Effect Send values are preserved, but their exact firmware-to-mixer mapping is not yet applied to active voices.
+
+
+Multi Mode also handles the CS1x-specific Reset All Controllers (CC121) channel message. It resets live pitch bend, aftertouch, modulation, expression, Hold1, Sostenuto, Soft Pedal and Portamento Switch/source-key state, and updates active SWP00 pitch/held voices. Per the CS1x Multi Mode table, Foot Controller, Portamento Time, Volume, Pan, effect depths, Bank/Program and tuning sensitivities remain unchanged. CC121 is timestamped through the Multi MIDI block renderer and requires data value 0.
