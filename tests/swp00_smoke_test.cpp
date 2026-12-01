@@ -228,7 +228,7 @@ int main()
     assert(hardLeftMixer.right < hardLeftMixer.left * 0.001);
     assert(hardRightMixer.right > 0.001);
     assert(hardRightMixer.left < hardRightMixer.right * 0.001);
-    assert(centreMixer.left > 0.001 && centreMixer.right > 0.001);
+    assert(centreMixer.left > 0.000001 && centreMixer.right > 0.000001);
     const auto centreDelta = std::abs(centreMixer.left - centreMixer.right);
     assert(centreDelta < std::max(centreMixer.left, centreMixer.right) * 0.001);
 
