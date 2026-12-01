@@ -124,6 +124,13 @@ bool applySwp00PitchRegisterWrite(
     const Awm2VoicePlaybackPlan& plan,
     std::string* error = nullptr);
 
+// Validate the whole prepared stream + pitch setup, then apply all ten
+// register writes atomically with respect to validation. No Key On is issued.
+bool applySwp00PlaybackRegisters(
+    Swp00& swp,
+    const Awm2VoicePlaybackPlan& plan,
+    std::string* error = nullptr);
+
 std::string_view awm2VoiceMapStatusName(Awm2VoiceMapStatus status) noexcept;
 
 } // namespace cs1x
