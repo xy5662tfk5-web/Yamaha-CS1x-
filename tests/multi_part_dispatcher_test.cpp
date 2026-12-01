@@ -24,6 +24,16 @@ SysExMessage xgPart(std::uint8_t part, std::uint8_t offset,
     return message;
 }
 
+void clearElementReserves(MultiModeState& multi) {
+    for (std::uint8_t part = 0; part < MultiModeState::partCount; ++part) {
+        const auto* state = multi.findPart(part);
+        assert(state != nullptr);
+        if (state->elementReserve() == 0)
+            continue;
+        assert(multi.applyXgParameterChange(xgPart(part, 0x00, {0x00})).applied());
+    }
+}
+
 void addSyntheticSample(Awm2SampleMap& samples, Swp00WaveBusMap& bus) {
     std::string error;
     assert(bus.addWindow({
@@ -151,6 +161,7 @@ int main() {
     Swp00 swp;
     Swp00VoiceDispatcher dispatcher(swp, voices, samples, bus);
     MultiModeState multi;
+    clearElementReserves(multi);
     std::array<std::uint8_t, 16> releaseSpeeds{};
     releaseSpeeds[0] = 0x55;
 
@@ -185,6 +196,7 @@ int main() {
     // are already sounding. The baseline is retained so repeated updates do
     // not accumulate rounding drift.
     MultiModeState pitchMulti;
+    clearElementReserves(pitchMulti);
     const auto pitchVoice = dispatcher.noteOnMultiPart(
         pitchMulti, 0, 60, 100, true);
     assert(pitchVoice.status == Swp00NoteOnStatus::Started);
@@ -242,6 +254,7 @@ int main() {
     // when the host calls refreshMultiPartPitch(); disabling Rcv Pitch Bend
     // clears the old modulation even though the next Bend event is ignored.
     MultiModeState liveEditMulti;
+    clearElementReserves(liveEditMulti);
     const auto liveEditNote = dispatcher.noteOnMultiPart(
         liveEditMulti, 0, 65, 100, true);
     assert(liveEditNote.status == Swp00NoteOnStatus::Started);
@@ -277,6 +290,7 @@ int main() {
     // Bank Select MSB/LSB + Program Change modify the selected Part and the
     // updated selector must resolve to a distinct AWM2 zone before Key On.
     MultiModeState selectedProgram;
+    clearElementReserves(selectedProgram);
     assert(selectedProgram.applyMidiControlChange(0, 0, 63).applied());
     assert(selectedProgram.applyMidiControlChange(0, 32, 12).applied());
     assert(selectedProgram.applyMidiProgramChange(0, 42).applied());
@@ -292,6 +306,7 @@ int main() {
     // Part 2 is assigned to the same MIDI channel. Both parts allocate separate
     // voices and retain their own owner index/release speed.
     MultiModeState twoParts;
+    clearElementReserves(twoParts);
     assert(twoParts.applyXgParameterChange(xgPart(1, 0x04, {0x00})).applied());
     const auto layered = dispatcher.noteOnMultiPart(twoParts, 0, 64, 90, true);
     assert(layered.status == Swp00NoteOnStatus::Started);
@@ -324,6 +339,7 @@ int main() {
     // Part 1 has Receive Hold1 disabled: its voice releases immediately while
     // Part 0 remains held until the Part CC64 value returns below 64.
     MultiModeState mixedHold;
+    clearElementReserves(mixedHold);
     assert(mixedHold.applyXgParameterChange(xgPart(1, 0x04, {0x00})).applied());
     assert(mixedHold.applyXgParameterChange(xgPart(1, 0x3c, {0x00})).applied());
     assert(mixedHold.findPart(0)->receivesHold1());
@@ -364,6 +380,7 @@ int main() {
     // An XG SysEx edit that disables Rcv Hold1 flushes a lease already deferred
     // by that Part's old Hold1 value after explicit state refresh.
     MultiModeState holdSysExEdit;
+    clearElementReserves(holdSysExEdit);
     const auto holdSysExOn = dispatcher.noteOnMultiPart(
         holdSysExEdit, 0, 68, 100, true);
     assert(holdSysExOn.status == Swp00NoteOnStatus::Started);
@@ -383,6 +400,7 @@ int main() {
     // Channel-wide Sustain and XG Part Hold1 compose: pedal-up releases the
     // Part without Hold1, while the Part with Hold1 remains pending.
     MultiModeState combinedHold;
+    clearElementReserves(combinedHold);
     assert(combinedHold.applyXgParameterChange(xgPart(1, 0x04, {0x00})).applied());
     assert(combinedHold.applyXgParameterChange(xgPart(1, 0x3c, {0x00})).applied());
     assert(dispatcher.dispatchMultiPartControlChange(
@@ -409,6 +427,7 @@ int main() {
     // Sostenuto is per Part, so one Part can release immediately while the
     // captured Part waits for CC66-up.
     MultiModeState sostenutoMulti;
+    clearElementReserves(sostenutoMulti);
     assert(sostenutoMulti.applyXgParameterChange(xgPart(1, 0x04, {0x00})).applied());
     assert(sostenutoMulti.applyXgParameterChange(xgPart(1, 0x3e, {0x00})).applied());
     const auto sostenutoNote = dispatcher.noteOnMultiPart(
@@ -438,6 +457,7 @@ int main() {
 
     // A note played after Sostenuto was already down is not captured.
     MultiModeState sostenutoBeforeNote;
+    clearElementReserves(sostenutoBeforeNote);
     assert(dispatcher.dispatchMultiPartControlChange(
         sostenutoBeforeNote, 0, 66, 127, mixedHoldSpeeds).accepted());
     const auto lateSostenutoNote = dispatcher.noteOnMultiPart(
@@ -451,6 +471,7 @@ int main() {
     // A SysEx Receive Sostenuto switch change reconciles already-captured
     // voices on explicit refresh, just like the Hold1 switch refresh.
     MultiModeState sostenutoSysExEdit;
+    clearElementReserves(sostenutoSysExEdit);
     const auto sostenutoSysExOn = dispatcher.noteOnMultiPart(
         sostenutoSysExEdit, 0, 75, 100, true);
     assert(sostenutoSysExOn.status == Swp00NoteOnStatus::Started);
