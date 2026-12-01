@@ -330,7 +330,7 @@ MultiPartUpdateResult XgDrumSetupState::applyParameterChange(
     if (setupIndex >= setupCount)
         return {MultiPartUpdateStatus::InvalidValue, setupIndex,
                 parameterOffset, 0};
-    if (noteNumber > maxNoteNumber)
+    if (noteNumber < minNoteNumber || noteNumber > maxNoteNumber)
         return {MultiPartUpdateStatus::InvalidValue, setupIndex,
                 noteNumber, 0};
     if (data == nullptr || dataSize == 0 ||
@@ -370,7 +370,8 @@ MultiPartUpdateResult XgDrumSetupState::replaceFromBulkData(
 bool XgDrumSetupState::hasValue(
     std::uint8_t setupIndex, std::uint8_t noteNumber,
     std::uint8_t parameterOffset) const noexcept {
-    return setupIndex < setupCount && noteNumber <= maxNoteNumber &&
+    return setupIndex < setupCount &&
+           noteNumber >= minNoteNumber && noteNumber <= maxNoteNumber &&
            parameterOffset < parameterCount &&
            setups_[setupIndex][noteNumber].present[parameterOffset];
 }
@@ -385,7 +386,8 @@ std::uint8_t XgDrumSetupState::value(
 const std::array<std::uint8_t, XgDrumSetupState::parameterCount>*
 XgDrumSetupState::noteData(
     std::uint8_t setupIndex, std::uint8_t noteNumber) const noexcept {
-    if (setupIndex >= setupCount || noteNumber > maxNoteNumber)
+    if (setupIndex >= setupCount || noteNumber < minNoteNumber ||
+        noteNumber > maxNoteNumber)
         return nullptr;
     return &setups_[setupIndex][noteNumber].raw;
 }
