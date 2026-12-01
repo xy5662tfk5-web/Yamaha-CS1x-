@@ -753,6 +753,11 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         lease.hold1Down = part.hold1Down;
         lease.monophonicPartVoice = monoPart;
         held.voices.push_back(lease);
+        if (monoPart) {
+            held.monoPartVoices.push_back({
+                part.partIndex, lease, prepared.plan, allowHypothesis
+            });
+        }
         ++result.startedVoiceCount;
     }
 
@@ -852,6 +857,13 @@ Swp00NoteOffResult Swp00VoiceDispatcher::releasePendingMultiPartVoices(
             continue;
         }
 
+        if (lease->monophonicPartVoice &&
+            restoreMonophonicPartFallback(held, *lease)) {
+            ++result.resumedMonophonicVoiceCount;
+            lease = held->voices.erase(lease);
+            continue;
+        }
+
         const auto layerResult = releaseHeldVoice(*lease, lease->releaseSpeed);
         result.layers.push_back(layerResult);
         if (layerResult.status == Swp00LayerReleaseStatus::Released) {
@@ -945,6 +957,12 @@ Swp00NoteOffResult Swp00VoiceDispatcher::noteOffInternal(
     held->releaseSpeedByOwner = releaseSpeedByOwner;
     auto lease = held->voices.begin();
     while (lease != held->voices.end()) {
+        if (lease->monophonicPartVoice &&
+            restoreMonophonicPartFallback(held, *lease)) {
+            ++result.resumedMonophonicVoiceCount;
+            lease = held->voices.erase(lease);
+            continue;
+        }
         if (lease->drumSetupVoice && !lease->receivesDrumNoteOff) {
             // The one-shot drum sample continues naturally. Drop the MIDI key
             // bookkeeping, but leave SWP00 voice ownership intact until its
