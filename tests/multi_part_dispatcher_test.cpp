@@ -60,17 +60,21 @@ void addSyntheticSample(Awm2SampleMap& samples, Swp00WaveBusMap& bus) {
 void addXgProgramZone(Awm2VoiceMap& voices,
                        std::uint8_t bankMsb = 0,
                        std::uint8_t bankLsb = 0,
-                       std::uint8_t programNumber = 1) {
+                       std::uint8_t programNumber = 1,
+                       std::uint8_t velocityLow = 1,
+                       std::uint8_t velocityHigh = 127) {
     Awm2VoiceZone zone;
     zone.id = "xg-" + std::to_string(bankMsb) + "-" +
-              std::to_string(bankLsb) + "-" + std::to_string(programNumber);
+              std::to_string(bankLsb) + "-" + std::to_string(programNumber) +
+              "-v" + std::to_string(velocityLow) + "-" +
+              std::to_string(velocityHigh);
     zone.bankMsb = bankMsb;
     zone.bankLsb = bankLsb;
     zone.programNumber = programNumber;
     zone.keyLow = 0;
     zone.keyHigh = 127;
-    zone.velocityLow = 1;
-    zone.velocityHigh = 127;
+    zone.velocityLow = velocityLow;
+    zone.velocityHigh = velocityHigh;
     zone.rootKey = 60;
     zone.rootPitchWord = 0x0f00;
     zone.sampleId = "multi-part-sample";
@@ -154,7 +158,10 @@ int main() {
     addSyntheticSample(samples, bus);
 
     Awm2VoiceMap voices;
-    addXgProgramZone(voices);
+    // Bank 0 / Program 1 has two velocity layers so the XG Part curve can be
+    // verified before the AWM2 zone selection, not merely copied as metadata.
+    addXgProgramZone(voices, 0, 0, 1, 1, 63);
+    addXgProgramZone(voices, 0, 0, 1, 64, 127);
     addXgProgramZone(voices, 63, 12, 43);
     addPerformanceProgramZone(voices);
 
@@ -173,6 +180,9 @@ int main() {
     assert(started.layers.size() == 1);
     assert(started.layers[0].layerIndex == 0); // Multi Part index
     assert(started.layers[0].channel == 0);
+    assert(started.layers[0].receivedVelocity == 100);
+    assert(started.layers[0].appliedVelocity == 100);
+    assert(started.layers[0].voiceZoneId == "xg-0-0-1-v64-127");
     assert(dispatcher.heldNoteCount() == 1);
     assert(swp.read_register(channelRegister(0x30, 0)) == 0x00);
     assert(swp.read_register(channelRegister(0x31, 0)) == 0x00);
@@ -302,6 +312,21 @@ int main() {
     const auto selectedPlaybackOff = dispatcher.noteOffMultiPart(
         0, 60, releaseSpeeds);
     assert(selectedPlaybackOff.releasedVoiceCount == 1);
+
+    // Incoming velocity 100 becomes 36 with Depth=64 / Offset=32; the mapped
+    // velocity selects the lower AWM2 zone (1..63) before SWP00 Key On.
+    MultiModeState velocityMapped;
+    clearElementReserves(velocityMapped);
+    assert(velocityMapped.applyXgParameterChange(xgPart(0, 0x0d, {0x20})).applied());
+    const auto velocityMappedNote = dispatcher.noteOnMultiPart(
+        velocityMapped, 0, 60, 100, true);
+    assert(velocityMappedNote.status == Swp00NoteOnStatus::Started);
+    assert(velocityMappedNote.layers[0].receivedVelocity == 100);
+    assert(velocityMappedNote.layers[0].appliedVelocity == 36);
+    assert(velocityMappedNote.layers[0].voiceZoneId == "xg-0-0-1-v1-63");
+    const auto velocityMappedOff = dispatcher.noteOffMultiPart(
+        0, 60, releaseSpeeds);
+    assert(velocityMappedOff.releasedVoiceCount == 1);
 
     // Part 2 is assigned to the same MIDI channel. Both parts allocate separate
     // voices and retain their own owner index/release speed.
