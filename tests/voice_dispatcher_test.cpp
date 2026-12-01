@@ -231,7 +231,8 @@ int main() {
     assert(releasePedal.releasedNoteGroups == 2);
     assert(releasePedal.releasedVoiceCount == 6);
     assert(dispatcher.heldNoteCount() == 0);
-    assert(dispatcher.allNotesOff(7, badRelease).status ==
+    const std::array<std::uint8_t, 4> invalidAllOffSpeeds{{0, 0x80, 0, 0}};
+    assert(dispatcher.allNotesOff(7, invalidAllOffSpeeds).status ==
            Swp00AllNotesOffStatus::InvalidReleaseSpeed);
 
     // CC64 sustain defers Note Off until pedal-up, retaining each note group's
