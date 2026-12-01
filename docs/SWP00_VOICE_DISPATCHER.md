@@ -131,3 +131,10 @@ Multi Part Element Reserve is read from the raw Part record at offset 00 (0..32)
 The dispatcher tracks the owner of every one of the 32 SWP00 channels independently of MIDI key state. A channel remains owned while its envelope is in Release; only after the envelope becomes inactive is its owner cleared. Before a Multi Part gets the first idle channel, the allocator counts active elements per owner and leaves `max(0, reserve[i] - active[i])` idle channels for every other Part. When idle channels remain but are protected by another Part's reservation, the layer result is `NoVoiceDueToElementReserve`; when no idle channels remain it is `NoIdleVoice`. This policy performs no voice stealing and does not affect the existing Performance allocator.
 
 The current map treats one AWM2 zone/voice request as one SWP00 element. Multi-element original CS1x voices are not yet modeled as multiple simultaneous zone/channel allocations; the allocator therefore protects the modeled element count, not an unverified count of source patch elements.
+
+
+## XG Multi Part Velocity Sensitivity
+
+The Multi dispatcher evaluates the incoming MIDI velocity against the Part's Velocity Limit Low/High before applying the Part's Velocity Sensitivity Depth/Offset. It then passes the transformed velocity as LayerNoteRequest.inputVelocity, so Awm2VoiceMap performs its velocityLow/velocityHigh zone match against the part-shaped value. Diagnostics retain both receivedVelocity and appliedVelocity plus the selected voiceZoneId.
+
+The implemented curve is `clamp(1 + floor((received - 1) * depth / 64) + 2 * (offset - 64), 1, 127)`. Depth/Offset 64/64 is an identity curve; Depth 0 yields a fixed velocity determined by Offset. The integer floor is a deterministic host mapping based on Yamaha's response graphs; confirm the exact firmware rounding with a real CS1x capture before claiming bit-exact response. The transformed velocity is currently used for velocity-zone selection; single-zone amplitude/AEG velocity response is not yet mapped to native SWP00 writes.
