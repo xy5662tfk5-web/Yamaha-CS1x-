@@ -1311,7 +1311,7 @@ Swp00MultiPartPitchUpdateResult Swp00VoiceDispatcher::updateHeldMultiPartPitch(
             snapshot.plan.pitchRegisterWord = *pitchWord;
         }
 
-        for (const auto& lease : held.voices) {
+        for (auto& lease : held.voices) {
             const auto* part = multi.findPart(lease.layerIndex);
             if (!part || lease.pitchBaseRegisterWord == 0) {
                 ++result.failedVoiceCount;
