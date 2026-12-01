@@ -353,6 +353,60 @@ int main() {
     const auto liveEditOff = dispatcher.noteOffMultiPart(0, 65, releaseSpeeds);
     assert(liveEditOff.releasedVoiceCount == 1);
 
+    // RPN 00/00 Pitch Bend Sensitivity retunes already sounding Multi
+    // voices through the dispatcher, not only future note requests.
+    Swp00 rpnPitchSwp;
+    Swp00VoiceDispatcher rpnPitchDispatcher(
+        rpnPitchSwp, voices, samples, bus);
+    MultiModeState rpnPitchMulti;
+    clearElementReserves(rpnPitchMulti);
+    const auto rpnPitchNote = rpnPitchDispatcher.noteOnMultiPart(
+        rpnPitchMulti, 0, 60, 100, true);
+    assert(rpnPitchNote.status == Swp00NoteOnStatus::Started);
+    const auto rpnPitchChannel = rpnPitchNote.layers[0].channel;
+    const auto readRpnPitch = [&rpnPitchSwp](std::uint8_t channel) {
+        const auto high = rpnPitchSwp.read_register(channelRegister(0x34, channel));
+        const auto low = rpnPitchSwp.read_register(channelRegister(0x35, channel));
+        return static_cast<std::uint16_t>(
+            (static_cast<std::uint16_t>(high) << 8U) | low);
+    };
+    const auto rpnPitchBase = readRpnPitch(rpnPitchChannel);
+    assert(rpnPitchDispatcher.dispatchMultiPartPitchBend(
+        rpnPitchMulti, 0, 0x7f, 0x7f).updatedVoiceCount == 1);
+    const auto defaultRpnBend = transposeSwp00PitchWord(rpnPitchBase, 0, 200);
+    assert(defaultRpnBend && readRpnPitch(rpnPitchChannel) == *defaultRpnBend);
+
+    assert(rpnPitchMulti.applyMidiControlChange(0, 101, 0).applied());
+    assert(rpnPitchMulti.applyMidiControlChange(0, 100, 0).applied());
+    const auto rpnSensitivity = rpnPitchDispatcher.dispatchMultiPartControlChange(
+        rpnPitchMulti, 0, 6, 12, releaseSpeeds);
+    assert(rpnSensitivity.accepted());
+    assert(rpnSensitivity.midiState.status == MultiPartMidiUpdateStatus::Applied);
+    assert(rpnSensitivity.updatedVoiceCount == 1);
+    assert(rpnPitchMulti.findPart(0)->raw()[0x23] == 0x4c);
+    const auto twelveSemitoneBend =
+        transposeSwp00PitchWord(rpnPitchBase, 0, 1200);
+    assert(twelveSemitoneBend &&
+           readRpnPitch(rpnPitchChannel) == *twelveSemitoneBend);
+
+    const auto rpnSensitivityUp = rpnPitchDispatcher.dispatchMultiPartControlChange(
+        rpnPitchMulti, 0, 96, 0, releaseSpeeds);
+    assert(rpnSensitivityUp.accepted());
+    assert(rpnPitchMulti.findPart(0)->raw()[0x23] == 0x4d);
+    const auto thirteenSemitoneBend =
+        transposeSwp00PitchWord(rpnPitchBase, 0, 1300);
+    assert(thirteenSemitoneBend &&
+           readRpnPitch(rpnPitchChannel) == *thirteenSemitoneBend);
+
+    const auto rpnSensitivityDown = rpnPitchDispatcher.dispatchMultiPartControlChange(
+        rpnPitchMulti, 0, 97, 127, releaseSpeeds);
+    assert(rpnSensitivityDown.accepted());
+    assert(rpnPitchMulti.findPart(0)->raw()[0x23] == 0x4c);
+    assert(readRpnPitch(rpnPitchChannel) == *twelveSemitoneBend);
+
+    assert(rpnPitchDispatcher.noteOffMultiPart(
+        0, 60, releaseSpeeds).releasedVoiceCount == 1);
+
     // Bank Select MSB/LSB + Program Change modify the selected Part and the
     // updated selector must resolve to a distinct AWM2 zone before Key On.
     MultiModeState selectedProgram;
