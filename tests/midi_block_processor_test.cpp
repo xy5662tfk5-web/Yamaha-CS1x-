@@ -48,12 +48,12 @@ void addSample(Awm2SampleMap& samples, Swp00WaveBusMap& bus) {
     assert(samples.add(sample, bus, true).valid());
 }
 
-void addZone(Awm2VoiceMap& voices) {
+void addZone(Awm2VoiceMap& voices, std::uint8_t programNumber = 1) {
     Awm2VoiceZone zone;
-    zone.id = "midi-block-zone";
+    zone.id = "midi-block-zone-" + std::to_string(programNumber);
     zone.bankMsb = 63;
     zone.bankLsb = 0;
-    zone.programNumber = 1;
+    zone.programNumber = programNumber;
     zone.keyLow = 0;
     zone.keyHigh = 127;
     zone.velocityLow = 1;
@@ -106,7 +106,8 @@ int main() {
     addSample(samples, bus);
 
     Awm2VoiceMap voices;
-    addZone(voices);
+    addZone(voices, 1);
+    addZone(voices, 2);
 
     std::vector<std::uint8_t> rom(256, 0xff);
     for (std::size_t i = 0; i < 128; ++i) {
@@ -198,12 +199,26 @@ int main() {
     Swp00VoiceDispatcher multiDispatcher(multiSwp, voices, samples, bus);
     Swp00MidiEventQueue multiQueue;
     MultiModeState multi;
-    assert(multi.applyMidiControlChange(0, 0, 63).applied());
     assert(multi.applyXgParameterChange(xgPart(0, 0x4d, {0x41})).applied());
     assert(multi.applyXgParameterChange(xgPart(0, 0x53, {0x3f})).applied());
 
     std::array<std::uint8_t, 16> partRelease{};
     partRelease[0] = 0x35;
+
+    Swp00ScheduledMidiEvent bankSelect{};
+    bankSelect.type = Swp00MidiEventType::ControlChange;
+    bankSelect.absoluteFrame = 2;
+    bankSelect.midiChannel = 0;
+    bankSelect.controller = 0;
+    bankSelect.value = 63;
+    assert(multiQueue.enqueue(bankSelect));
+
+    Swp00ScheduledMidiEvent programSelect{};
+    programSelect.type = Swp00MidiEventType::ProgramChange;
+    programSelect.absoluteFrame = 4;
+    programSelect.midiChannel = 0;
+    programSelect.value = 1; // XG Program Change is zero-based; select Data List Program 2.
+    assert(multiQueue.enqueue(programSelect));
 
     Swp00ScheduledMidiEvent multiOn{};
     multiOn.type = Swp00MidiEventType::NoteOn;
@@ -252,11 +267,13 @@ int main() {
         multiLeft.data(), multiRight.data(), multiLeft.size(), true);
     assert(multiRendered.status == Swp00MidiBlockStatus::Rendered);
     assert(multiRendered.outputFrames == 32);
-    assert(multiRendered.eventsProcessed == 5);
+    assert(multiRendered.eventsProcessed == 7);
     assert(multiRendered.lateEvents == 0);
     assert(multiRendered.rejectedEvents == 0);
     assert(multiQueue.empty());
     assert(multiDispatcher.heldNoteCount() == 0);
+    assert(multi.findPart(0)->bankMsb() == 63);
+    assert(multi.findPart(0)->programNumberOneBased() == 2);
 
     const auto basePitch = transposeSwp00PitchWord(0x0f00, 0, 0);
     assert(basePitch);
