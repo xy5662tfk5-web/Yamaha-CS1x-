@@ -269,6 +269,22 @@ int main() {
     channelAt.value = 127;
     assert(multiQueue.enqueue(channelAt));
 
+    Swp00ScheduledMidiEvent footController{};
+    footController.type = Swp00MidiEventType::ControlChange;
+    footController.absoluteFrame = 21;
+    footController.midiChannel = 0;
+    footController.controller = 4;
+    footController.value = 67;
+    assert(multiQueue.enqueue(footController));
+
+    Swp00ScheduledMidiEvent portamentoTime{};
+    portamentoTime.type = Swp00MidiEventType::ControlChange;
+    portamentoTime.absoluteFrame = 21;
+    portamentoTime.midiChannel = 0;
+    portamentoTime.controller = 5;
+    portamentoTime.value = 45;
+    assert(multiQueue.enqueue(portamentoTime));
+
     Swp00ScheduledMidiEvent keyAt{};
     keyAt.type = Swp00MidiEventType::KeyAftertouch;
     keyAt.absoluteFrame = 22;
@@ -276,6 +292,14 @@ int main() {
     keyAt.note = 60;
     keyAt.value = 127;
     assert(multiQueue.enqueue(keyAt));
+
+    Swp00ScheduledMidiEvent resetControllers{};
+    resetControllers.type = Swp00MidiEventType::ControlChange;
+    resetControllers.absoluteFrame = 23;
+    resetControllers.midiChannel = 0;
+    resetControllers.controller = 121;
+    resetControllers.value = 0;
+    assert(multiQueue.enqueue(resetControllers));
 
     Swp00ScheduledMidiEvent multiOff{};
     multiOff.type = Swp00MidiEventType::NoteOff;
@@ -308,7 +332,7 @@ int main() {
         multiLeft.data(), multiRight.data(), multiLeft.size(), true);
     assert(multiRendered.status == Swp00MidiBlockStatus::Rendered);
     assert(multiRendered.outputFrames == 32);
-    assert(multiRendered.eventsProcessed == 12);
+    assert(multiRendered.eventsProcessed == 15);
     assert(multiRendered.lateEvents == 0);
     assert(multiRendered.rejectedEvents == 0);
     assert(multiQueue.empty());
@@ -318,11 +342,15 @@ int main() {
     assert(multi.findPart(0)->volume() == 90);
     assert(multi.findPart(0)->liveControllers().hold1 == 0);
     assert(multi.findPart(0)->liveControllers().sostenuto == 0);
+    assert(multi.findPart(0)->liveControllers().pitchBend == 8192);
+    assert(multi.findPart(0)->liveControllers().channelAftertouch == 0);
+    assert(multi.findPart(0)->liveControllers().keyAftertouch[60] == 0);
+    assert(multi.findPart(0)->liveControllers().footController == 67);
+    assert(multi.findPart(0)->liveControllers().portamentoTime == 45);
 
     const auto basePitch = transposeSwp00PitchWord(0x0f00, 0, 0);
     assert(basePitch);
-    const auto expectedFinalPitch = transposeSwp00PitchWord(*basePitch, 0, 200);
-    assert(expectedFinalPitch);
+    const auto expectedFinalPitch = *basePitch; // CC121 centered Bend and Aftertouch
     const auto pitchHigh = multiSwp.read_register(channelRegister(0x34, 0));
     const auto pitchLow = multiSwp.read_register(channelRegister(0x35, 0));
     const auto actualPitch = static_cast<std::uint16_t>(
