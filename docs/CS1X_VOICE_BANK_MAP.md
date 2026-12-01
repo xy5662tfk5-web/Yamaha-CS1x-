@@ -19,9 +19,46 @@ The decoder preserves both forms: `voiceNumberRaw` (0–127) and `voiceNumber` (
 
 ## Other banks found in real Performance layers
 
-The CS1x Data List publishes the 128 program names/categories for XG Normal Bank 0; all 128 have now been added. Another 62 named alternatives are mapped across XG banks 1, 3, 6, 8, 12, 14, 16, 17, 18, 19, 20 and 24.
+The CS1x Data List publishes the 128 program names/categories for XG Normal Bank 0; all 128 have now been added. Another 90 named alternatives are mapped across XG banks 1, 3, 6, 8, 12, 14, 16, 17, 18, 19, 20, 24 and 40. The 28 Bank 40 entries were transcribed from the Data List's Bank 25–40 table.
 
-The CS1x Owner's Manual lists the XG normal-bank selectors available in Multi mode: LSB 0, 1, 3, 6, 8, 12, 14, 16–20, 24, 25, 27, 28, 32–43, 45, 64–72 and 96–101. These are recognized as XG Normal bank selectors when MSB=0. Alternative XG names from the published Bank 1, 3, 6, 8, 12, 14, 16, 17, 18, 19, 20 and 24 columns are also catalogued where the Data List explicitly populates a cell. Other recognized alternative-bank cells remain pending.
+### XG Normal Bank 40 voice names
+
+The Bank 40 column in the Yamaha CS1x Data List (printed page 7) adds these populated program cells:
+
+| Program | Voice name |
+|---:|---|
+| 1 | PianoStr |
+| 3 | ElGrPno1 |
+| 5 | HardEl.P |
+| 6 | DX Phase |
+| 17 | 16+2'2/3 |
+| 20 | NotreDam |
+| 21 | Puff Org |
+| 25 | Nyln&Stl |
+| 29 | FunkGtr |
+| 31 | FeedbkGt |
+| 33 | JazzRthm |
+| 34 | Ba&DstEG |
+| 39 | TeknoBa |
+| 40 | ModulrBa |
+| 45 | Susp Str |
+| 47 | YangChin |
+| 49 | Orchestr |
+| 50 | Warm Str |
+| 53 | ChoirStr |
+| 55 | SynVox2 |
+| 57 | WarmTrp |
+| 62 | BrssSec2 |
+| 64 | SynBras4 |
+| 66 | Sax Sect |
+| 67 | BrthTnSx |
+| 82 | PulseSaw |
+| 99 | GlockChi |
+| 100 | NylonEP |
+
+A recovered CS1x Performance uses MSB=0, LSB=40, Program 53 in one layer. The Data List resolves this selector to `ChoirStr`; the C++ inspector now resolves it instead of reporting an unnamed valid bank cell.
+
+The CS1x Owner's Manual lists the XG normal-bank selectors available in Multi mode: LSB 0, 1, 3, 6, 8, 12, 14, 16–20, 24, 25, 27, 28, 32–43, 45, 64–72 and 96–101. These are recognized as XG Normal bank selectors when MSB=0. Alternative XG names from the published Bank 1, 3, 6, 8, 12, 14, 16, 17, 18, 19, 20, 24 and 40 columns are also catalogued where the Data List explicitly populates a cell. Other recognized alternative-bank cells remain pending.
 
 MSB=64, LSB=0 is the XG SFX bank. A name/sample map for these XG entries is not included here yet.
 
