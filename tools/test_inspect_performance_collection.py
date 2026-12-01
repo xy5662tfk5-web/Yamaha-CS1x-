@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import hashlib
 import pathlib
 import sys
 import tempfile
@@ -238,6 +239,9 @@ class BatchPerformanceInspectionTests(unittest.TestCase):
             info = report["results"][0]["crlf_recovery"]
             self.assertEqual(info["status"], "derived-crlf-checksum-valid")
             self.assertTrue(info["checksum_diagnostics"]["all_checksums_valid"])
+            self.assertEqual(info["source_sha256"], hashlib.sha256(original).hexdigest())
+            self.assertEqual(info["candidate_sha256"], hashlib.sha256(expected_candidate).hexdigest())
+            self.assertEqual(report["results"][0]["source_sha256"], hashlib.sha256(original).hexdigest())
             recovered = output_root / "crlf_recovery_checksum_valid" / "Recovered.syx"
             self.assertEqual(recovered.read_bytes(), expected_candidate)
             self.assertTrue(recovered.with_suffix(".txt").is_file())
@@ -280,6 +284,8 @@ class BatchPerformanceInspectionTests(unittest.TestCase):
             info = report["results"][0]["crlf_recovery"]
             self.assertEqual(info["status"], "candidate-semantic-decoded-checksum-unverified")
             self.assertEqual(info["checksum_diagnostics"]["checksum_invalid_packets"], [1])
+            self.assertEqual(info["source_sha256"], hashlib.sha256(original).hexdigest())
+            self.assertEqual(info["candidate_sha256"], hashlib.sha256(expected_candidate).hexdigest())
             candidate_file = output_root / "crlf_recovery_candidates" / "Damaged.syx"
             self.assertEqual(candidate_file.read_bytes(), expected_candidate)
             self.assertEqual(source.read_bytes(), original)
