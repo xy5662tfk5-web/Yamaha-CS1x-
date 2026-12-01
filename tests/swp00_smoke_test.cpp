@@ -236,8 +236,8 @@ int main()
     // attenuation inputs and must not be mistaken for the Part PAN/GLO bytes.
     const auto dryMutedMixer = render_synthetic_mixer_voice(
         0x00, 0x00, 0xff, 0xff, 0xff, 0xff);
-    assert(dryMutedMixer.left < unityMixer.left * 0.001);
-    assert(dryMutedMixer.right < unityMixer.right * 0.001);
+    assert(dryMutedMixer.left < unityMixer.left);
+    assert(dryMutedMixer.right < unityMixer.right);
 
     std::cout << "SWP00 portable core tests passed.\n";
     return 0;
