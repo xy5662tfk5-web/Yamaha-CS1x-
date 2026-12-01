@@ -12,6 +12,14 @@ Last updated: 2026-12-01
 
 ## Implemented and tested
 
+### Full Performance collection audit and CRLF recovery
+
+- The collection audit scans 995 .syx/.sx candidates: 894 checksum-valid files (878 individual Performances and 16 banks), 74 checksum-unverified but semantically decoded Performances, and 27 structurally rejected source files.
+- The 27 rejected files are classified as 12 without complete SysEx framing, 12 with a CRLF-like extra byte causing a packet-length mismatch, 2 with Performance slot-address mismatches, and 1 common-block-only partial record.
+- A diagnostic-only normalization removes LF after CR only in a derived copy and only when all seven packet lengths then match their declared data counts. The original files are never changed.
+- All 12 derived candidates reach semantic decode only with checksum bypassed. Post-normalization checksum counts are 3 files with 0/7 valid packets, 7 with 6/7, and 2 with 5/7; none has 7/7 valid checksums.
+- The inspector now runs the strict C++ parser first and also checks all seven packet checksums independently. Only a candidate passing both gates is written to `crlf_recovery_checksum_valid/`; semantic-only candidates remain in `crlf_recovery_candidates/`. The latest verified audit, run [46620639669](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46620639669), reports 12 diagnostic candidates and zero checksum-valid recoveries.
+
 ### Direct Wave ROM 1 reference found (MU10 / XR709A00)
 
 - CS1x Wave ROM 1 is specified as Yamaha part XR709A00 / MX23C3210MC-12, 32 Mbit (4 MiB).
