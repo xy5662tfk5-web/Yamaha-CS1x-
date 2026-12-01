@@ -521,8 +521,10 @@ int main() {
     Swp00VoiceDispatcher parameterDispatcher(parameterSwp, voices, samples, bus);
     Swp00MidiEventQueue parameterQueue;
     MultiModeState parameterMulti;
-    const std::array<std::array<std::uint8_t, 2>, 13> parameterEvents{{
+    const std::array<std::array<std::uint8_t, 2>, 20> parameterEvents{{
         {{101,0x00}}, {{100,0x00}}, {{6,10}}, {{96,0}}, {{97,0}},
+        {{101,0x00}}, {{100,0x01}}, {{6,0x40}}, {{38,0x20}},
+        {{101,0x00}}, {{100,0x02}}, {{6,0x42}},
         {{101,0x7f}}, {{100,0x7f}},
         {{99,0x01}}, {{98,0x20}}, {{6,0x50}},
         {{99,0x7f}}, {{98,0x7f}}, {{121,0}}
@@ -550,6 +552,8 @@ int main() {
     assert(parameterQueue.empty());
     assert(parameterMulti.findPart(0)->raw()[0x23] == 0x4a); // RPN PB Sens=10
     assert(parameterMulti.findPart(0)->raw()[0x18] == 0x50); // NRPN Filter Cutoff
+    assert(parameterMulti.findPart(0)->rpnFineTuneDelta() == 0x20);
+    assert(parameterMulti.findPart(0)->rpnCoarseTuneSemitones() == 2);
     assert(parameterMulti.findPart(0)->liveControllers().rpnMsb == 0x7f);
     assert(parameterMulti.findPart(0)->liveControllers().rpnLsb == 0x7f);
     assert(parameterMulti.findPart(0)->liveControllers().nrpnMsb == 0x7f);
