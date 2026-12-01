@@ -564,6 +564,41 @@ MultiPartUpdateResult MultiModeState::applyXgBulkDump(
 
     const std::size_t dataSize =
         (static_cast<std::size_t>(bytes[4]) << 7) | bytes[5];
+
+    // XG EFFECT1 Bulk Dump transmits the six published global blocks
+    // independently; each block has its own address and exact byte count.
+    if (bytes[6] == 0x02 && bytes[7] == 0x01) {
+        std::size_t expectedSize = 0;
+        switch (bytes[8]) {
+        case 0x00: expectedSize = 0x0e; break; // Reverb Type + Params 1..10 + Return/Pan
+        case 0x10: expectedSize = 0x06; break; // Reverb Params 11..16
+        case 0x20: expectedSize = 0x0f; break; // Chorus Type + Params 1..10 + Return/Pan/Send
+        case 0x30: expectedSize = 0x06; break; // Chorus Params 11..16
+        case 0x40: expectedSize = 0x21; break; // Variation Type + 10 x 14-bit params + routing
+        case 0x70: expectedSize = 0x06; break; // Optional Variation Params 11..16
+        default:
+            return {MultiPartUpdateStatus::UnsupportedAddress, 0xff, bytes[8], 0};
+        }
+        if (dataSize != expectedSize || bytes.size() != dataSize + 11U)
+            return {MultiPartUpdateStatus::InvalidLength, 0xff, bytes[8], 0};
+
+        for (std::size_t i = 4; i <= 9U + dataSize; ++i) {
+            if (bytes[i] > 0x7f)
+                return {MultiPartUpdateStatus::InvalidValue, 0xff, bytes[8], 0};
+        }
+
+        // XG checksum: Byte Count + Start Address + Data + Checksum == 0 mod 128.
+        std::uint32_t sum = 0;
+        for (std::size_t i = 4; i <= 9U + dataSize; ++i)
+            sum += bytes[i];
+        if ((sum & 0x7fU) != 0)
+            return {MultiPartUpdateStatus::InvalidChecksum, 0xff, bytes[8], 0};
+
+        const auto updated = effect1_.applyParameterChange(
+            bytes[8], bytes.data() + 9, dataSize);
+        return {updated.status, 0xff, bytes[8], updated.bytesWritten};
+    }
+
     if (bytes[6] != kMultiPartAddressHigh ||
         (bytes[8] != 0x00 && bytes[8] != MultiPartState::extendedOffset))
         return {MultiPartUpdateStatus::UnsupportedAddress, 0xff, bytes[8], 0};
