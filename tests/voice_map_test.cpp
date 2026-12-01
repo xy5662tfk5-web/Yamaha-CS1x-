@@ -131,6 +131,12 @@ int main() {
     assert(jarreChoir.voiceName == "ChoirStr");
     assert(jarreChoir.programChange == 52);
 
+    // Unpopulated Data List cells stay unresolved rather than inheriting a guessed name.
+    assert(cs1x::resolveVoice(0, 40, 54).status ==
+           cs1x::VoiceResolveStatus::ValidBankNameNotCatalogued);
+    assert(cs1x::resolveVoice(0, 1, 54).status ==
+           cs1x::VoiceResolveStatus::ValidBankNameNotCatalogued);
+
     const auto xgStillPending = cs1x::resolveVoice(0, 12, 113);
     assert(xgStillPending.status == cs1x::VoiceResolveStatus::ValidBankNameNotCatalogued);
     const auto sfx = cs1x::resolveVoice(64, 0, 3);
