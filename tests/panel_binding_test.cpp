@@ -97,12 +97,23 @@ int main() {
     assert(panel.setKnob(Cs1xPanelKnob::Attack, 64) == Cs1xPanelStatus::Applied);
     assert(panel.recallScene(0) == Cs1xPanelStatus::Applied);
     assert(panel.snapshot().knobValues[0] == 96);
+    assert(panel.snapshot().sceneLocked);
+    assert(panel.setKnob(Cs1xPanelKnob::Attack, 64) == Cs1xPanelStatus::SceneLocked);
     assert(performance.layers[0].ampEgAttackRaw == 96);
+
+    assert(panel.setSceneMorph(64) == Cs1xPanelStatus::Applied);
+    assert(panel.snapshot().sceneLocked && panel.snapshot().sceneMorphValue == 64);
+    assert(panel.snapshot().knobValues[0] > 64 && panel.snapshot().knobValues[0] < 96);
+    assert(panel.setSceneMorph(128) == Cs1xPanelStatus::InvalidValue);
+    panel.clearSceneSelection();
+    assert(!panel.snapshot().sceneLocked);
+    assert(panel.setKnob(Cs1xPanelKnob::Attack, 64) == Cs1xPanelStatus::Applied);
 
     assert(panel.setPerformanceLayerParameter(0, 17, 70) == Cs1xPanelStatus::Applied);
     assert(performance.layers[0].filterCutoffRaw == 127); // main Cutoff offset remains active
     assert(panel.setPerformanceLayerParameter(0, 11, 120) == Cs1xPanelStatus::Applied);
     assert(panel.setPerformanceLayerParameter(0, 12, 100) == Cs1xPanelStatus::InvalidValue);
+    assert(performance.layers[0].noteLimitHigh == 127); // rejected edit is atomic
     assert(panel.setPerformanceLayerParameter(8, 7, 90) == Cs1xPanelStatus::InvalidSelection);
 
     assert(panel.setMidiChannel(4));
