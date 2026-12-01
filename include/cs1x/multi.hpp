@@ -35,10 +35,12 @@ struct MultiPartLiveControllerState {
     std::uint8_t channelAftertouch{};
     std::array<std::uint8_t, 128> keyAftertouch{};
     std::uint8_t modulation{};
+    std::uint8_t footController{};
     std::uint8_t expression{127};
     std::uint8_t hold1{};
     std::uint8_t portamento{};
     std::uint8_t portamentoTime{};
+    std::uint8_t portamentoSourceNote{0xff}; // no source key latched
     std::uint8_t sostenuto{};
     std::uint8_t softPedal{};
 };
