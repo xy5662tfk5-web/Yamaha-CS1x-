@@ -128,6 +128,48 @@ class BatchPerformanceInspectionTests(unittest.TestCase):
         self.assertEqual(framing["classification"], "non-sysex-prefix-or-interleaved-bytes")
         self.assertGreater(framing["non_sysex_byte_count"], 0)
 
+    def test_crlf_normalization_candidate_preserves_checksum_and_packet_lengths(self) -> None:
+        def packet(count, high, middle, low, payload=None):
+            if payload is None:
+                payload = bytes([0x40] * count)
+            self.assertEqual(len(payload), count)
+            raw = bytearray([0xF0, 0x43, 0x00, 0x4B, 0x00, count, high, middle, low])
+            raw.extend(payload)
+            checksum = (-sum(raw[5:])) & 0x7F
+            raw.extend([checksum, 0xF7])
+            return bytes(raw)
+
+        messages = [
+            packet(0x2E, 0x60, 0x00, 0x00),
+            packet(0x17, 0x60, 0x00, 0x30),
+            packet(0x09, 0x60, 0x00, 0x50),
+        ]
+        for i in range(4):
+            data = bytearray([0x40] * 0x29)
+            if i == 0:
+                data[10] = 0x0D
+                data[11] = 0x40
+            messages.append(packet(0x29, 0x60, i + 1, 0x00, bytes(data)))
+        original = bytearray(b"".join(messages))
+        # Insert LF after a CR in a layer payload, as a text-mode CRLF expansion.
+        index = original.find(bytes([0x0D, 0x40]))
+        self.assertGreater(index, 0)
+        original.insert(index + 1, 0x0A)
+
+        candidate = batch.normalize_crlf_expansion_candidate(bytes(original))
+        self.assertIsNotNone(candidate)
+        candidate_bytes, removed = candidate
+        self.assertEqual(len(removed), 1)
+        self.assertEqual(candidate_bytes, b"".join(messages))
+        # The checksum remains unchanged; the candidate is not promoted to valid.
+        diag = batch.diagnose_syx_bytes(bytes(original))
+        self.assertEqual(diag["classification"], "crlf-expanded-packet-length")
+        self.assertTrue(diag["crlf_expansion_candidate"])
+
+    def test_crlf_normalizer_rejects_wrong_prefix_and_unexpanded_packets(self) -> None:
+        self.assertIsNone(batch.normalize_crlf_expansion_candidate(b"not-sysex"))
+        self.assertIsNone(batch.normalize_crlf_expansion_candidate(bytes([0xF0, 0x43, 0xF7])))
+
     def test_large_files_are_skipped(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
