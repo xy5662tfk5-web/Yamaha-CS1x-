@@ -415,7 +415,8 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
     switch (controller) {
     case 0: case 32: receiveSwitchOffset = 0x40; break; // Bank Select
     case 1: receiveSwitchOffset = 0x38; break;          // Modulation
-    case 5: case 65: receiveSwitchOffset = 0x3d; break; // Portamento time/switch
+    case 4: receiveSwitchOffset = 0x33; break;          // Foot Controller (general CC receive)
+    case 5: case 65: case 84: receiveSwitchOffset = 0x3d; break; // Portamento
     case 7: receiveSwitchOffset = 0x39; break;          // Volume
     case 10: receiveSwitchOffset = 0x3a; break;         // Pan
     case 11: receiveSwitchOffset = 0x3b; break;         // Expression
@@ -447,7 +448,7 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
             updated = part.applyParameterChange(parameterOffset, &value, 1);
             break;
         }
-        case 1: case 11: case 64: case 66: case 67:
+        case 1: case 4: case 11: case 64: case 66: case 67: case 84:
             part.setLiveController(controller, value);
             updated = {MultiPartUpdateStatus::Applied, 0xff, 0xff, 1};
             break;
