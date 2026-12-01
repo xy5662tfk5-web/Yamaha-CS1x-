@@ -126,3 +126,5 @@ The sample-frame MIDI queue now schedules Pitch Bend and both Aftertouch classes
 ## Sample-frame MIDI selectors and controller events
 
 The XG Multi block renderer accepts timestamped CC0/CC32 Bank Select, Program Change, supported per-Part Control Change and per-Part Hold1/CC64 events. Note Off now evaluates each Part's Receive Hold1 switch and current pedal state independently, so only the enabled Parts defer release. The dedicated SustainPedal event in Multi mode maps to XG CC64; Performance retains its channel-global Sustain path. Channel Sustain and Part Hold1 can be combined without prematurely releasing a held Part.
+
+The Multi Part event path also implements CC66 Sostenuto with the dedicated per-Part Receive Sostenuto switch. It captures only voice leases that were already key-held when the pedal transitions down; notes started after the pedal is down are not captured. Note Off is then deferred only for the captured Part leases or Parts with Hold1 active, and pedal-up independently releases leases not still protected by another hold source.
