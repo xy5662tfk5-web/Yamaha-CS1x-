@@ -16,12 +16,30 @@ cs1x::SysExMessage xgPart(std::uint8_t part, std::uint8_t offset,
     return message;
 }
 
-cs1x::SysExMessage xgBulk(std::uint8_t part,
-                           const std::array<std::uint8_t, cs1x::MultiPartState::rawSize>& data) {
+cs1x::SysExMessage xgBulk(
+    std::uint8_t part,
+    const std::array<std::uint8_t, cs1x::MultiPartState::rawSize>& data,
+    std::uint8_t addressLow = 0x00) {
     cs1x::SysExMessage message;
     message.bytes = {0xf0, 0x43, 0x00, 0x4c, 0x00,
-                     static_cast<std::uint8_t>(cs1x::MultiPartState::rawSize),
-                     0x08, part, 0x00};
+                     static_cast<std::uint8_t>(data.size()),
+                     0x08, part, addressLow};
+    message.bytes.insert(message.bytes.end(), data.begin(), data.end());
+    std::uint32_t sum = 0;
+    for (std::size_t i = 4; i < message.bytes.size(); ++i)
+        sum += message.bytes[i];
+    message.bytes.push_back(static_cast<std::uint8_t>((0U - sum) & 0x7fU));
+    message.bytes.push_back(0xf7);
+    return message;
+}
+
+cs1x::SysExMessage xgExtendedBulk(
+    std::uint8_t part,
+    const std::array<std::uint8_t, cs1x::MultiPartState::extendedRawSize>& data) {
+    cs1x::SysExMessage message;
+    message.bytes = {0xf0, 0x43, 0x00, 0x4c, 0x00,
+                     static_cast<std::uint8_t>(data.size()),
+                     0x08, part, cs1x::MultiPartState::extendedOffset};
     message.bytes.insert(message.bytes.end(), data.begin(), data.end());
     std::uint32_t sum = 0;
     for (std::size_t i = 4; i < message.bytes.size(); ++i)
@@ -47,6 +65,10 @@ int main() {
     assert(part1->programNumberOneBased() == 1);
     assert(part1->volume() == 0x64);
     assert(part16->receiveChannelRaw() == 15);
+    assert(part1->velocityLimitLow() == 1);
+    assert(part1->velocityLimitHigh() == 127);
+    assert(part1->receivesNoteMessages());
+    assert(part1->extendedRaw()[0x37 - 0x30] == 1); // XG receives NRPN by default
     assert(multi.findPart(16) == nullptr);
 
     // XG Parameter Change: address 08 00 01 sets Part 1 bank MSB.
@@ -101,6 +123,22 @@ int main() {
     assert(badValue.status == MultiPartUpdateStatus::InvalidValue);
     auto badMidiData = multi.applyXgParameterChange(xgPart(0, 0x0b, {0x80}));
     assert(badMidiData.status == MultiPartUpdateStatus::InvalidValue);
+    auto badReceiveChannel = multi.applyXgParameterChange(xgPart(0, 0x04, {0x20}));
+    assert(badReceiveChannel.status == MultiPartUpdateStatus::InvalidValue);
+
+    // The second Data List block is addressed separately at 08 pp 30 and is 63 bytes.
+    auto receiveNoteOff = multi.applyXgParameterChange(xgPart(0, 0x35, {0x00}));
+    assert(receiveNoteOff.applied());
+    assert(!multi.findPart(0)->receivesNoteMessages());
+    auto receiveNoteInvalid = multi.applyXgParameterChange(xgPart(0, 0x35, {0x02}));
+    assert(receiveNoteInvalid.status == MultiPartUpdateStatus::InvalidValue);
+    auto scaleTune = multi.applyXgParameterChange(xgPart(0, 0x41, {0x7f}));
+    assert(scaleTune.applied());
+    int scaleCents = 0;
+    assert(multi.findPart(0)->centeredOffset(0x41, scaleCents));
+    assert(scaleCents == 63);
+    auto invalidController = multi.applyXgParameterChange(xgPart(0, 0x60, {0x60}));
+    assert(invalidController.status == MultiPartUpdateStatus::InvalidValue);
 
     // XG bulk dump: 14-bit byte count, address 08 pp 00, 41 bytes and checksum.
     auto bulkPayload = multi.findPart(0)->raw();
@@ -132,6 +170,91 @@ int main() {
     assert(multi.applyXgBulkDump(badBulkModel).status ==
            MultiPartUpdateStatus::NotXgBulkDump);
 
+    auto extendedPayload = multi.findPart(0)->extendedRaw();
+    extendedPayload[0x35 - 0x30] = 0x00;
+    extendedPayload[0x6d - 0x30] = 0x20;
+    extendedPayload[0x6e - 0x30] = 0x60;
+    auto extendedBulk = multi.applyXgBulkDump(xgExtendedBulk(8, extendedPayload));
+    assert(extendedBulk.applied());
+    assert(extendedBulk.partIndex == 8);
+    assert(extendedBulk.parameterOffset == 0x30);
+    assert(extendedBulk.bytesWritten == MultiPartState::extendedRawSize);
+    assert(!multi.findPart(8)->receivesNoteMessages());
+    assert(multi.findPart(8)->velocityLimitLow() == 0x20);
+    assert(multi.findPart(8)->velocityLimitHigh() == 0x60);
+
+    auto badExtendedChecksum = xgExtendedBulk(7, extendedPayload);
+    badExtendedChecksum.bytes[15] ^= 0x01;
+    assert(multi.applyXgBulkDump(badExtendedChecksum).status ==
+           MultiPartUpdateStatus::InvalidChecksum);
+    auto badExtendedPayload = extendedPayload;
+    badExtendedPayload[0x35 - 0x30] = 0x02;
+    assert(multi.applyXgBulkDump(xgExtendedBulk(6, badExtendedPayload)).status ==
+           MultiPartUpdateStatus::InvalidValue);
+    assert(multi.findPart(6)->receivesNoteMessages());
+
+    // Multi Part Note On routes only matching melodic parts, with XG receive
+    // channel, note/velocity windows, Note Shift and Note Message switch.
+    MultiModeState routing;
+    auto defaultRoute = routing.routeNoteOn(0, 60, 100);
+    assert(defaultRoute.routed());
+    assert(defaultRoute.requestCount == 1);
+    assert(defaultRoute.requests[0].partIndex == 0);
+    assert(defaultRoute.requests[0].programNumberOneBased == 1);
+    assert(defaultRoute.requests[0].detuneTenthsHz == 0);
+
+    assert(routing.applyXgParameterChange(xgPart(1, 0x04, {0x00})).applied());
+    assert(routing.applyXgParameterChange(xgPart(1, 0x08, {0x42})).applied());
+    assert(routing.applyXgParameterChange(xgPart(1, 0x0f, {60})).applied());
+    assert(routing.applyXgParameterChange(xgPart(1, 0x10, {60})).applied());
+    assert(routing.applyXgParameterChange(xgPart(1, 0x6d, {90})).applied());
+    assert(routing.applyXgParameterChange(xgPart(1, 0x6e, {110})).applied());
+    auto twoParts = routing.routeNoteOn(0, 60, 100);
+    assert(twoParts.routed());
+    assert(twoParts.requestCount == 2);
+    assert(twoParts.requests[1].partIndex == 1);
+    assert(twoParts.requests[1].outputNote == 62);
+    assert(twoParts.requests[1].velocity == 100);
+    assert(twoParts.requests[1].volume == 100);
+    assert(twoParts.requests[1].rawParameters[0x08] == 0x42);
+    auto belowVelocity = routing.routeNoteOn(0, 60, 89);
+    assert(belowVelocity.requestCount == 1);
+    auto aboveVelocity = routing.routeNoteOn(0, 60, 111);
+    assert(aboveVelocity.requestCount == 1);
+
+    assert(routing.applyXgParameterChange(xgPart(0, 0x35, {0x00})).applied());
+    auto noteSwitchOff = routing.routeNoteOn(0, 60, 100);
+    assert(noteSwitchOff.requestCount == 1);
+    assert(noteSwitchOff.requests[0].partIndex == 1);
+    assert(routing.applyXgParameterChange(xgPart(1, 0x04, {0x7f})).applied());
+    assert(routing.routeNoteOn(0, 60, 100).status ==
+           MultiPartNoteRouteStatus::NoMatchingParts);
+
+    MultiModeState omni;
+    assert(omni.applyXgParameterChange(xgPart(3, 0x04, {0x10})).applied());
+    const auto omniRoute = omni.routeNoteOn(5, 64, 100);
+    assert(omniRoute.routed());
+    bool foundOmniPart = false;
+    for (std::size_t i = 0; i < omniRoute.requestCount; ++i)
+        foundOmniPart = foundOmniPart || omniRoute.requests[i].partIndex == 3;
+    assert(foundOmniPart);
+
+    const auto drumRoute = routing.routeNoteOn(9, 60, 100);
+    assert(drumRoute.status == MultiPartNoteRouteStatus::NoMatchingParts);
+    assert(drumRoute.unsupportedPartModeCount == 1);
+    assert(routing.routeNoteOn(16, 60, 100).status ==
+           MultiPartNoteRouteStatus::InvalidMidiChannel);
+    assert(routing.routeNoteOn(0, 128, 100).status ==
+           MultiPartNoteRouteStatus::InvalidNote);
+    assert(routing.routeNoteOn(0, 60, 0).status ==
+           MultiPartNoteRouteStatus::InvalidVelocity);
+
+    MultiModeState shiftedOutOfRange;
+    assert(shiftedOutOfRange.applyXgParameterChange(xgPart(0, 0x08, {0x28})).applied());
+    const auto underflowRoute = shiftedOutOfRange.routeNoteOn(0, 0, 100);
+    assert(underflowRoute.status == MultiPartNoteRouteStatus::NoMatchingParts);
+    assert(underflowRoute.shiftedOutOfRangeCount == 1);
+
     // XG System On resets the complete 16-part state to documented defaults.
     SysExMessage xgSystemOn;
     xgSystemOn.bytes = {0xf0, 0x43, 0x10, 0x4c, 0x00, 0x00, 0x7e, 0x00, 0xf7};
@@ -140,6 +263,10 @@ int main() {
     assert(reset.parameterOffset == 0x7e);
     assert(multi.findPart(0)->bankMsb() == 0x00);
     assert(multi.findPart(0)->volume() == 0x64);
+    assert(multi.findPart(0)->receivesNoteMessages());
+    assert(multi.findPart(0)->velocityLimitLow() == 1);
+    assert(multi.findPart(0)->velocityLimitHigh() == 127);
+    assert(multi.findPart(0)->extendedRaw()[0x41 - 0x30] == 0x40);
     assert(multi.findPart(9)->bankMsb() == 0x7f);
     assert(multi.findPart(9)->partModeRaw() == 0x01);
 
