@@ -443,8 +443,12 @@ def inspect_collection(
                     fallback_candidate_run.stdout or ""
                     if fallback_candidate_run is not None else ""
                 )
-                if strict_candidate_run is not None and is_successful_inspection(
-                    strict_candidate_run.returncode, strict_candidate_stdout
+                if (
+                    candidate_checksums["all_checksums_valid"]
+                    and strict_candidate_run is not None
+                    and is_successful_inspection(
+                        strict_candidate_run.returncode, strict_candidate_stdout
+                    )
                 ):
                     destination = output_root / "crlf_recovery_checksum_valid" / relative
                     destination.parent.mkdir(parents=True, exist_ok=True)
