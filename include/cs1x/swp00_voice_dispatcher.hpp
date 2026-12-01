@@ -109,7 +109,8 @@ struct Swp00MultiPartControlChangeResult {
     bool accepted() const noexcept {
         return midiState.status == MultiPartMidiUpdateStatus::Applied ||
                midiState.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch ||
-               midiState.status == MultiPartMidiUpdateStatus::IgnoredByEffectMode;
+               midiState.status == MultiPartMidiUpdateStatus::IgnoredByEffectMode ||
+               midiState.status == MultiPartMidiUpdateStatus::IgnoredNoParameterSelected;
     }
 };
 
