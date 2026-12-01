@@ -1072,12 +1072,6 @@ Swp00NoteOffResult Swp00VoiceDispatcher::noteOffInternal(
     held->releaseSpeedByOwner = releaseSpeedByOwner;
     auto lease = held->voices.begin();
     while (lease != held->voices.end()) {
-        if (lease->monophonicPartVoice &&
-            restoreMonophonicPartFallback(held, *lease)) {
-            ++result.resumedMonophonicVoiceCount;
-            lease = held->voices.erase(lease);
-            continue;
-        }
         if (lease->drumSetupVoice && !lease->receivesDrumNoteOff) {
             // The one-shot drum sample continues naturally. Drop the MIDI key
             // bookkeeping, but leave SWP00 voice ownership intact until its
@@ -1094,6 +1088,13 @@ Swp00NoteOffResult Swp00VoiceDispatcher::noteOffInternal(
             lease->pendingRelease = true;
             ++result.deferredVoiceCount;
             ++lease;
+            continue;
+        }
+
+        if (lease->monophonicPartVoice &&
+            restoreMonophonicPartFallback(held, *lease)) {
+            ++result.resumedMonophonicVoiceCount;
+            lease = held->voices.erase(lease);
             continue;
         }
 
