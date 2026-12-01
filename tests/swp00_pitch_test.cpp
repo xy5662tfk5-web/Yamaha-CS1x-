@@ -93,6 +93,26 @@ int main() {
     assert(!transposeSwp00PitchWordWithRpnTuning(0x0800, 25, 0, 0));
     assert(!transposeSwp00PitchWordWithRpnTuning(0x0800, 0, 8192, 0));
 
+    // Portamento interpolation is logarithmic in pitch/frequency, not
+    // linear in encoded register bytes. Frame 0 retains the source and the
+    // terminal frame lands exactly on the target word.
+    const auto portamentoTarget = transposeSwp00PitchWord(0x0f00, 12, 0);
+    assert(portamentoTarget);
+    const auto portamentoStart =
+        interpolateSwp00PitchWord(0x0f00, *portamentoTarget, 0, 8);
+    const auto portamentoMiddle =
+        interpolateSwp00PitchWord(0x0f00, *portamentoTarget, 4, 8);
+    const auto portamentoEnd =
+        interpolateSwp00PitchWord(0x0f00, *portamentoTarget, 8, 8);
+    assert(portamentoStart && *portamentoStart == 0x0f00);
+    assert(portamentoMiddle && *portamentoMiddle != 0x0f00 &&
+           *portamentoMiddle != *portamentoTarget);
+    assert(portamentoEnd && *portamentoEnd == *portamentoTarget);
+    const auto immediatePortamento =
+        interpolateSwp00PitchWord(0x0f00, *portamentoTarget, 0, 0);
+    assert(immediatePortamento && *immediatePortamento == *portamentoTarget);
+    assert(!interpolateSwp00PitchWord(0x0000, *portamentoTarget, 1, 8));
+
     const auto halfSemitone = transposeSwp00PitchWord(0x0800, 0, 50);
     assert(halfSemitone);
     const auto halfStep = decodeSwp00PitchStep(*halfSemitone);
