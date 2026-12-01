@@ -297,6 +297,99 @@ MultiPartUpdateResult XgEffect1State::applyParameterChange(
             static_cast<std::uint8_t>(dataSize)};
 }
 
+void XgDrumSetupState::resetAll() noexcept {
+    for (auto& setup : setups_)
+        for (auto& note : setup)
+            note = NoteRecord{};
+}
+
+bool XgDrumSetupState::resetSetup(std::uint8_t setupIndex) noexcept {
+    if (setupIndex >= setupCount)
+        return false;
+    for (auto& note : setups_[setupIndex])
+        note = NoteRecord{};
+    return true;
+}
+
+bool XgDrumSetupState::validValueAt(
+    std::uint8_t parameterOffset, std::uint8_t value) noexcept {
+    if (value > 0x7f || parameterOffset >= parameterCount)
+        return false;
+    switch (parameterOffset) {
+    case 0x08: case 0x09: case 0x0a:
+        return value <= 0x01; // Key Assign, Receive Note Off/On
+    default:
+        return true;
+    }
+}
+
+MultiPartUpdateResult XgDrumSetupState::applyParameterChange(
+    std::uint8_t setupIndex, std::uint8_t noteNumber,
+    std::uint8_t parameterOffset, const std::uint8_t* data,
+    std::size_t dataSize) noexcept {
+    if (setupIndex >= setupCount)
+        return {MultiPartUpdateStatus::InvalidValue, setupIndex,
+                parameterOffset, 0};
+    if (noteNumber > maxNoteNumber)
+        return {MultiPartUpdateStatus::InvalidValue, setupIndex,
+                noteNumber, 0};
+    if (data == nullptr || dataSize == 0 ||
+        dataSize > parameterCount ||
+        static_cast<std::size_t>(parameterOffset) + dataSize > parameterCount)
+        return {MultiPartUpdateStatus::InvalidLength, setupIndex,
+                parameterOffset, 0};
+
+    for (std::size_t i = 0; i < dataSize; ++i) {
+        const auto offset = static_cast<std::uint8_t>(
+            static_cast<std::size_t>(parameterOffset) + i);
+        if (!validValueAt(offset, data[i]))
+            return {MultiPartUpdateStatus::InvalidValue, setupIndex, offset, 0};
+    }
+
+    auto& record = setups_[setupIndex][noteNumber];
+    for (std::size_t i = 0; i < dataSize; ++i) {
+        const auto offset = static_cast<std::uint8_t>(
+            static_cast<std::size_t>(parameterOffset) + i);
+        record.raw[offset] = data[i];
+        record.present[offset] = true;
+    }
+    return {MultiPartUpdateStatus::Applied, setupIndex, parameterOffset,
+            static_cast<std::uint8_t>(dataSize)};
+}
+
+MultiPartUpdateResult XgDrumSetupState::replaceFromBulkData(
+    std::uint8_t setupIndex, std::uint8_t noteNumber,
+    const std::uint8_t* data, std::size_t dataSize) noexcept {
+    if (data == nullptr || dataSize != parameterCount)
+        return {MultiPartUpdateStatus::InvalidLength, setupIndex,
+                noteNumber, 0};
+    return applyParameterChange(setupIndex, noteNumber, 0x00,
+                                data, dataSize);
+}
+
+bool XgDrumSetupState::hasValue(
+    std::uint8_t setupIndex, std::uint8_t noteNumber,
+    std::uint8_t parameterOffset) const noexcept {
+    return setupIndex < setupCount && noteNumber <= maxNoteNumber &&
+           parameterOffset < parameterCount &&
+           setups_[setupIndex][noteNumber].present[parameterOffset];
+}
+
+std::uint8_t XgDrumSetupState::value(
+    std::uint8_t setupIndex, std::uint8_t noteNumber,
+    std::uint8_t parameterOffset) const noexcept {
+    return hasValue(setupIndex, noteNumber, parameterOffset)
+        ? setups_[setupIndex][noteNumber].raw[parameterOffset] : 0;
+}
+
+const std::array<std::uint8_t, XgDrumSetupState::parameterCount>*
+XgDrumSetupState::noteData(
+    std::uint8_t setupIndex, std::uint8_t noteNumber) const noexcept {
+    if (setupIndex >= setupCount || noteNumber > maxNoteNumber)
+        return nullptr;
+    return &setups_[setupIndex][noteNumber].raw;
+}
+
 MultiPartState::MultiPartState() noexcept {
     resetToDataListDefaults(0);
 }
@@ -507,6 +600,7 @@ MultiModeState::MultiModeState() noexcept {
 
 void MultiModeState::resetToDataListDefaults() noexcept {
     effect1_.resetToDataListDefaults();
+    drumSetups_.resetAll();
     for (std::size_t i = 0; i < parts_.size(); ++i)
         parts_[i].resetToDataListDefaults(static_cast<std::uint8_t>(i));
 }
@@ -519,12 +613,38 @@ MultiPartUpdateResult MultiModeState::applyXgParameterChange(
         (bytes[2] & 0xf0) != 0x10)
         return {MultiPartUpdateStatus::NotXgParameterChange, 0xff, 0xff, 0};
 
-    // XG System On: address 00 00 7E, data 00 resets the Multi state.
-    if (bytes[4] == 0x00 && bytes[5] == 0x00 && bytes[6] == 0x7e) {
+    // XG System On and All Parameter Reset restore the published Multi,
+    // Effect1 and drum-setup defaults. Drum note base values are left unknown
+    // until supplied by the selected XG Drum Voice map or explicit SysEx.
+    if (bytes[4] == 0x00 && bytes[5] == 0x00 &&
+        (bytes[6] == 0x7e || bytes[6] == 0x7f)) {
         if (bytes.size() != 9 || bytes[7] != 0x00)
-            return {MultiPartUpdateStatus::InvalidLength, 0xff, 0x7e, 0};
+            return {MultiPartUpdateStatus::InvalidLength, 0xff, bytes[6], 0};
         resetToDataListDefaults();
-        return {MultiPartUpdateStatus::Applied, 0xff, 0x7e, 1};
+        return {MultiPartUpdateStatus::Applied, 0xff, bytes[6], 1};
+    }
+
+    // XG Drum Setup Reset: address 00 00 7D, data is zero-based setup 0 or 1.
+    if (bytes[4] == 0x00 && bytes[5] == 0x00 && bytes[6] == 0x7d) {
+        if (bytes.size() != 9)
+            return {MultiPartUpdateStatus::InvalidLength, 0xff, 0x7d, 0};
+        if (!drumSetups_.resetSetup(bytes[7]))
+            return {MultiPartUpdateStatus::InvalidValue, bytes[7], 0x7d, 0};
+        return {MultiPartUpdateStatus::Applied, bytes[7], 0x7d, 1};
+    }
+
+        // XG Drum Setup records: 3n rr xx, where n is setup number - 1,
+    // rr is a MIDI note (00..5B), and xx selects one of 16 per-note fields.
+    if (bytes[4] == 0x30 || bytes[4] == 0x31) {
+        const auto setupIndex = static_cast<std::uint8_t>(bytes[4] - 0x30);
+        const auto noteNumber = bytes[5];
+        const auto parameterOffset = bytes[6];
+        const std::size_t dataSize = bytes.size() - 8U;
+        const auto updated = drumSetups_.applyParameterChange(
+            setupIndex, noteNumber, parameterOffset,
+            bytes.data() + 7, dataSize);
+        return {updated.status, setupIndex, updated.parameterOffset,
+                updated.bytesWritten};
     }
 
     // XG EFFECT1 is global at address 02 01 xx (Reverb, Chorus, Variation).
@@ -569,6 +689,33 @@ MultiPartUpdateResult MultiModeState::applyXgBulkDump(
 
     const std::size_t dataSize =
         (static_cast<std::size_t>(bytes[4]) << 7) | bytes[5];
+
+    // XG Drum Setup Bulk Dump transmits one complete 16-byte record per note.
+    if (bytes[6] == 0x30 || bytes[6] == 0x31) {
+        const auto setupIndex = static_cast<std::uint8_t>(bytes[6] - 0x30);
+        const auto noteNumber = bytes[7];
+        if (bytes[8] != 0x00)
+            return {MultiPartUpdateStatus::UnsupportedAddress, setupIndex, bytes[8], 0};
+        if (noteNumber > XgDrumSetupState::maxNoteNumber)
+            return {MultiPartUpdateStatus::InvalidValue, setupIndex, noteNumber, 0};
+        if (dataSize != XgDrumSetupState::parameterCount ||
+            bytes.size() != dataSize + 11U)
+            return {MultiPartUpdateStatus::InvalidLength, setupIndex, noteNumber, 0};
+
+        for (std::size_t i = 4; i <= 9U + dataSize; ++i) {
+            if (bytes[i] > 0x7f)
+                return {MultiPartUpdateStatus::InvalidValue, setupIndex, noteNumber, 0};
+        }
+        std::uint32_t sum = 0;
+        for (std::size_t i = 4; i <= 9U + dataSize; ++i)
+            sum += bytes[i];
+        if ((sum & 0x7fU) != 0)
+            return {MultiPartUpdateStatus::InvalidChecksum, setupIndex, noteNumber, 0};
+
+        const auto updated = drumSetups_.replaceFromBulkData(
+            setupIndex, noteNumber, bytes.data() + 9, dataSize);
+        return {updated.status, setupIndex, noteNumber, updated.bytesWritten};
+    }
 
     // XG EFFECT1 Bulk Dump transmits the six published global blocks
     // independently; each block has its own address and exact byte count.
