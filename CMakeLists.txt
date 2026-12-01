@@ -6,6 +6,8 @@ option(CS1X_BUILD_TESTS "Build the portable core tests" ON)
 add_library(cs1x_core STATIC
     src/rom_image.cpp
     src/cs1x_wave_rom_set.cpp
+    src/swp00_wave_bus_map.cpp
+    src/awm2_sample_map.cpp
     src/sysex.cpp
     src/performance.cpp
     src/voice_map.cpp
@@ -45,4 +47,8 @@ if(CS1X_BUILD_TESTS)
     add_executable(cs1x_wave_rom_set_test tests/cs1x_wave_rom_set_test.cpp)
     target_link_libraries(cs1x_wave_rom_set_test PRIVATE cs1x_core)
     add_test(NAME cs1x_wave_rom_set_test COMMAND cs1x_wave_rom_set_test)
+
+    add_executable(cs1x_sample_map_test tests/sample_map_test.cpp)
+    target_link_libraries(cs1x_sample_map_test PRIVATE cs1x_core)
+    add_test(NAME cs1x_sample_map_test COMMAND cs1x_sample_map_test)
 endif()
