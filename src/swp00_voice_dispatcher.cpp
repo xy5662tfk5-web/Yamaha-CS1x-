@@ -1103,7 +1103,7 @@ Swp00NoteOffResult Swp00VoiceDispatcher::noteOffInternal(
             continue;
         }
 
-        if (lease->monophonicPartVoice &&
+        if ((lease->monophonicPartVoice || lease->sameNoteSingleVoice) &&
             restoreMonophonicPartFallback(held, *lease)) {
             ++result.resumedMonophonicVoiceCount;
             lease = held->voices.erase(lease);
