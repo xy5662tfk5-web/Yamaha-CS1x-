@@ -322,6 +322,39 @@ int main() {
         0, 64, releaseSpeeds).releasedVoiceCount == 1);
     assert(monoDispatcher.heldNoteCount() == 0);
 
+    // Sustain delays the current Mono key's transition. When the pedal
+    // lifts, last-note priority restores the older still-held key rather
+    // than releasing the shared SWP00 voice.
+    Swp00 monoSustainSwp;
+    Swp00VoiceDispatcher monoSustainDispatcher(
+        monoSustainSwp, voices, samples, bus);
+    MultiModeState monoSustainMulti;
+    clearElementReserves(monoSustainMulti);
+    assert(monoSustainMulti.applyXgParameterChange(
+        xgPart(0, 0x05, {0x00})).applied());
+    const auto sustainLower = monoSustainDispatcher.noteOnMultiPart(
+        monoSustainMulti, 0, 60, 100, true);
+    const auto sustainUpper = monoSustainDispatcher.noteOnMultiPart(
+        monoSustainMulti, 0, 64, 100, true);
+    assert(sustainLower.layers[0].channel == sustainUpper.layers[0].channel);
+    const auto sustainPitch = monoSustainSwp.read_register(
+        channelRegister(0x34, sustainLower.layers[0].channel));
+    assert(monoSustainDispatcher.setSustainPedal(0, 127).status ==
+           Swp00SustainStatus::Updated);
+    const auto sustainUpperOff = monoSustainDispatcher.noteOffMultiPart(
+        0, 64, releaseSpeeds);
+    assert(sustainUpperOff.status == Swp00NoteOffStatus::DeferredBySustain);
+    assert(monoSustainDispatcher.heldNoteCount() == 2);
+    const auto sustainPedalUp = monoSustainDispatcher.setSustainPedal(0, 0);
+    assert(sustainPedalUp.status == Swp00SustainStatus::Updated);
+    assert(monoSustainDispatcher.heldNoteCount() == 1);
+    assertEnvelopeMode(monoSustainSwp, sustainLower.layers[0].channel, 0);
+    assert(monoSustainSwp.read_register(
+        channelRegister(0x34, sustainLower.layers[0].channel)) == sustainPitch);
+    assert(monoSustainDispatcher.noteOffMultiPart(
+        0, 60, releaseSpeeds).releasedVoiceCount == 1);
+    assert(monoSustainDispatcher.heldNoteCount() == 0);
+
     // Poly Parts remain unchanged: simultaneous keys consume independent
     // SWP00 elements and each Note Off releases only its own lease.
     Swp00 polySwp;
