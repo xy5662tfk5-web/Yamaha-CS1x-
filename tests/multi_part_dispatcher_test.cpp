@@ -466,6 +466,44 @@ int main() {
     assert(calibratedSwp.read_register(channelRegister(0x2f, calibratedChannel)) ==
            panMap[24]);
 
+    // CS1x XG effect-depth controllers update the Part send parameters and
+    // refresh active SWP00 voices through the verified calibration curves.
+    const auto calibratedReverb = calibratedDispatcher.dispatchMultiPartControlChange(
+        calibratedMulti, 0, 91, 53, releaseSpeeds);
+    assert(calibratedReverb.accepted());
+    assert(calibratedReverb.midiState.status == MultiPartMidiUpdateStatus::Applied);
+    assert(calibratedReverb.updatedVoiceCount == 1);
+    assert(calibratedSwp.read_register(channelRegister(0x2a, calibratedChannel)) ==
+           reverbMap[53]);
+
+    const auto calibratedChorus = calibratedDispatcher.dispatchMultiPartControlChange(
+        calibratedMulti, 0, 93, 54, releaseSpeeds);
+    assert(calibratedChorus.accepted());
+    assert(calibratedChorus.updatedVoiceCount == 1);
+    assert(calibratedSwp.read_register(channelRegister(0x2c, calibratedChannel)) ==
+           chorusMap[54]);
+
+    // CC94 is ineffective while Variation is an Insertion effect and is
+    // therefore accepted as a valid but mode-ignored controller event.
+    const auto insertionVariation = calibratedDispatcher.dispatchMultiPartControlChange(
+        calibratedMulti, 0, 94, 61, releaseSpeeds);
+    assert(insertionVariation.accepted());
+    assert(insertionVariation.midiState.status ==
+           MultiPartMidiUpdateStatus::IgnoredByEffectMode);
+    assert(insertionVariation.updatedVoiceCount == 0);
+    assert(calibratedMulti.findPart(0)->raw()[0x14] == 0);
+
+    SysExMessage systemVariationMode;
+    systemVariationMode.bytes = {0xf0,0x43,0x10,0x4c,0x02,0x01,0x5a,0x01,0xf7};
+    assert(calibratedMulti.applyXgParameterChange(systemVariationMode).applied());
+    const auto systemVariation = calibratedDispatcher.dispatchMultiPartControlChange(
+        calibratedMulti, 0, 94, 61, releaseSpeeds);
+    assert(systemVariation.accepted());
+    assert(systemVariation.midiState.status == MultiPartMidiUpdateStatus::Applied);
+    assert(systemVariation.updatedVoiceCount == 1);
+    assert(calibratedSwp.read_register(channelRegister(0x2d, calibratedChannel)) ==
+           variationMap[61]);
+
     assert(calibratedMulti.applyXgParameterChange(xgPart(0, 0x11, {100})).applied());
     assert(calibratedMulti.applyXgParameterChange(xgPart(0, 0x12, {10})).applied());
     assert(calibratedMulti.applyXgParameterChange(xgPart(0, 0x13, {25})).applied());
