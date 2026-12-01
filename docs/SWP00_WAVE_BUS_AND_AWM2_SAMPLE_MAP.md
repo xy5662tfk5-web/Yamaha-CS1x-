@@ -56,10 +56,11 @@ The new CTest target uses synthetic ROM bytes and explicitly hypothetical mappin
 - per-chip bus windows and reads;
 - 16 MiB materialization and zero-copy ownership transfer into SWP00;
 - refusal to bind hypothesis-only windows by default and atomic failure behavior;
+- end-to-end synthetic PCM16 playback from a physical chip image through the materialized SWP00 map, sample register encoder, key-on and stereo render.
 - refusal to read hypothesis mappings unless explicitly allowed;
 - overlap, chip-range, zero-size and 24-bit overflow rejection;
 - one-shot and looping sample-record validation;
 - byte-length checks for all SWP00 sample formats;
 - duplicate record rejection and evidence-aware map coverage.
 
-No Yamaha sample bytes or actual CS1x bus addresses are asserted by these tests.
+No Yamaha sample bytes or actual CS1x bus addresses are asserted by these tests. The end-to-end test demonstrates software wiring only, using an explicitly allowed hypothetical map and generated PCM bytes.
