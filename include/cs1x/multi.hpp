@@ -94,6 +94,7 @@ public:
     bool centeredOffset(std::uint8_t parameterOffset, int& value) const noexcept;
 
 private:
+    friend class MultiModeState;
     void setLiveController(std::uint8_t controller, std::uint8_t value) noexcept;
 
     std::array<std::uint8_t, rawSize> raw_{};
