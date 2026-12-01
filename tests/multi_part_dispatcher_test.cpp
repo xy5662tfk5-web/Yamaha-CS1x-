@@ -24,6 +24,17 @@ SysExMessage xgPart(std::uint8_t part, std::uint8_t offset,
     return message;
 }
 
+SysExMessage xgDrumSetup(
+    std::uint8_t setup, std::uint8_t note, std::uint8_t offset,
+    std::initializer_list<std::uint8_t> data) {
+    SysExMessage message;
+    message.bytes = {0xf0, 0x43, 0x10, 0x4c,
+                     static_cast<std::uint8_t>(0x30U + setup), note, offset};
+    message.bytes.insert(message.bytes.end(), data.begin(), data.end());
+    message.bytes.push_back(0xf7);
+    return message;
+}
+
 void clearElementReserves(MultiModeState& multi) {
     for (std::uint8_t part = 0; part < MultiModeState::partCount; ++part) {
         const auto* state = multi.findPart(part);
@@ -163,6 +174,7 @@ int main() {
     addXgProgramZone(voices, 0, 0, 1, 1, 63);
     addXgProgramZone(voices, 0, 0, 1, 64, 127);
     addXgProgramZone(voices, 63, 12, 43);
+    addXgProgramZone(voices, 127, 0, 1); // Drum Kit bank/program test zone.
     addPerformanceProgramZone(voices);
 
     Swp00 swp;
@@ -853,6 +865,84 @@ int main() {
     assert(noIdleAfterFullPool.status == Swp00NoteOnStatus::NoVoiceStarted);
     assert(noIdleAfterFullPool.reserveBlockedPartCount == 0);
     assert(noIdleAfterFullPool.layers[0].status == Swp00LayerDispatchStatus::NoIdleVoice);
+
+    // XG Drum1 (Part Mode 2) and Drum2 (Part Mode 3) notes enter the
+    // same AWM2/SWP00 allocator via their per-key Drum Setup records.
+    // The fixtures below are synthetic: they verify the routing contract,
+    // not authentic factory Drum Kit sample assignments or parameter values.
+    Swp00 drumSwp;
+    Swp00VoiceDispatcher drumDispatcher(drumSwp, voices, samples, bus);
+    MultiModeState drumMulti;
+    clearElementReserves(drumMulti);
+    assert(drumMulti.applyXgParameterChange(xgPart(9, 0x04, {0x09})).applied());
+    assert(drumMulti.applyXgParameterChange(xgPart(9, 0x07, {0x02})).applied());
+    assert(drumMulti.applyXgParameterChange(xgPart(9, 0x01, {0x7f})).applied());
+    assert(drumMulti.applyXgParameterChange(xgPart(9, 0x02, {0x00})).applied());
+    assert(drumMulti.applyXgParameterChange(xgPart(9, 0x03, {0x00})).applied());
+    assert(drumMulti.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x02, {100})).applied()); // per-key Level
+    assert(drumMulti.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x04, {0x40})).applied()); // per-key Pan
+    assert(drumMulti.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x09, {0x00})).applied()); // Rcv Note Off = off
+    assert(drumMulti.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x0a, {0x01})).applied()); // Rcv Note On = on
+
+    const auto routedDrum = drumMulti.routeDrumNoteOn(9, 60, 100);
+    assert(routedDrum.routed());
+    assert(routedDrum.requestCount == 1);
+    assert(routedDrum.requests[0].partIndex == 9);
+    assert(routedDrum.requests[0].setupIndex == 0);
+    assert(routedDrum.requests[0].receivesNoteOn());
+    assert(!routedDrum.requests[0].receivesNoteOff());
+    assert(routedDrum.requests[0].parameterPresent[0x02]);
+    assert(routedDrum.requests[0].parameterOverrides[0x02] == 100);
+
+    const auto drumStarted = drumDispatcher.noteOnDrumSetup(
+        drumMulti, 9, 60, 100, true);
+    assert(drumStarted.status == Swp00NoteOnStatus::Started);
+    assert(drumStarted.startedVoiceCount == 1);
+    assert(drumStarted.layers[0].layerIndex == 9);
+    assert(drumStarted.layers[0].drumSetupIndex == 0);
+    assert(drumStarted.layers[0].receivedVelocity == 100);
+    assert(drumStarted.layers[0].appliedVelocity == 100);
+    const auto drumChannel = drumStarted.layers[0].channel;
+    assertEnvelopeMode(drumSwp, drumChannel, 0);
+
+    const auto drumNoteOff = drumDispatcher.noteOffMultiPart(
+        9, 60, releaseSpeeds);
+    assert(drumNoteOff.ignoredByDrumNoteOffVoiceCount == 1);
+    assert(drumNoteOff.releasedVoiceCount == 0);
+    assert(drumDispatcher.heldNoteCount() == 0);
+    assertEnvelopeMode(drumSwp, drumChannel, 0); // one-shot keeps sounding
+
+    // Rcv Note Off enabled on Drum2 sends a normal release to its assigned
+    // SWP00 channel. Drum1/Drum2 are kept separate by the Setup index.
+    assert(drumMulti.applyXgParameterChange(xgPart(10, 0x04, {0x0a})).applied());
+    assert(drumMulti.applyXgParameterChange(xgPart(10, 0x07, {0x03})).applied());
+    assert(drumMulti.applyXgParameterChange(xgPart(10, 0x01, {0x7f})).applied());
+    assert(drumMulti.applyXgParameterChange(xgPart(10, 0x02, {0x00})).applied());
+    assert(drumMulti.applyXgParameterChange(xgPart(10, 0x03, {0x00})).applied());
+    assert(drumMulti.applyXgParameterChange(
+        xgDrumSetup(1, 61, 0x0a, {0x01})).applied());
+    assert(drumMulti.applyXgParameterChange(
+        xgDrumSetup(1, 61, 0x09, {0x01})).applied());
+    const auto drum2Started = drumDispatcher.noteOnDrumSetup(
+        drumMulti, 10, 61, 90, true);
+    assert(drum2Started.status == Swp00NoteOnStatus::Started);
+    assert(drum2Started.layers[0].drumSetupIndex == 1);
+    const auto drum2Off = drumDispatcher.noteOffMultiPart(
+        10, 61, releaseSpeeds);
+    assert(drum2Off.releasedVoiceCount == 1);
+    assert(drum2Off.ignoredByDrumNoteOffVoiceCount == 0);
+    assertEnvelopeMode(drumSwp, drum2Started.layers[0].channel, 2);
+
+    // A missing per-key Drum Setup record does not acquire invented defaults;
+    // the route returns no match, and invalid notes below 0D are rejected.
+    assert(drumMulti.routeDrumNoteOn(10, 62, 90).status ==
+           XgDrumNoteRouteStatus::NoMatchingParts);
+    assert(drumMulti.routeDrumNoteOn(10, 0x0c, 90).status ==
+           XgDrumNoteRouteStatus::InvalidNote);
 
     // Invalid Part release values are rejected before any release write.
     releaseSpeeds[15] = 0x80;
