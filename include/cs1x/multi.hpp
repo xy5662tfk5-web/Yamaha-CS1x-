@@ -133,6 +133,8 @@ struct MultiPartLiveControllerState {
     std::uint8_t portamento{};
     std::uint8_t portamentoTime{};
     std::uint8_t portamentoSourceNote{0xff}; // no source key latched
+    bool portamentoSwitchReceived{};
+    bool portamentoTimeReceived{};
     std::uint8_t sostenuto{};
     std::uint8_t softPedal{};
     // RPN/NRPN selectors are per Part because XG has independent receive
@@ -248,6 +250,9 @@ struct MultiPartNoteRequest {
     std::int16_t pitchModulationCents{};
     std::int32_t rpnFineTuneDelta{};
     std::int16_t rpnCoarseTuneSemitones{};
+    bool portamentoEnabled{};
+    std::uint8_t portamentoTime{};
+    std::uint8_t portamentoSourceNote{0xff};
     std::uint8_t bankMsb{};
     std::uint8_t bankLsb{};
     std::uint8_t programNumberRaw{};
