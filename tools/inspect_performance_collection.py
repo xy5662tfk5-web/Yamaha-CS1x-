@@ -138,6 +138,7 @@ def diagnose_syx_bytes(data: bytes) -> dict[str, Any]:
         "message_count": len(messages),
         "non_sysex_byte_count": non_sysex_prefix_bytes,
         "non_sysex_ranges": non_sysex_ranges[:8],
+        "first_16_bytes_hex": data[:16].hex(),
         "checksum_invalid_packets": checksum_invalid,
         "packet_length_mismatches": length_mismatches,
         "slot_mismatches": slot_mismatches,
@@ -284,6 +285,12 @@ def inspect_collection(
                 "fallback_returncode": fallback.returncode if fallback is not None else None,
             })
 
+    invalid_classifications = Counter(
+        item.get("structure", {}).get("classification", "no-structure-diagnostic")
+        for item in results
+        if item.get("status") == "invalid"
+    )
+
     return {
         "input_root": str(input_root),
         "inspector": str(inspector),
@@ -296,6 +303,7 @@ def inspect_collection(
         "unverified_bank_files": unverified_banks,
         "invalid_files": invalid_files,
         "skipped_large_files": skipped_large,
+        "invalid_classifications": dict(invalid_classifications),
         "successful_reports_written": valid_files,
         "unverified_reports_written": unverified_files,
         "results": results,
@@ -330,6 +338,7 @@ def main() -> int:
             "candidate_files", "valid_files", "valid_performance_files",
             "valid_bank_files", "unverified_files", "unverified_performance_files",
             "unverified_bank_files", "invalid_files", "skipped_large_files",
+            "invalid_classifications",
         )
     }, indent=2))
     return 0 if report["valid_files"] > 0 else 1
