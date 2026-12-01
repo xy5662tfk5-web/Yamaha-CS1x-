@@ -124,6 +124,36 @@ int main() {
     bend.note = 60;
     assert(!queue.enqueue(bend)); // Note On velocity-zero adapter must carry valid release values too.
 
+    Swp00ScheduledMidiEvent bankSelect{};
+    bankSelect.type = Swp00MidiEventType::ControlChange;
+    bankSelect.absoluteFrame = 124;
+    bankSelect.midiChannel = 3;
+    bankSelect.controller = 0;
+    bankSelect.value = 63;
+    assert(queue.enqueue(bankSelect));
+
+    Swp00ScheduledMidiEvent program{};
+    program.type = Swp00MidiEventType::ProgramChange;
+    program.absoluteFrame = 125;
+    program.midiChannel = 3;
+    program.value = 42;
+    assert(queue.enqueue(program));
+
+    assert(queue.popNextEventInBlock(124, 8, event));
+    assert(event.type == Swp00MidiEventType::ControlChange);
+    assert(event.controller == 0 && event.value == 63);
+    assert(queue.popNextEventInBlock(124, 8, event));
+    assert(event.type == Swp00MidiEventType::ProgramChange);
+    assert(event.value == 42);
+
+    bankSelect.controller = 128;
+    assert(!queue.enqueue(bankSelect));
+    bankSelect.controller = 0;
+    bankSelect.value = 128;
+    assert(!queue.enqueue(bankSelect));
+    program.value = 128;
+    assert(!queue.enqueue(program));
+
     // Fixed capacity is enforced without growing an internal container.
     late.type = Swp00MidiEventType::NoteOn;
     late.releaseSpeedByLayer = {{0, 0, 0, 0}};
