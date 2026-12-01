@@ -12,6 +12,17 @@ The June 1996 Yamaha CS1x Service Manual lists two separate waveform ROM devices
 
 The Main ROM is separate and is not part of this Wave ROM set.
 
+## Cross-model hardware reference: Yamaha QY700
+
+The QY700 Service Manual identifies:
+- IC30 as TC170C120SF-003 / Yamaha XQ036A00 (SWP00).
+- IC32 as MX23C3210MC-12 / Yamaha XR709A00 (32M WAVE ROM).
+- The block diagram places the 32M WAVE ROM and a separate DRAM on the SWP00 sound-memory path.
+
+The QY700 is therefore a second Yamaha SWP00 board using the same 4-MiB physical Wave ROM part as CS1x Wave ROM 1. Its single-wave-ROM circuit is a useful comparison for the 4-MiB part. QY700 does not have the additional CS1x 512-KiB XS291A00 device in its published parts list, so its board wiring cannot be copied as a complete CS1x memory map.
+
+Source: Yamaha QY700 Service Manual, DM block diagram, DM circuit diagram and parts list: https://medias.audiofanzine.com/files/qy700-service-manual-481770.pdf
+
 ## Code
 
 `Cs1xWaveRomSet` holds Wave ROM 1 and Wave ROM 2 as independent physical images. It:
