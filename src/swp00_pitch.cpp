@@ -67,6 +67,40 @@ std::optional<std::uint16_t> encodeSwp00PitchStep(std::uint32_t targetStep) noex
     return found ? std::optional<std::uint16_t>(bestWord) : std::nullopt;
 }
 
+std::optional<std::uint16_t> interpolateSwp00PitchWord(
+    std::uint16_t startPitchWord,
+    std::uint16_t targetPitchWord,
+    std::uint32_t elapsedFrames,
+    std::uint32_t totalFrames) noexcept {
+    if (totalFrames == 0 || elapsedFrames >= totalFrames)
+        return decodeSwp00PitchStep(targetPitchWord) != 0
+            ? std::optional<std::uint16_t>(targetPitchWord) : std::nullopt;
+
+    const auto startStep = decodeSwp00PitchStep(startPitchWord);
+    const auto targetStep = decodeSwp00PitchStep(targetPitchWord);
+    if (startStep == 0 || targetStep == 0)
+        return std::nullopt;
+    if (startStep == targetStep)
+        return targetPitchWord;
+
+    const long double progress =
+        static_cast<long double>(elapsedFrames) /
+        static_cast<long double>(totalFrames);
+    const long double startLog =
+        std::log2(static_cast<long double>(startStep));
+    const long double targetLog =
+        std::log2(static_cast<long double>(targetStep));
+    const long double interpolated =
+        std::exp2(startLog + (targetLog - startLog) * progress);
+    if (!std::isfinite(interpolated) || interpolated < 0.5L ||
+        interpolated > static_cast<long double>(kMaxPitchStep) + 0.5L)
+        return std::nullopt;
+    const auto step = static_cast<std::uint64_t>(std::llround(interpolated));
+    if (step == 0 || step > kMaxPitchStep)
+        return std::nullopt;
+    return encodeSwp00PitchStep(static_cast<std::uint32_t>(step));
+}
+
 std::optional<std::uint16_t> transposeSwp00PitchWord(
     std::uint16_t rootPitchWord,
     std::int16_t semitoneOffset,
