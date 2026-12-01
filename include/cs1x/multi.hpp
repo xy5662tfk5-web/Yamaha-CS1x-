@@ -64,6 +64,12 @@ public:
     std::uint8_t value(std::uint8_t offset) const noexcept {
         return offset < rawSize ? raw_[offset] : 0;
     }
+    // CS1x Variation Depth (CC94) is effective only in System-effect mode.
+    // 0x5A is the published Variation connection parameter; factory default
+    // 0x00 is Insertion, 0x01 is System.
+    bool variationIsSystemEffect() const noexcept {
+        return hasValue(0x5a) && value(0x5a) == 0x01;
+    }
 
 private:
     static std::uint8_t parameterSizeAt(std::uint8_t offset) noexcept;
@@ -303,6 +309,7 @@ enum class MultiPartMidiUpdateStatus : std::uint8_t {
     Applied,
     NoMatchingParts,
     IgnoredByReceiveSwitch,
+    IgnoredByEffectMode,
     UnsupportedController,
     InvalidMidiChannel,
     InvalidValue
