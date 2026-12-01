@@ -171,3 +171,8 @@ Recent regression coverage verifies that sample-frame CC7/CC10 update active cal
 
 
 Global XG EFFECT1 now supports both Parameter Change and Bulk Dump. Bulk Dump is accepted only for the six Data List blocks at 02 01 00/0E, 10/06, 20/0F, 30/06, 40/21 and 70/06, with exact byte counts, 7-bit data and Yamaha checksum validation. Reverb/Chorus/Variation type pairs are decoded using the CS1x Effect Type List, including explicitly documented No Effect and THRU selections. This remains parameter/state handling; MEG coefficient programming and audible algorithm routing are still open.
+
+
+## XG Effect1 / native SWP00 MEG boundary
+
+The project now has an exact-state calibration path from global XG Effect1 to the native SWP00 MEG register image. A profile stores the raw 64 offset words, 192 constant words and MEG control byte, keyed by the complete Effect1 raw parameter bytes and presence map. Only DumpVerified provenance is accepted; a changed or partially different Effect1 state will not reuse an old image. `Swp00VoiceDispatcher::applyMultiPartSystemEffect1()` is the host entry point. The SWP00 source exposes four native MEG datapath groups selected by control bits 7:6, but these are not equivalent to the many CS1x XG Effect1 algorithms. No authentic CS1x MEG calibration image is installed yet; synthetic fixtures test byte loading only.
