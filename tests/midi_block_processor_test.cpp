@@ -355,7 +355,7 @@ int main() {
     const auto pitchLow = multiSwp.read_register(channelRegister(0x35, 0));
     const auto actualPitch = static_cast<std::uint16_t>(
         (static_cast<std::uint16_t>(pitchHigh) << 8U) | pitchLow);
-    assert(actualPitch == *expectedFinalPitch);
+    assert(actualPitch == expectedFinalPitch);
 
     std::cout << "SWP00 MIDI block processor tests passed.\n";
     return 0;
