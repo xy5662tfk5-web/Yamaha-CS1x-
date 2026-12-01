@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 namespace cs1x {
 
@@ -30,6 +31,17 @@ struct MultiPartUpdateResult {
     }
 };
 
+enum class XgEffectSlot : std::uint8_t {
+    Reverb,
+    Chorus,
+    Variation
+};
+
+// Returns a published CS1x Effect Type List name for the exact MSB/LSB pair.
+// An empty view means the pair is not a named CS1x effect entry.
+std::string_view xgEffectTypeName(
+    XgEffectSlot slot, std::uint8_t typeMsb, std::uint8_t typeLsb) noexcept;
+
 // XG EFFECT1 is a global address family at 02 01 xx. Unknown defaults that
 // depend on the selected effect type remain absent until explicit SysEx data
 // supplies them; this prevents fabricated parameter values entering the DSP.
@@ -39,6 +51,7 @@ public:
 
     XgEffect1State() noexcept { resetToDataListDefaults(); }
     void resetToDataListDefaults() noexcept;
+    std::string_view typeName(XgEffectSlot slot) const noexcept;
 
     MultiPartUpdateResult applyParameterChange(
         std::uint8_t offset, const std::uint8_t* data,
