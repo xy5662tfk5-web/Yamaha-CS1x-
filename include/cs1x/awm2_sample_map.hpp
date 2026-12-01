@@ -1,0 +1,84 @@
+#pragma once
+
+#include "cs1x/swp00_wave_bus_map.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace cs1x {
+
+enum class Swp00SampleFormat : std::uint8_t {
+    Pcm16 = 0,
+    Pcm12 = 1,
+    Pcm8 = 2,
+    Compressed8 = 3
+};
+
+enum class SampleMapStatus : std::uint8_t {
+    Valid,
+    InvalidId,
+    InvalidAddress,
+    InvalidLength,
+    InvalidAnchor,
+    Unmapped,
+    EvidenceNotVerified,
+    DuplicateId
+};
+
+struct Awm2SampleRecord {
+    std::string id;
+    std::string name;
+
+    // Encoded byte span in the 24-bit SWP00 logical waveform address space.
+    std::uint32_t dataAddress{};
+    std::uint32_t encodedByteLength{};
+
+    // SWP00 streaming block semantics:
+    // loopAnchorAddress points to sample position 0. preLoopSamples are read
+    // before that point (negative sample positions). loopSamples == 0 means
+    // one-shot playback; otherwise the loop runs for loopSamples.
+    std::uint32_t loopAnchorAddress{};
+    std::uint32_t preLoopSamples{};
+    std::uint32_t loopSamples{};
+
+    Swp00SampleFormat format{Swp00SampleFormat::Pcm16};
+    WaveMapEvidence evidence{WaveMapEvidence::Hypothesis};
+    std::string sourceNote;
+};
+
+struct SampleMapValidation {
+    SampleMapStatus status{SampleMapStatus::InvalidId};
+    std::string message;
+
+    bool valid() const noexcept { return status == SampleMapStatus::Valid; }
+};
+
+class Awm2SampleMap {
+public:
+    // Minimum packed data length implied by sample count and SWP00 format.
+    // 12-bit data is packed as 4 samples per 6 bytes; hardware reads can need
+    // adjacent packed words at interpolation boundaries, so a ROM record may
+    // reserve additional guard bytes in encodedByteLength.
+    static std::size_t minimumEncodedBytes(std::uint64_t sampleCount,
+                                           Swp00SampleFormat format) noexcept;
+
+    SampleMapValidation validate(const Awm2SampleRecord& record,
+                                 const Swp00WaveBusMap& busMap,
+                                 bool allowHypothesis = false) const;
+
+    SampleMapValidation add(const Awm2SampleRecord& record,
+                            const Swp00WaveBusMap& busMap,
+                            bool allowHypothesis = false);
+
+    const Awm2SampleRecord* find(std::string_view id) const noexcept;
+    const std::vector<Awm2SampleRecord>& records() const noexcept { return records_; }
+    void clear() noexcept { records_.clear(); }
+
+private:
+    std::vector<Awm2SampleRecord> records_;
+};
+
+} // namespace cs1x
