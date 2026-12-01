@@ -404,6 +404,32 @@ int main() {
     assert(rpnPitchMulti.findPart(0)->raw()[0x23] == 0x4c);
     assert(readRpnPitch(rpnPitchChannel) == *twelveSemitoneBend);
 
+    // Fine Tune MSB/LSB and Coarse Tune update the same held voice using
+    // the high-resolution RPN conversion, without retriggering the note.
+    assert(rpnPitchMulti.applyMidiControlChange(0, 101, 0).applied());
+    assert(rpnPitchMulti.applyMidiControlChange(0, 100, 1).applied());
+    const auto rpnFineMsb = rpnPitchDispatcher.dispatchMultiPartControlChange(
+        rpnPitchMulti, 0, 6, 0x7f, releaseSpeeds);
+    assert(rpnFineMsb.accepted() && rpnFineMsb.updatedVoiceCount == 1);
+    const auto rpnFineLsb = rpnPitchDispatcher.dispatchMultiPartControlChange(
+        rpnPitchMulti, 0, 38, 0x7f, releaseSpeeds);
+    assert(rpnFineLsb.accepted() && rpnFineLsb.updatedVoiceCount == 1);
+    assert(rpnPitchMulti.findPart(0)->rpnFineTuneDelta() == 8191);
+    const auto rpnFineExpected = transposeSwp00PitchWordWithRpnTuning(
+        rpnPitchBase, 0, 8191, 1200);
+    assert(rpnFineExpected && readRpnPitch(rpnPitchChannel) == *rpnFineExpected);
+
+    assert(rpnPitchMulti.applyMidiControlChange(0, 101, 0).applied());
+    assert(rpnPitchMulti.applyMidiControlChange(0, 100, 2).applied());
+    const auto rpnCoarse = rpnPitchDispatcher.dispatchMultiPartControlChange(
+        rpnPitchMulti, 0, 6, 0x45, releaseSpeeds);
+    assert(rpnCoarse.accepted() && rpnCoarse.updatedVoiceCount == 1);
+    assert(rpnPitchMulti.findPart(0)->rpnCoarseTuneSemitones() == 5);
+    const auto rpnCombinedExpected = transposeSwp00PitchWordWithRpnTuning(
+        rpnPitchBase, 5, 8191, 1200);
+    assert(rpnCombinedExpected &&
+           readRpnPitch(rpnPitchChannel) == *rpnCombinedExpected);
+
     assert(rpnPitchDispatcher.noteOffMultiPart(
         0, 60, releaseSpeeds).releasedVoiceCount == 1);
 
