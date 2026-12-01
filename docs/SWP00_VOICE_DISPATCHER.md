@@ -186,3 +186,14 @@ Frame-accurate coverage now exercises calibrated CC7/CC10 after a Multi Part voi
 `Swp00MegEffectCalibration` maps an exact `XgEffect1State` snapshot (all raw bytes plus per-byte presence state) to a complete native `Swp00MegEffectImage`. The image contains 0x80 bytes for the MEG offset bank, 0x180 bytes for the constant bank and one MEG control byte. Only `WaveMapEvidence::DumpVerified` profiles with a provenance note can be installed. `Swp00VoiceDispatcher::applyMultiPartSystemEffect1()` applies the currently matching profile from `MultiModeState::effect1()`; it writes offset registers 0x180..0x1FF, constant registers 0x200..0x37F and selects the MEG mode at register 0x04 last. If the current Effect1 bytes or presence map have changed, the method returns false without touching the MEG registers.
 
 The SWP00 implementation selects four native processing families using `MEG_CONTROL & 0xC0`: modulation/delay; Phaser; 3-band EQ/Amp/Distortion/Gate; and Wah/reverb. The complete coefficient image is algorithm-specific. There is currently no authentic CS1x profile in the repository; synthetic test images must not be used for sound production.
+
+
+## XG Drum1/Drum2 note dispatch
+
+`noteOnDrumSetup()` maps Drum1/Drum2 Part Mode to Drum Setup index 0/1, resolves an AWM2 Drum Setup zone by setup/bank/program/key/velocity, and allocates a shared SWP00 channel under the owning Part's Element Reserve. Explicit per-key Pitch Coarse/Fine, Level, Pan and Reverb/Chorus/Variation overrides take precedence; absent bytes leave the kit/Part profile unchanged. Per-key Receive Note On is tested before Key On.
+
+Each Drum voice lease captures the per-key Receive Note Off switch. If it is enabled, Note Off follows the standard SWP00 envelope release; if disabled, the MIDI lease is removed without writing a release command, while the SWP00 voice owner remains assigned until the one-shot envelope becomes inactive. This prevents a continuing drum tail from being counted as a free reserved element.
+
+When a single MIDI event addresses both melodic Parts and Drum Parts on the same channel/key, the renderer starts melodic voices first and appends the drum voice leases to that event's same held-note group. One Note Off then releases all eligible melodic/drum leases and applies the per-note Receive Note Off behavior for each drum lease.
+
+The current dispatcher does not yet implement Alternate Group voice choking, Key Assign repeat/polyphony policy, or per-key Filter/FEG/AEG register mapping. Drum Setup records absent from the XG dump are not filled with guessed kit defaults; authentic factory drum bank/program/sample maps are still required for real CS1x drum fidelity.
