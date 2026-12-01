@@ -414,6 +414,63 @@ int main() {
     assert(polyDispatcher.noteOffMultiPart(0, 60, releaseSpeeds).releasedVoiceCount == 1);
     assert(polyDispatcher.noteOffMultiPart(0, 64, releaseSpeeds).releasedVoiceCount == 1);
 
+    // Same Note Key On Assign is independent of Mono/Poly mode. Single
+    // reuses the active Part channel for repeated copies of the same key;
+    // Multi allocates a separate voice for each copy.
+    auto sameNoteSwp = std::make_unique<Swp00>();
+    Swp00VoiceDispatcher sameNoteDispatcher(
+        *sameNoteSwp, voices, samples, bus);
+    MultiModeState sameNoteSingle;
+    clearElementReserves(sameNoteSingle);
+    assert(sameNoteSingle.findPart(0)->raw()[0x05] == 0x01); // Poly
+    assert(sameNoteSingle.findPart(0)->raw()[0x06] == 0x00); // Single assign
+    const auto singleSameNoteA = sameNoteDispatcher.noteOnMultiPart(
+        sameNoteSingle, 0, 60, 100, true);
+    const auto singleSameNoteB = sameNoteDispatcher.noteOnMultiPart(
+        sameNoteSingle, 0, 60, 100, true);
+    if (singleSameNoteA.layers.size() != 1 ||
+        singleSameNoteB.layers.size() != 1)
+        return 1;
+    assert(singleSameNoteA.layers[0].channel ==
+           singleSameNoteB.layers[0].channel);
+    assert(sameNoteDispatcher.heldNoteCount() == 2);
+    const auto singleSameNoteOffA = sameNoteDispatcher.noteOffMultiPart(
+        0, 60, releaseSpeeds);
+    assert(singleSameNoteOffA.status == Swp00NoteOffStatus::Released);
+    assert(singleSameNoteOffA.releasedVoiceCount == 0);
+    assert(sameNoteDispatcher.heldNoteCount() == 1);
+    Swp00EnvelopeStatus singleAssignEnvelope{};
+    assert(readSwp00VoiceEnvelopeStatus(
+        *sameNoteSwp, singleSameNoteA.layers[0].channel,
+        singleAssignEnvelope));
+    assert(singleAssignEnvelope.active);
+    const auto singleSameNoteOffB = sameNoteDispatcher.noteOffMultiPart(
+        0, 60, releaseSpeeds);
+    assert(singleSameNoteOffB.status == Swp00NoteOffStatus::Released);
+    assert(singleSameNoteOffB.releasedVoiceCount == 1);
+    assert(sameNoteDispatcher.heldNoteCount() == 0);
+
+    MultiModeState sameNoteMulti;
+    clearElementReserves(sameNoteMulti);
+    assert(sameNoteMulti.applyXgParameterChange(
+        xgPart(0, 0x06, {0x01})).applied()); // Multi assignment
+    const auto multiSameNoteA = sameNoteDispatcher.noteOnMultiPart(
+        sameNoteMulti, 0, 60, 100, true);
+    const auto multiSameNoteB = sameNoteDispatcher.noteOnMultiPart(
+        sameNoteMulti, 0, 60, 100, true);
+    if (multiSameNoteA.layers.size() != 1 ||
+        multiSameNoteB.layers.size() != 1)
+        return 1;
+    assert(multiSameNoteA.layers[0].channel !=
+           multiSameNoteB.layers[0].channel);
+    assert(sameNoteDispatcher.heldNoteCount() == 2);
+    assert(sameNoteDispatcher.noteOffMultiPart(
+        0, 60, releaseSpeeds).releasedVoiceCount == 1);
+    assert(sameNoteDispatcher.heldNoteCount() == 1);
+    assert(sameNoteDispatcher.noteOffMultiPart(
+        0, 60, releaseSpeeds).releasedVoiceCount == 1);
+    assert(sameNoteDispatcher.heldNoteCount() == 0);
+
     // Pitch Bend and Aftertouch update SWP00 pitch registers for voices that
     // are already sounding. The baseline is retained so repeated updates do
     // not accumulate rounding drift.
