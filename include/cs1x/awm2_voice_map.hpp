@@ -116,6 +116,14 @@ bool applySwp00SampleRegisterWrites(
     const Awm2VoicePlaybackPlan& plan,
     std::string* error = nullptr);
 
+// Applies the prepared pitch word to the channel's SWP00 0x34/0x35 pair.
+// Validates it against the calibrated root word and note/fine-tune offset;
+// does not issue Key On.
+bool applySwp00PitchRegisterWrite(
+    Swp00& swp,
+    const Awm2VoicePlaybackPlan& plan,
+    std::string* error = nullptr);
+
 std::string_view awm2VoiceMapStatusName(Awm2VoiceMapStatus status) noexcept;
 
 } // namespace cs1x
