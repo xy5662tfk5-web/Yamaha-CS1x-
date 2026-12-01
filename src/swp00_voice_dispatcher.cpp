@@ -176,8 +176,6 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
             result.layers.push_back(std::move(layerResult));
             continue;
         }
-        layerResult.calibratedMixerRegisterCount = static_cast<std::uint8_t>(
-            applyMultiPartMixerValues(part, prepared.plan.swp00Controls->registers));
 
         if (!applySwp00CompletePlaybackAndKeyOn(
                 swp_, prepared.plan, allowHypothesis, &error)) {
@@ -428,6 +426,9 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
             result.layers.push_back(std::move(layerResult));
             continue;
         }
+
+        layerResult.calibratedMixerRegisterCount = static_cast<std::uint8_t>(
+            applyMultiPartMixerValues(part, prepared.plan.swp00Controls->registers));
 
         if (!applySwp00CompletePlaybackAndKeyOn(
                 swp_, prepared.plan, allowHypothesis, &error)) {
