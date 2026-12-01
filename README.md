@@ -149,3 +149,6 @@ XG Multi Part also implements per-Part Sostenuto/CC66. At the CC66 rising edge t
 
 
 Multi Part Element Reserve (base Part offset 00) is now validated against the aggregate 32-element budget. The allocator preserves enough idle SWP00 channels for other Parts to reach their assigned reserves and keeps each channel's Part ownership through the release envelope. This is a no-steal policy: it reports a reserve-blocked layer instead of cutting another Part's active sound. The current zone model treats one AWM2 zone as one SWP00 element; multi-element original CS1x voice expansion and voice-priority/stealing are still open.
+
+
+XG Multi Part Velocity Sensitivity Depth/Offset is now applied before AWM2 velocity-zone lookup. Received MIDI velocity is first checked against the Part's Velocity Limit, then transformed by the XG curve (64/64 is transparent) and the transformed value selects the AWM2 velocity layer. Both received and applied velocity are available in layer diagnostics. This does not yet prove amplitude scaling for a single broad velocity zone; the CS1x AEG/level-to-SWP00 mapping remains an open sound-fidelity task.
