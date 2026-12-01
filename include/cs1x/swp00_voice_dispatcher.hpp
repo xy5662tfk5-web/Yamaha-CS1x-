@@ -86,6 +86,18 @@ struct Swp00MidiNoteDispatchResult {
     Swp00NoteOffResult noteOff{};
 };
 
+struct Swp00MultiPartPitchUpdateResult {
+    MultiPartMidiUpdateResult midiState{};
+    std::size_t updatedVoiceCount{};
+    std::size_t failedVoiceCount{};
+    std::string message;
+
+    bool accepted() const noexcept {
+        return midiState.status == MultiPartMidiUpdateStatus::Applied ||
+               midiState.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch;
+    }
+};
+
 enum class Swp00SustainStatus : std::uint8_t {
     Updated,
     Unchanged,
@@ -181,6 +193,17 @@ public:
         const std::array<std::uint8_t, 16>& releaseSpeedByPart,
         bool allowHypothesis = false);
 
+    // Apply live MIDI pitch/aftertouch changes to a MultiModeState and to
+    // every already-held SWP00 voice owned by the affected Part(s).
+    Swp00MultiPartPitchUpdateResult dispatchMultiPartPitchBend(
+        MultiModeState& multi, std::uint8_t midiChannel,
+        std::uint8_t lsb, std::uint8_t msb);
+    Swp00MultiPartPitchUpdateResult dispatchMultiPartChannelAftertouch(
+        MultiModeState& multi, std::uint8_t midiChannel, std::uint8_t pressure);
+    Swp00MultiPartPitchUpdateResult dispatchMultiPartKeyAftertouch(
+        MultiModeState& multi, std::uint8_t midiChannel,
+        std::uint8_t note, std::uint8_t pressure);
+
     // Soft-release every held key on one MIDI input channel (MIDI CC 123 semantics).
     Swp00AllNotesOffResult allNotesOff(
         std::uint8_t midiChannel,
@@ -199,6 +222,7 @@ private:
     struct VoiceLease {
         std::uint8_t layerIndex{};
         std::uint8_t channel{};
+        std::uint16_t pitchBaseRegisterWord{};
     };
 
     struct HeldNote {
