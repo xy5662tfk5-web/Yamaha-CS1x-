@@ -101,6 +101,32 @@ class BatchPerformanceInspectionTests(unittest.TestCase):
             self.assertEqual(report["invalid_files"], 0)
             self.assertTrue((output_root / "unverified" / "legacy.txt").is_file())
 
+    def test_diagnoses_missing_start_byte_and_slot_mismatches(self) -> None:
+        # Build seven packets with an intentionally mismatched user-slot index.
+        def packet(count, high, middle, low, fill=0x40):
+            data = bytes([fill] * count)
+            raw = bytearray([0xF0, 0x43, 0x00, 0x4B, 0x00, count, high, middle, low])
+            raw.extend(data)
+            checksum = (-sum(raw[5:])) & 0x7F
+            raw.extend([checksum, 0xF7])
+            return bytes(raw)
+
+        messages = [
+            packet(0x2E, 0x70, 0x7F, 0x00),
+            packet(0x15, 0x70, 0x7B, 0x30),
+            packet(0x09, 0x70, 0x7B, 0x50),
+        ]
+        messages.extend(packet(0x29, 0x71 + i, 0x7B, 0x00) for i in range(4))
+        report = batch.diagnose_syx_bytes(b"".join(messages))
+        self.assertEqual(report["classification"], "performance-slot-address-mismatch")
+        self.assertEqual(len(report["slot_mismatches"]), 6)
+
+        missing_f0 = bytearray(messages[0] + b"".join(messages[1:]))
+        missing_f0[0] = 0x64
+        framing = batch.diagnose_syx_bytes(bytes(missing_f0))
+        self.assertEqual(framing["classification"], "non-sysex-prefix-or-interleaved-bytes")
+        self.assertGreater(framing["non_sysex_byte_count"], 0)
+
     def test_large_files_are_skipped(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
