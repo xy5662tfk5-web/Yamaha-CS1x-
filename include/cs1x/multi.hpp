@@ -80,6 +80,7 @@ private:
 class XgDrumSetupState {
 public:
     static constexpr std::size_t setupCount = 2;
+    static constexpr std::uint8_t minNoteNumber = 0x0d;
     static constexpr std::uint8_t maxNoteNumber = 0x5b;
     static constexpr std::size_t noteCount = maxNoteNumber + 1;
     static constexpr std::size_t parameterCount = 0x10;
