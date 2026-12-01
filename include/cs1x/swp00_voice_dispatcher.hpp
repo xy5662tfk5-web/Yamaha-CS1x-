@@ -3,6 +3,7 @@
 #include "cs1x/awm2_voice_map.hpp"
 #include "cs1x/multi.hpp"
 #include "cs1x/swp00_mixer_calibration.hpp"
+#include "cs1x/swp00_portamento_calibration.hpp"
 #include "cs1x/swp00_meg_effect_calibration.hpp"
 
 #include <array>
@@ -273,6 +274,12 @@ public:
     // tables. A null pointer disables XG-to-SWP00 mixer translation.
     void setMultiPartMixerCalibration(
         const Swp00MultiPartMixerCalibration* calibration) noexcept;
+    // Portamento times are frame-based only when a DumpVerified transfer
+    // curve is installed. Without calibration, notes start at their target pitch.
+    void setPortamentoCalibration(
+        const Swp00PortamentoCalibration* calibration) noexcept;
+    bool hasActiveMultiPartPortamento() const noexcept;
+    std::size_t advanceMultiPartPortamentoFrames(std::uint32_t frames) noexcept;
     // Applies a full verified native MEG image for the current global XG
     // Effect1 snapshot. No matching profile means no SWP00 registers are changed.
     bool applyMultiPartSystemEffect1(
@@ -321,6 +328,14 @@ private:
         std::uint8_t midiChannel{0xff};
     };
 
+    struct PortamentoRamp {
+        std::uint16_t startPitchWord{};
+        std::uint16_t targetPitchWord{};
+        std::uint32_t totalFrames{};
+        std::uint32_t elapsedFrames{};
+        bool active{};
+    };
+
     struct VoiceLease {
         std::uint8_t layerIndex{};
         std::uint8_t channel{};
@@ -338,6 +353,7 @@ private:
         // Current single voice due to Mono mode or Single same-note assignment.
         bool monophonicPartVoice{};
         bool sameNoteSingleVoice{};
+        PortamentoRamp portamento{};
     };
 
     struct MonoPartVoiceSnapshot {
@@ -368,6 +384,7 @@ private:
     const Awm2SampleMap& samples_;
     const Swp00WaveBusMap& busMap_;
     const Swp00MultiPartMixerCalibration* mixerCalibration_{};
+    const Swp00PortamentoCalibration* portamentoCalibration_{};
     std::vector<HeldNote> heldNotes_;
     std::array<EnvelopeBaseline, 32> envelopeBaselines_{};
     // Ownership remains until the SWP00 envelope becomes inactive, including
