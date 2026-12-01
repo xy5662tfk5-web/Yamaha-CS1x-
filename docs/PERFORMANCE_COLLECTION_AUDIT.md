@@ -19,7 +19,7 @@ Snapshot: CI run 46570234212 (before the additional aggregate count field was ad
 | Too large / skipped | 0 | — |
 | **Total candidate files** | **995** | — |
 
-The unverified set is not mixed into the verified reports. It is available for exploratory comparison only, because a failed checksum means the bytes cannot be treated as authoritative.
+The unverified set is not mixed into the verified reports. It is available for exploratory comparison only, because a failed checksum means the bytes cannot be treated as authoritative. Eleven checksum-valid alternate-framing derivatives are also kept separately; they are not included in the 894 original files.
 
 ## Diagnostic categories for the 27 rejected files
 
@@ -27,7 +27,7 @@ The categories below are mutually exclusive in the current diagnostic precedence
 
 | Structural classification | Files | Observed reason |
 |---|---:|---|
-| no-complete-sysex-framing | 12 | The files contain no F0…F7 framed messages. Their first byte is 0x64, not the required SysEx start byte 0xF0; the original files are not rewritten. |
+| alternate-framing-marker-pair | 12 | Seven CS1x edit-buffer packets use 0x64 at each start and 0x2F at each end. Replacing those boundary bytes in a derived copy restores standard F0…F7 framing; 11 pass all seven checksums and the strict parser. |
 | crlf-expanded-packet-length | 12 | Seven packet boundaries are complete; one LF follows a CR inside a packet payload. Removing that LF in a derived copy restores the declared packet length, but none of the 12 candidates passes all seven checksums. |
 | performance-slot-address-mismatch | 2 | The Performance header slot differs from one or more common/layer packet address bytes. |
 | common-blocks-only-no-layer-packets | 1 | Only the three common blocks are present; all four layer parameter blocks are absent. |
@@ -35,7 +35,7 @@ The categories below are mutually exclusive in the current diagnostic precedence
 
 ### Examples of each category
 
-- Missing SysEx framing: CS1Xtreme/Bros.syx, Jarre.syx, ambirak.syx, amtrance.syx, crybass.syx, cs01dist.syx, drbitch.syx, filtsek.syx, foggyday.syx, magchoir.syx, strange.syx, wigglinx.syx.
+- Alternate framing marker pair: CS1Xtreme/Bros.syx, Jarre.syx, ambirak.syx, amtrance.syx, crybass.syx, cs01dist.syx, drbitch.syx, filtsek.syx, foggyday.syx, magchoir.syx, strange.syx, wigglinx.syx.
 - CRLF-expanded packet length: CS1Xtreme/Churchor.syx, Hammond.syx, Hammond2.syx, bubblens.syx, cookkit.syx, goa2.syx, jarre1.syx, newsquid.syx, reverse.syx, strdrops.syx, underwrl.syx, xfiles.syx.
 - Slot mismatch: Ete 2.2/CO_EuroKit.SYX and Ete 2.3/PD_MW 2 Pad.SYX.
 - Common-only: Extra_Perf/LD_UniLead.SYX.
@@ -57,6 +57,16 @@ The current inspector now runs the strict C++ parser first. It writes a derivati
 
 A CRLF pattern is a recovery hypothesis, not provenance proof: the original `0D 0A` pair could in principle be legitimate data, and a derived candidate must remain distinguishable from the source file.
 
+### Alternate-framing candidate validation
+
+Snapshot: CI run [46621998856](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46621998856). These 12 files are not random binary data: each has the exact seven-packet CS1x edit-buffer count sequence `2E, 17, 09, 29, 29, 29, 29`, the Yamaha/model header `43 00 4B 00`, and repeated boundary markers `0x64` / `0x2F` instead of standard SysEx `F0` / `F7`.
+
+The inspector creates a separate candidate by replacing only those 14 packet-boundary bytes. Eleven files (Bros, Jarre, ambirak, amtrance, cs01dist, drbitch, filtsek, foggyday, magchoir, strange and wigglinx) become exactly 319 bytes, pass all seven Yamaha checksums, and pass the strict C++ Performance parser. They are written to `alternate_framing_checksum_valid/`; original files remain untouched.
+
+`crybass.syx` is different: it has one trailing `00` after the seven packets. The derived copy records removal of that byte but all seven packet checksums remain invalid, so it is kept only under `alternate_framing_candidates/` and is not promoted.
+
+The 11 strict candidates add 44 decoded layer rows, 44 unique 41-byte payloads and 42 unique Bank/Program selectors. The workflow now summarizes this derivative set independently as `layer_parameter_distribution_alternate_framing.json` and `.md`; it is not folded into the original verified/unverified source counts.
+
 ## Raw parameter coverage
 
 The expanded collection and TD01 material currently produce:
@@ -65,13 +75,14 @@ The expanded collection and TD01 material currently produce:
 |---|---:|---:|---:|
 | Verified Performance collection | 11,704 | 5,064 | 1,835 |
 | Checksum-unverified but decoded collection | 296 | 274 | 167 |
+| Alternate-framing checksum-valid derived set (separate) | 44 | 44 | 42 |
 | Combined CI analysis including TD01 material | 13,048 | 5,348 | 1,846 |
 
 These rows include duplicated/overlapping records from individual files, banks and TD01 fixtures; they are not independent physical measurements. The raw layer analyzer groups the 41-byte Data List block by byte offset and by Bank MSB/LSB/Program Change. It does not infer parameter scaling or SWP00 register curves.
 
 ## Reproduction and artifacts
 
-- Successful structural-diagnostics workflow: https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46570234212
+- Successful full collection + alternate-framing recovery workflow: https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46621998856
 - Raw structural diagnostics are included in td01-review/performance-collection-manifest.json in that run's artifact.
 - The current branch aggregates invalid classifications and CRLF candidate checksum diagnostics in the top-level manifest; every rejected source remains byte-for-byte unchanged.
 - Re-run via the GitHub Actions workflow after updating the extracted archive or the inspector.
@@ -79,7 +90,7 @@ These rows include duplicated/overlapping records from individual files, banks a
 ## Interpretation boundary
 
 1. The 74 checksum-unverified files are useful to explore, but their bytes are not considered verified factory data.
-2. The 12 files with byte 0x64 at offset zero are not automatically repaired by prepending 0xF0. Such a transformation would modify the source and needs independent provenance.
+2. The 12 files with 0x64/0x2F alternate packet markers are transformed only in separate copies. Eleven copies pass strict checksum validation; crybass remains unverified after a recorded trailing-NUL removal. The original bytes and SHA-256 hashes are preserved.
 3. Slot-index mismatches are not normalized automatically; the expected/actual addresses remain in the manifest.
 4. The common-only file is a partial Performance, not a complete four-layer voice definition.
 5. No file in this audit has been converted to SWP00 envelope/filter/LFO values. It is a source-quality and raw-parameter coverage report only.
