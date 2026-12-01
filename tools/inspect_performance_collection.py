@@ -37,6 +37,12 @@ def is_successful_inspection(returncode: int, stdout: str) -> bool:
     )
 
 
+def is_structurally_decoded_unverified(stdout: str) -> bool:
+    # --allow-invalid-checksums still runs the semantic decoder; only records
+    # with a successful parameter_decode line are kept in the unverified set.
+    return "parameter_decode=valid" in stdout
+
+
 def inspect_collection(
     inspector: pathlib.Path,
     input_root: pathlib.Path,
@@ -55,6 +61,9 @@ def inspect_collection(
     results: list[dict[str, Any]] = []
     valid_files = 0
     valid_banks = 0
+    unverified_files = 0
+    unverified_performances = 0
+    unverified_banks = 0
     invalid_files = 0
     skipped_large = 0
 
@@ -103,7 +112,7 @@ def inspect_collection(
         stdout = completed.stdout or ""
         stderr = completed.stderr or ""
         if is_successful_inspection(completed.returncode, stdout):
-            destination = output_root / relative.with_suffix(".txt")
+            destination = output_root / "verified" / relative.with_suffix(".txt")
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_text(stdout, encoding="utf-8")
             is_bank = "bank_records=" in stdout
@@ -112,12 +121,52 @@ def inspect_collection(
             results.append({
                 "file": str(relative),
                 "status": "valid-bank" if is_bank else "valid-performance",
+                "checksum_status": "valid",
                 "output": str(destination),
                 "size_bytes": size,
             })
+            continue
+
+        # Preserve structurally valid but bad-checksum files in a separate
+        # tree. This is an analysis-only path: never mix it with verified data.
+        try:
+            fallback = subprocess.run(
+                [str(inspector), str(source), "--allow-invalid-checksums"],
+                check=False,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=timeout_seconds,
+            )
+        except (subprocess.TimeoutExpired, OSError) as exc:
+            fallback = None
+            fallback_error = str(exc)
+        else:
+            fallback_error = ""
+        fallback_stdout = (fallback.stdout or "") if fallback is not None else ""
+        if fallback is not None and is_structurally_decoded_unverified(fallback_stdout):
+            destination = output_root / "unverified" / relative.with_suffix(".txt")
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_text(fallback_stdout, encoding="utf-8")
+            is_bank = "bank_records=" in fallback_stdout
+            unverified_files += 1
+            unverified_banks += int(is_bank)
+            unverified_performances += int(not is_bank)
+            results.append({
+                "file": str(relative),
+                "status": "unverified-bank" if is_bank else "unverified-performance",
+                "checksum_status": "invalid-or-missing",
+                "output": str(destination),
+                "size_bytes": size,
+                "strict_returncode": completed.returncode,
+                "fallback_returncode": fallback.returncode,
+            })
         else:
             invalid_files += 1
-            message = (stderr.strip() or stdout.strip() or
+            message = (fallback_error or
+                       ((fallback.stderr or "").strip() if fallback is not None else "") or
+                       stderr.strip() or stdout.strip() or
                        f"cs1x_inspect exit code {completed.returncode}")
             results.append({
                 "file": str(relative),
@@ -125,6 +174,7 @@ def inspect_collection(
                 "reason": message[-1200:],
                 "size_bytes": size,
                 "returncode": completed.returncode,
+                "fallback_returncode": fallback.returncode if fallback is not None else None,
             })
 
     return {
@@ -134,9 +184,13 @@ def inspect_collection(
         "valid_files": valid_files,
         "valid_performance_files": valid_files - valid_banks,
         "valid_bank_files": valid_banks,
+        "unverified_files": unverified_files,
+        "unverified_performance_files": unverified_performances,
+        "unverified_bank_files": unverified_banks,
         "invalid_files": invalid_files,
         "skipped_large_files": skipped_large,
         "successful_reports_written": valid_files,
+        "unverified_reports_written": unverified_files,
         "results": results,
     }
 
@@ -167,7 +221,8 @@ def main() -> int:
     print(json.dumps({
         key: report[key] for key in (
             "candidate_files", "valid_files", "valid_performance_files",
-            "valid_bank_files", "invalid_files", "skipped_large_files",
+            "valid_bank_files", "unverified_files", "unverified_performance_files",
+            "unverified_bank_files", "invalid_files", "skipped_large_files",
         )
     }, indent=2))
     return 0 if report["valid_files"] > 0 else 1
