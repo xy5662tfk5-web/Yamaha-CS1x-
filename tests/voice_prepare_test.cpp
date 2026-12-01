@@ -162,7 +162,7 @@ int main() {
     // sample address/format configuration behind.
     Swp00 combinedSwp;
     const auto sampleStartReg = prepared.plan.sampleRegisterWrites[0].address;
-    const originalStartValue = combinedSwp.read_register(sampleStartReg);
+    const auto originalStartValue = combinedSwp.read_register(sampleStartReg);
     auto invalidCombinedPlan = prepared.plan;
     invalidCombinedPlan.pitchRegisterWord ^= 0x0100;
     assert(!applySwp00PlaybackRegisters(combinedSwp, invalidCombinedPlan, &error));
