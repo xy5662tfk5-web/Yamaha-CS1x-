@@ -105,6 +105,46 @@ void addXgProgramZone(Awm2VoiceMap& voices,
     assert(voices.addZone(zone, &error) == Awm2VoiceMapStatus::Prepared);
 }
 
+void addXgDrumProgramZone(Awm2VoiceMap& voices,
+                          std::uint8_t setupIndex,
+                          std::uint8_t bankMsb,
+                          std::uint8_t bankLsb,
+                          std::uint8_t programNumber,
+                          std::uint8_t keyLow,
+                          std::uint8_t keyHigh) {
+    Awm2VoiceZone zone;
+    zone.kind = Awm2VoiceZoneKind::DrumSetup;
+    zone.drumSetupIndex = setupIndex;
+    zone.id = "drum-setup-" + std::to_string(setupIndex) + "-" +
+              std::to_string(bankMsb) + "-" + std::to_string(bankLsb) + "-" +
+              std::to_string(programNumber) + "-k" +
+              std::to_string(keyLow) + "-" + std::to_string(keyHigh);
+    zone.bankMsb = bankMsb;
+    zone.bankLsb = bankLsb;
+    zone.programNumber = programNumber;
+    zone.keyLow = keyLow;
+    zone.keyHigh = keyHigh;
+    zone.velocityLow = 1;
+    zone.velocityHigh = 127;
+    zone.rootKey = keyLow;
+    zone.rootPitchWord = 0x0f00;
+    zone.sampleId = "multi-part-sample";
+    zone.evidence = WaveMapEvidence::DumpVerified;
+    zone.sourceNote = "synthetic Drum Setup-specific zone fixture only";
+
+    Awm2VoiceControlBlock controls;
+    controls.registers = {{
+        0x27, 0xff, 0x00, 0x00, 0x80, 0x00, 0xff, 0x00,
+        0x03, 0x10, 0xff, 0x00, 0xff, 0xff, 0x00, 0x00
+    }};
+    controls.evidence = WaveMapEvidence::Hypothesis;
+    controls.sourceNote = "synthetic SWP00 drum control profile only";
+    zone.swp00Controls = controls;
+
+    std::string error;
+    assert(voices.addZone(zone, &error) == Awm2VoiceMapStatus::Prepared);
+}
+
 void addPerformanceProgramZone(Awm2VoiceMap& voices) {
     Awm2VoiceZone zone;
     zone.id = "performance-bank63-program1";
@@ -174,7 +214,8 @@ int main() {
     addXgProgramZone(voices, 0, 0, 1, 1, 63);
     addXgProgramZone(voices, 0, 0, 1, 64, 127);
     addXgProgramZone(voices, 63, 12, 43);
-    addXgProgramZone(voices, 127, 0, 1); // Drum Kit bank/program test zone.
+    addXgDrumProgramZone(voices, 0, 127, 0, 1, 60, 60);
+    addXgDrumProgramZone(voices, 1, 127, 0, 1, 61, 61);
     addPerformanceProgramZone(voices);
 
     Swp00 swp;
@@ -904,6 +945,8 @@ int main() {
     assert(drumStarted.startedVoiceCount == 1);
     assert(drumStarted.layers[0].layerIndex == 9);
     assert(drumStarted.layers[0].drumSetupIndex == 0);
+    assert(drumStarted.layers[0].voiceZoneId ==
+           "drum-setup-0-127-0-1-k60-60");
     assert(drumStarted.layers[0].receivedVelocity == 100);
     assert(drumStarted.layers[0].appliedVelocity == 100);
     const auto drumChannel = drumStarted.layers[0].channel;
@@ -931,6 +974,8 @@ int main() {
         drumMulti, 10, 61, 90, true);
     assert(drum2Started.status == Swp00NoteOnStatus::Started);
     assert(drum2Started.layers[0].drumSetupIndex == 1);
+    assert(drum2Started.layers[0].voiceZoneId ==
+           "drum-setup-1-127-0-1-k61-61");
     const auto drum2Off = drumDispatcher.noteOffMultiPart(
         10, 61, releaseSpeeds);
     assert(drum2Off.releasedVoiceCount == 1);
