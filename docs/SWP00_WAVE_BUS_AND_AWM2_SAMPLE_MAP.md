@@ -43,7 +43,9 @@ The minimum encoded data size calculator follows the four SWP00 format families.
 
 A sample record is not considered valid unless its entire encoded byte span is covered by eligible verified SWP00 bus windows. This keeps placeholder addresses out of the live playback path.
 
-`encodeSwp00SampleRegisterWrites()` converts a validated record into the eight streaming-block writes for a selected SWP00 channel: start high/low, format control, sample address high/middle/low, and loop high/low. It refuses unverified records by default, rejects channels outside 0..31 and checks the 16-bit start/loop counter limits. It does not trigger key-on; the caller must schedule key-on only after all voice parameters are written.
+`encodeSwp00SampleRegisterWrites()` converts a validated record into the eight streaming-block writes for a selected SWP00 channel: start high/low, format control, sample address high/middle/low, and loop high/low. It refuses unverified records by default, rejects channels outside 0..31 and checks the 16-bit start/loop counter limits.
+
+`Awm2VoicePlaybackPlan` retains the canonical sample address, start count, loop count and format-control byte alongside the prepared register writes. `applySwp00SampleRegisterWrites()` validates the channel, 24-bit sample address, expected register addresses and all eight values against those canonical fields before writing anything to the SWP00 instance. A malformed plan is rejected without partial register writes. This function writes only the streaming sample block; it does not configure pitch, envelopes, filter or LFO, allocate a voice or issue Key On. The caller must schedule Key On only after all voice parameters are established.
 
 ## Current CS1x hardware knowledge
 
