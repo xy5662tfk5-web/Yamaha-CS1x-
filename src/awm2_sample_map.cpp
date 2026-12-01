@@ -95,6 +95,60 @@ SampleMapValidation Awm2SampleMap::add(const Awm2SampleRecord& record,
     return {SampleMapStatus::Valid, {}};
 }
 
+
+bool encodeSwp00SampleRegisterWrites(
+    const Awm2SampleRecord& record,
+    std::uint8_t channel,
+    const Swp00WaveBusMap& busMap,
+    std::array<Swp00SampleRegisterWrite, 8>& writes,
+    bool allowHypothesis,
+    std::string* error) {
+    if (error) error->clear();
+    if (channel >= 32) {
+        if (error) *error = "SWP00 channel must be in the range 0..31";
+        return false;
+    }
+
+    Awm2SampleMap validator;
+    const auto validation = validator.validate(record, busMap, allowHypothesis);
+    if (!validation.valid()) {
+        if (error) *error = validation.message;
+        return false;
+    }
+
+    if (record.preLoopSamples > 0xffffu || record.loopSamples > 0xffffu) {
+        if (error) *error = "SWP00 start and loop counters are 16-bit values";
+        return false;
+    }
+    if (record.loopAnchorAddress >= Swp00WaveBusMap::addressSpaceBytes) {
+        if (error) *error = "SWP00 loop-anchor address exceeds 24 bits";
+        return false;
+    }
+
+    const auto channelRegister = [channel](std::uint8_t reg) {
+        return static_cast<std::uint16_t>(
+            ((reg & 0x3eU) << 5) | (reg & 1U) | ((channel & 0x1fU) << 1));
+    };
+
+    const auto address = record.loopAnchorAddress;
+    const auto start = static_cast<std::uint16_t>(record.preLoopSamples);
+    const auto loop = static_cast<std::uint16_t>(record.loopSamples);
+
+    // SWP00 register pairs: start 0x0a/0x0b, format/address 0x30..0x33,
+    // and loop 0x36/0x37. High/low byte ordering follows the MAME device map.
+    writes = {{
+        {channelRegister(0x0a), static_cast<std::uint8_t>(start >> 8)},
+        {channelRegister(0x0b), static_cast<std::uint8_t>(start)},
+        {channelRegister(0x30), record.formatControl},
+        {channelRegister(0x31), static_cast<std::uint8_t>(address >> 16)},
+        {channelRegister(0x32), static_cast<std::uint8_t>(address >> 8)},
+        {channelRegister(0x33), static_cast<std::uint8_t>(address)},
+        {channelRegister(0x36), static_cast<std::uint8_t>(loop >> 8)},
+        {channelRegister(0x37), static_cast<std::uint8_t>(loop)}
+    }};
+    return true;
+}
+
 const Awm2SampleRecord* Awm2SampleMap::find(std::string_view id) const noexcept {
     const auto it = std::find_if(records_.begin(), records_.end(),
                                  [id](const Awm2SampleRecord& record) {
