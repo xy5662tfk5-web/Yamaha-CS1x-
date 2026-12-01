@@ -65,6 +65,9 @@ int main() {
 
     assert(panel.mode() == Cs1xPanelMode::Performance);
     assert(panel.snapshot().performanceName == "PANEL");
+    assert(panel.handleControl("attack", 80) == Cs1xPanelStatus::Applied);
+    assert(performance.layers[0].ampEgAttackRaw == 80);
+    assert(panel.handleControl("unknown", 0) == Cs1xPanelStatus::UnknownControl);
     assert(panel.setKnob(Cs1xPanelKnob::Attack, 96) == Cs1xPanelStatus::Applied);
     assert(panel.setKnob(Cs1xPanelKnob::Release, 32) == Cs1xPanelStatus::Applied);
     assert(panel.setKnob(Cs1xPanelKnob::Cutoff, 127) == Cs1xPanelStatus::Applied);
@@ -121,6 +124,10 @@ int main() {
     assert(panel.selectLayer(3));
     assert(!panel.selectLayer(4));
     assert(panel.selectPart(2));
+    assert(panel.handleControl("scene", 2) == Cs1xPanelStatus::Applied);
+    assert(panel.handleControl("layer", 1) == Cs1xPanelStatus::Applied);
+    assert(panel.handleControl("part", 2) == Cs1xPanelStatus::Applied);
+    assert(panel.handleControl("mode", 1) == Cs1xPanelStatus::Applied);
 
     panel.setMode(Cs1xPanelMode::Multi);
     assert(panel.setKnob(Cs1xPanelKnob::Attack, 88) == Cs1xPanelStatus::Applied);
