@@ -86,6 +86,19 @@ struct Swp00MidiNoteDispatchResult {
     Swp00NoteOffResult noteOff{};
 };
 
+struct Swp00MultiPartControlChangeResult {
+    MultiPartMidiUpdateResult midiState{};
+    std::size_t releasedVoiceCount{};
+    std::size_t deferredVoiceCount{};
+    std::size_t failedVoiceCount{};
+    std::string message;
+
+    bool accepted() const noexcept {
+        return midiState.status == MultiPartMidiUpdateStatus::Applied ||
+               midiState.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch;
+    }
+};
+
 struct Swp00MultiPartPitchUpdateResult {
     MultiPartMidiUpdateResult midiState{};
     std::size_t updatedVoiceCount{};
@@ -207,6 +220,12 @@ public:
     // or Pitch Control depths; recomputes all currently held Multi Part voices.
     Swp00MultiPartPitchUpdateResult refreshMultiPartPitch(
         const MultiModeState& multi, std::uint8_t midiChannel);
+    Swp00MultiPartControlChangeResult dispatchMultiPartControlChange(
+        MultiModeState& multi, std::uint8_t midiChannel,
+        std::uint8_t controller, std::uint8_t value,
+        const std::array<std::uint8_t, 16>& releaseSpeedByPart);
+    Swp00MultiPartControlChangeResult refreshMultiPartHold1(
+        const MultiModeState& multi, std::uint8_t midiChannel);
 
     // Soft-release every held key on one MIDI input channel (MIDI CC 123 semantics).
     Swp00AllNotesOffResult allNotesOff(
@@ -227,6 +246,10 @@ private:
         std::uint8_t layerIndex{};
         std::uint8_t channel{};
         std::uint16_t pitchBaseRegisterWord{};
+        bool receivesHold1{};
+        bool hold1Down{};
+        bool pendingRelease{};
+        std::uint8_t releaseSpeed{};
     };
 
     struct HeldNote {
@@ -257,6 +280,12 @@ private:
     Swp00NoteOffResult releaseHeldNote(
         std::vector<HeldNote>::iterator held,
         const std::array<std::uint8_t, 16>& releaseSpeedByOwner);
+    Swp00LayerReleaseResult releaseHeldVoice(const VoiceLease& lease,
+                                             std::uint8_t releaseSpeed);
+    Swp00NoteOffResult releasePendingMultiPartVoices(
+        std::vector<HeldNote>::iterator held);
+    Swp00MultiPartControlChangeResult refreshMultiPartHold1Internal(
+        const MultiModeState& multi, std::uint8_t midiChannel);
     Swp00MultiPartPitchUpdateResult updateHeldMultiPartPitch(
         const MultiModeState& multi, std::uint8_t midiChannel,
         const MultiPartMidiUpdateResult& midiState);
