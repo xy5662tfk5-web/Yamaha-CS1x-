@@ -346,6 +346,7 @@ struct MultiPartMidiUpdateResult {
     std::uint8_t valueLsb{};
     std::uint16_t value14{};
     std::size_t updatedPartCount{};
+    std::size_t updatedDrumNoteCount{};
     bool programChange{};
     bool pitchBend{};
     bool aftertouch{};
