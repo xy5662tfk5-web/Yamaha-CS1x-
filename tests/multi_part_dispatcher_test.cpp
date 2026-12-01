@@ -513,6 +513,80 @@ int main() {
     assert(sostenutoSysExRefresh.releasedNoteGroups == 1);
     assert(dispatcher.heldNoteCount() == 0);
 
+    // CS1x CC121 resets live pitch/controllers and releases pending voices,
+    // but preserves Bank/Program/Volume/Pan and the Part's Pitch Bend depth.
+    MultiModeState resetMulti;
+    clearElementReserves(resetMulti);
+    assert(resetMulti.applyMidiControlChange(0, 0, 63).applied());
+    assert(resetMulti.applyMidiControlChange(0, 32, 12).applied());
+    assert(resetMulti.applyMidiProgramChange(0, 42).applied());
+    assert(resetMulti.applyMidiControlChange(0, 7, 92).applied());
+    assert(resetMulti.applyMidiControlChange(0, 10, 24).applied());
+    assert(resetMulti.applyXgParameterChange(xgPart(0, 0x23, {0x42})).applied());
+    assert(resetMulti.applyXgParameterChange(xgPart(0, 0x4d, {0x41})).applied());
+
+    const auto resetBankMsb = resetMulti.findPart(0)->bankMsb();
+    const auto resetBankLsb = resetMulti.findPart(0)->bankLsb();
+    const auto resetProgram = resetMulti.findPart(0)->programNumberRaw();
+    const auto resetVolume = resetMulti.findPart(0)->volume();
+    const auto resetPan = resetMulti.findPart(0)->panRaw();
+    const auto resetBendDepth = resetMulti.findPart(0)->raw()[0x23];
+
+    const auto resetNote = dispatcher.noteOnMultiPart(
+        resetMulti, 0, 77, 100, true);
+    assert(resetNote.status == Swp00NoteOnStatus::Started);
+    const auto resetChannel = resetNote.layers[0].channel;
+    const auto resetPitchBase = readPitchWord(resetChannel);
+
+    assert(dispatcher.dispatchMultiPartPitchBend(
+        resetMulti, 0, 0x7f, 0x7f).updatedVoiceCount == 1);
+    assert(dispatcher.dispatchMultiPartChannelAftertouch(
+        resetMulti, 0, 127).updatedVoiceCount == 1);
+    assert(dispatcher.dispatchMultiPartControlChange(
+        resetMulti, 0, 1, 100, releaseSpeeds).accepted());
+    assert(dispatcher.dispatchMultiPartControlChange(
+        resetMulti, 0, 4, 90, releaseSpeeds).accepted());
+    assert(dispatcher.dispatchMultiPartControlChange(
+        resetMulti, 0, 11, 80, releaseSpeeds).accepted());
+    assert(dispatcher.dispatchMultiPartControlChange(
+        resetMulti, 0, 64, 127, releaseSpeeds).accepted());
+    assert(dispatcher.dispatchMultiPartControlChange(
+        resetMulti, 0, 66, 127, releaseSpeeds).accepted());
+    assert(dispatcher.setSustainPedal(0, 127).status == Swp00SustainStatus::Updated);
+
+    const auto resetNoteOff = dispatcher.noteOffMultiPart(
+        0, 77, releaseSpeeds);
+    assert(resetNoteOff.status == Swp00NoteOffStatus::DeferredBySustain);
+    assert(resetNoteOff.deferredVoiceCount == 1);
+    assert(dispatcher.heldNoteCount() == 1);
+    const auto resetPitchBefore = transposeSwp00PitchWord(
+        resetPitchBase, 0, 300);
+    assert(resetPitchBefore && readPitchWord(resetChannel) == *resetPitchBefore);
+
+    const auto resetAllControllers = dispatcher.dispatchMultiPartControlChange(
+        resetMulti, 0, 121, 0, releaseSpeeds);
+    assert(resetAllControllers.accepted());
+    assert(resetAllControllers.updatedVoiceCount == 1);
+    assert(resetAllControllers.releasedVoiceCount == 1);
+    assert(resetAllControllers.releasedNoteGroups == 1);
+    assert(dispatcher.heldNoteCount() == 0);
+    assertEnvelopeMode(swp, resetChannel, 2);
+    assert(readPitchWord(resetChannel) == resetPitchBase);
+    assert(resetMulti.findPart(0)->liveControllers().pitchBend == 8192);
+    assert(resetMulti.findPart(0)->liveControllers().channelAftertouch == 0);
+    assert(resetMulti.findPart(0)->liveControllers().modulation == 0);
+    assert(resetMulti.findPart(0)->liveControllers().footController == 0);
+    assert(resetMulti.findPart(0)->liveControllers().expression == 127);
+    assert(resetMulti.findPart(0)->liveControllers().hold1 == 0);
+    assert(resetMulti.findPart(0)->liveControllers().sostenuto == 0);
+    assert(resetMulti.findPart(0)->liveControllers().softPedal == 0);
+    assert(resetMulti.findPart(0)->bankMsb() == resetBankMsb);
+    assert(resetMulti.findPart(0)->bankLsb() == resetBankLsb);
+    assert(resetMulti.findPart(0)->programNumberRaw() == resetProgram);
+    assert(resetMulti.findPart(0)->volume() == resetVolume);
+    assert(resetMulti.findPart(0)->panRaw() == resetPan);
+    assert(resetMulti.findPart(0)->raw()[0x23] == resetBendDepth);
+
     // The MIDI adapter maps Note On velocity zero to the Multi Part Note Off path.
     const auto adapterStart = dispatcher.dispatchMidiNoteOnMultiPart(
         multi, 0, 69, 100, releaseSpeeds, true);
