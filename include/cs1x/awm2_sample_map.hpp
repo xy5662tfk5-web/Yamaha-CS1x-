@@ -39,9 +39,13 @@ struct Awm2SampleRecord {
     std::uint32_t encodedByteLength{};
 
     // SWP00 streaming block semantics:
-    // loopAnchorAddress points to sample position 0. preLoopSamples are read
-    // before that point (negative sample positions). loopSamples == 0 means
-    // one-shot playback; otherwise the loop runs for loopSamples.
+    // loopAnchorAddress points to sample position 0. SWP00 key-on begins at
+    // sample position -preLoopSamples. Those samples are read before the
+    // anchor. If loopSamples is non-zero, positions [0, loopSamples) loop.
+    // If loopSamples == 0, SWP00 is one-shot: it stops on reaching position 0
+    // after a non-empty pre-loop, or after rendering position 0 once when
+    // preLoopSamples is also zero. Linear interpolation reads the next sample
+    // position, so encodedByteLength must include that guard data.
     std::uint32_t loopAnchorAddress{};
     std::uint32_t preLoopSamples{};
     std::uint32_t loopSamples{};
