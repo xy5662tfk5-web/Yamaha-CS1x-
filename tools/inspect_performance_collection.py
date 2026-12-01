@@ -43,6 +43,108 @@ def is_structurally_decoded_unverified(stdout: str) -> bool:
     return "parameter_decode=valid" in stdout
 
 
+def diagnose_syx_bytes(data: bytes) -> dict[str, Any]:
+    """Describe packet framing/checksum/address issues without changing the file."""
+    messages: list[bytes] = []
+    non_sysex_prefix_bytes = 0
+    non_sysex_ranges: list[dict[str, int]] = []
+    position = 0
+    while position < len(data):
+        start = data.find(b"\\xF0", position)
+        if start < 0:
+            if position < len(data):
+                non_sysex_ranges.append({"start": position, "end_exclusive": len(data)})
+                non_sysex_prefix_bytes += len(data) - position
+            break
+        if start > position:
+            non_sysex_ranges.append({"start": position, "end_exclusive": start})
+            non_sysex_prefix_bytes += start - position
+        end = data.find(b"\\xF7", start + 1)
+        if end < 0:
+            non_sysex_ranges.append({"start": start, "end_exclusive": len(data)})
+            break
+        messages.append(data[start:end + 1])
+        position = end + 1
+
+    checksum_invalid = []
+    length_mismatches = []
+    command_summary = []
+    headers = [m for m in messages if len(m) > 8 and m[5] == 0x2e]
+    slot_mismatches = []
+    for index, message in enumerate(messages):
+        command = message[5] if len(message) > 5 else None
+        page = message[6] if len(message) > 6 else None
+        middle = message[7] if len(message) > 7 else None
+        count = message[5] if len(message) > 5 else None
+        command_summary.append({
+            "packet": index,
+            "command_or_count": command,
+            "address_high": page,
+            "address_middle": middle,
+            "length_bytes": len(message),
+        })
+        if count is not None and len(message) != count + 11:
+            length_mismatches.append({
+                "packet": index,
+                "declared_data_bytes": count,
+                "actual_packet_bytes": len(message),
+                "expected_packet_bytes": count + 11,
+            })
+        if len(message) >= 12 and (sum(message[5:-1]) & 0x7f) != 0:
+            checksum_invalid.append(index)
+
+    if headers:
+        header = headers[0]
+        page, slot = header[6], header[7]
+        for index, message in enumerate(messages):
+            if len(message) < 9:
+                continue
+            command = message[5]
+            if page == 0x70:
+                if command in (0x15, 0x17, 0x09) and message[7] != slot:
+                    slot_mismatches.append({
+                        "packet": index,
+                        "kind": "common-block",
+                        "expected_slot": slot,
+                        "actual_slot": message[7],
+                    })
+                elif command == 0x29 and message[7] != slot:
+                    slot_mismatches.append({
+                        "packet": index,
+                        "kind": "layer-block",
+                        "expected_slot": slot,
+                        "actual_slot": message[7],
+                    })
+
+    if not messages:
+        classification = "no-complete-sysex-framing"
+    elif len(messages) == 3 and [m[5] for m in messages if len(m) > 5][:1] == [0x2e]:
+        classification = "common-blocks-only-no-layer-packets"
+    elif slot_mismatches:
+        classification = "performance-slot-address-mismatch"
+    elif non_sysex_prefix_bytes:
+        classification = "non-sysex-prefix-or-interleaved-bytes"
+    elif length_mismatches:
+        classification = "packet-length-vs-declared-count-mismatch"
+    elif checksum_invalid:
+        classification = "checksum-invalid"
+    elif len(messages) != 7:
+        classification = "unexpected-packet-count"
+    else:
+        classification = "other-performance-parse-rejection"
+
+    return {
+        "classification": classification,
+        "message_count": len(messages),
+        "non_sysex_byte_count": non_sysex_prefix_bytes,
+        "non_sysex_ranges": non_sysex_ranges[:8],
+        "checksum_invalid_packets": checksum_invalid,
+        "packet_length_mismatches": length_mismatches,
+        "slot_mismatches": slot_mismatches,
+        "packet_headers": command_summary,
+    }
+
+
 def inspect_collection(
     inspector: pathlib.Path,
     input_root: pathlib.Path,
@@ -168,10 +270,15 @@ def inspect_collection(
                        ((fallback.stderr or "").strip() if fallback is not None else "") or
                        stderr.strip() or stdout.strip() or
                        f"cs1x_inspect exit code {completed.returncode}")
+            try:
+                structure = diagnose_syx_bytes(source.read_bytes())
+            except OSError as read_error:
+                structure = {"classification": "file-read-error", "reason": str(read_error)}
             results.append({
                 "file": str(relative),
                 "status": "invalid",
                 "reason": message[-1200:],
+                "structure": structure,
                 "size_bytes": size,
                 "returncode": completed.returncode,
                 "fallback_returncode": fallback.returncode if fallback is not None else None,
