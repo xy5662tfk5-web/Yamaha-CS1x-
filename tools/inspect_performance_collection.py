@@ -8,6 +8,7 @@ files are recorded in the JSON manifest and do not abort the collection scan.
 from __future__ import annotations
 
 import argparse
+import hashlib
 from collections import Counter
 import json
 import pathlib
@@ -386,9 +387,11 @@ def inspect_collection(
                        f"cs1x_inspect exit code {completed.returncode}")
             try:
                 original_bytes = source.read_bytes()
+                source_sha256 = hashlib.sha256(original_bytes).hexdigest()
                 structure = diagnose_syx_bytes(original_bytes)
             except OSError as read_error:
                 original_bytes = b""
+                source_sha256 = None
                 structure = {"classification": "file-read-error", "reason": str(read_error)}
 
             candidate = normalize_crlf_expansion_candidate(original_bytes)
@@ -463,6 +466,8 @@ def inspect_collection(
                         "removed_bytes": len(removed_ranges),
                         "removed_ranges": removed_ranges,
                         "checksum_diagnostics": candidate_checksums,
+                        "source_sha256": source_sha256,
+                        "candidate_sha256": hashlib.sha256(candidate_bytes).hexdigest(),
                         "strict_returncode": strict_candidate_run.returncode,
                         "candidate_file": str(destination),
                         "inspection_report": str(report_destination),
@@ -484,6 +489,8 @@ def inspect_collection(
                         "removed_bytes": len(removed_ranges),
                         "removed_ranges": removed_ranges,
                         "checksum_diagnostics": candidate_checksums,
+                        "source_sha256": source_sha256,
+                        "candidate_sha256": hashlib.sha256(candidate_bytes).hexdigest(),
                         "strict_returncode": (
                             strict_candidate_run.returncode
                             if strict_candidate_run is not None else None
@@ -500,6 +507,8 @@ def inspect_collection(
                         "removed_bytes": len(removed_ranges),
                         "removed_ranges": removed_ranges,
                         "checksum_diagnostics": candidate_checksums,
+                        "source_sha256": source_sha256,
+                        "candidate_sha256": hashlib.sha256(candidate_bytes).hexdigest(),
                         "strict_returncode": (
                             strict_candidate_run.returncode
                             if strict_candidate_run is not None else None
@@ -518,6 +527,7 @@ def inspect_collection(
                 "status": "invalid",
                 "reason": message[-1200:],
                 "structure": structure,
+                "source_sha256": source_sha256,
                 "crlf_recovery": candidate_info,
                 "size_bytes": size,
                 "returncode": completed.returncode,
