@@ -275,6 +275,35 @@ int main() {
     assert(controllerState.findPart(0)->extendedRaw()[0x67 - 0x30] == 1);
     assert(controllerState.findPart(0)->extendedRaw()[0x68 - 0x30] == 47);
 
+    // CS1x Channel Mode Mono/Poly changes the matching Multi Part's
+    // Data List offset 05, independently of the ordinary Receive CC switch.
+    MultiModeState monoPolyState;
+    assert(monoPolyState.findPart(0)->monoPolyRaw() == 0x01);
+    assert(!monoPolyState.findPart(0)->isMonoMode());
+    assert(monoPolyState.applyXgParameterChange(
+        xgPart(0, 0x33, {0x00})).applied());
+    assert(monoPolyState.applyMidiControlChange(0, 126, 0).applied());
+    assert(monoPolyState.findPart(0)->monoPolyRaw() == 0x00);
+    assert(monoPolyState.findPart(0)->isMonoMode());
+    assert(monoPolyState.applyMidiControlChange(0, 126, 16).applied());
+    assert(monoPolyState.findPart(0)->monoPolyRaw() == 0x00);
+    assert(monoPolyState.applyMidiControlChange(0, 126, 17).status ==
+           MultiPartMidiUpdateStatus::InvalidValue);
+    assert(monoPolyState.findPart(0)->isMonoMode());
+    assert(monoPolyState.applyMidiControlChange(0, 127, 1).status ==
+           MultiPartMidiUpdateStatus::InvalidValue);
+    assert(monoPolyState.findPart(0)->isMonoMode());
+    assert(monoPolyState.applyMidiControlChange(0, 127, 0).applied());
+    assert(monoPolyState.findPart(0)->monoPolyRaw() == 0x01);
+    assert(!monoPolyState.findPart(0)->isMonoMode());
+
+    // Mono/Poly state changes only the Parts assigned to the source MIDI
+    // channel; unrelated channel Parts retain their own mode.
+    MultiModeState channelScopedMonoPoly;
+    assert(channelScopedMonoPoly.applyMidiControlChange(0, 126, 1).applied());
+    assert(channelScopedMonoPoly.findPart(0)->isMonoMode());
+    assert(!channelScopedMonoPoly.findPart(1)->isMonoMode());
+
     // XG effect-depth controllers are part-level data updates. CC91 maps
     // to Reverb Send, CC93 to Chorus Send, and CC94 to Variation Send only
     // while the global Variation connection is set to System effect.
