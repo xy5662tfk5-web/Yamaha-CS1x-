@@ -305,6 +305,7 @@ int main() {
     assert(resetPartAfter->raw()[0x14] == variationBeforeReset);
     assert(resetPartAfter->raw() == rawBeforeReset);
     auto expectedExtendedAfterReset = extBeforeReset;
+    expectedExtendedAfterReset[0x33 - 0x30] = 0; // Rcv Control Change was disabled above.
     expectedExtendedAfterReset[0x67 - 0x30] = 0;
     assert(resetPartAfter->extendedRaw() == expectedExtendedAfterReset);
     assert(resetState.applyMidiControlChange(0, 121, 1).status ==
