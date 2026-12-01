@@ -81,3 +81,23 @@ The queue itself does not render audio or dispatch SWP00 events. It is not
 internally synchronized and must be accessed serially by the host. The current
 voice dispatcher still uses dynamic result/held-note containers and is not yet
 certified real-time safe for direct use from an audio callback.
+
+
+## MIDI event block processor
+
+`renderSwp00MidiBlock()` connects the frame-based queue to the SWP00 renderer.
+It renders from the current cursor up to the next event's sample offset,
+dispatches Note On/Off, CC64 Sustain or CC123 All Notes Off, then resumes the
+remaining frames. Multiple events at the same offset are applied in stable
+enqueue order with no audio rendered between them.
+
+A block [0,32) with Note On at frame 8 and Note Off at frame 24 therefore
+renders 8 silent frames, 16 frames with the voice keyed, then 8 frames after
+Note Off/Release. The integration test checks that timing and confirms the
+SWP00 envelope is in Release after the second event.
+
+This block processor is a deterministic integration/reference path, not yet a
+real-time-safe AU/VST callback implementation: the dispatcher currently uses
+dynamic result and held-note containers. The queue itself is fixed-capacity and
+allocation-free, but the complete dispatcher still needs a preallocated voice
+state/result API before it can be certified callback-safe.

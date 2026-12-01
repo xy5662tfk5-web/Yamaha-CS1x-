@@ -1,0 +1,42 @@
+#pragma once
+
+#include "cs1x/performance.hpp"
+#include "cs1x/swp00.hpp"
+#include "cs1x/swp00_midi_event_queue.hpp"
+#include "cs1x/swp00_voice_dispatcher.hpp"
+
+#include <cstddef>
+#include <cstdint>
+
+namespace cs1x {
+
+enum class Swp00MidiBlockStatus : std::uint8_t {
+    Rendered,
+    InvalidBuffer,
+    FrameRangeOverflow
+};
+
+struct Swp00MidiBlockResult {
+    Swp00MidiBlockStatus status{Swp00MidiBlockStatus::Rendered};
+    std::size_t outputFrames{};
+    std::size_t eventsProcessed{};
+    std::size_t lateEvents{};
+    std::size_t rejectedEvents{};
+};
+
+// Deterministic block renderer for a prepared Performance and its scheduled
+// MIDI events. It splits SWP00 rendering at each event's exact sample offset.
+// The dispatcher currently allocates result/held-note containers, so this is
+// a correctness/offline integration path, not an audio-callback RT guarantee.
+Swp00MidiBlockResult renderSwp00MidiBlock(
+    Swp00& swp,
+    Swp00VoiceDispatcher& dispatcher,
+    Swp00MidiEventQueue& queue,
+    const DecodedPerformance& performance,
+    std::uint64_t blockStartFrame,
+    float* left,
+    float* right,
+    std::size_t blockFrames,
+    bool allowHypothesis = false);
+
+} // namespace cs1x
