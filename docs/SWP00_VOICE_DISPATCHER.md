@@ -197,3 +197,8 @@ Each Drum voice lease captures the per-key Receive Note Off switch. If it is ena
 When a single MIDI event addresses both melodic Parts and Drum Parts on the same channel/key, the renderer starts melodic voices first and appends the drum voice leases to that event's same held-note group. One Note Off then releases all eligible melodic/drum leases and applies the per-note Receive Note Off behavior for each drum lease.
 
 The current dispatcher does not yet implement Alternate Group voice choking, Key Assign repeat/polyphony policy, or per-key Filter/FEG/AEG register mapping. Drum Setup records absent from the XG dump are not filled with guessed kit defaults; authentic factory drum bank/program/sample maps are still required for real CS1x drum fidelity.
+
+
+## Channel Mode note-release messages
+
+The XG Multi sample-accurate MIDI block renderer maps CC123 (All Notes Off), CC124 (Omni Mode Off) and CC125 (Omni Mode On) to allNotesOffMultiPart() when their data byte is 00. This bypasses the ordinary Part Rcv Control Change switch, as required for Channel Mode messages. The common Multi release path preserves channel Sustain, Part Hold1 and Sostenuto deferral and retains envelope-active voices in the SWP00 owner table until their Release tails end. CC120 All Sound Off and CC126/127 Mono/Poly are not mapped here; they require separate immediate sound termination / mode-switch handling.
