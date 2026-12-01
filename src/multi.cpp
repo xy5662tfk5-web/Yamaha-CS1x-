@@ -78,7 +78,9 @@ std::string_view xgEffectTypeName(
         if (msb == 0x10 && lsb == 0x00) return "White Room";
         if (msb == 0x11 && lsb == 0x00) return "Tunnel";
         if (msb == 0x13 && lsb == 0x00) return "Basement";
-        return {};
+        // The CS1x Type List explicitly prints No Effect in every other
+        // Reverb row at LSB 00; non-zero LSBs remain unnamed unless listed.
+        return lsb == 0x00 ? "No Effect" : std::string_view{};
     }
 
     if (slot == XgEffectSlot::Chorus) {
@@ -93,13 +95,16 @@ std::string_view xgEffectTypeName(
             if (lsb == 0x00) return "Celeste1";
             if (lsb == 0x01) return "Celeste2";
             if (lsb == 0x02) return "Celeste3";
-            if (lsb == 0x08) return "Celeste4";
+            if (lsb == 0x08) return "Celeste";
         }
         if (msb == 0x43) {
             if (lsb == 0x00) return "Flanger1";
             if (lsb == 0x01) return "Flanger2";
             if (lsb == 0x08) return "Flanger3";
         }
+        // Undefined/empty cells in the official Type List are No Effect only
+        // for the default LSB column; unsupported LSB combinations stay unnamed.
+        if (lsb == 0x00) return "No Effect";
         return {};
     }
 
@@ -129,7 +134,7 @@ std::string_view xgEffectTypeName(
         if (lsb == 0x01) return "Reverb Karaoke2";
         if (lsb == 0x02) return "Reverb Karaoke3";
     }
-    if (msb == 0x15 && lsb == 0x00)
+    if (msb >= 0x15 && msb <= 0x3f && lsb == 0x00)
         return "No Effect (system) / THRU (insertion)";
     if (msb == 0x40 && lsb == 0x00) return "THRU";
     if (msb == 0x41) {
