@@ -1,0 +1,104 @@
+#pragma once
+
+#include "cs1x/awm2_sample_map.hpp"
+#include "cs1x/performance.hpp"
+
+#include <array>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace cs1x {
+
+enum class Awm2VoiceMapStatus : std::uint8_t {
+    Prepared,
+    InvalidRequest,
+    InvalidZone,
+    DuplicateZoneId,
+    OverlappingZones,
+    NoMatchingZone,
+    MissingSample,
+    InvalidSample,
+    EvidenceNotVerified
+};
+
+struct Awm2VoiceZone {
+    std::string id;
+    std::uint8_t bankMsb{};
+    std::uint8_t bankLsb{};
+    std::uint8_t programNumber{}; // CS1x Data List convention: 1..128
+
+    std::uint8_t keyLow{};
+    std::uint8_t keyHigh{127};
+    std::uint8_t velocityLow{1};
+    std::uint8_t velocityHigh{127};
+
+    std::uint8_t rootKey{60};
+    std::int16_t fineTuneCents{};
+    std::string sampleId;
+
+    WaveMapEvidence evidence{WaveMapEvidence::Hypothesis};
+    std::string sourceNote;
+};
+
+struct Awm2VoicePlaybackPlan {
+    std::string zoneId;
+    std::string sampleId;
+
+    std::uint8_t channel{};
+    std::uint8_t layerIndex{};
+    std::uint8_t bankMsb{};
+    std::uint8_t bankLsb{};
+    std::uint8_t programNumber{};
+
+    std::uint8_t inputNote{};
+    std::uint8_t outputNote{};
+    std::uint8_t velocity{};
+    std::uint8_t rootKey{};
+    std::int16_t semitoneOffset{};
+    std::int16_t fineTuneCents{};
+
+    std::uint8_t volume{};
+    std::uint8_t panRaw{};
+    std::uint8_t chorusSend{};
+    std::uint8_t reverbSend{};
+    std::uint8_t variationSend{};
+    std::array<std::uint8_t, 2> detuneRaw{};
+
+    // These configure only the SWP00 streaming sample block. Pitch-register
+    // conversion and the rest of the Performance envelope/filter mapping
+    // remain separate calibration/reverse-engineering work.
+    std::array<Swp00SampleRegisterWrite, 8> sampleRegisterWrites{};
+};
+
+struct Awm2VoiceMapResult {
+    Awm2VoiceMapStatus status{Awm2VoiceMapStatus::InvalidRequest};
+    std::string message;
+    Awm2VoicePlaybackPlan plan;
+
+    bool prepared() const noexcept { return status == Awm2VoiceMapStatus::Prepared; }
+};
+
+class Awm2VoiceMap {
+public:
+    Awm2VoiceMapStatus addZone(const Awm2VoiceZone& zone,
+                               std::string* error = nullptr);
+
+    Awm2VoiceMapResult prepareLayerNote(
+        const LayerNoteRequest& request,
+        std::uint8_t channel,
+        const Awm2SampleMap& samples,
+        const Swp00WaveBusMap& busMap,
+        bool allowHypothesis = false) const;
+
+    const std::vector<Awm2VoiceZone>& zones() const noexcept { return zones_; }
+    void clear() noexcept { zones_.clear(); }
+
+private:
+    std::vector<Awm2VoiceZone> zones_;
+};
+
+std::string_view awm2VoiceMapStatusName(Awm2VoiceMapStatus status) noexcept;
+
+} // namespace cs1x
