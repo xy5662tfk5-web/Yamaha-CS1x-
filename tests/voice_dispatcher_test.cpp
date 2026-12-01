@@ -263,6 +263,13 @@ int main() {
     assert(audioSwp.read_register(channelRegister(0x0b, 0)) == 0x40);
     assert(audioSwp.read_register(channelRegister(0x34, 0)) == 0x0f);
     assert(audioSwp.read_register(channelRegister(0x35, 0)) == 0x00);
+    // The synthetic control profile preserves SWP00 clear() values for LPF/LFO.
+    assert(audioSwp.read_register(channelRegister(0x20, 0)) == 0x27);
+    assert(audioSwp.read_register(channelRegister(0x21, 0)) == 0xff);
+    assert(audioSwp.read_register(channelRegister(0x22, 0)) == 0x00);
+    assert(audioSwp.read_register(channelRegister(0x23, 0)) == 0x00);
+    assert(audioSwp.read_register(channelRegister(0x24, 0)) == 0x80);
+    assert(audioSwp.read_register(channelRegister(0x25, 0)) == 0x00);
     assert(audioSwp.read_register(channelRegister(0x26, 0)) == 0xff);
     assert(audioSwp.read_register(channelRegister(0x2b, 0)) == 0x00);
     assert(audioSwp.read_register(channelRegister(0x2e, 0)) == 0x00);

@@ -214,3 +214,5 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - The dispatcher now saves the pre-release Decay Speed/Decay Level pair, restores it before reusing a released channel, and uses the full profile-aware start path. Sample/pitch-only start remains available as a lower-level bring-up helper, not a complete voice start.
 
 - Extended the dispatcher test through the SWP00 renderer: a synthetic PCM16 waveform, explicit hypothetical control profile and unity dry-path MEG coefficients are started through the Performance dispatcher and checked for non-zero left/right output. This is a complete software-path smoke test, not original CS1x audio validation.
+
+- Locked the dispatcher stereo smoke fixture's filter/LFO baseline with explicit assertions: LPF info 0x27FF, LPF speed 0, LFO depth bytes 0 and disabled speed 0x80. These values reproduce the portable SWP00 core clear() state before the test explicitly starts the PCM voice; they are not claimed as a real CS1x per-preset register dump.
