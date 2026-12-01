@@ -89,6 +89,11 @@ int main() {
     request.detuneRaw = {0x08, 0x00};
     for (std::size_t i = 0; i < request.rawLayerParameterBytes.size(); ++i)
         request.rawLayerParameterBytes[i] = static_cast<std::uint8_t>(i ^ 0x5aU);
+    request.controlOffsets.ampEgAttack = -47;
+    request.controlOffsets.ampEgRelease = -13;
+    request.controlOffsets.filterEgAttack = 21;
+    request.controlOffsets.pitchEgDecayTime = 38;
+    request.controlOffsets.lfoParametersInDocumentedRange = true;
 
     auto prepared = voices.prepareLayerNote(request, 5, samples, bus, false);
     assert(prepared.status == Awm2VoiceMapStatus::EvidenceNotVerified);
@@ -116,6 +121,11 @@ int main() {
     assert(prepared.plan.variationSend == 0x7f);
     assert(prepared.plan.detuneRaw[0] == 0x08);
     assert(prepared.plan.rawLayerParameterBytes == request.rawLayerParameterBytes);
+    assert(prepared.plan.controlOffsets.ampEgAttack == -47);
+    assert(prepared.plan.controlOffsets.ampEgRelease == -13);
+    assert(prepared.plan.controlOffsets.filterEgAttack == 21);
+    assert(prepared.plan.controlOffsets.pitchEgDecayTime == 38);
+    assert(prepared.plan.controlOffsets.lfoParametersInDocumentedRange);
     assert(prepared.plan.sampleRegisterWrites[2].value == 0x00);
 
     // Apply only the eight sample-block writes. The helper validates the

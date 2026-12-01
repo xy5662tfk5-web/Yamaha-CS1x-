@@ -53,6 +53,28 @@ struct PerformanceCommon {
     std::uint8_t portamentoTime{};
 };
 
+struct PerformanceLayerControlOffsets {
+    std::int8_t ampEgAttack{};
+    std::int8_t ampEgDecay{};
+    std::int8_t ampEgRelease{};
+    std::int8_t ampEgSustainLevel{};
+    std::int8_t lfoSpeed{};
+    std::int8_t lfoAmplitudeDepth{};
+    std::int8_t lfoPitchDepth{};
+    std::int8_t lfoFilterDepth{};
+    std::int8_t filterEgAttack{};
+    std::int8_t filterEgDecay{};
+    std::int8_t filterEgSustainLevel{};
+    std::int8_t filterEgRelease{};
+    std::int8_t pitchEgInitialLevel{};
+    std::int8_t pitchEgAttackTime{};
+    std::int8_t pitchEgReleaseTime{};
+    std::int8_t pitchEgReleaseLevel{};
+    std::int8_t pitchEgAttackLevel{};
+    std::int8_t pitchEgDecayTime{};
+    bool lfoParametersInDocumentedRange{};
+};
+
 struct PerformanceLayer {
     std::array<std::uint8_t, 0x29> raw{};
 
@@ -127,6 +149,7 @@ struct PerformanceLayer {
     int pitchEgReleaseLevelOffset() const noexcept;
     int pitchEgAttackLevelOffset() const noexcept;
     int pitchEgDecayTimeOffset() const noexcept;
+    PerformanceLayerControlOffsets controlOffsets() const noexcept;
 
     // Checks the restricted Data List ranges for LFO depth/wave/key-sync fields.
     bool lfoParametersInDocumentedRange() const noexcept;
@@ -161,6 +184,7 @@ struct LayerNoteRequest {
     std::array<std::uint8_t, 2> detuneRaw{};
     // Exact 41-byte Yamaha SysEx layer payload, including unknown controls.
     std::array<std::uint8_t, 0x29> rawLayerParameterBytes{};
+    PerformanceLayerControlOffsets controlOffsets{};
 };
 
 // Decodes the seven native CS1x data packets into named Data List parameters.

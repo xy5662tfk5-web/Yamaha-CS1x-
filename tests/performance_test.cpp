@@ -159,6 +159,12 @@ int main() {
         assert(requests[0].voiceNumberRaw == 0x09);
         assert(requests[0].voiceNumber == 0x0a);
         assert(requests[0].rawLayerParameterBytes == decoded.layers[0].raw);
+        assert(requests[0].controlOffsets.ampEgAttack == -47);
+        assert(requests[0].controlOffsets.ampEgDecay == -30);
+        assert(requests[0].controlOffsets.ampEgRelease == -13);
+        assert(requests[0].controlOffsets.filterEgAttack == 21);
+        assert(requests[0].controlOffsets.pitchEgDecayTime == 38);
+        assert(requests[0].controlOffsets.lfoParametersInDocumentedRange);
         assert(requests[0].rawLayerParameterBytes[19] == 0x11);
         assert(requests[0].rawLayerParameterBytes[20] == 0x22);
         assert(requests[0].rawLayerParameterBytes[21] == 0x33);

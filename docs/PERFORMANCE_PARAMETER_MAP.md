@@ -14,6 +14,8 @@ The decoder implements Yamaha CS1x Data List tables 2-3 through 2-6:
 
 It exposes the layer voice bank MSB/LSB and voice number, play mode, centered note shift, detune bytes, volume, velocity sensitivity, pan, note and velocity limits, sends, LFO, filter, AEG, FEG and PitchEG parameters. Common arpeggiator, scene/knob, effects, controller and portamento data are decoded as well.
 
+The signed Data List controls now also travel as a typed PerformanceLayerControlOffsets value through LayerNoteRequest and Awm2VoicePlaybackPlan, while the original 41-byte layer payload remains unchanged. This makes the semantic values available to a future evidence-based control mapper without reparsing or losing the source bytes.
+
 The signed Data List controls now also expose centered semantic offsets: AEG attack/decay/release/sustain, FEG attack/decay/sustain/release, PitchEG levels/times and LFO speed/depths. The neutral value is raw 0x40. LFO AMod, PMod and FMod depth ranges are checked separately against their documented -31..+31, -63..+63 and -15..+15 domains. These methods only decode the Yamaha parameter representation; they do not convert offsets into SWP00 register values.
 
 The original 0x29-byte layer payload is now copied verbatim into every `LayerNoteRequest`. It is preserved again in `Awm2VoicePlaybackPlan`, so all AEG/FEG/PitchEG/filter/LFO bytes and any future/unknown flags survive the complete Performance → note-routing → voice-preparation path. The `cs1x_inspect` CLI also prints grouped raw AEG, FEG, PitchEG, filter, LFO and detune values plus the complete 41-byte payload as hex for every layer. This is raw preservation/inspection only: it does not claim that the CS1x CPU's parameter-to-SWP00 conversion has been reconstructed.

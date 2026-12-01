@@ -146,6 +146,7 @@ Awm2VoiceMapResult Awm2VoiceMap::prepareLayerNote(
     plan.variationSend = request.variationSend;
     plan.detuneRaw = request.detuneRaw;
     plan.rawLayerParameterBytes = request.rawLayerParameterBytes;
+    plan.controlOffsets = request.controlOffsets;
 
     std::string error;
     if (!encodeSwp00SampleRegisterWrites(*sample, channel, busMap,

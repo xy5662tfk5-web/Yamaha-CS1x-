@@ -205,3 +205,5 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - Added Data List range validation for LFO key-sync, waveform and the restricted AMod (-31..+31), PMod (-63..+63) and FMod (-15..+15) ranges.
 - Updated cs1x_inspect to print raw bytes and signed semantic offsets side by side, including a documented-range flag. These offsets are Yamaha Performance-domain values only; no direct conversion to SWP00 envelope/filter/LFO registers is claimed.
 - Source: Yamaha-hosted CS1x Data List, MIDI Data Table 2-6: https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf (page 25).
+
+- Added PerformanceLayerControlOffsets and copied it intact through LayerNoteRequest into Awm2VoicePlaybackPlan. The full raw 41-byte payload remains preserved alongside signed semantic offsets, allowing the next control mapper to operate without reparsing or losing source bytes.

@@ -70,6 +70,30 @@ bool PerformanceLayer::lfoParametersInDocumentedRange() const noexcept {
            lfoFilterDepthRaw >= 0x31 && lfoFilterDepthRaw <= 0x4f;
 }
 
+PerformanceLayerControlOffsets PerformanceLayer::controlOffsets() const noexcept {
+    return {
+        static_cast<std::int8_t>(ampEgAttackOffset()),
+        static_cast<std::int8_t>(ampEgDecayOffset()),
+        static_cast<std::int8_t>(ampEgReleaseOffset()),
+        static_cast<std::int8_t>(ampEgSustainLevelOffset()),
+        static_cast<std::int8_t>(lfoSpeedOffset()),
+        static_cast<std::int8_t>(lfoAmplitudeDepthOffset()),
+        static_cast<std::int8_t>(lfoPitchDepthOffset()),
+        static_cast<std::int8_t>(lfoFilterDepthOffset()),
+        static_cast<std::int8_t>(filterEgAttackOffset()),
+        static_cast<std::int8_t>(filterEgDecayOffset()),
+        static_cast<std::int8_t>(filterEgSustainLevelOffset()),
+        static_cast<std::int8_t>(filterEgReleaseOffset()),
+        static_cast<std::int8_t>(pitchEgInitialLevelOffset()),
+        static_cast<std::int8_t>(pitchEgAttackTimeOffset()),
+        static_cast<std::int8_t>(pitchEgReleaseTimeOffset()),
+        static_cast<std::int8_t>(pitchEgReleaseLevelOffset()),
+        static_cast<std::int8_t>(pitchEgAttackLevelOffset()),
+        static_cast<std::int8_t>(pitchEgDecayTimeOffset()),
+        lfoParametersInDocumentedRange()
+    };
+}
+
 bool PerformanceLayer::panIsRandom() const noexcept { return panRaw == 0; }
 bool PerformanceLayer::receivesNotes() const noexcept { return receiveNoteMuteRaw != 0; }
 
@@ -285,6 +309,7 @@ std::vector<LayerNoteRequest> routePerformanceNoteOn(
         request.variationSend = layer.variationSend;
         request.detuneRaw = layer.detuneRaw;
         request.rawLayerParameterBytes = layer.raw;
+        request.controlOffsets = layer.controlOffsets();
         requests.push_back(request);
     }
     return requests;
