@@ -1,4 +1,5 @@
 #include "cs1x/awm2_sample_map.hpp"
+#include "cs1x/swp00.hpp"
 
 #include <array>
 #include <cassert>
@@ -50,6 +51,22 @@ int main() {
     assert(value == 0xa5);
     assert(bus.readByte(roms, 0x480000, value, true) == WaveBusReadStatus::Unmapped);
     assert(bus.readByte(roms, 0x1000000, value, true) == WaveBusReadStatus::InvalidAddress);
+
+    std::vector<std::uint8_t> materialized = {0x7e};
+    assert(!bus.materializeAddressSpace(roms, materialized, false, &error));
+    assert(materialized.size() == 1 && materialized[0] == 0x7e); // failure is atomic
+    assert(bus.materializeAddressSpace(roms, materialized, true, &error));
+    assert(materialized.size() == Swp00WaveBusMap::addressSpaceBytes);
+    assert(materialized[0x000123] == 0xa5);
+    assert(materialized[0x400045] == 0x5a);
+    assert(materialized[0x480000] == 0xff); // unmapped bus hole
+
+    Swp00 boundSwp;
+    assert(!bus.bindToSwp00(boundSwp, roms, false, &error));
+    assert(!boundSwp.has_wave_rom());
+    assert(bus.bindToSwp00(boundSwp, roms, true, &error));
+    assert(boundSwp.has_wave_rom());
+    assert(boundSwp.wave_rom_size() == Swp00WaveBusMap::addressSpaceBytes);
     assert(bus.covers(0x3ffff0, 0x20, true));
     assert(!bus.covers(0x3ffff0, 0x20, false));
 
