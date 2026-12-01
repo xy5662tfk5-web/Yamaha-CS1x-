@@ -786,6 +786,30 @@ Swp00MultiPartControlChangeResult Swp00VoiceDispatcher::dispatchMultiPartControl
         result.midiState.status != MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch)
         return result;
 
+    if (controller == 121) {
+        // Reset channel-level sustain and all per-Part Hold1/Sostenuto latches.
+        // Pending voices then release independently according to the CS1x reset
+        // defaults. Bank/Program, Volume, Pan and effect sends are untouched.
+        sustainPedalDown_[midiChannel] = false;
+
+        const auto pitchRefresh = updateHeldMultiPartPitch(
+            multi, midiChannel, result.midiState);
+        result.updatedVoiceCount = pitchRefresh.updatedVoiceCount;
+        result.failedVoiceCount += pitchRefresh.failedVoiceCount;
+        if (!pitchRefresh.message.empty())
+            result.message = pitchRefresh.message;
+
+        const auto holdRefresh = refreshMultiPartHold1Internal(
+            multi, midiChannel);
+        result.releasedVoiceCount += holdRefresh.releasedVoiceCount;
+        result.releasedNoteGroups += holdRefresh.releasedNoteGroups;
+        result.deferredVoiceCount += holdRefresh.deferredVoiceCount;
+        result.failedVoiceCount += holdRefresh.failedVoiceCount;
+        if (!holdRefresh.message.empty())
+            result.message = holdRefresh.message;
+        return result;
+    }
+
     if (controller == 64 || controller == 66) {
         if (controller == 66 && result.midiState.status == MultiPartMidiUpdateStatus::Applied) {
             const bool down = value >= 64;
