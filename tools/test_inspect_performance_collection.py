@@ -45,8 +45,8 @@ class BatchPerformanceInspectionTests(unittest.TestCase):
             self.assertEqual(report["valid_performance_files"], 1)
             self.assertEqual(report["valid_bank_files"], 1)
             self.assertEqual(report["invalid_files"], 0)
-            self.assertTrue((output_root / "sub" / "One.txt").is_file())
-            self.assertTrue((output_root / "Bank.txt").is_file())
+            self.assertTrue((output_root / "verified" / "sub" / "One.txt").is_file())
+            self.assertTrue((output_root / "verified" / "Bank.txt").is_file())
 
     def test_invalid_files_are_recorded_not_fatal(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -68,6 +68,38 @@ class BatchPerformanceInspectionTests(unittest.TestCase):
             self.assertEqual(report["invalid_files"], 1)
             self.assertEqual(report["valid_files"], 0)
             self.assertIn("invalid checksum", report["results"][0]["reason"])
+
+    def test_checksum_invalid_but_structurally_decoded_files_are_separated(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            inspector = root / "cs1x_inspect"
+            inspector.write_text("stub")
+            input_root = root / "input"
+            input_root.mkdir()
+            (input_root / "legacy.syx").write_bytes(b"F0-legacy")
+            output_root = root / "out"
+            calls = 0
+
+            def fake_run(args, **kwargs):
+                nonlocal calls
+                calls += 1
+                if "--allow-invalid-checksums" not in args:
+                    return CompletedProcess(args, 1, "checksum=INVALID\\n", "invalid checksum")
+                return CompletedProcess(
+                    args, 1,
+                    "checksum=INVALID parameter_decode=valid layer=1 raw_layer=" + "40" * 41 + "\\n",
+                    "checksum mismatch",
+                )
+
+            with patch.object(batch.subprocess, "run", side_effect=fake_run):
+                report = batch.inspect_collection(inspector, input_root, output_root)
+
+            self.assertEqual(calls, 2)
+            self.assertEqual(report["valid_files"], 0)
+            self.assertEqual(report["unverified_files"], 1)
+            self.assertEqual(report["unverified_performance_files"], 1)
+            self.assertEqual(report["invalid_files"], 0)
+            self.assertTrue((output_root / "unverified" / "legacy.txt").is_file())
 
     def test_large_files_are_skipped(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
