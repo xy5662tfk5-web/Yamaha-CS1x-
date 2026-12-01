@@ -667,12 +667,12 @@ int main() {
         portamentoMulti, 0, 65, 127, releaseSpeeds).accepted());
     assert(portamentoDispatcher.dispatchMultiPartControlChange(
         portamentoMulti, 0, 5, 20, releaseSpeeds).accepted());
-    assert(portamentoDispatcher.dispatchMultiPartControlChange(
-        portamentoMulti, 0, 84, 60, releaseSpeeds).accepted());
 
     const auto portamentoSource = portamentoDispatcher.noteOnMultiPart(
         portamentoMulti, 0, 60, 100, true);
     assert(portamentoSource.status == Swp00NoteOnStatus::Started);
+    assert(portamentoDispatcher.dispatchMultiPartControlChange(
+        portamentoMulti, 0, 84, 60, releaseSpeeds).accepted());
     const auto sourceChannel = portamentoSource.layers[0].channel;
     const auto readPortamentoPitch = [&portamentoSwp](std::uint8_t channel) {
         return static_cast<std::uint16_t>(
