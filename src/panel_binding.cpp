@@ -50,6 +50,48 @@ int Cs1xPanelBinding::centered(std::uint8_t value) noexcept {
     return static_cast<int>(value) - 0x40;
 }
 
+Cs1xPanelStatus Cs1xPanelBinding::handleControl(
+    std::string_view control, std::uint8_t value) noexcept {
+    if (control == "master_volume")
+        return setKnob(Cs1xPanelKnob::OutputVolume, value);
+    if (control == "attack")
+        return setKnob(Cs1xPanelKnob::Attack, value);
+    if (control == "release")
+        return setKnob(Cs1xPanelKnob::Release, value);
+    if (control == "assign1")
+        return setKnob(Cs1xPanelKnob::Assign1, value);
+    if (control == "cutoff")
+        return setKnob(Cs1xPanelKnob::Cutoff, value);
+    if (control == "resonance")
+        return setKnob(Cs1xPanelKnob::Resonance, value);
+    if (control == "assign2")
+        return setKnob(Cs1xPanelKnob::Assign2, value);
+    if (control == "scene") {
+        if (value == 0) return recallScene(0);
+        if (value == 1) return recallScene(1);
+        if (value == 2) {
+            clearSceneSelection();
+            return Cs1xPanelStatus::Applied;
+        }
+        return Cs1xPanelStatus::InvalidValue;
+    }
+    if (control == "mode") {
+        if (value > 2) return Cs1xPanelStatus::InvalidValue;
+        setMode(value == 0 ? Cs1xPanelMode::Performance
+                           : value == 1 ? Cs1xPanelMode::Multi
+                                        : Cs1xPanelMode::Utility);
+        if (mode_ == Cs1xPanelMode::Performance) clearSceneSelection();
+        return Cs1xPanelStatus::Applied;
+    }
+    if (control == "layer")
+        return selectLayer(value) ? Cs1xPanelStatus::Applied
+                                  : Cs1xPanelStatus::InvalidSelection;
+    if (control == "part")
+        return selectPart(value) ? Cs1xPanelStatus::Applied
+                                 : Cs1xPanelStatus::InvalidSelection;
+    return Cs1xPanelStatus::UnknownControl;
+}
+
 bool Cs1xPanelBinding::selectLayer(std::uint8_t layer) noexcept {
     if (layer >= performance_.layers.size()) return false;
     selectedLayer_ = layer;
