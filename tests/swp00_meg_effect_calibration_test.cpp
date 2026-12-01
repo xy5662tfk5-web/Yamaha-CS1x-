@@ -77,8 +77,8 @@ int main() {
     assert(sameRawDifferentPresence.applyParameterChange(
         0x02, &explicitZero, 1).applied());
     assert(sameRawDifferentPresence.raw() == effect1.raw());
-    assert(!sameRawDifferentPresence.hasValue(0x02));
-    assert(sameRawDifferentPresence.hasValue(0x02) == false);
+    assert(!effect1.hasValue(0x02));
+    assert(sameRawDifferentPresence.hasValue(0x02));
     assert(calibration.find(sameRawDifferentPresence) == nullptr);
 
     const auto beforeMismatchControl = swp.read_register(0x04);
