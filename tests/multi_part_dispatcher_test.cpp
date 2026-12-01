@@ -1044,6 +1044,10 @@ int main() {
     assert(drumMulti.applyXgParameterChange(
         xgDrumSetup(0, 60, 0x02, {100})).applied()); // per-key Level
     assert(drumMulti.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x00, {0x42})).applied()); // per-key Pitch Coarse +2 semitones
+    assert(drumMulti.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x01, {0x42})).applied()); // per-key Pitch Fine +2 cents
+    assert(drumMulti.applyXgParameterChange(
         xgDrumSetup(0, 60, 0x04, {0x40})).applied()); // per-key Pan
     assert(drumMulti.applyXgParameterChange(
         xgDrumSetup(0, 60, 0x09, {0x00})).applied()); // Rcv Note Off = off
@@ -1072,6 +1076,34 @@ int main() {
     assert(drumStarted.layers[0].appliedVelocity == 100);
     const auto drumChannel = drumStarted.layers[0].channel;
     assertEnvelopeMode(drumSwp, drumChannel, 0);
+
+    const auto readDrumPitch = [&drumSwp](std::uint8_t channel) {
+        const auto high = drumSwp.read_register(channelRegister(0x34, channel));
+        const auto low = drumSwp.read_register(channelRegister(0x35, channel));
+        return static_cast<std::uint16_t>(
+            (static_cast<std::uint16_t>(high) << 8U) | low);
+    };
+    const auto initialDrumPitch = transposeSwp00PitchWord(0x0f00, 0, 202);
+    assert(initialDrumPitch && readDrumPitch(drumChannel) == *initialDrumPitch);
+
+    // Live Part Pitch Bend must add to, not replace, the per-key Drum Setup
+    // Coarse/Fine offsets retained when the SWP00 voice was started.
+    const auto drumBend = drumDispatcher.dispatchMultiPartPitchBend(
+        drumMulti, 9, 0x7f, 0x7f);
+    assert(drumBend.updatedVoiceCount == 1);
+    const auto bentDrumPitch = transposeSwp00PitchWord(0x0f00, 0, 402);
+    assert(bentDrumPitch && readDrumPitch(drumChannel) == *bentDrumPitch);
+
+    // A Drum NRPN Coarse Pitch edit while the note is sounding updates the
+    // same active SWP00 pitch pair and preserves Fine + Bend contributions.
+    assert(drumMulti.applyMidiControlChange(9, 99, 0x18).applied());
+    assert(drumMulti.applyMidiControlChange(9, 98, 60).applied());
+    const auto liveDrumCoarse = drumDispatcher.dispatchMultiPartControlChange(
+        drumMulti, 9, 6, 0x44, releaseSpeeds);
+    assert(liveDrumCoarse.accepted());
+    assert(liveDrumCoarse.updatedVoiceCount == 1);
+    const auto updatedDrumPitch = transposeSwp00PitchWord(0x0f00, 0, 602);
+    assert(updatedDrumPitch && readDrumPitch(drumChannel) == *updatedDrumPitch);
 
     const auto drumNoteOff = drumDispatcher.noteOffMultiPart(
         9, 60, releaseSpeeds);
