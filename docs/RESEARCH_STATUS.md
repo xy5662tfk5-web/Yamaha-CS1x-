@@ -491,3 +491,15 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - Incoming Drum NRPN 1A/1C/1D/1E/1F mark the result as requiring a mixer refresh; active Drum voices update their calibrated registers after CC6 Data Entry. Pitch-refresh is now separately flagged and only runs for pitch-affecting RPN and Drum NRPN 18/19, preventing mixer-only events from rewriting pitch or double-counting a voice update.
 - Added synthetic calibration-driven tests for Drum note-on mixer profile and all five live Level/Pan/Reverb/Chorus/Variation changes. These verify the register routing and priority of per-key vs Part values; they do not claim the test curves are authentic CS1x transfer laws. Production refresh remains a no-op for any parameter without a DumpVerified calibration table.
 - Release CI passed 15/15 CTest at commit 287cd610d2fe151971b6d39e9d7294d38436ebb0; workflow https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46728174191 .
+
+
+### XG Multi Mono/Poly voice allocation and last-note priority (2026-12-02)
+
+- The dispatcher now reads Multi Part Mono/Poly Data List offset 05. Value 01 (Poly) preserves independent voice allocation; value 00 (Mono) reuses the Part's currently active SWP00 channel on each new Note On.
+- Each held Mono key stores a playback snapshot containing the prepared AWM2/SWP00 sample, voice-control and pitch plan, plus its original voice lease. This forms a per-Part last-note-priority stack across the existing held-note groups.
+- When the top Mono key is released, the dispatcher restores the closest older key group that is still physically held by reapplying its stored playback plan and Key On to the same SWP00 channel. A Note Off for a superseded lower key only removes that key group and cannot stop the current top note. Multiple held keys unwind in last-note-priority order.
+- Sustain and per-Part Hold1/Sostenuto deferrals are checked before fallback. The previous key is restored only when the top key is actually released. Suspended snapshots are kept synchronized with RPN/Bend/Aftertouch pitch, Hold1 and dump-verified mixer values while they are inactive.
+- A Poly-to-Mono transition selects the most recent active Part voice, reuses that channel for the next key and immediately silences other active voices owned by that Part after the replacement playback has been prepared and keyed on. Old key groups lose the silenced/reassigned leases so stale Note Off messages cannot affect the new Mono voice. If a silence write fails, its old lease is retained rather than orphaned.
+- Tests cover one-channel takeover, last-note fallback, Note Off of a superseded key, Sustain-delayed fallback, Poly-to-Mono collapse and unchanged Poly multi-voice allocation.
+- Release CI: 15/15 CTest passed at commit e0db1de3d7e3cfabde98d501647e40310412d551; workflow https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46735352449 .
+- Remaining separate task: portamento glide/time interpolation. Mono note priority is implemented, but no pitch glide is inferred from the stored Portamento switch/time/CC values yet.
