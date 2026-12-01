@@ -235,6 +235,82 @@ int main() {
     assert(controllerState.findPart(0)->volume() == 92);
     assert(controllerState.applyMidiControlChange(0, 10, 64).applied());
 
+    // CS1x Reset All Controllers (CC121) resets live controllers even when
+    // Receive Control Change is off, but leaves bank/program and tone/mixer data.
+    MultiModeState resetState;
+    assert(resetState.applyMidiControlChange(0, 0, 12).applied());
+    assert(resetState.applyMidiControlChange(0, 32, 34).applied());
+    assert(resetState.applyMidiProgramChange(0, 9).applied());
+    assert(resetState.applyMidiControlChange(0, 7, 92).applied());
+    assert(resetState.applyMidiControlChange(0, 10, 24).applied());
+    assert(resetState.applyMidiControlChange(0, 1, 88).applied());
+    assert(resetState.applyMidiControlChange(0, 4, 77).applied());
+    assert(resetState.applyMidiControlChange(0, 11, 64).applied());
+    assert(resetState.applyMidiControlChange(0, 5, 41).applied());
+    assert(resetState.applyMidiControlChange(0, 65, 127).applied());
+    assert(resetState.applyMidiControlChange(0, 84, 60).applied());
+    assert(resetState.applyMidiControlChange(0, 64, 127).applied());
+    assert(resetState.applyMidiControlChange(0, 66, 127).applied());
+    assert(resetState.applyMidiControlChange(0, 67, 99).applied());
+    assert(resetState.applyMidiPitchBend(0, 0x7f, 0x7f).applied());
+    assert(resetState.applyMidiChannelAftertouch(0, 81).applied());
+    assert(resetState.applyMidiKeyAftertouch(0, 60, 91).applied());
+    assert(resetState.applyXgParameterChange(xgPart(0, 0x12, {0x23})).applied());
+    assert(resetState.applyXgParameterChange(xgPart(0, 0x13, {0x34})).applied());
+    assert(resetState.applyXgParameterChange(xgPart(0, 0x14, {0x45})).applied());
+
+    const auto* resetPartBefore = resetState.findPart(0);
+    const auto rawBeforeReset = resetPartBefore->raw();
+    const auto extBeforeReset = resetPartBefore->extendedRaw();
+    const auto bankBeforeReset = resetPartBefore->bankMsb();
+    const auto bankLsbBeforeReset = resetPartBefore->bankLsb();
+    const auto programBeforeReset = resetPartBefore->programNumberRaw();
+    const auto volumeBeforeReset = resetPartBefore->volume();
+    const auto panBeforeReset = resetPartBefore->panRaw();
+    const auto bendSensitivityBeforeReset = resetPartBefore->raw()[0x23];
+    const auto chorusBeforeReset = resetPartBefore->raw()[0x12];
+    const auto reverbBeforeReset = resetPartBefore->raw()[0x13];
+    const auto variationBeforeReset = resetPartBefore->raw()[0x14];
+
+    // Channel-mode reset ignores the ordinary Rcv Control Change switch.
+    assert(resetState.applyXgParameterChange(xgPart(0, 0x33, {0x00})).applied());
+    const auto resetControllers = resetState.applyMidiControlChange(0, 121, 0);
+    assert(resetControllers.applied());
+    assert(resetControllers.updatedPartCount == 1);
+    const auto* resetPartAfter = resetState.findPart(0);
+    assert(resetPartAfter->liveControllers().pitchBend == 8192);
+    assert(resetPartAfter->liveControllers().channelAftertouch == 0);
+    assert(resetPartAfter->liveControllers().keyAftertouch[60] == 0);
+    assert(resetPartAfter->liveControllers().modulation == 0);
+    assert(resetPartAfter->liveControllers().footController == 0);
+    assert(resetPartAfter->liveControllers().expression == 127);
+    assert(resetPartAfter->liveControllers().hold1 == 0);
+    assert(resetPartAfter->liveControllers().portamento == 0);
+    assert(resetPartAfter->liveControllers().portamentoTime == 0);
+    assert(resetPartAfter->liveControllers().portamentoSourceNote == 0xff);
+    assert(resetPartAfter->liveControllers().sostenuto == 0);
+    assert(resetPartAfter->liveControllers().softPedal == 0);
+    assert(resetPartAfter->extendedRaw()[0x67 - 0x30] == 0);
+    assert(resetPartAfter->extendedRaw()[0x68 - 0x30] == 0);
+    assert(resetPartAfter->bankMsb() == bankBeforeReset);
+    assert(resetPartAfter->bankLsb() == bankLsbBeforeReset);
+    assert(resetPartAfter->programNumberRaw() == programBeforeReset);
+    assert(resetPartAfter->volume() == volumeBeforeReset);
+    assert(resetPartAfter->panRaw() == panBeforeReset);
+    assert(resetPartAfter->raw()[0x23] == bendSensitivityBeforeReset);
+    assert(resetPartAfter->raw()[0x12] == chorusBeforeReset);
+    assert(resetPartAfter->raw()[0x13] == reverbBeforeReset);
+    assert(resetPartAfter->raw()[0x14] == variationBeforeReset);
+    assert(resetPartAfter->raw() == rawBeforeReset);
+    auto expectedExtendedAfterReset = extBeforeReset;
+    expectedExtendedAfterReset[0x67 - 0x30] = 0;
+    expectedExtendedAfterReset[0x68 - 0x30] = 0;
+    assert(resetPartAfter->extendedRaw() == expectedExtendedAfterReset);
+    assert(resetState.applyMidiControlChange(0, 121, 1).status ==
+           MultiPartMidiUpdateStatus::InvalidValue);
+    assert(resetState.applyMidiControlChange(16, 121, 0).status ==
+           MultiPartMidiUpdateStatus::InvalidMidiChannel);
+
     // XG Velocity Sensitivity: Depth=64 / Offset=64 is transparent;
     // Depth controls slope, Offset moves the curve in two velocity units per
     // setting step. Result is clamped to the MIDI Note On range 1..127.
