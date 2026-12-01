@@ -39,6 +39,12 @@ int centered(std::uint8_t value) noexcept {
 } // namespace
 
 int PerformanceLayer::noteShiftSemitones() const noexcept { return centered(noteShiftRaw); }
+int PerformanceLayer::detuneTenthsHz() const noexcept {
+    const auto packed = static_cast<std::uint8_t>(
+        ((detuneRaw[0] & 0x0fU) << 4U) | (detuneRaw[1] & 0x0fU));
+    return static_cast<int>(packed) - 0x80;
+}
+
 int PerformanceLayer::velocitySensitivityOffset() const noexcept { return centered(velocitySensitivityOffsetRaw); }
 int PerformanceLayer::panOffset() const noexcept { return centered(panRaw); }
 int PerformanceLayer::filterCutoffOffset() const noexcept { return centered(filterCutoffRaw); }
@@ -308,6 +314,7 @@ std::vector<LayerNoteRequest> routePerformanceNoteOn(
         request.reverbSend = layer.reverbSend;
         request.variationSend = layer.variationSend;
         request.detuneRaw = layer.detuneRaw;
+        request.detuneTenthsHz = static_cast<std::int16_t>(layer.detuneTenthsHz());
         request.rawLayerParameterBytes = layer.raw;
         request.controlOffsets = layer.controlOffsets();
         requests.push_back(request);

@@ -41,3 +41,21 @@ The next dependency is a verified voice/sample map for the CS1x 4 MiB + 512 KiB 
 - Yamaha CS1x Data List, MIDI Data Table 2-6 (official Yamaha-hosted PDF, table lists signed AEG/FEG/PitchEG/LFO offsets and depth ranges): https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf
 - Yamaha CS1x Data List, MIDI Data Table 2-1 through 2-6 (ManualMachine transcript): https://manualmachine.com/yamaha/cs1x/5412103-data-list/
 - Yamaha-hosted Japanese CS1x Data List PDF: https://jp.yamaha.com/files/download/other_assets/1/316611/CS1xJ2.pdf
+
+
+## Detune decoding
+
+The two CS1x Performance-layer Detune bytes contain one packed 8-bit value:
+the low nibble of the first byte becomes bits 7..4, and the low nibble of the
+second byte becomes bits 3..0. The neutral encoded value is 0x80 (SysEx bytes
+08 00). The signed offset is packed_value - 0x80, in tenths of a hertz, giving
+-128..+127 = -12.8..+12.7 Hz.
+
+The decoder exposes this as detuneTenthsHz() and carries it through
+LayerNoteRequest and Awm2VoicePlaybackPlan without changing source bytes.
+It is not yet added to pitchRegisterWord: a frequency offset in Hz must be
+translated using the sample's actual playback/root frequency, not treated as
+a fixed cent offset. That requires verified sample-rate/root-frequency data.
+
+Source: Yamaha CS1x Data List, MIDI Data Tables 1-5 and 2-4/2-6:
+https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf

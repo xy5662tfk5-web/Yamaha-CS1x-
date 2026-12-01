@@ -124,6 +124,7 @@ struct PerformanceLayer {
     std::uint8_t pitchEgDecayTimeRaw{};
 
     int noteShiftSemitones() const noexcept;
+    int detuneTenthsHz() const noexcept;
     int velocitySensitivityOffset() const noexcept;
     int panOffset() const noexcept;
     int filterCutoffOffset() const noexcept;
@@ -182,6 +183,7 @@ struct LayerNoteRequest {
     std::uint8_t reverbSend{};
     std::uint8_t variationSend{};
     std::array<std::uint8_t, 2> detuneRaw{};
+    std::int16_t detuneTenthsHz{}; // decoded offset in 0.1 Hz units; not yet converted to SWP00 pitch
     // Exact 41-byte Yamaha SysEx layer payload, including unknown controls.
     std::array<std::uint8_t, 0x29> rawLayerParameterBytes{};
     PerformanceLayerControlOffsets controlOffsets{};

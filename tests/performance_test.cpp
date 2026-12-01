@@ -124,6 +124,13 @@ int main() {
         assert(layer0.voiceNumber == 0x0a);
         assert(layer0.noteShiftSemitones() == 4);
         assert(layer0.detuneRaw[0] == 0x08 && layer0.detuneRaw[1] == 0x00);
+        assert(layer0.detuneTenthsHz() == 0); // 0x80 packed detune is neutral
+        auto detuneMin = layer0;
+        detuneMin.detuneRaw = {0x00, 0x00};
+        assert(detuneMin.detuneTenthsHz() == -128); // -12.8 Hz
+        auto detuneMax = layer0;
+        detuneMax.detuneRaw = {0x0f, 0x0f};
+        assert(detuneMax.detuneTenthsHz() == 127); // +12.7 Hz
         assert(layer0.volume == 0x64);
         assert(layer0.receivesNotes());
         assert(layer0.panOffset() == 0);
@@ -159,6 +166,7 @@ int main() {
         assert(requests[0].voiceNumberRaw == 0x09);
         assert(requests[0].voiceNumber == 0x0a);
         assert(requests[0].rawLayerParameterBytes == decoded.layers[0].raw);
+        assert(requests[0].detuneTenthsHz == 0);
         assert(requests[0].controlOffsets.ampEgAttack == -47);
         assert(requests[0].controlOffsets.ampEgDecay == -30);
         assert(requests[0].controlOffsets.ampEgRelease == -13);

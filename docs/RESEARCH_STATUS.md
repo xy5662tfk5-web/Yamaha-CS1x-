@@ -216,3 +216,5 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - Extended the dispatcher test through the SWP00 renderer: a synthetic PCM16 waveform, explicit hypothetical control profile and unity dry-path MEG coefficients are started through the Performance dispatcher and checked for non-zero left/right output. This is a complete software-path smoke test, not original CS1x audio validation.
 
 - Locked the dispatcher stereo smoke fixture's filter/LFO baseline with explicit assertions: LPF info 0x27FF, LPF speed 0, LFO depth bytes 0 and disabled speed 0x80. These values reproduce the portable SWP00 core clear() state before the test explicitly starts the PCM voice; they are not claimed as a real CS1x per-preset register dump.
+
+- Added exact CS1x Detune decoding: first-byte low nibble becomes the upper nibble, second-byte low nibble the lower nibble; subtract 0x80 to obtain a signed 0.1 Hz offset (-12.8..+12.7 Hz). This semantic value travels through LayerNoteRequest and Awm2VoicePlaybackPlan with raw bytes preserved. It is not yet applied to SWP00 pitch because that requires the sample's calibrated playback frequency.

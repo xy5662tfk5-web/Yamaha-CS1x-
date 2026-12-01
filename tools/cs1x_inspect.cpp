@@ -75,6 +75,7 @@ void print(const cs1x::Performance& performance, bool requireValidChecksums) {
                   << " sends=" << unsigned(layer.chorusSend) << '/'
                   << unsigned(layer.reverbSend) << '/' << unsigned(layer.variationSend)
                   << " detune_raw=" << unsigned(layer.detuneRaw[0]) << '/' << unsigned(layer.detuneRaw[1])
+                  << " detune_offset_0p1Hz=" << layer.detuneTenthsHz()
                   << " filter_raw=" << unsigned(layer.filterCutoffRaw) << '/' << unsigned(layer.filterResonanceRaw)
                   << " aeg_raw=" << unsigned(layer.ampEgAttackRaw) << '/'
                   << unsigned(layer.ampEgDecayRaw) << '/' << unsigned(layer.ampEgReleaseRaw) << '/'
