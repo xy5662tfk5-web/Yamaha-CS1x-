@@ -212,6 +212,20 @@ Swp00MidiBlockResult renderSwp00MultiPartMidiBlock(
             break;
         }
         case Swp00MidiEventType::ControlChange: {
+            // CC120 All Sound Off is immediate and deliberately differs
+            // from the release-based CC123/124/125 note-off operation.
+            if (event.controller == 120) {
+                if (event.value != 0) {
+                    accepted = false;
+                } else {
+                    const allSoundOff =
+                        dispatcher.allSoundsOffMultiPart(event.midiChannel);
+                    accepted =
+                        allSoundOff.status == Swp00AllSoundOffStatus::Completed;
+                }
+                break;
+            }
+
             // CS1x Channel Mode: All Notes Off and both Omni Mode changes
             // perform the same note-release action. They bypass Rcv CC.
             if (event.controller == 123 || event.controller == 124 ||
