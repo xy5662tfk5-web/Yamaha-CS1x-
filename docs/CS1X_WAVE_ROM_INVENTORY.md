@@ -34,6 +34,28 @@ CRC32 is a file-integrity identifier, not proof that a dump is genuine or correc
 
 The repository now contains `Swp00WaveBusMap` and `Awm2SampleMap`. Neither installs a guessed CS1x chip-select mapping. Each physical window must be entered with explicit evidence, and the sample-map validator refuses a sample whose encoded byte span is not covered by eligible bus windows.
 
+## SWP00 streaming-block contract (from MAME source)
+
+The portable sample map follows the SWP00 streaming-block behavior in MAME's `src/devices/sound/swp00.cpp`:
+
+| Register | Meaning | Width |
+|---|---|---:|
+| 0x0A/0x0B | Samples before loop point (`start`) | 16-bit |
+| 0x30 | Format/control byte | 8-bit |
+| 0x31–0x33 | Byte address of loop anchor | 24-bit |
+| 0x36/0x37 | Number of samples in loop | 16-bit |
+
+SWP00 key-on initializes the sample position to `-start`. The address is the loop anchor / sample position zero. It uses two-point linear interpolation and reads both the current sample and the adjacent next sample.
+
+- For a normal loop (`loopSamples > 0`), the engine advances through the pre-loop segment, then loops over positions `[0, loopSamples)`. The sample record must include one adjacent guard sample beyond the last loop sample for interpolation.
+- For one-shot playback (`loopSamples == 0`) with a non-empty pre-loop, the engine outputs the pre-loop samples and interpolates the last pre-loop sample toward the anchor.
+- For the edge case `preLoopSamples == 0 && loopSamples == 0`, SWP00 still renders position zero once and reads position one as the interpolation neighbour. This requires two post-anchor positions even though the loop counter is zero.
+- PCM16 uses two bytes per sample; PCM8 uses one byte; PCM12 packs four samples into six bytes and may read up to the adjacent 16-bit word at a group boundary; compressed 8-bit uses DPCM state and a forward byte stream.
+
+`Awm2SampleMap::minimumEncodedSpanBytes()` now computes the complete encoded span on both sides of the anchor, including the interpolation guard. The validator checks that the physical encoded span and SWP00 24-bit address map cover those required bytes. The PCM12 calculation is deliberately conservative at packed-group boundaries. This validates bounds, not the actual CS1x ROM directory or sample-loop records.
+
+Source: https://github.com/mamedev/mame/blob/master/src/devices/sound/swp00.cpp#L103-L133 and #L167-L303.
+
 ## Next reverse-engineering step
 
 Once verified ROM dumps are available, record CRC32/SHA-1/SHA-256 for each physical chip. Compare the CS1x 4 MiB Wave ROM 1 against the MAME MU10 xr709a0.ic11 image (the exact Yamaha part-number match XR709A00, CRC32 4261c0bc, SHA-1 5286b933976f9e3a9ca82523b8d591b616cf9479). The MU50 two-chip region is a secondary cross-check. Only after a physical CS1x dump matches should this candidate be treated as a verified Wave ROM 1 image; then recover the additional 512 KiB Wave ROM 2 placement and the AWM2 sample directory. Only after that should the two byte spaces be mapped into the SWP00's 24-bit read interface.
