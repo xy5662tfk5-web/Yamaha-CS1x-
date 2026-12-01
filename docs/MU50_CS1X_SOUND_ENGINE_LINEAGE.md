@@ -33,6 +33,18 @@ MAME maps these into one 4 MiB swp00 region, at offsets 0x000000 and 0x200000. T
 
 CS1x Wave ROM 2 remains a separate 512 KiB chip (XS291A00 / MSM534021B). No matching MAME reference hash has been identified for that chip yet.
 
+## Independent board-level cross-check: Yamaha QY700
+
+The QY700 Service Manual provides a second hardware example of the same waveform ROM part:
+- QY700 IC30: TC170C120SF-003 / Yamaha XQ036A00, SWP00.
+- QY700 IC32: MX23C3210MC-12 / Yamaha XR709A00, 32 Mbit (32M WAVE ROM).
+- The QY700 block diagram shows the SWP00 connected to the WAVE ROM and a separate 1-Mbit DRAM.
+- The QY700 parts list identifies a single 32-Mbit WAVE ROM, not the CS1x's additional 4-Mbit Wave ROM 2.
+
+This confirms that XR709A00 / MX23C3210MC-12 is used as a 4-MiB waveform ROM on another Yamaha SWP00 board. It strengthens the physical identity case for CS1x Wave ROM 1 and makes the QY700 DM schematic a useful comparison when studying the single-chip 4-MiB SWP00 memory connection.
+
+It does **not** establish the CS1x-specific chip-select map: CS1x has an additional XS291A00 / MSM534021B 512-KiB ROM that is not listed in the QY700 parts list. Do not copy a QY700 window or assume that Wave ROM 2 follows Wave ROM 1 contiguously until the CS1x DM schematic confirms it.
+
 ## Relationship to the earlier SY family
 
 Yamaha's historical material identifies the SY77 (1989) as the debut platform for AWM2 together with AFM. That is the technology lineage of the AWM2 concept. It does not establish that the CS1x shares the SY77 board, sample ROM image, voice format or CPU firmware. For the CS1x emulator, the MU50/SWP00 branch is the nearer implementation reference; SY77 is a historical/algorithmic ancestor of AWM2 rather than a drop-in ROM source.
