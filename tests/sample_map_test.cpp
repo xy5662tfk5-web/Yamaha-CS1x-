@@ -100,6 +100,40 @@ int main() {
     assert(Awm2SampleMap::minimumEncodedBytes(8, Swp00SampleFormat::Pcm8) == 8);
     assert(Awm2SampleMap::minimumEncodedBytes(8, Swp00SampleFormat::Compressed8) == 8);
     assert(samples.validate(record, verifiedBus).valid());
+
+    // Preserve the entire format-control byte: top two bits select sample
+    // format; low six bits carry loop adjustment or compressed-mode/scale data.
+    auto packed12 = record;
+    packed12.id = "packed-12";
+    packed12.format = Swp00SampleFormat::Pcm12;
+    packed12.formatControl = 0x40;
+    packed12.preLoopSamples = 8;
+    packed12.encodedByteLength = 12;
+    packed12.loopAnchorAddress = packed12.dataAddress + 12;
+    assert(samples.validate(packed12, verifiedBus).valid());
+
+    auto pcm8 = record;
+    pcm8.id = "pcm-8";
+    pcm8.format = Swp00SampleFormat::Pcm8;
+    pcm8.formatControl = 0x80;
+    pcm8.preLoopSamples = 16;
+    pcm8.encodedByteLength = 16;
+    pcm8.loopAnchorAddress = pcm8.dataAddress + 16;
+    assert(samples.validate(pcm8, verifiedBus).valid());
+
+    auto compressed = record;
+    compressed.id = "compressed-8";
+    compressed.format = Swp00SampleFormat::Compressed8;
+    compressed.formatControl = 0xc0 | 0x1d; // retain codec mode/scale bits
+    compressed.preLoopSamples = 16;
+    compressed.encodedByteLength = 16;
+    compressed.loopAnchorAddress = compressed.dataAddress + 16;
+    assert(samples.validate(compressed, verifiedBus).valid());
+
+    auto invalidFormat = record;
+    invalidFormat.id = "format-control-mismatch";
+    invalidFormat.formatControl = 0x80;
+    assert(samples.validate(invalidFormat, verifiedBus).status == SampleMapStatus::InvalidFormat);
     assert(samples.add(record, verifiedBus).valid());
     assert(samples.find("unit-test-pcm16") != nullptr);
     assert(samples.add(record, verifiedBus).status == SampleMapStatus::DuplicateId);
