@@ -81,4 +81,30 @@ if(CS1X_BUILD_TESTS)
     add_executable(cs1x_swp00_pitch_test tests/swp00_pitch_test.cpp)
     target_link_libraries(cs1x_swp00_pitch_test PRIVATE cs1x_core)
     add_test(NAME cs1x_swp00_pitch_test COMMAND cs1x_swp00_pitch_test)
+
+    # Tests currently use assert() as both checks and fixture operations. Keep
+    # assertions enabled in Release as well so those test operations execute.
+    set(CS1X_TEST_TARGETS
+        cs1x_smoke_test
+        cs1x_swp00_test
+        cs1x_performance_test
+        cs1x_voice_map_test
+        cs1x_wave_rom_set_test
+        cs1x_sample_map_test
+        cs1x_voice_prepare_test
+        cs1x_voice_dispatcher_test
+        cs1x_midi_block_processor_test
+        cs1x_midi_event_queue_test
+        cs1x_multi_part_test
+        cs1x_swp00_pitch_test
+    )
+    if(MSVC)
+        foreach(test_target IN LISTS CS1X_TEST_TARGETS)
+            target_compile_options(${test_target} PRIVATE /UNDEBUG)
+        endforeach()
+    else()
+        foreach(test_target IN LISTS CS1X_TEST_TARGETS)
+            target_compile_options(${test_target} PRIVATE -UNDEBUG)
+        endforeach()
+    endif()
 endif()
