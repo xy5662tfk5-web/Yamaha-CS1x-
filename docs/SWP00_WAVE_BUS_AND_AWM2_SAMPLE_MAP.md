@@ -41,6 +41,8 @@ The minimum encoded data size calculator follows the four SWP00 format families.
 
 A sample record is not considered valid unless its entire encoded byte span is covered by eligible verified SWP00 bus windows. This keeps placeholder addresses out of the live playback path.
 
+`encodeSwp00SampleRegisterWrites()` converts a validated record into the eight streaming-block writes for a selected SWP00 channel: start high/low, format control, sample address high/middle/low, and loop high/low. It refuses unverified records by default, rejects channels outside 0..31 and checks the 16-bit start/loop counter limits. It does not trigger key-on; the caller must schedule key-on only after all voice parameters are written.
+
 ## Current CS1x hardware knowledge
 
 The CS1x Service Manual pin description confirms MA0–MA23 (24 address bits) and MD0–MD7 (8 data bits) on SWP00. The DM board schematic places two Wave ROM devices on the same local sound section, but the precise chip-select / address-window connectivity has not yet been read with sufficient confidence to enter a production mapping. The new API therefore leaves the map empty until a schematic-verified or dump-verified window is supplied.
