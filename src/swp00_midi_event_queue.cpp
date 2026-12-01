@@ -20,7 +20,17 @@ bool validEvent(const Swp00ScheduledMidiEvent& event) noexcept {
             if (speed > 0x7f)
                 return false;
         }
+        for (const auto speed : event.releaseSpeedByPart) {
+            if (speed > 0x7f)
+                return false;
+        }
         return true;
+    case Swp00MidiEventType::PitchBend:
+        return event.value <= 127 && event.valueLsb <= 127;
+    case Swp00MidiEventType::ChannelAftertouch:
+        return event.value <= 127;
+    case Swp00MidiEventType::KeyAftertouch:
+        return event.note <= 127 && event.value <= 127;
     }
     return false;
 }
