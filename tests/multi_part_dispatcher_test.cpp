@@ -222,6 +222,22 @@ int main() {
     const auto pitchRelease = dispatcher.noteOffMultiPart(0, 60, releaseSpeeds);
     assert(pitchRelease.releasedVoiceCount == 1);
 
+    // A note started while Bend/Channel Aftertouch are already held begins at
+    // the modulated pitch without waiting for another MIDI event.
+    const auto preModulatedNote = dispatcher.noteOnMultiPart(
+        pitchMulti, 0, 62, 100, true);
+    assert(preModulatedNote.status == Swp00NoteOnStatus::Started);
+    const auto expectedPreModulatedBase =
+        transposeSwp00PitchWord(0x0f00, 2, 0);
+    assert(expectedPreModulatedBase);
+    const auto expectedPreModulatedPitch =
+        transposeSwp00PitchWord(*expectedPreModulatedBase, 0, 300);
+    assert(expectedPreModulatedPitch);
+    assert(readPitchWord(preModulatedNote.layers[0].channel) ==
+           *expectedPreModulatedPitch);
+    const auto preModulatedOff = dispatcher.noteOffMultiPart(0, 62, releaseSpeeds);
+    assert(preModulatedOff.releasedVoiceCount == 1);
+
     // Bank Select MSB/LSB + Program Change modify the selected Part and the
     // updated selector must resolve to a distinct AWM2 zone before Key On.
     MultiModeState selectedProgram;
