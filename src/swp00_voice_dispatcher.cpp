@@ -673,6 +673,16 @@ Swp00MultiPartControlChangeResult Swp00VoiceDispatcher::dispatchMultiPartControl
     std::uint8_t controller, std::uint8_t value,
     const std::array<std::uint8_t, 16>& releaseSpeedByPart) {
     Swp00MultiPartControlChangeResult result;
+    if (controller == 64 &&
+        std::any_of(releaseSpeedByPart.begin(), releaseSpeedByPart.end(),
+                    [](std::uint8_t speed) { return speed > 0x7f; })) {
+        result.midiState.status = MultiPartMidiUpdateStatus::InvalidValue;
+        result.midiState.midiChannel = midiChannel;
+        result.midiState.controller = controller;
+        result.midiState.value = value;
+        return result;
+    }
+
     result.midiState = multi.applyMidiControlChange(
         midiChannel, controller, value);
     if (result.midiState.status != MultiPartMidiUpdateStatus::Applied &&
@@ -685,12 +695,6 @@ Swp00MultiPartControlChangeResult Swp00VoiceDispatcher::dispatchMultiPartControl
         result.releasedNoteGroups = refreshed.releasedNoteGroups;
         result.deferredVoiceCount = refreshed.deferredVoiceCount;
         result.failedVoiceCount = refreshed.failedVoiceCount;
-        // Release speeds are supplied at Note Off and stored per lease. Validate
-        // the current queue payload even though CC64 does not consume it.
-        if (std::any_of(releaseSpeedByPart.begin(), releaseSpeedByPart.end(),
-                        [](std::uint8_t speed) { return speed > 0x7f; })) {
-            result.midiState.status = MultiPartMidiUpdateStatus::InvalidValue;
-        }
     }
     return result;
 }
