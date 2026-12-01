@@ -599,6 +599,16 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
             drum.keyAssignEnabled(),
             drum.parameterPresent[0x03] ? drum.parameterOverrides[0x03] : 0
         });
+        // The playback plan has passed AWM2/SWP00 validation and Key On
+        // at its destination pitch. Move the pitch registers to the source
+        // key before the MIDI event returns to the sample-frame renderer.
+        if (portamentoRamp.active && portamentoStartPitchWord != 0) {
+            swp_.write_register(channelRegister(0x34, channel),
+                                static_cast<std::uint8_t>(portamentoStartPitchWord >> 8U));
+            swp_.write_register(channelRegister(0x35, channel),
+                                static_cast<std::uint8_t>(portamentoStartPitchWord));
+        }
+
         layerResult.status = Swp00LayerDispatchStatus::Started;
         layerResult.channel = channel;
         result.layers.push_back(std::move(layerResult));
@@ -811,6 +821,7 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
             applyMultiPartMixerValues(part, prepared.plan.swp00Controls->registers));
 
         const auto targetPitchWord = prepared.plan.pitchRegisterWord;
+        std::uint16_t portamentoStartPitchWord = 0;
         PortamentoRamp portamentoRamp{};
         if (part.portamentoEnabled && portamentoCalibration_) {
             const auto duration = portamentoCalibration_->framesForTime(
@@ -845,12 +856,12 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
                         sourcePitchWord == targetPitchWord)
                         break;
 
+                    portamentoStartPitchWord = sourcePitchWord;
                     portamentoRamp.startPitchWord = sourcePitchWord;
                     portamentoRamp.targetPitchWord = targetPitchWord;
                     portamentoRamp.totalFrames = *duration;
                     portamentoRamp.elapsedFrames = 0;
                     portamentoRamp.active = true;
-                    prepared.plan.pitchRegisterWord = sourcePitchWord;
                     break;
                 }
             }
