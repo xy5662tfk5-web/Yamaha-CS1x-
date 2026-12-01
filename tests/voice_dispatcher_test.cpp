@@ -252,7 +252,8 @@ int main() {
     addProgramZone(audioVoices, 2, true, 0x00, 0x00);
     addProgramZone(audioVoices, 3, true, 0x00, 0x00);
     Swp00VoiceDispatcher audioDispatcher(audioSwp, audioVoices, samples, bus);
-    const auto audioStarted = audioDispatcher.noteOn(performance, 0, 60, 100, true);
+    const auto audioPerformance = makePerformance(1);
+    const auto audioStarted = audioDispatcher.noteOn(audioPerformance, 0, 60, 100, true);
     assert(audioStarted.status == Swp00NoteOnStatus::Started);
     assert(audioSwp.read_register(channelRegister(0x30, 0)) == 0x00);
     assert(audioSwp.read_register(channelRegister(0x31, 0)) == 0x00);
