@@ -35,6 +35,10 @@ bool validEvent(const Swp00ScheduledMidiEvent& event) noexcept {
         return event.value <= 127;
     case Swp00MidiEventType::KeyAftertouch:
         return event.note <= 127 && event.value <= 127;
+    case Swp00MidiEventType::ControlChange:
+        return event.controller <= 127 && event.value <= 127;
+    case Swp00MidiEventType::ProgramChange:
+        return event.value <= 127;
     }
     return false;
 }
