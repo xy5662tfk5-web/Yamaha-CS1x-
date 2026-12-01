@@ -153,3 +153,10 @@ The MAME-derived `mixer_block::step()` combines envelope, tremolo and GLO attenu
 This is not yet the XG Part conversion. Yamaha documents XG Part Volume 0..127 and Pan 0..127 (left/center/right), while SWP00 accepts GLO 0..255 and packed PAN attenuation nibbles. The exact Volume/Expression-to-GLO delta and XG Pan-to-packed-nibble law must be recovered from CS1x firmware or register captures. Likewise XG Dry/Reverb/Chorus/Variation Send values are not assumed to equal SWP00 attenuation bytes; the direction/curve must be confirmed. Until then CC7/CC10 and effect-send values update the Multi Part state and future note requests but do not rewrite active SWP00 mixer registers. No linear or inverted mapping is silently substituted.
 
 References: [MAME SWP00 mixer implementation](https://github.com/mamedev/mame/blob/master/src/devices/sound/swp00.cpp); [Yamaha S03 Data List, Multi Part Volume/Pan ranges](https://data.yamaha.com/files/download/other_assets/1/318121/S03E2.pdf); [Yamaha MU50 MIDI Data Format](https://data.yamaha.com/files/download/other_assets/2/318072/MU50E2.pdf).
+
+
+## CS1x Multi Mode Reset All Controllers (CC121)
+
+`MultiModeState::applyMidiControlChange(channel, 121, 0)` handles CC121 as a Channel Mode message and does not pass it through the ordinary Receive Control Change family switch. In Multi mode it resets Pitch Bend to center, Channel/Key Aftertouch, Modulation, Expression, Hold1, Portamento Switch, Sostenuto and Soft Pedal; it clears the Portamento Control source-key latch. Per the CS1x Data List's Multi Mode column, Foot Controller, Portamento Time, Volume, Pan, Reverb/Chorus/Variation depths, RPN/NRPN and tuning sensitivities are not reset.
+
+`dispatchMultiPartControlChange()` applies the reset to active voices: pitch registers are recalculated from their canonical base pitch, channel-global Sustain is released, per-Part Hold1/Sostenuto state is refreshed, and pending voice leases are released if no hold source remains. The sample-frame Multi renderer routes timestamped CC121 through this dispatcher; the event queue validates the data byte is exactly zero.
