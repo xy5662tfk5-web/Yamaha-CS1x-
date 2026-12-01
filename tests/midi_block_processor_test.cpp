@@ -220,6 +220,9 @@ int main() {
     multiDispatcher.setMultiPartMixerCalibration(&frameMixerCalibration);
     assert(multi.applyXgParameterChange(xgPart(0, 0x4d, {0x41})).applied());
     assert(multi.applyXgParameterChange(xgPart(0, 0x53, {0x3f})).applied());
+    SysExMessage effectSystemMode;
+    effectSystemMode.bytes = {0xf0,0x43,0x10,0x4c,0x02,0x01,0x5a,0x01,0xf7};
+    assert(multi.applyXgParameterChange(effectSystemMode).applied());
 
     std::array<std::uint8_t, 16> partRelease{};
     partRelease[0] = 0x35;
@@ -299,6 +302,30 @@ int main() {
     pitchBend.value = 0x7f;
     assert(multiQueue.enqueue(pitchBend));
 
+    Swp00ScheduledMidiEvent reverbDepth{};
+    reverbDepth.type = Swp00MidiEventType::ControlChange;
+    reverbDepth.absoluteFrame = 17;
+    reverbDepth.midiChannel = 0;
+    reverbDepth.controller = 91;
+    reverbDepth.value = 45;
+    assert(multiQueue.enqueue(reverbDepth));
+
+    Swp00ScheduledMidiEvent chorusDepth{};
+    chorusDepth.type = Swp00MidiEventType::ControlChange;
+    chorusDepth.absoluteFrame = 18;
+    chorusDepth.midiChannel = 0;
+    chorusDepth.controller = 93;
+    chorusDepth.value = 56;
+    assert(multiQueue.enqueue(chorusDepth));
+
+    Swp00ScheduledMidiEvent variationDepth{};
+    variationDepth.type = Swp00MidiEventType::ControlChange;
+    variationDepth.absoluteFrame = 19;
+    variationDepth.midiChannel = 0;
+    variationDepth.controller = 94;
+    variationDepth.value = 67;
+    assert(multiQueue.enqueue(variationDepth));
+
     Swp00ScheduledMidiEvent channelAt{};
     channelAt.type = Swp00MidiEventType::ChannelAftertouch;
     channelAt.absoluteFrame = 20;
@@ -369,7 +396,7 @@ int main() {
         multiLeft.data(), multiRight.data(), multiLeft.size(), true);
     assert(multiRendered.status == Swp00MidiBlockStatus::Rendered);
     assert(multiRendered.outputFrames == 32);
-    assert(multiRendered.eventsProcessed == 17);
+    assert(multiRendered.eventsProcessed == 20);
     assert(multiRendered.lateEvents == 0);
     assert(multiRendered.rejectedEvents == 0);
     assert(multiQueue.empty());
@@ -378,6 +405,9 @@ int main() {
     assert(multi.findPart(0)->programNumberOneBased() == 2);
     assert(multi.findPart(0)->volume() == 77);
     assert(multi.findPart(0)->panRaw() == 33);
+    assert(multi.findPart(0)->raw()[0x13] == 45); // CC91 Reverb Depth
+    assert(multi.findPart(0)->raw()[0x12] == 56); // CC93 Chorus Depth
+    assert(multi.findPart(0)->raw()[0x14] == 67); // CC94 System Variation Depth
     assert(multi.findPart(0)->liveControllers().hold1 == 0);
     assert(multi.findPart(0)->liveControllers().sostenuto == 0);
     assert(multi.findPart(0)->liveControllers().pitchBend == 8192);
