@@ -18,7 +18,7 @@ Last updated: 2026-12-01
 - The 27 rejected files are classified as 12 without complete SysEx framing, 12 with a CRLF-like extra byte causing a packet-length mismatch, 2 with Performance slot-address mismatches, and 1 common-block-only partial record.
 - A diagnostic-only normalization removes LF after CR only in a derived copy and only when all seven packet lengths then match their declared data counts. The original files are never changed.
 - All 12 derived candidates reach semantic decode only with checksum bypassed. Post-normalization checksum counts are 3 files with 0/7 valid packets, 7 with 6/7, and 2 with 5/7; none has 7/7 valid checksums.
-- The inspector now runs the strict C++ parser first and also checks all seven packet checksums independently. Only a candidate passing both gates is written to `crlf_recovery_checksum_valid/`; semantic-only candidates remain in `crlf_recovery_candidates/`. The latest verified audit, run [46620639669](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46620639669), reports 12 diagnostic candidates and zero checksum-valid recoveries.
+- The inspector now runs the strict C++ parser first and also checks all seven packet checksums independently. Only a candidate passing both gates is written to `crlf_recovery_checksum_valid/`; semantic-only candidates remain in `crlf_recovery_candidates/`. The manifest records source and derived SHA-256 hashes plus removed-byte offsets. The latest verified audit, run [46620639669](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46620639669), reports 12 diagnostic candidates and zero checksum-valid recoveries.
 
 ### Direct Wave ROM 1 reference found (MU10 / XR709A00)
 
