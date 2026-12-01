@@ -78,6 +78,52 @@ int main() {
     late.releaseSpeedByLayer = {{0, 1, 0x80, 0}};
     assert(!queue.enqueue(late));
 
+    // Pitch Bend is a 14-bit event carried as LSB + MSB; Aftertouch uses
+    // the normal 7-bit pressure field and Key Aftertouch also carries a key.
+    Swp00ScheduledMidiEvent bend{};
+    bend.type = Swp00MidiEventType::PitchBend;
+    bend.absoluteFrame = 120;
+    bend.midiChannel = 3;
+    bend.valueLsb = 0x7f;
+    bend.value = 0x7f;
+    assert(queue.enqueue(bend));
+
+    Swp00ScheduledMidiEvent channelPressure{};
+    channelPressure.type = Swp00MidiEventType::ChannelAftertouch;
+    channelPressure.absoluteFrame = 121;
+    channelPressure.midiChannel = 3;
+    channelPressure.value = 100;
+    assert(queue.enqueue(channelPressure));
+
+    Swp00ScheduledMidiEvent keyPressure{};
+    keyPressure.type = Swp00MidiEventType::KeyAftertouch;
+    keyPressure.absoluteFrame = 122;
+    keyPressure.midiChannel = 3;
+    keyPressure.note = 72;
+    keyPressure.value = 127;
+    assert(queue.enqueue(keyPressure));
+
+    assert(queue.popNextEventInBlock(120, 8, event));
+    assert(event.type == Swp00MidiEventType::PitchBend);
+    assert(event.valueLsb == 0x7f && event.value == 0x7f);
+    assert(queue.popNextEventInBlock(120, 8, event));
+    assert(event.type == Swp00MidiEventType::ChannelAftertouch);
+    assert(event.value == 100);
+    assert(queue.popNextEventInBlock(120, 8, event));
+    assert(event.type == Swp00MidiEventType::KeyAftertouch);
+    assert(event.note == 72 && event.value == 127);
+
+    bend.valueLsb = 0x80;
+    assert(!queue.enqueue(bend));
+    bend.valueLsb = 0x7f;
+    bend.value = 0x80;
+    assert(!queue.enqueue(bend));
+    bend.value = 0x7f;
+    bend.releaseSpeedByPart[5] = 0x80;
+    bend.type = Swp00MidiEventType::NoteOn;
+    bend.note = 60;
+    assert(!queue.enqueue(bend)); // Note On velocity-zero adapter must carry valid release values too.
+
     // Fixed capacity is enforced without growing an internal container.
     late.type = Swp00MidiEventType::NoteOn;
     late.releaseSpeedByLayer = {{0, 0, 0, 0}};
