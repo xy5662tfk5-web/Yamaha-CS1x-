@@ -1,4 +1,8 @@
 #include "cs1x/swp00_meg_effect_calibration.hpp"
+#include "cs1x/swp00_voice_dispatcher.hpp"
+
+#include "cs1x/awm2_sample_map.hpp"
+#include "cs1x/awm2_voice_map.hpp"
 
 #include <array>
 #include <cassert>
@@ -9,7 +13,8 @@
 int main() {
     using namespace cs1x;
 
-    XgEffect1State effect1;
+    MultiModeState multi;
+    XgEffect1State effect1 = multi.effect1();
     Swp00MegEffectImage image;
     image.control = 0xc0; // Reverb/Room-Stages native datapath (test fixture).
     for (std::size_t i = 0; i < image.offsetBytes.size(); ++i)
@@ -56,6 +61,24 @@ int main() {
     assert(calibration.apply(effect1, swp, &error));
     assert(error.empty());
     assert(swp.read_register(0x04) == image.control);
+
+    // The real host-facing entry point uses MultiModeState::effect1() and the
+    // same exact calibration guard. No match must leave the running MEG alone.
+    Awm2SampleMap samples;
+    Awm2VoiceMap voices;
+    Swp00WaveBusMap bus;
+    Swp00VoiceDispatcher dispatcher(swp, voices, samples, bus);
+    assert(dispatcher.applyMultiPartSystemEffect1(multi, calibration, &error));
+    assert(swp.read_register(0x04) == image.control);
+    const auto beforeDispatcherMismatch = swp.read_register(0x180 + 9);
+    const std::uint8_t unknownParameter = 0x22;
+    assert(multi.effect1().applyParameterChange(
+        0x02, &unknownParameter, 1).applied());
+    assert(!dispatcher.applyMultiPartSystemEffect1(multi, calibration, &error));
+    assert(!error.empty());
+    assert(swp.read_register(0x04) == image.control);
+    assert(swp.read_register(0x180 + 9) == beforeDispatcherMismatch);
+
     for (std::size_t i : {std::size_t{0}, std::size_t{1},
                           std::size_t{62}, std::size_t{63},
                           std::size_t{126}, std::size_t{127}}) {
