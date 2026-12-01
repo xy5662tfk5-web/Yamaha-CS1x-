@@ -657,6 +657,8 @@ MultiPartNoteRouteResult MultiModeState::routeNoteOn(
         request.volume = part.volume();
         request.panRaw = part.panRaw();
         request.liveControllers = part.liveControllers();
+        request.receivesHold1 = part.receivesHold1();
+        request.hold1Down = request.receivesHold1 && part.liveControllers().hold1 >= 64;
         request.detuneRaw = {{part.raw()[0x09], part.raw()[0x0a]}};
         request.detuneTenthsHz = static_cast<std::int16_t>(
             decodeCs1xDetuneTenthsHz(request.detuneRaw));
