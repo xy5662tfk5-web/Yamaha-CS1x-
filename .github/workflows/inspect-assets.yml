@@ -14,8 +14,8 @@ on:
       - "tools/test_compare_cs1x_wave1_reference.py"
       - "tools/summarize_cs1x_layer_payloads.py"
       - "tools/test_summarize_cs1x_layer_payloads.py"
-      - "tools/summarize_cs1x_layer_payloads.py"
-      - "tools/test_summarize_cs1x_layer_payloads.py"
+      - "tools/inspect_performance_collection.py"
+      - "tools/test_inspect_performance_collection.py"
       - "CMakeLists.txt"
       - "include/**"
       - "src/**"
@@ -53,7 +53,10 @@ jobs:
         run: python3 -m unittest tools/test_inspect_performance_collection.py -v
       - name: Inspect uploaded archives and SysEx
         run: python3 tools/inspect_uploaded_assets.py --out build/asset-review
-      - name: Inspect full CS1x Performance SysEx collection\n        run: |\n          python3 tools/inspect_performance_collection.py --inspector build/cpp/cs1x_inspect --input build/asset-review/performances_zip/Performances --out build/td01-review/performance-collection --json build/td01-review/performance-collection-manifest.json\n      - name: Inspect TD01 tutorial disk MIDI and extract Performance fixtures
+      - name: Inspect full CS1x Performance SysEx collection
+        run: |
+          python3 tools/inspect_performance_collection.py --inspector build/cpp/cs1x_inspect --input build/asset-review/performances_zip/Performances --out build/td01-review/performance-collection --json build/td01-review/performance-collection-manifest.json
+      - name: Inspect TD01 tutorial disk MIDI and extract Performance fixtures
         run: python3 tools/inspect_td01_disk.py --out build/td01-review
       - name: Validate extracted real CS1x Performance data with C++ parser
         run: |
