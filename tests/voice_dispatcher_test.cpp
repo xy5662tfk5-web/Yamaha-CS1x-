@@ -23,7 +23,7 @@ void addSyntheticSample(Awm2SampleMap& samples, Swp00WaveBusMap& bus) {
     sample.id = "dispatcher-sample";
     sample.name = "Synthetic dispatcher sample";
     sample.dataAddress = 0x0000;
-    sample.encodedByteLength = 0x82;
+    sample.encodedByteLength = 0x100;
     sample.loopAnchorAddress = 0x0080;
     sample.preLoopSamples = 64;
     sample.loopSamples = 0;
@@ -53,7 +53,7 @@ void addProgramZone(Awm2VoiceMap& voices, std::uint8_t program, bool withControl
     if (withControlProfile) {
         Awm2VoiceControlBlock controls;
         controls.registers = {{
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0x00,
+            0x27, 0xff, 0x00, 0x00, 0x80, 0x00, 0xff, 0x00,
             decaySpeed, decayLevel, 0xff, 0x00, 0xff, 0xff, 0x00, 0x00
         }};
         controls.evidence = WaveMapEvidence::Hypothesis;
@@ -234,7 +234,7 @@ int main() {
     // Full dispatcher-to-stereo smoke: invented PCM and a hypothetical control
     // profile exercise the actual SWP00 renderer path without claiming CS1x ROM data.
     std::vector<std::uint8_t> syntheticRom(256, 0xff);
-    for (std::size_t i = 0; i < 65; ++i) {
+    for (std::size_t i = 0; i < 128; ++i) {
         const std::int16_t sample = (i & 8U) ? 12000 : -12000;
         const auto address = i * 2;
         syntheticRom[address] = static_cast<std::uint8_t>(sample & 0xff);
