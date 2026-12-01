@@ -114,3 +114,10 @@ The hardware/service specifications list 11 reverb types, 11 chorus types and 43
 - Yamaha CS1x Data List, official PDF, Performance lists, voice banks, Arpeggiator Type List, MIDI Data Format and Multi Part/Effect tables: https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf
 - Yamaha CS1x Owner's Manual, Performance banks, four layers and Scene memories: https://synthfool.com/docs/Yamaha/CS_Series/Yamaha%20CS-1X%20Owners%20Manual.pdf
 - Yamaha CS1x Service Manual: https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf
+
+
+## Multi Part Pitch and Aftertouch control
+
+The XG receive switches at offsets 30/31/34 gate Pitch Bend, Channel Aftertouch and Key Aftertouch. The pitch-related Data List controls are Part offset 23 (Bend Pitch Control), extended offset 4D (Channel Aftertouch Pitch Control) and 53 (Key Aftertouch Pitch Control). Current implementation stores 14-bit Bend and pressure values per Part/per key, applies only the documented pitch contributions to active/new SWP00 voices, and exposes refresh after SysEx depth/switch edits. Other Aftertouch destinations (filter, amplitude and LFO) are preserved as raw parameters but are not yet translated into SWP00 writes.
+
+The sample-frame MIDI queue now schedules Pitch Bend and both Aftertouch classes in XG Multi mode through renderSwp00MultiPartMidiBlock(). It splits audio rendering at event offsets so the pitch register change occurs at the queued frame. This deterministic path is not yet real-time callback safe and still needs comparison against hardware captures.
