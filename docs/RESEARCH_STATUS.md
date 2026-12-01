@@ -415,3 +415,13 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - CC121 does not reset the three send values, consistent with the CS1x Multi Mode Reset All Controllers table.
 - Corrected the CS1x Foot Controller MIDI assignment: Yamaha's CS1x Data List explicitly transmits/receives Foot Controller on CC16; CC4 is not the CS1x Foot Controller input. The Multi parser now accepts CC16 and leaves generic CC4 unsupported. Tests cover CC16 state and sample-block handling, and explicitly reject CC4 as a substitute.
 - Official source: Yamaha CS1x Data List, printed page 19, MIDI Data Format: Received Control Numbers list (CC91/93/94), controller notes describing effect send depths and reset table; official PDF https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf . Yamaha CS1x Owner's Manual also identifies CC91 Reverb, CC93 Chorus and CC94 Variation send levels: https://www.manualowl.com/m/Yamaha/CS1x/Manual/152345?page=54 .
+
+
+### CS1x Multi Channel Mode note-release messages (2026-12-02)
+
+- The sample-accurate Multi MIDI block renderer routes raw CC123 All Notes Off, CC124 Omni Mode Off and CC125 Omni Mode On to Swp00VoiceDispatcher::allNotesOffMultiPart(). All require the CS1x Data List's data value 00; non-zero values are rejected without discarding active held-note groups.
+- These Channel Mode messages bypass the per-Part Rcv Control Change switch. The existing Multi release path remains authoritative, so channel Sustain, per-Part Hold1 and Sostenuto continue to defer release as documented; Release tails keep SWP00 channel ownership and Element Reserve accounting.
+- Do not alias CC120 All Sound Off or CC126/127 Mono/Poly to this function. The CS1x Data List documents CC120 as All Sound Off, while Mono/Poly perform All Sounds Off; they require distinct immediate-silence / mode-change semantics.
+- Added sample-accurate MIDI-block tests for all three CCs, the disabled Rcv Control Change case, Release-envelope transition and invalid non-zero data. Each uses an isolated SWP00 pool so active Release tails do not violate Element Reserve in a later case.
+- Release CI passed 15/15 at commit 2d25255d694c0456ab04c2bd1ce6bdbb86f6006e; workflow: https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46718824095 .
+- Official source: Yamaha CS1x Data List, Channel Mode Messages (printed pp. 19 and MIDI Data Format pp. 20-21): CC123 All Notes Off; CC124/125 perform the same function; CC120 All Sound Off; CC126/127 Mono/Poly perform All Sounds Off. https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf .
