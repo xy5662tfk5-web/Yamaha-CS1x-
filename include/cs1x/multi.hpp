@@ -249,6 +249,50 @@ struct MultiPartNoteRouteResult {
     bool routed() const noexcept { return status == MultiPartNoteRouteStatus::Routed; }
 };
 
+struct XgDrumNoteRequest {
+    std::uint8_t partIndex{};
+    std::uint8_t midiChannel{};
+    std::uint8_t setupIndex{};
+    std::uint8_t inputNote{};
+    std::uint8_t receivedVelocity{};
+    std::uint8_t outputVelocity{};
+    std::array<std::uint8_t, XgDrumSetupState::parameterCount> parameterOverrides{};
+    std::array<bool, XgDrumSetupState::parameterCount> parameterPresent{};
+
+    bool receivesNoteOn() const noexcept {
+        return !parameterPresent[0x0a] || parameterOverrides[0x0a] != 0;
+    }
+    bool receivesNoteOff() const noexcept {
+        return !parameterPresent[0x09] || parameterOverrides[0x09] != 0;
+    }
+    bool keyAssignEnabled() const noexcept {
+        return !parameterPresent[0x08] || parameterOverrides[0x08] != 0;
+    }
+};
+
+enum class XgDrumNoteRouteStatus : std::uint8_t {
+    Routed,
+    NoMatchingParts,
+    InvalidMidiChannel,
+    InvalidNote,
+    InvalidVelocity
+};
+
+struct XgDrumNoteRouteResult {
+    XgDrumNoteRouteStatus status{XgDrumNoteRouteStatus::NoMatchingParts};
+    std::uint8_t midiChannel{};
+    std::uint8_t note{};
+    std::uint8_t velocity{};
+    std::size_t skippedNonDrumParts{};
+    std::size_t skippedByReceiveNoteMessage{};
+    std::size_t skippedByDrumReceiveSwitch{};
+    std::array<XgDrumNoteRequest, 16> requests{};
+    std::size_t requestCount{};
+
+    bool routed() const noexcept { return status == XgDrumNoteRouteStatus::Routed; }
+};
+
+
 enum class MultiPartMidiUpdateStatus : std::uint8_t {
     Applied,
     NoMatchingParts,
@@ -302,6 +346,11 @@ public:
         std::uint8_t midiChannel, std::uint8_t note, std::uint8_t pressure) noexcept;
     MultiPartNoteRouteResult routeNoteOn(
         std::uint8_t midiChannel, std::uint8_t note, std::uint8_t velocity) const noexcept;
+    XgDrumNoteRouteResult routeDrumNoteOn(
+        std::uint8_t midiChannel, std::uint8_t note,
+        std::uint8_t velocity) const noexcept;
+    XgDrumNoteRouteResult routeDrumNoteOff(
+        std::uint8_t midiChannel, std::uint8_t note) const noexcept;
 
     const MultiPartState* findPart(std::size_t index) const noexcept;
     MultiPartState* findPart(std::size_t index) noexcept;
