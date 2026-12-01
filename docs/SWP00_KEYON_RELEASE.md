@@ -38,3 +38,12 @@ The channel grouping and envelope release behavior are based on the SWP00 implem
 https://github.com/mamedev/mame/blob/master/src/devices/sound/swp00.cpp
 
 This is evidence for the emulated SWP00 register model, not a measurement against the CS1x CPU firmware. The exact firmware-selected release speed and all CS1x-specific envelope curves are still unknown.
+
+
+## Envelope status and free-voice discovery
+
+SWP00 state selector 2 is read by writing 0x40 | channel to state-address register 0x01, then reading register 0x01. It returns the envelope mode in bits 7..6 and the upper six bits of the 12-bit attenuation level in bits 5..0.
+
+The MAME SWP00 model defines ATTACK=0, DECAY=2 and DECAY_DONE=3. Its active predicate is true unless the mode is DECAY_DONE and the 12-bit envelope level is at least 0x800. The portable helper mirrors that predicate: mode != 3 or levelCode < 0x20. findFirstInactiveSwp00Voice() scans channels 0..31 and returns the first inactive channel; if all are active it returns no value and does not steal a voice.
+
+The state-address register is a selector, so this read changes which status item a subsequent read of 0x01 returns. The helper does not allocate voices, choose a stealing priority, or assume the Yamaha CPU's voice-priority policy. It only reports the SWP00 envelope state.

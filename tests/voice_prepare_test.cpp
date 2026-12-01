@@ -216,6 +216,31 @@ int main() {
     assert(started.read_register(pitchLowReg) ==
            static_cast<std::uint8_t>(prepared.plan.pitchRegisterWord));
 
+
+    // The SWP00 state port reports DECAY_DONE (mode 3) plus the 6-bit
+    // attenuation level. Reset voices are inactive; Key On and release are active.
+    Swp00 voicePool;
+    Swp00EnvelopeStatus envelopeStatus{};
+    assert(readSwp00VoiceEnvelopeStatus(voicePool, 0, envelopeStatus, &error));
+    assert(envelopeStatus.mode == 3);
+    assert(envelopeStatus.levelCode >= 0x20);
+    assert(!envelopeStatus.active);
+    assert(findFirstInactiveSwp00Voice(voicePool, &error) == 0);
+
+    assert(triggerSwp00VoiceKeyOn(voicePool, 0, &error));
+    assert(readSwp00VoiceEnvelopeStatus(voicePool, 0, envelopeStatus, &error));
+    assert(envelopeStatus.mode == 0);
+    assert(envelopeStatus.active);
+    assert(findFirstInactiveSwp00Voice(voicePool, &error) == 1);
+
+    assert(triggerSwp00VoiceRelease(voicePool, 0, 0x35, &error));
+    assert(readSwp00VoiceEnvelopeStatus(voicePool, 0, envelopeStatus, &error));
+    assert(envelopeStatus.mode == 2);
+    assert(envelopeStatus.active);
+    assert(findFirstInactiveSwp00Voice(voicePool, &error) == 1);
+    assert(!readSwp00VoiceEnvelopeStatus(voicePool, 32, envelopeStatus, &error));
+    assert(!findFirstInactiveSwp00Voice(voicePool, &error) == false);
+
     auto wrongKey = request;
     wrongKey.outputNote = 90;
     assert(voices.prepareLayerNote(wrongKey, 5, samples, bus, true).status ==

@@ -318,6 +318,40 @@ bool triggerSwp00VoiceKeyOn(
     return true;
 }
 
+
+bool readSwp00VoiceEnvelopeStatus(
+    Swp00& swp, std::uint8_t channel, Swp00EnvelopeStatus& status,
+    std::string* error) {
+    if (error) error->clear();
+    if (channel >= 32) {
+        if (error) *error = "SWP00 envelope-status channel must be in the range 0..31";
+        return false;
+    }
+
+    // State selector 2 (0x40..0x5F) returns the per-channel envelope status.
+    swp.write_register(0x01, static_cast<std::uint8_t>(0x40U | channel));
+    const auto raw = swp.read_register(0x01);
+    status.mode = static_cast<std::uint8_t>(raw >> 6U);
+    status.levelCode = static_cast<std::uint8_t>(raw & 0x3fU);
+    // Mirrors SWP00 envelope_block::active(): DECAY_DONE is mode 3, and
+    // attenuation at or above 0x800 is encoded by levelCode >= 0x20.
+    status.active = status.mode != 3U || status.levelCode < 0x20U;
+    return true;
+}
+
+std::optional<std::uint8_t> findFirstInactiveSwp00Voice(
+    Swp00& swp, std::string* error) {
+    if (error) error->clear();
+    for (std::uint8_t channel = 0; channel < 32; ++channel) {
+        Swp00EnvelopeStatus status{};
+        if (!readSwp00VoiceEnvelopeStatus(swp, channel, status, error))
+            return std::nullopt;
+        if (!status.active)
+            return channel;
+    }
+    return std::nullopt;
+}
+
 bool triggerSwp00VoiceRelease(
     Swp00& swp, std::uint8_t channel, std::uint8_t releaseSpeed,
     std::string* error) {

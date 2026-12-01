@@ -180,3 +180,8 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - Added applySwp00PlaybackAndKeyOn(): it validates and applies the eight sample-stream writes and the 0x34/0x35 pitch pair before issuing the one-bit Key On command. The existing configuration-only helpers still do not trigger a voice.
 - Before reusing a released channel, the caller must restore that voice's normal decay speed/level with bit 7 cleared before Key On; the full CS1x AEG/FEG/filter/LFO/mixer byte conversion remains unimplemented pending exact parameter mapping.
 - The smoke test now starts its synthetic PCM voice through the Key On helper and still verifies non-zero stereo output. This validates the SWP00 register path, not an original CS1x waveform or preset.
+
+
+- Added SWP00 internal envelope-status decoding through state selector 2 (register 0x01, address 0x40 | channel). The decoded activity flag mirrors the port's envelope_block::active() predicate: mode 3 plus attenuation >= 0x800 is inactive; other states are active.
+- Added findFirstInactiveSwp00Voice(), which scans all 32 SWP00 envelope channels and returns the first idle slot. It intentionally performs no voice stealing; Yamaha's original priority/stealing policy remains unknown.
+- Tests cover reset, Key On, release transition, invalid channel handling, and free-slot discovery while a note is active.

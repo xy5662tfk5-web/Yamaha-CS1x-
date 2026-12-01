@@ -147,6 +147,23 @@ bool triggerSwp00VoiceKeyOn(
 
 // SWP00 releases a voice through its per-channel envelope: write target 0xFF
 // to 0x29, then write 0x80 | releaseSpeed to 0x28. releaseSpeed is raw 7-bit.
+
+struct Swp00EnvelopeStatus {
+    std::uint8_t mode{};
+    std::uint8_t levelCode{};
+    bool active{};
+};
+
+// Read internal SWP00 envelope status for one channel using state selector 2.
+bool readSwp00VoiceEnvelopeStatus(
+    Swp00& swp, std::uint8_t channel, Swp00EnvelopeStatus& status,
+    std::string* error = nullptr);
+
+// Returns the first envelope-inactive channel in ascending order.
+// Returns nullopt when all 32 envelopes are active; no voice is stolen.
+std::optional<std::uint8_t> findFirstInactiveSwp00Voice(
+    Swp00& swp, std::string* error = nullptr);
+
 bool triggerSwp00VoiceRelease(
     Swp00& swp, std::uint8_t channel, std::uint8_t releaseSpeed,
     std::string* error = nullptr);
