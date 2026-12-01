@@ -431,64 +431,89 @@ int main() {
 
     // CS1x Channel Mode CC123/124/125 all release Multi Part notes,
     // even when the ordinary per-Part Rcv Control Change switch is disabled.
-    assert(multi.applyXgParameterChange(xgPart(0, 0x33, {0x00})).applied());
-    std::uint64_t channelModeFrame = 32;
+    // Use a fresh SWP00 pool for each code: released envelope tails correctly
+    // keep owning channels and must not be ignored to make this test pass.
     for (const std::uint8_t controller : {std::uint8_t{123},
                                           std::uint8_t{124},
                                           std::uint8_t{125}}) {
-        const auto modeNote = multiDispatcher.noteOnMultiPart(
-            multi, 0, 60, 90, true);
+        Swp00 channelModeSwp;
+        Swp00VoiceDispatcher channelModeDispatcher(
+            channelModeSwp, voices, samples, bus);
+        Swp00MidiEventQueue channelModeQueue;
+        MultiModeState channelModeMulti;
+        assert(channelModeMulti.applyXgParameterChange(
+            xgPart(0, 0x01, {63})).applied());
+        assert(channelModeMulti.applyXgParameterChange(
+            xgPart(0, 0x02, {0})).applied());
+        assert(channelModeMulti.applyXgParameterChange(
+            xgPart(0, 0x33, {0x00})).applied()); // Rcv Control Change off
+
+        const auto modeNote = channelModeDispatcher.noteOnMultiPart(
+            channelModeMulti, 0, 60, 90, true);
         assert(modeNote.status == Swp00NoteOnStatus::Started);
         const auto modeChannel = modeNote.layers[0].channel;
 
         Swp00ScheduledMidiEvent channelMode{};
         channelMode.type = Swp00MidiEventType::ControlChange;
-        channelMode.absoluteFrame = channelModeFrame;
+        channelMode.absoluteFrame = 0;
         channelMode.midiChannel = 0;
         channelMode.controller = controller;
         channelMode.value = 0;
         channelMode.releaseSpeedByPart = partRelease;
-        assert(multiQueue.enqueue(channelMode));
+        assert(channelModeQueue.enqueue(channelMode));
 
         std::array<float, 1> modeLeft{};
         std::array<float, 1> modeRight{};
         const auto modeRendered = renderSwp00MultiPartMidiBlock(
-            multiSwp, multiDispatcher, multiQueue, multi, channelModeFrame,
-            modeLeft.data(), modeRight.data(), modeLeft.size(), true);
+            channelModeSwp, channelModeDispatcher, channelModeQueue,
+            channelModeMulti, 0, modeLeft.data(), modeRight.data(),
+            modeLeft.size(), true);
         assert(modeRendered.status == Swp00MidiBlockStatus::Rendered);
         assert(modeRendered.eventsProcessed == 1);
         assert(modeRendered.rejectedEvents == 0);
-        assert(multiQueue.empty());
-        assert(multiDispatcher.heldNoteCount() == 0);
+        assert(channelModeQueue.empty());
+        assert(channelModeDispatcher.heldNoteCount() == 0);
         Swp00EnvelopeStatus releasedMode{};
         assert(readSwp00VoiceEnvelopeStatus(
-            multiSwp, modeChannel, releasedMode));
+            channelModeSwp, modeChannel, releasedMode));
         assert(releasedMode.mode == 2); // Channel Mode note release enters Release.
-        ++channelModeFrame;
     }
 
     // Channel Mode messages require the documented zero data byte. Invalid
     // values are rejected without discarding the active held-note group.
-    const auto invalidModeNote = multiDispatcher.noteOnMultiPart(
-        multi, 0, 60, 90, true);
+    Swp00 invalidModeSwp;
+    Swp00VoiceDispatcher invalidModeDispatcher(
+        invalidModeSwp, voices, samples, bus);
+    Swp00MidiEventQueue invalidModeQueue;
+    MultiModeState invalidModeMulti;
+    assert(invalidModeMulti.applyXgParameterChange(
+        xgPart(0, 0x01, {63})).applied());
+    assert(invalidModeMulti.applyXgParameterChange(
+        xgPart(0, 0x02, {0})).applied());
+    assert(invalidModeMulti.applyXgParameterChange(
+        xgPart(0, 0x33, {0x00})).applied());
+    const auto invalidModeNote = invalidModeDispatcher.noteOnMultiPart(
+        invalidModeMulti, 0, 60, 90, true);
     assert(invalidModeNote.status == Swp00NoteOnStatus::Started);
     Swp00ScheduledMidiEvent invalidChannelMode{};
     invalidChannelMode.type = Swp00MidiEventType::ControlChange;
-    invalidChannelMode.absoluteFrame = channelModeFrame;
+    invalidChannelMode.absoluteFrame = 0;
     invalidChannelMode.midiChannel = 0;
     invalidChannelMode.controller = 123;
     invalidChannelMode.value = 1;
     invalidChannelMode.releaseSpeedByPart = partRelease;
-    assert(multiQueue.enqueue(invalidChannelMode));
+    assert(invalidModeQueue.enqueue(invalidChannelMode));
     std::array<float, 1> invalidModeLeft{};
     std::array<float, 1> invalidModeRight{};
     const auto invalidModeRendered = renderSwp00MultiPartMidiBlock(
-        multiSwp, multiDispatcher, multiQueue, multi, channelModeFrame,
-        invalidModeLeft.data(), invalidModeRight.data(), 1, true);
+        invalidModeSwp, invalidModeDispatcher, invalidModeQueue,
+        invalidModeMulti, 0, invalidModeLeft.data(), invalidModeRight.data(),
+        1, true);
     assert(invalidModeRendered.rejectedEvents == 1);
-    assert(multiDispatcher.heldNoteCount() == 1);
-    assert(multiDispatcher.noteOffMultiPart(0, 60, partRelease).releasedVoiceCount == 1);
-    assert(multiDispatcher.heldNoteCount() == 0);
+    assert(invalidModeDispatcher.heldNoteCount() == 1);
+    assert(invalidModeDispatcher.noteOffMultiPart(
+        0, 60, partRelease).releasedVoiceCount == 1);
+    assert(invalidModeDispatcher.heldNoteCount() == 0);
 
     std::cout << "SWP00 MIDI block processor tests passed.\n";
     return 0;
