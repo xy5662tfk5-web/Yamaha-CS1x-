@@ -1504,7 +1504,9 @@ int main() {
         monoSoundOffMulti, 0, 64, 100, true);
     assert(monoSoundOffLower.layers[0].channel ==
            monoSoundOffUpper.layers[0].channel);
+    std::cerr << "mono-cc120-before\\n";
     const auto monoSoundOff = monoSoundOffDispatcher.allSoundsOffMultiPart(0);
+    std::cerr << "mono-cc120-after-alloff\\n";
     assert(monoSoundOff.status == Swp00AllSoundOffStatus::Completed);
     assert(monoSoundOff.silencedVoiceCount == 1);
     assert(monoSoundOffDispatcher.heldNoteCount() == 2);
@@ -1514,8 +1516,10 @@ int main() {
         monoAllOffEnvelope));
     assert(!monoAllOffEnvelope.active);
 
+    std::cerr << "mono-cc120-before-upper-off\\n";
     const auto monoSoundOffUpperNoteOff =
         monoSoundOffDispatcher.noteOffMultiPart(0, 64, releaseSpeeds);
+    std::cerr << "mono-cc120-after-upper-off\\n";
     assert(monoSoundOffUpperNoteOff.releasedVoiceCount == 0);
     assert(monoSoundOffUpperNoteOff.resumedMonophonicVoiceCount == 0);
     assert(monoSoundOffDispatcher.heldNoteCount() == 1);
@@ -1523,8 +1527,10 @@ int main() {
         monoSoundOffSwp, monoSoundOffLower.layers[0].channel,
         monoAllOffEnvelope));
     assert(!monoAllOffEnvelope.active);
+    std::cerr << "mono-cc120-before-lower-off\\n";
     const auto monoSoundOffLowerNoteOff =
         monoSoundOffDispatcher.noteOffMultiPart(0, 60, releaseSpeeds);
+    std::cerr << "mono-cc120-after-lower-off\\n";
     assert(monoSoundOffLowerNoteOff.releasedVoiceCount == 0);
     assert(monoSoundOffLowerNoteOff.resumedMonophonicVoiceCount == 0);
     assert(monoSoundOffDispatcher.heldNoteCount() == 0);
