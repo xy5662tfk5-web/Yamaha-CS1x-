@@ -1111,6 +1111,19 @@ Swp00MultiPartControlChangeResult Swp00VoiceDispatcher::dispatchMultiPartControl
         result.midiState.status != MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch)
         return result;
 
+    if (controller == 6 || controller == 96 || controller == 97) {
+        // RPN 00/00 changes the Part Bend Pitch Control. NRPN Data Entry also
+        // arrives through CC6, but does not alter this pitch path; rewriting
+        // the calculated pitch word is harmless for those other parameter
+        // selections and keeps one timestamped controller dispatch path.
+        const auto pitchRefresh = updateHeldMultiPartPitch(
+            multi, midiChannel, result.midiState);
+        result.updatedVoiceCount += pitchRefresh.updatedVoiceCount;
+        result.failedVoiceCount += pitchRefresh.failedVoiceCount;
+        if (!pitchRefresh.message.empty())
+            result.message = pitchRefresh.message;
+    }
+
     if (controller == 121) {
         // Reset channel-level sustain and all per-Part Hold1/Sostenuto latches.
         // Pending voices then release independently according to the CS1x reset
