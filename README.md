@@ -102,3 +102,7 @@ See [the MU10 reference note](docs/CS1X_WAVE1_MU10_REFERENCE.md). ROM images are
 ## Sample-map and SWP00 integration layer
 
 The core now includes an explicit, evidence-aware `Swp00WaveBusMap` and an `Awm2SampleMap`. The bus map has no hard-coded CS1x chip-select windows; each window must be backed by a schematic or dump reference. A validated sample record can be converted into SWP00's eight streaming-block register writes using `encodeSwp00SampleRegisterWrites()`. See [SWP00 Wave Bus and AWM2 Sample Map](docs/SWP00_WAVE_BUS_AND_AWM2_SAMPLE_MAP.md).
+
+## Performance layer to AWM2 voice-zone preparation
+
+The code now has an `Awm2VoiceMap` that resolves a routed Performance layer by bank MSB/LSB, normalized program number, output key and input velocity into an explicit multisample zone. Each zone points to an `Awm2SampleMap` record and prepares SWP00 sample-register writes plus root-key/semitone and mix metadata. No real CS1x zones are preloaded because the AWM2 sample directory and physical Wave ROM dump are not yet recovered. Pitch register scaling, the exact velocity-sensitivity curve and Performance envelope/filter/LFO conversion remain open. See [AWM2 Voice Zone Map](docs/AWM2_VOICE_ZONE_MAP.md).
