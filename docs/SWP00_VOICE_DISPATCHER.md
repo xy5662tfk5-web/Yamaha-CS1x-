@@ -160,3 +160,12 @@ References: [MAME SWP00 mixer implementation](https://github.com/mamedev/mame/bl
 `MultiModeState::applyMidiControlChange(channel, 121, 0)` handles CC121 as a Channel Mode message and does not pass it through the ordinary Receive Control Change family switch. In Multi mode it resets Pitch Bend to center, Channel/Key Aftertouch, Modulation, Expression, Hold1, Portamento Switch, Sostenuto and Soft Pedal; it clears the Portamento Control source-key latch. Per the CS1x Data List's Multi Mode column, Foot Controller, Portamento Time, Volume, Pan, Reverb/Chorus/Variation depths, RPN/NRPN and tuning sensitivities are not reset.
 
 `dispatchMultiPartControlChange()` applies the reset to active voices: pitch registers are recalculated from their canonical base pitch, channel-global Sustain is released, per-Part Hold1/Sostenuto state is refreshed, and pending voice leases are released if no hold source remains. The sample-frame Multi renderer routes timestamped CC121 through this dispatcher; the event queue validates the data byte is exactly zero.
+
+
+## XG Multi Part mixer calibration
+
+`Swp00MultiPartMixerCalibration` stores six independent 128-entry XG-to-SWP00 raw-byte tables: Part Volume 0B → register 2E GLO; Pan 0E → 2F PAN; Dry 11 → 2B; Chorus 12 → 2C; Reverb 13 → 2A; Variation 14 → 2D. `setCurve()` rejects Hypothesis and SchematicVerified input and requires DumpVerified provenance plus a non-empty source note. The pointer installed with `setMultiPartMixerCalibration()` is non-owning and must outlive the dispatcher or be cleared with `setMultiPartMixerCalibration(nullptr)` before the calibration object is destroyed.
+
+On Multi Part Key On, configured curves selectively override the matching bytes in the selected voice's 0x20..0x2F SWP00 control profile before Key On. Unconfigured parameters are left byte-for-byte as supplied by the profile. `refreshMultiPartMixer()` applies configured mappings to currently active voices on a MIDI channel after XG SysEx changes. CC7 and CC10 trigger this refresh for live Volume and Pan edits. The sample-frame Multi renderer uses the same dispatcher route for timestamped CC7/CC10.
+
+No authentic CS1x conversion curves are checked into the project. Synthetic test tables only prove that the lookup is routed to the correct native registers; they must not be used as production curves. Native SWP00 GLO/PAN/DRY/REV/CHO/VAR register semantics are known, but the XG 0..127 to native raw-byte transfer law remains unavailable until a firmware-derived table or hardware register capture is supplied.
