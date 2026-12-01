@@ -507,6 +507,90 @@ int main() {
     assert(multiOnlyOff.releasedVoiceCount == 1);
     assert(dispatcher.heldNoteCount() == 0);
 
+    // Element Reserve protects other Parts' unfulfilled tone-generator
+    // budgets. Default reservations total 30: Part 1 can use its two reserved
+    // elements plus the two initially unreserved elements, but not Part 2's
+    // two reserved elements.
+    Swp00 reserveGuardSwp;
+    Swp00VoiceDispatcher reserveGuardDispatcher(
+        reserveGuardSwp, voices, samples, bus);
+    MultiModeState reserveGuard;
+    for (std::uint8_t note = 40; note < 44; ++note) {
+        const auto startedPart0 = reserveGuardDispatcher.noteOnMultiPart(
+            reserveGuard, 0, note, 100, true);
+        assert(startedPart0.status == Swp00NoteOnStatus::Started);
+        assert(startedPart0.startedVoiceCount == 1);
+    }
+    const auto blockedPart0 = reserveGuardDispatcher.noteOnMultiPart(
+        reserveGuard, 0, 44, 100, true);
+    assert(blockedPart0.status == Swp00NoteOnStatus::NoVoiceStarted);
+    assert(blockedPart0.reserveBlockedPartCount == 1);
+    assert(blockedPart0.layers.size() == 1);
+    assert(blockedPart0.layers[0].status ==
+           Swp00LayerDispatchStatus::NoVoiceDueToElementReserve);
+
+    // The protected reserve is available to Part 2 once it receives the input
+    // channel; the allocator does not treat Element Reserve as a hard per-Part
+    // cap on the total number of elements it may eventually use.
+    assert(reserveGuard.applyXgParameterChange(xgPart(0, 0x04, {0x7f})).applied());
+    assert(reserveGuard.applyXgParameterChange(xgPart(1, 0x04, {0x00})).applied());
+    for (std::uint8_t note = 70; note < 72; ++note) {
+        const auto startedPart1 = reserveGuardDispatcher.noteOnMultiPart(
+            reserveGuard, 0, note, 100, true);
+        assert(startedPart1.status == Swp00NoteOnStatus::Started);
+        assert(startedPart1.startedVoiceCount == 1);
+        assert(startedPart1.layers[0].layerIndex == 1);
+    }
+
+    // Release-tail elements still count toward their original Part's reserve.
+    // Once Part 2 has filled its two reserves, Part 1 may dynamically use every
+    // remaining element even after those two notes have entered Release mode.
+    Swp00 releaseReserveSwp;
+    Swp00VoiceDispatcher releaseReserveDispatcher(
+        releaseReserveSwp, voices, samples, bus);
+    MultiModeState releaseReserve;
+    for (std::uint8_t part = 2; part < 16; ++part) {
+        if (part == 9)
+            continue;
+        assert(releaseReserve.applyXgParameterChange(
+            xgPart(part, 0x00, {0x00})).applied());
+    }
+    assert(releaseReserve.findPart(0)->elementReserve() == 2);
+    assert(releaseReserve.findPart(1)->elementReserve() == 2);
+    assert(releaseReserve.applyXgParameterChange(xgPart(0, 0x04, {0x7f})).applied());
+    assert(releaseReserve.applyXgParameterChange(xgPart(1, 0x04, {0x00})).applied());
+    const auto reserveTailA = releaseReserveDispatcher.noteOnMultiPart(
+        releaseReserve, 0, 50, 100, true);
+    const auto reserveTailB = releaseReserveDispatcher.noteOnMultiPart(
+        releaseReserve, 0, 51, 100, true);
+    assert(reserveTailA.status == Swp00NoteOnStatus::Started);
+    assert(reserveTailB.status == Swp00NoteOnStatus::Started);
+    const auto reserveTailOffA = releaseReserveDispatcher.noteOffMultiPart(
+        0, 50, releaseSpeeds);
+    const auto reserveTailOffB = releaseReserveDispatcher.noteOffMultiPart(
+        0, 51, releaseSpeeds);
+    assert(reserveTailOffA.releasedVoiceCount == 1);
+    assert(reserveTailOffB.releasedVoiceCount == 1);
+    assertEnvelopeMode(releaseReserveSwp, reserveTailA.layers[0].channel, 2);
+    assertEnvelopeMode(releaseReserveSwp, reserveTailB.layers[0].channel, 2);
+
+    assert(releaseReserve.applyXgParameterChange(xgPart(1, 0x04, {0x7f})).applied());
+    assert(releaseReserve.applyXgParameterChange(xgPart(0, 0x04, {0x00})).applied());
+    std::size_t dynamicallyAllocated = 0;
+    for (std::uint8_t note = 0; note < 30; ++note) {
+        const auto dynamicNote = releaseReserveDispatcher.noteOnMultiPart(
+            releaseReserve, 0, note, 100, true);
+        assert(dynamicNote.status == Swp00NoteOnStatus::Started);
+        assert(dynamicNote.startedVoiceCount == 1);
+        ++dynamicallyAllocated;
+    }
+    assert(dynamicallyAllocated == 30); // 2 release-tail Part 2 + 30 dynamic Part 1
+    const auto noIdleAfterFullPool = releaseReserveDispatcher.noteOnMultiPart(
+        releaseReserve, 0, 30, 100, true);
+    assert(noIdleAfterFullPool.status == Swp00NoteOnStatus::NoVoiceStarted);
+    assert(noIdleAfterFullPool.reserveBlockedPartCount == 0);
+    assert(noIdleAfterFullPool.layers[0].status == Swp00LayerDispatchStatus::NoIdleVoice);
+
     // Invalid Part release values are rejected before any release write.
     releaseSpeeds[15] = 0x80;
     assert(dispatcher.noteOffMultiPart(0, 60, releaseSpeeds).status ==
