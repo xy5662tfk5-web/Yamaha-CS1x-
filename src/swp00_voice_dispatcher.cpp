@@ -293,20 +293,20 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
             leases.erase(
                 std::remove_if(leases.begin(), leases.end(),
                                [channel](const VoiceLease& lease) {
-                                   return lease.channel == *channel;
+                                   return lease.channel == channel;
                                }),
                 leases.end());
         }
 
-        auto& baseline = envelopeBaselines_[*channel];
+        auto& baseline = envelopeBaselines_[channel];
         if (baseline.valid) {
-            swp_.write_register(channelRegister(0x29, *channel), baseline.decayLevel);
-            swp_.write_register(channelRegister(0x28, *channel), baseline.decaySpeed);
+            swp_.write_register(channelRegister(0x29, channel), baseline.decayLevel);
+            swp_.write_register(channelRegister(0x28, channel), baseline.decaySpeed);
             baseline.valid = false;
         }
 
         const auto prepared = voices_.prepareLayerNote(
-            request, *channel, samples_, busMap_, allowHypothesis);
+            request, channel, samples_, busMap_, allowHypothesis);
         layerResult.voiceMapStatus = prepared.status;
         if (!prepared.prepared()) {
             layerResult.status = Swp00LayerDispatchStatus::VoiceMapRejected;
@@ -331,13 +331,13 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         }
 
         layerResult.status = Swp00LayerDispatchStatus::Started;
-        layerResult.channel = *channel;
+        layerResult.channel = channel;
         result.layers.push_back(std::move(layerResult));
-        voiceOwners_[*channel] = {
+        voiceOwners_[channel] = {
             VoiceOwnerKind::MultiPart, part.partIndex
         };
         held.voices.push_back({
-            part.partIndex, *channel, prepared.plan.pitchBaseRegisterWord,
+            part.partIndex, channel, prepared.plan.pitchBaseRegisterWord,
             part.receivesHold1, part.hold1Down, false, false, 0
         });
         ++result.startedVoiceCount;
