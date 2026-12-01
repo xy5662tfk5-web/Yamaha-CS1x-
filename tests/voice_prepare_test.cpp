@@ -128,6 +128,10 @@ int main() {
     assert(!applySwp00SampleRegisterWrites(swp, badSampleValuePlan, &error));
     assert(!error.empty());
 
+    auto badAddressPlan = prepared.plan;
+    badAddressPlan.sampleAddress = Swp00WaveBusMap::addressSpaceBytes;
+    assert(!applySwp00SampleRegisterWrites(swp, badAddressPlan, &error));
+
     auto wrongKey = request;
     wrongKey.outputNote = 90;
     assert(voices.prepareLayerNote(wrongKey, 5, samples, bus, true).status ==
