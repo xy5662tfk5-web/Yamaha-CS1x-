@@ -1183,12 +1183,7 @@ Swp00MultiPartControlChangeResult Swp00VoiceDispatcher::dispatchMultiPartControl
         result.midiState.status != MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch)
         return result;
 
-    if (controller == 6 || controller == 38 ||
-        controller == 96 || controller == 97) {
-        // RPN 00/00 changes the Part Bend Pitch Control. NRPN Data Entry also
-        // arrives through CC6, but does not alter this pitch path; rewriting
-        // the calculated pitch word is harmless for those other parameter
-        // selections and keeps one timestamped controller dispatch path.
+    if (result.midiState.pitchStateChanged) {
         const auto pitchRefresh = updateHeldMultiPartPitch(
             multi, midiChannel, result.midiState);
         result.updatedVoiceCount += pitchRefresh.updatedVoiceCount;
