@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cs1x/awm2_voice_map.hpp"
+#include "cs1x/multi.hpp"
 
 #include <array>
 #include <cstddef>
@@ -42,6 +43,8 @@ struct Swp00NoteOnResult {
     std::uint8_t note{};
     std::uint8_t velocity{};
     std::size_t startedVoiceCount{};
+    std::size_t skippedUnsupportedParts{};
+    std::size_t shiftedOutOfRangeParts{};
     std::vector<Swp00LayerDispatchResult> layers;
 };
 
@@ -138,10 +141,24 @@ public:
         std::uint8_t velocity,
         bool allowHypothesis = false);
 
+    // Multi Mode adapter: routes each normal XG Part to the same 32-voice pool.
+    // Part index is retained in layerIndex for diagnostics and release-speed lookup.
+    Swp00NoteOnResult noteOnMultiPart(
+        const MultiModeState& multi,
+        std::uint8_t midiChannel,
+        std::uint8_t note,
+        std::uint8_t velocity,
+        bool allowHypothesis = false);
+
     Swp00NoteOffResult noteOff(
         std::uint8_t midiChannel,
         std::uint8_t note,
         const std::array<std::uint8_t, 4>& releaseSpeedByLayer);
+
+    Swp00NoteOffResult noteOffMultiPart(
+        std::uint8_t midiChannel,
+        std::uint8_t note,
+        const std::array<std::uint8_t, 16>& releaseSpeedByPart);
 
     // MIDI 1.0 note input adapter: velocity 0 is interpreted as Note Off.
     Swp00MidiNoteDispatchResult dispatchMidiNoteOn(
@@ -152,10 +169,22 @@ public:
         const std::array<std::uint8_t, 4>& releaseSpeedByLayer,
         bool allowHypothesis = false);
 
+    Swp00MidiNoteDispatchResult dispatchMidiNoteOnMultiPart(
+        const MultiModeState& multi,
+        std::uint8_t midiChannel,
+        std::uint8_t note,
+        std::uint8_t velocity,
+        const std::array<std::uint8_t, 16>& releaseSpeedByPart,
+        bool allowHypothesis = false);
+
     // Soft-release every held key on one MIDI input channel (MIDI CC 123 semantics).
     Swp00AllNotesOffResult allNotesOff(
         std::uint8_t midiChannel,
         const std::array<std::uint8_t, 4>& releaseSpeedByLayer);
+
+    Swp00AllNotesOffResult allNotesOffMultiPart(
+        std::uint8_t midiChannel,
+        const std::array<std::uint8_t, 16>& releaseSpeedByPart);
 
     // CC64 adapter: values >= 64 mean pedal down; values 0..63 mean pedal up.
     Swp00SustainResult setSustainPedal(std::uint8_t midiChannel, std::uint8_t value);
@@ -172,8 +201,9 @@ private:
         std::uint8_t midiChannel{};
         std::uint8_t note{};
         std::vector<VoiceLease> voices;
+        bool multiPart{};
         bool pendingRelease{};
-        std::array<std::uint8_t, 4> releaseSpeedByLayer{};
+        std::array<std::uint8_t, 16> releaseSpeedByOwner{};
     };
 
     struct EnvelopeBaseline {
@@ -189,9 +219,12 @@ private:
     std::vector<HeldNote> heldNotes_;
     std::array<EnvelopeBaseline, 32> envelopeBaselines_{};
     std::array<bool, 16> sustainPedalDown_{};
+    Swp00NoteOffResult noteOffInternal(
+        std::uint8_t midiChannel, std::uint8_t note,
+        bool multiPart, const std::array<std::uint8_t, 16>& releaseSpeedByOwner);
     Swp00NoteOffResult releaseHeldNote(
         std::vector<HeldNote>::iterator held,
-        const std::array<std::uint8_t, 4>& releaseSpeedByLayer);
+        const std::array<std::uint8_t, 16>& releaseSpeedByOwner);
 
 };
 
