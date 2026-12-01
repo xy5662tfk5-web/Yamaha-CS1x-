@@ -335,8 +335,9 @@ private:
         std::uint8_t drumSetupIndex{0xff};
         bool keyAssignEnabled{true};
         std::uint8_t alternateGroup{};
-        // True when this lease is the current single voice of a Mono Part.
+        // Current single voice due to Mono mode or Single same-note assignment.
         bool monophonicPartVoice{};
+        bool sameNoteSingleVoice{};
     };
 
     struct MonoPartVoiceSnapshot {
