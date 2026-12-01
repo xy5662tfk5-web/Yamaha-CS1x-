@@ -540,8 +540,8 @@ int main() {
         assert(parameterQueue.enqueue(parameterEvent));
     }
 
-    std::array<float, 13> parameterLeft{};
-    std::array<float, 13> parameterRight{};
+    std::array<float, 20> parameterLeft{};
+    std::array<float, 20> parameterRight{};
     const auto parameterRendered = renderSwp00MultiPartMidiBlock(
         parameterSwp, parameterDispatcher, parameterQueue, parameterMulti,
         0, parameterLeft.data(), parameterRight.data(),
