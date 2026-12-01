@@ -479,7 +479,9 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
             continue;
         }
 
-        voiceOwners_[channel] = {VoiceOwnerKind::MultiPart, drum.partIndex};
+        voiceOwners_[channel] = {
+            VoiceOwnerKind::MultiPart, drum.partIndex, midiChannel
+        };
         held.voices.push_back({
             drum.partIndex, channel, prepared.plan.pitchBaseRegisterWord,
             part->receivesHold1(),
@@ -661,7 +663,7 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         layerResult.channel = channel;
         result.layers.push_back(std::move(layerResult));
         voiceOwners_[channel] = {
-            VoiceOwnerKind::MultiPart, part.partIndex
+            VoiceOwnerKind::MultiPart, part.partIndex, midiChannel
         };
         held.voices.push_back({
             part.partIndex, channel, prepared.plan.pitchBaseRegisterWord,
@@ -1274,6 +1276,55 @@ Swp00AllNotesOffResult Swp00VoiceDispatcher::allNotesOffMultiPart(
         result.notes.push_back(std::move(released));
     }
     result.status = Swp00AllNotesOffStatus::Completed;
+    return result;
+}
+
+Swp00AllSoundOffResult Swp00VoiceDispatcher::allSoundsOffMultiPart(
+    std::uint8_t midiChannel) {
+    Swp00AllSoundOffResult result;
+    result.midiChannel = midiChannel;
+    if (midiChannel > 15) {
+        result.status = Swp00AllSoundOffStatus::InvalidMidiChannel;
+        return result;
+    }
+
+    for (std::size_t index = 0; index < voiceOwners_.size(); ++index) {
+        auto& owner = voiceOwners_[index];
+        if (owner.kind != VoiceOwnerKind::MultiPart ||
+            owner.midiChannel != midiChannel)
+            continue;
+
+        Swp00EnvelopeStatus envelope{};
+        std::string error;
+        if (!readSwp00VoiceEnvelopeStatus(
+                swp_, static_cast<std::uint8_t>(index), envelope, &error)) {
+            result.status = Swp00AllSoundOffStatus::RegisterReadFailed;
+            result.message = std::move(error);
+            return result;
+        }
+
+        if (!envelope.active) {
+            owner = {};
+            ++result.alreadyInactiveVoiceCount;
+            continue;
+        }
+
+        // This is deliberately not Note Off. SWP00 enters its terminal
+        // envelope state immediately; no release ramp, sustain deferral or
+        // Sostenuto/Hold1 deferral is performed. The host HeldNote group and
+        // Part controller latches remain intact so later Note Off still
+        // consumes the original MIDI key state.
+        if (!swp_.silence_voice_immediately(static_cast<std::uint8_t>(index))) {
+            result.status = Swp00AllSoundOffStatus::RegisterWriteFailed;
+            result.message = "SWP00 rejected an immediate voice-silence request";
+            return result;
+        }
+
+        owner = {};
+        ++result.silencedVoiceCount;
+    }
+
+    result.status = Swp00AllSoundOffStatus::Completed;
     return result;
 }
 
