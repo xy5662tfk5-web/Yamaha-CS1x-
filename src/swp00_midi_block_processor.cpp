@@ -226,8 +226,9 @@ Swp00MidiBlockResult renderSwp00MultiPartMidiBlock(
                 break;
             }
 
-            if (event.controller == 6 || event.controller == 7 ||
-                event.controller == 10 || event.controller == 64 ||
+            if (event.controller == 6 || event.controller == 38 ||
+                event.controller == 7 || event.controller == 10 ||
+                event.controller == 64 ||
                 event.controller == 66 || event.controller == 91 ||
                 event.controller == 93 || event.controller == 94 ||
                 event.controller == 96 || event.controller == 97 ||
