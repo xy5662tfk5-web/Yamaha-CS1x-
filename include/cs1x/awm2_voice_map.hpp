@@ -76,9 +76,9 @@ struct Awm2VoicePlaybackPlan {
     std::uint8_t variationSend{};
     std::array<std::uint8_t, 2> detuneRaw{};
 
-    // These configure only the SWP00 streaming sample block. Pitch-register
-    // conversion and the rest of the Performance envelope/filter mapping
-    // remain separate calibration/reverse-engineering work.
+    // Sample-stream writes are prepared separately from the pitch pair.
+    // rootPitchWord must come from a calibrated voice/sample record; it is
+    // never guessed from MIDI note number or the CS1x bank/program selector.
     std::array<Swp00SampleRegisterWrite, 8> sampleRegisterWrites{};
 };
 
