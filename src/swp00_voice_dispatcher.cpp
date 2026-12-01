@@ -1221,6 +1221,16 @@ Swp00MultiPartControlChangeResult Swp00VoiceDispatcher::dispatchMultiPartControl
         return result;
     }
 
+    if (result.midiState.updatedDrumMixerNoteCount != 0) {
+        // Per-key Drum Level/Pan/FX NRPNs refresh only through the same
+        // DumpVerified XG-to-SWP00 curves used by melodic Part controls.
+        const auto drumMixerRefresh = refreshMultiPartMixer(multi, midiChannel);
+        result.updatedVoiceCount += drumMixerRefresh.updatedVoiceCount;
+        result.failedVoiceCount += drumMixerRefresh.failedVoiceCount;
+        if (!drumMixerRefresh.message.empty() && mixerCalibration_)
+            result.message = drumMixerRefresh.message;
+    }
+
     if (controller == 7 || controller == 10 ||
         controller == 91 || controller == 93 || controller == 94) {
         const auto mixerRefresh = refreshMultiPartMixer(multi, midiChannel);
