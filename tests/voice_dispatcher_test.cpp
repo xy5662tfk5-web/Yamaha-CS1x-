@@ -1,6 +1,7 @@
 #include "cs1x/swp00_voice_dispatcher.hpp"
 #include "cs1x/swp00.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cstdint>
@@ -253,15 +254,32 @@ int main() {
     Swp00VoiceDispatcher audioDispatcher(audioSwp, audioVoices, samples, bus);
     const auto audioStarted = audioDispatcher.noteOn(performance, 0, 60, 100, true);
     assert(audioStarted.status == Swp00NoteOnStatus::Started);
+    assert(audioSwp.read_register(channelRegister(0x30, 0)) == 0x00);
+    assert(audioSwp.read_register(channelRegister(0x31, 0)) == 0x00);
+    assert(audioSwp.read_register(channelRegister(0x32, 0)) == 0x10);
+    assert(audioSwp.read_register(channelRegister(0x33, 0)) == 0x80);
+    assert(audioSwp.read_register(channelRegister(0x0a, 0)) == 0x00);
+    assert(audioSwp.read_register(channelRegister(0x0b, 0)) == 0x40);
+    assert(audioSwp.read_register(channelRegister(0x34, 0)) == 0x0f);
+    assert(audioSwp.read_register(channelRegister(0x35, 0)) == 0x00);
+    assert(audioSwp.read_register(channelRegister(0x26, 0)) == 0xff);
+    assert(audioSwp.read_register(channelRegister(0x2b, 0)) == 0x00);
+    assert(audioSwp.read_register(channelRegister(0x2e, 0)) == 0x00);
     std::array<float, 128> left{};
     std::array<float, 128> right{};
     audioSwp.render(left.data(), right.data(), left.size());
     bool audibleLeft = false;
     bool audibleRight = false;
+    float peakLeft = 0.0f;
+    float peakRight = 0.0f;
     for (std::size_t i = 0; i < left.size(); ++i) {
         audibleLeft = audibleLeft || left[i] > 0.001f || left[i] < -0.001f;
         audibleRight = audibleRight || right[i] > 0.001f || right[i] < -0.001f;
+        peakLeft = std::max(peakLeft, left[i] < 0.0f ? -left[i] : left[i]);
+        peakRight = std::max(peakRight, right[i] < 0.0f ? -right[i] : right[i]);
     }
+    if (!audibleLeft || !audibleRight)
+        std::cerr << "dispatcher PCM peaks: L=" << peakLeft << " R=" << peakRight << "\\n";
     assert(audibleLeft && audibleRight);
 
     std::cout << "SWP00 Performance voice dispatcher tests passed.\n";
