@@ -138,3 +138,18 @@ The current map treats one AWM2 zone/voice request as one SWP00 element. Multi-e
 The Multi dispatcher evaluates the incoming MIDI velocity against the Part's Velocity Limit Low/High before applying the Part's Velocity Sensitivity Depth/Offset. It then passes the transformed velocity as LayerNoteRequest.inputVelocity, so Awm2VoiceMap performs its velocityLow/velocityHigh zone match against the part-shaped value. Diagnostics retain both receivedVelocity and appliedVelocity plus the selected voiceZoneId.
 
 The implemented curve is `clamp(1 + floor((received - 1) * depth / 64) + 2 * (offset - 64), 1, 127)`. Depth/Offset 64/64 is an identity curve; Depth 0 yields a fixed velocity determined by Offset. The integer floor is a deterministic host mapping based on Yamaha's response graphs; confirm the exact firmware rounding with a real CS1x capture before claiming bit-exact response. The transformed velocity is currently used for velocity-zone selection; single-zone amplitude/AEG velocity response is not yet mapped to native SWP00 writes.
+
+
+## Native SWP00 mixer register semantics (measured from the portable core)
+
+The SWP00 per-channel register pairs are:
+
+- `0x2E` GLO (global level) and `0x2F` PAN.
+- `0x2A` REV send attenuation and `0x2B` DRY attenuation.
+- `0x2C` CHO send attenuation and `0x2D` VAR send attenuation.
+
+The MAME-derived `mixer_block::step()` combines envelope, tremolo and GLO attenuation, then adds separate dry/reverb/chorus/variation attenuation paths. GLO is expanded as an 8-bit attenuation byte shifted into a 4.8 level. PAN is a packed pair of nibbles: high nibble controls left attenuation, low nibble controls right attenuation. The core expands each nibble to a 12-bit attenuation target; nibble 0 is the minimum attenuation and nibble 15 is mapped to mute. This native register behavior is covered by an audio regression using a synthetic PCM wave: PAN 0x0F is hard-left, 0xF0 hard-right, 0x44 symmetric center attenuation, and increasing GLO attenuates both outputs.
+
+This is not yet the XG Part conversion. Yamaha documents XG Part Volume 0..127 and Pan 0..127 (left/center/right), while SWP00 accepts GLO 0..255 and packed PAN attenuation nibbles. The exact Volume/Expression-to-GLO delta and XG Pan-to-packed-nibble law must be recovered from CS1x firmware or register captures. Likewise XG Dry/Reverb/Chorus/Variation Send values are not assumed to equal SWP00 attenuation bytes; the direction/curve must be confirmed. Until then CC7/CC10 and effect-send values update the Multi Part state and future note requests but do not rewrite active SWP00 mixer registers. No linear or inverted mapping is silently substituted.
+
+References: [MAME SWP00 mixer implementation](https://github.com/mamedev/mame/blob/master/src/devices/sound/swp00.cpp); [Yamaha S03 Data List, Multi Part Volume/Pan ranges](https://data.yamaha.com/files/download/other_assets/1/318121/S03E2.pdf); [Yamaha MU50 MIDI Data Format](https://data.yamaha.com/files/download/other_assets/2/318072/MU50E2.pdf).
