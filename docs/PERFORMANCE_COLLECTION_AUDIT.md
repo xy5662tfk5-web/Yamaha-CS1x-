@@ -65,7 +65,7 @@ The inspector creates a separate candidate by replacing only those 14 packet-bou
 
 `crybass.syx` is different: it has one trailing `00` after the seven packets. The derived copy records removal of that byte but all seven packet checksums remain invalid, so it is kept only under `alternate_framing_candidates/` and is not promoted.
 
-The 11 strict candidates add 44 decoded layer rows, 44 unique 41-byte payloads and 42 unique Bank/Program selectors. The workflow now summarizes this derivative set independently as `layer_parameter_distribution_alternate_framing.json` and `.md`; it is not folded into the original verified/unverified source counts.
+The 11 strict candidates add 44 decoded layer rows, 44 unique 41-byte payloads and 42 unique Bank/Program selectors. Cross-comparison against the original verified set found three byte-identical layer payloads between `Jarre` and the existing `Preset_Perf/FX_Omnivor` Performance; the other 41 payloads are new to that verified layer set. Four selectors are new to the verified set: XG Bank 0 programs 96 and 127, Bank 1 program 54, and Bank 40 program 53. The last now resolves to `ChoirStr` from the official Data List; Bank 1 program 54 remains valid but unnamed. The workflow summarizes this derivative set independently as `layer_parameter_distribution_alternate_framing.json` and `.md`; it is not folded into the original verified/unverified source counts.
 
 ## Raw parameter coverage
 
