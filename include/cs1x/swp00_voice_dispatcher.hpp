@@ -115,13 +115,17 @@ struct Swp00AllNotesOffResult {
     std::vector<Swp00NoteOffResult> notes;
 };
 
-// Connects the decoded four-layer Performance router, explicit AWM2 zone/sample
-// maps and the 32-channel SWP00 register interface. The dispatcher only uses
-// envelope-inactive channels; it never steals an active voice.
+// Connects both the four-layer Performance router and the 16-part XG Multi
+// router to explicit AWM2 zone/sample maps and the same 32-channel SWP00 pool.
+// The dispatcher only uses envelope-inactive channels; it never steals an
+// active voice. Multi Part Element Reserve/voice-priority arbitration is not
+// yet modeled.
 //
-// Note Off requires caller-supplied SWP00 release-speed bytes by Performance
-// layer (0..3). This is deliberate: CS1x AEG Release -> SWP00 release-speed
-// conversion is not yet established and is not guessed here.
+// Note Off requires caller-supplied SWP00 release-speed bytes: four entries
+// for Performance layers or sixteen for Multi Parts. The CS1x/XG envelope
+// release-to-SWP00 speed conversion is not established and is not guessed.
+// Sample-zone root pitch and the 16-register control profile must also be
+// populated explicitly before a routed note can start.
 //
 // Repeated equal notes are matched FIFO on each MIDI input channel. This is a
 // deterministic host-side policy, not a claim about the original CS1x firmware.
