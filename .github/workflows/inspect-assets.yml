@@ -66,7 +66,9 @@ jobs:
             build/cpp/cs1x_inspect "$file" | tee "build/td01-review/$name.txt"
           done
           build/cpp/cs1x_inspect build/td01-review/extracted_performances/TUTORPFM_extracted_bank.syx | tee "build/td01-review/TUTORPFM_extracted_bank.txt"
-          python3 tools/summarize_cs1x_layer_payloads.py --input build/td01-review --json build/td01-review/layer_parameter_distribution.json --markdown build/td01-review/layer_parameter_distribution.md
+          python3 tools/summarize_cs1x_layer_payloads.py --input build/td01-review --json build/td01-review/layer_parameter_distribution_all.json --markdown build/td01-review/layer_parameter_distribution_all.md
+          python3 tools/summarize_cs1x_layer_payloads.py --input build/td01-review/performance-collection/verified --json build/td01-review/layer_parameter_distribution_verified.json --markdown build/td01-review/layer_parameter_distribution_verified.md
+          python3 tools/summarize_cs1x_layer_payloads.py --input build/td01-review/performance-collection/unverified --json build/td01-review/layer_parameter_distribution_unverified.json --markdown build/td01-review/layer_parameter_distribution_unverified.md
       - name: Upload inspection report and extracted data files
         uses: actions/upload-artifact@v4
         with:
