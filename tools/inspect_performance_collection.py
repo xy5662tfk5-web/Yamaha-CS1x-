@@ -50,7 +50,7 @@ def diagnose_syx_bytes(data: bytes) -> dict[str, Any]:
     non_sysex_ranges: list[dict[str, int]] = []
     position = 0
     while position < len(data):
-        start = data.find(b"\\xF0", position)
+        start = data.find(bytes([0xF0]), position)
         if start < 0:
             if position < len(data):
                 non_sysex_ranges.append({"start": position, "end_exclusive": len(data)})
@@ -59,7 +59,7 @@ def diagnose_syx_bytes(data: bytes) -> dict[str, Any]:
         if start > position:
             non_sysex_ranges.append({"start": position, "end_exclusive": start})
             non_sysex_prefix_bytes += start - position
-        end = data.find(b"\\xF7", start + 1)
+        end = data.find(bytes([0xF7]), start + 1)
         if end < 0:
             non_sysex_ranges.append({"start": start, "end_exclusive": len(data)})
             break
