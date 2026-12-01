@@ -197,7 +197,42 @@ def audit_wave1(path: pathlib.Path, reference_path: pathlib.Path | None = None) 
     return result
 
 
-def audit_wave2(path: pathlib.Path) -> dict[str, object]:
+def find_exact_subimage_offsets(needle: bytes, haystack: bytes) -> list[int]:
+    """Return every byte offset where needle occurs exactly inside haystack."""
+    if not needle:
+        raise ValueError("Subimage search needle must not be empty")
+    offsets: list[int] = []
+    cursor = 0
+    while True:
+        offset = haystack.find(needle, cursor)
+        if offset < 0:
+            break
+        offsets.append(offset)
+        cursor = offset + 1
+    return offsets
+
+
+def audit_reference_file(path: pathlib.Path) -> dict[str, object]:
+    if not path.is_file():
+        raise FileNotFoundError(f"MAME MU10 reference image not found: {path}")
+    digest = digest_file(path)
+    if digest["size_bytes"] != WAVE1_SIZE:
+        raise ValueError(
+            f"MAME MU10 reference must be exactly 0x{WAVE1_SIZE:X} bytes; "
+            f"got {digest['size_bytes']} bytes"
+        )
+    matches = (
+        digest["crc32"] == MU10_REFERENCE["crc32"]
+        and digest["sha1"] == MU10_REFERENCE["sha1"]
+    )
+    return {
+        "file": str(path),
+        "digest": digest,
+        "matches_known_mu10_reference_hashes": matches,
+    }
+
+
+def audit_wave2(path: pathlib.Path, reference_path: pathlib.Path | None = None) -> dict[str, object]:
     if not path.is_file():
         raise FileNotFoundError(f"Wave ROM 2 dump not found: {path}")
     actual = digest_file(path)
@@ -206,7 +241,7 @@ def audit_wave2(path: pathlib.Path) -> dict[str, object]:
             f"Wave ROM 2 must be exactly 0x{WAVE2_SIZE:X} bytes; "
             f"got {actual['size_bytes']} bytes"
         )
-    return {
+    result: dict[str, object] = {
         "file": str(path),
         "chip": {
             "yamaha_part_number": "XS291A00",
@@ -217,26 +252,55 @@ def audit_wave2(path: pathlib.Path) -> dict[str, object]:
         "known_content_hash": None,
         "identity_status": "size-valid-content-not-yet-catalogued",
     }
+    if reference_path is not None:
+        reference_info = audit_reference_file(reference_path)
+        # Wave ROM 2 is small enough that a bounded in-memory subimage search
+        # is cheap (512 KiB needle in a 4 MiB reference image).
+        needle = path.read_bytes()
+        haystack = reference_path.read_bytes()
+        offsets = find_exact_subimage_offsets(needle, haystack)
+        result["mu10_reference_search"] = {
+            "reference": reference_info,
+            "exact_subimage_found": bool(offsets),
+            "matching_offsets": [f"0x{offset:06X}" for offset in offsets],
+            "interpretation": (
+                "exact-wave2-image-found-inside-provided-reference"
+                if offsets else
+                "no-exact-wave2-subimage-found-inside-provided-reference"
+            ),
+            "caution": (
+                "No exact byte match does not rule out byte-order transforms, "
+                "partial reuse, mask revisions or a different reference image."
+            ),
+        }
+    return result
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--wave1", required=True, type=pathlib.Path,
+    parser.add_argument("--wave1", type=pathlib.Path,
                         help="local 4 MiB CS1x Wave ROM 1 dump (XR709A00)")
     parser.add_argument("--reference", type=pathlib.Path,
-                        help="optional local 4 MiB MAME MU10 reference image")
+                        help="optional local 4 MiB MAME MU10 reference (Wave ROM 1 compare / Wave ROM 2 subimage scan)")
     parser.add_argument("--wave2", type=pathlib.Path,
                         help="optional local 512 KiB CS1x Wave ROM 2 dump (XS291A00)")
     parser.add_argument("--json", type=pathlib.Path,
                         help="optional path to write the JSON report")
     args = parser.parse_args()
 
+    if args.wave1 is None and args.wave2 is None:
+        parser.error("At least one of --wave1 or --wave2 is required")
+
     try:
-        report: dict[str, object] = {
-            "wave_rom_1": audit_wave1(args.wave1, args.reference),
-        }
+        report: dict[str, object] = {}
+        if args.wave1 is not None:
+            report["wave_rom_1"] = audit_wave1(args.wave1, args.reference)
+        elif args.reference is not None:
+            # Validate an explicitly supplied reference even when only Wave 2
+            # is being audited.
+            report["mu10_reference"] = audit_reference_file(args.reference)
         if args.wave2 is not None:
-            report["wave_rom_2"] = audit_wave2(args.wave2)
+            report["wave_rom_2"] = audit_wave2(args.wave2, args.reference)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
 
