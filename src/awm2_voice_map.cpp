@@ -237,6 +237,64 @@ bool applySwp00PitchRegisterWrite(
     return true;
 }
 
+bool applySwp00PlaybackRegisters(
+    Swp00& swp,
+    const Awm2VoicePlaybackPlan& plan,
+    std::string* error) {
+    if (error) error->clear();
+    if (plan.channel >= 32) {
+        if (error) *error = "Prepared playback plan has an invalid SWP00 channel";
+        return false;
+    }
+    if (plan.sampleAddress >= Swp00WaveBusMap::addressSpaceBytes) {
+        if (error) *error = "Prepared playback plan sample address exceeds the SWP00 24-bit bus";
+        return false;
+    }
+
+    constexpr std::array<std::uint8_t, 8> kSampleRegisters{{
+        0x0a, 0x0b, 0x30, 0x31, 0x32, 0x33, 0x36, 0x37
+    }};
+    const auto channelRegister = [channel = plan.channel](std::uint8_t reg) {
+        return static_cast<std::uint16_t>(
+            ((reg & 0x3eU) << 5) | (reg & 1U) | ((channel & 0x1fU) << 1));
+    };
+    const std::array<std::uint8_t, 8> expectedSampleValues{{
+        static_cast<std::uint8_t>(plan.preLoopSamples >> 8),
+        static_cast<std::uint8_t>(plan.preLoopSamples),
+        plan.sampleFormatControl,
+        static_cast<std::uint8_t>(plan.sampleAddress >> 16),
+        static_cast<std::uint8_t>(plan.sampleAddress >> 8),
+        static_cast<std::uint8_t>(plan.sampleAddress),
+        static_cast<std::uint8_t>(plan.loopSamples >> 8),
+        static_cast<std::uint8_t>(plan.loopSamples)
+    }};
+
+    for (std::size_t i = 0; i < kSampleRegisters.size(); ++i) {
+        if (plan.sampleRegisterWrites[i].address != channelRegister(kSampleRegisters[i]) ||
+            plan.sampleRegisterWrites[i].value != expectedSampleValues[i]) {
+            if (error) *error = "Prepared sample writes do not match the canonical playback plan";
+            return false;
+        }
+    }
+
+    const auto expectedPitch = transposeSwp00PitchWord(
+        plan.rootPitchWord, plan.semitoneOffset, plan.fineTuneCents);
+    if (!expectedPitch || *expectedPitch != plan.pitchRegisterWord) {
+        if (error) *error = "Prepared pitch word does not match canonical root pitch/transposition";
+        return false;
+    }
+
+    // No writes are performed until both the entire sample block and pitch
+    // pair have passed validation.
+    for (const auto& write : plan.sampleRegisterWrites)
+        swp.write_register(write.address, write.value);
+    swp.write_register(channelRegister(0x34),
+                       static_cast<std::uint8_t>(plan.pitchRegisterWord >> 8));
+    swp.write_register(channelRegister(0x35),
+                       static_cast<std::uint8_t>(plan.pitchRegisterWord));
+    return true;
+}
+
 std::string_view awm2VoiceMapStatusName(Awm2VoiceMapStatus status) noexcept {
     switch (status) {
     case Awm2VoiceMapStatus::Prepared: return "prepared";
