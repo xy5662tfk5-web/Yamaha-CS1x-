@@ -653,41 +653,48 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         std::string error;
         bool blockedByElementReserve = false;
         const bool monoPart = part.rawParameters[0x05] == 0x00;
+        const bool sameNoteSingleVoice = part.rawParameters[0x06] == 0x00;
+        const bool prioritySingleVoice = monoPart || sameNoteSingleVoice;
         std::uint8_t channel = 0xff;
         std::array<std::uint8_t, 32> monoSupersededChannels{};
         std::array<bool, 32> monoSupersededSilenced{};
         std::size_t monoSupersededCount = 0;
 
-        // A Mono Part owns one active SWP00 element. Prefer the most recently
-        // held active voice for this Part, including voices that were started
-        // while the Part was still Poly and then switched to Mono.
-        if (monoPart) {
-            for (auto note = heldNotes_.rbegin();
-                 note != heldNotes_.rend() && channel == 0xff; ++note) {
-                if (!note->multiPart || note->midiChannel != midiChannel)
+        // Mono takes over the Part's most recent active voice for any key.
+        // In Poly mode, Same Note Key On Assign=Single takes over only an
+        // active voice with the same incoming MIDI note. Multi assignment
+        // leaves duplicate-key voices independent.
+        if (prioritySingleVoice) {
+            for (auto noteGroup = heldNotes_.rbegin();
+                 noteGroup != heldNotes_.rend() && channel == 0xff;
+                 ++noteGroup) {
+                if (!noteGroup->multiPart ||
+                    noteGroup->midiChannel != midiChannel ||
+                    (!monoPart && noteGroup->note != note))
                     continue;
-                for (auto lease = note->voices.rbegin();
-                     lease != note->voices.rend(); ++lease) {
+                for (auto lease = noteGroup->voices.rbegin();
+                     lease != noteGroup->voices.rend(); ++lease) {
                     if (lease->layerIndex != part.partIndex ||
                         lease->drumSetupVoice)
                         continue;
                     Swp00EnvelopeStatus envelope{};
                     if (!readSwp00VoiceEnvelopeStatus(
-                            swp_, lease->channel, envelope, &error)) {
+                            swp_, lease->channel, envelope, &error))
                         break;
-                    }
                     if (envelope.active)
                         channel = lease->channel;
                     break;
                 }
             }
+
             if (channel != 0xff) {
-                // If several Poly voices were active when Mono was selected,
-                // retain the newest one and silence the others after the new
-                // key has been prepared successfully.
+                // If mode/assignment changed while multiple matching voices
+                // were active, retain the most recent and silence only voices
+                // in the affected key domain after the replacement is ready.
                 for (const auto& previousNote : heldNotes_) {
                     if (!previousNote.multiPart ||
-                        previousNote.midiChannel != midiChannel)
+                        previousNote.midiChannel != midiChannel ||
+                        (!monoPart && previousNote.note != note))
                         continue;
                     for (const auto& lease : previousNote.voices) {
                         if (lease.layerIndex != part.partIndex ||
@@ -823,12 +830,14 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         lease.receivesHold1 = part.receivesHold1;
         lease.hold1Down = part.hold1Down;
         lease.monophonicPartVoice = monoPart;
+        lease.sameNoteSingleVoice = sameNoteSingleVoice;
         held.voices.push_back(lease);
-        if (monoPart) {
-            held.monoPartVoices.push_back({
-                part.partIndex, lease, prepared.plan, allowHypothesis
-            });
-        }
+        // Keep one prepared fallback image per held key. Mono uses it across
+        // different notes; Same Note Key On Assign=Single uses it only for
+        // repeated copies of this same MIDI pitch.
+        held.monoPartVoices.push_back({
+            part.partIndex, lease, prepared.plan, allowHypothesis
+        });
         ++result.startedVoiceCount;
     }
 
