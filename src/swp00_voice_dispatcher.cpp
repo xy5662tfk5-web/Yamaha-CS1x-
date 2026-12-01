@@ -976,8 +976,10 @@ Swp00MultiPartPitchUpdateResult Swp00VoiceDispatcher::updateHeldMultiPartPitch(
             if (!envelope.active)
                 continue;
 
-            const auto pitchWord = transposeSwp00PitchWord(
-                lease.pitchBaseRegisterWord, 0,
+            const auto pitchWord = transposeSwp00PitchWordWithRpnTuning(
+                lease.pitchBaseRegisterWord,
+                part->rpnCoarseTuneSemitones(),
+                part->rpnFineTuneDelta(),
                 part->pitchModulationCentsForNote(held.note));
             if (!pitchWord) {
                 ++result.failedVoiceCount;
