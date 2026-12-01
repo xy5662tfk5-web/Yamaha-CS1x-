@@ -123,7 +123,7 @@ The repository includes a [TD01 layer-parameter distribution snapshot](docs/TD01
 
 Core renderer / layer-summarizer baseline CI: [46568433664](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46568433664) — 8 CTest tests, 15 Python tests (11 ROM comparison + 4 layer summarizer), 262 Performance decode operations, and 1,048 raw layer-payload rows summarized into the inspection artifact.
 
-Latest full Performance collection + voice-map CI: [46623172978](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46623172978) — 995 files scanned, 894 checksum-valid originals, 74 checksum-unverified semantic decodes, 27 structural rejects, 11 strict alternate-framing recoveries, and 12 CRLF-derived diagnostic candidates. The same run confirms Bank 40 / Program 53 resolves to `ChoirStr` in the recovered `Jarre` Performance.
+Latest full Performance collection + voice-map CI: [46623702186](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46623702186) — 995 files scanned, 894 checksum-valid originals, 74 checksum-unverified semantic decodes, 27 structural rejects, 11 strict alternate-framing recoveries, 44 recovered layer rows, 3 exact duplicates and 4 new Bank/Program selectors. Bank 40 / Program 53 resolves to `ChoirStr` in `Jarre`.
 
 Voice bank catalog: [docs/CS1X_VOICE_BANK_MAP.md](docs/CS1X_VOICE_BANK_MAP.md) — all 128 XG Bank 0 names and 90 populated alternative-bank entries, including 28 Bank 40 voices. Blank Data List cells remain unnamed.
 
