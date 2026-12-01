@@ -46,6 +46,46 @@ class LayerPayloadSummaryTests(unittest.TestCase):
         self.assertEqual(group["unique_payloads"], 2)
         self.assertIn("ampEgAttackRaw", [f["field"] for f in group["variable_fields"]])
         self.assertNotIn("ampEgDecayRaw", [f["field"] for f in group["variable_fields"]])
+    def test_exact_layer_payload_comparison(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            candidate_root = root / "candidate"
+            reference_root = root / "reference"
+            candidate_root.mkdir()
+            reference_root.mkdir()
+
+            shared = bytes([0x3F, 0x00, 0x2C] + [0x40] * (summary.LAYER_BYTES - 3))
+            bank40 = bytes([0x00, 0x28, 0x34] + [0x41] * (summary.LAYER_BYTES - 3))
+            bank1 = bytes([0x00, 0x01, 0x35] + [0x42] * (summary.LAYER_BYTES - 3))
+            reference_only = bytes([0x00, 0x00, 0x5F] + [0x43] * (summary.LAYER_BYTES - 3))
+
+            (candidate_root / "recovered.txt").write_text(
+                line(shared) + line(bank40) + line(bank1)
+            )
+            (reference_root / "verified.txt").write_text(
+                line(shared) + line(reference_only)
+            )
+
+            report = summary.summarize_paths(candidate_root)
+            report["comparison"] = summary.compare_layer_sets(candidate_root, reference_root)
+            comparison = report["comparison"]
+
+            self.assertEqual(comparison["candidate_rows"], 3)
+            self.assertEqual(comparison["reference_rows"], 2)
+            self.assertEqual(comparison["exact_shared_payloads"], 1)
+            self.assertEqual(comparison["novel_unique_payloads"], 2)
+            self.assertEqual(comparison["shared_selectors"], 1)
+            self.assertEqual(len(comparison["new_selectors"]), 2)
+            self.assertEqual(
+                [(item["bank_msb"], item["bank_lsb"], item["program_number"])
+                 for item in comparison["new_selectors"]],
+                [(0, 1, 54), (0, 40, 53)],
+            )
+            self.assertEqual(len(comparison["exact_duplicate_payloads"]), 1)
+            markdown = summary.render_markdown(report)
+            self.assertIn("Exact comparison with reference collection", markdown)
+            self.assertIn("New Bank/Program selectors: **2**", markdown)
+
     def test_rejects_wrong_payload_length(self) -> None:
         with self.assertRaisesRegex(ValueError, "expected 41"):
             summary.summarize_texts([("bad.txt", "raw_layer=0011\n")])
