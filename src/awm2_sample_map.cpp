@@ -18,14 +18,23 @@ std::size_t Awm2SampleMap::minimumEncodedBytes(std::uint64_t sampleCount,
     if (sampleCount == 0)
         return 0;
 
+    const std::uint64_t sizeLimit =
+        static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max());
     std::uint64_t bytes = 0;
     switch (format) {
     case Swp00SampleFormat::Pcm16:
+        if (sampleCount > sizeLimit / 2u)
+            return 0;
         bytes = sampleCount * 2u;
         break;
-    case Swp00SampleFormat::Pcm12:
-        bytes = ((sampleCount + 3u) / 4u) * 6u;
+    case Swp00SampleFormat::Pcm12: {
+        const std::uint64_t groups =
+            sampleCount / 4u + (sampleCount % 4u != 0u ? 1u : 0u);
+        if (groups > sizeLimit / 6u)
+            return 0;
+        bytes = groups * 6u;
         break;
+    }
     case Swp00SampleFormat::Pcm8:
     case Swp00SampleFormat::Compressed8:
         bytes = sampleCount;
@@ -34,9 +43,29 @@ std::size_t Awm2SampleMap::minimumEncodedBytes(std::uint64_t sampleCount,
         return 0;
     }
 
-    if (bytes > std::numeric_limits<std::size_t>::max())
+    if (bytes > sizeLimit)
         return 0;
     return static_cast<std::size_t>(bytes);
+}
+
+std::size_t Awm2SampleMap::minimumEncodedSpanBytes(
+    std::uint64_t preLoopSamples,
+    std::uint64_t loopSamples,
+    Swp00SampleFormat format) noexcept {
+    // SWP00 reads a second sample for linear interpolation. For a one-shot
+    // record (loopSamples == 0), the one guard sample is at the loop anchor.
+    if (loopSamples == std::numeric_limits<std::uint64_t>::max())
+        return 0;
+
+    const std::size_t before = preLoopSamples == 0
+        ? 0 : minimumEncodedBytes(preLoopSamples, format);
+    const std::size_t after = minimumEncodedBytes(loopSamples + 1u, format);
+    if (after == 0 || (preLoopSamples != 0 && before == 0))
+        return 0;
+
+    if (before > std::numeric_limits<std::size_t>::max() - after)
+        return 0;
+    return before + after;
 }
 
 SampleMapValidation Awm2SampleMap::validate(const Awm2SampleRecord& record,
@@ -63,11 +92,32 @@ SampleMapValidation Awm2SampleMap::validate(const Awm2SampleRecord& record,
         static_cast<std::uint64_t>(record.loopAnchorAddress) > dataEnd)
         return invalid(SampleMapStatus::InvalidAnchor, "Loop anchor must lie within or at the end of the encoded data span");
 
-    const std::uint64_t sampleCount =
-        static_cast<std::uint64_t>(record.preLoopSamples) + record.loopSamples;
-    const auto minimumBytes = minimumEncodedBytes(sampleCount, record.format);
-    if (minimumBytes == 0 || record.encodedByteLength < minimumBytes)
-        return invalid(SampleMapStatus::InvalidLength, "Encoded data span is shorter than required by sample count/format");
+    const std::size_t preLoopBytes = record.preLoopSamples == 0
+        ? 0 : minimumEncodedBytes(record.preLoopSamples, record.format);
+    const std::size_t postAnchorBytes =
+        minimumEncodedBytes(static_cast<std::uint64_t>(record.loopSamples) + 1u, record.format);
+    const std::size_t minimumSpan =
+        minimumEncodedSpanBytes(record.preLoopSamples, record.loopSamples, record.format);
+    if (minimumSpan == 0 || postAnchorBytes == 0 ||
+        (record.preLoopSamples != 0 && preLoopBytes == 0))
+        return invalid(SampleMapStatus::InvalidLength, "Sample count/format cannot be represented safely");
+
+    // m_address points at sample position 0 (the loop anchor). SWP00 starts
+    // at a negative sample position -start, and reads one adjacent sample for
+    // interpolation. The physical record must therefore cover both sides of
+    // the anchor, not merely contain preLoopSamples + loopSamples bytes.
+    if (preLoopBytes > record.loopAnchorAddress)
+        return invalid(SampleMapStatus::InvalidAddress, "Pre-loop sample span underflows the SWP00 address space");
+    const std::uint64_t requiredStart =
+        static_cast<std::uint64_t>(record.loopAnchorAddress) - preLoopBytes;
+    const std::uint64_t requiredEnd =
+        static_cast<std::uint64_t>(record.loopAnchorAddress) + postAnchorBytes;
+    if (requiredEnd > Swp00WaveBusMap::addressSpaceBytes)
+        return invalid(SampleMapStatus::InvalidAddress, "Interpolation guard exceeds the SWP00 24-bit address space");
+    if (record.dataAddress > requiredStart || dataEnd < requiredEnd ||
+        record.encodedByteLength < minimumSpan)
+        return invalid(SampleMapStatus::InvalidLength,
+                       "Encoded span does not cover pre-loop data, loop data and the interpolation guard");
 
     if (record.evidence == WaveMapEvidence::Hypothesis && !allowHypothesis)
         return invalid(SampleMapStatus::EvidenceNotVerified,
