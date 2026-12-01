@@ -35,6 +35,7 @@ struct MultiPartLiveControllerState {
     std::uint8_t expression{127};
     std::uint8_t hold1{};
     std::uint8_t portamento{};
+    std::uint8_t portamentoTime{};
     std::uint8_t sostenuto{};
     std::uint8_t softPedal{};
 };
