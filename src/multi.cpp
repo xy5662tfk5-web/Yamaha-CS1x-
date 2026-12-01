@@ -280,6 +280,15 @@ MultiPartUpdateResult MultiModeState::applyXgParameterChange(
 
     const auto offset = bytes[6];
     const std::size_t dataSize = bytes.size() - 8U;
+    if (offset == 0x00 && dataSize == 1) {
+        std::size_t otherReserves = 0;
+        for (std::size_t i = 0; i < partCount; ++i) {
+            if (i != partIndex)
+                otherReserves += parts_[i].elementReserve();
+        }
+        if (bytes[7] > 32U - std::min<std::size_t>(32U, otherReserves))
+            return {MultiPartUpdateStatus::InvalidValue, partIndex, offset, 0};
+    }
     const auto updated = parts_[partIndex].applyParameterChange(
         offset, bytes.data() + 7, dataSize);
     return {updated.status, partIndex, offset, updated.bytesWritten};
@@ -321,6 +330,16 @@ MultiPartUpdateResult MultiModeState::applyXgBulkDump(
         sum += bytes[i];
     if ((sum & 0x7fU) != 0)
         return {MultiPartUpdateStatus::InvalidChecksum, partIndex, bytes[8], 0};
+
+    if (baseBlock) {
+        std::size_t otherReserves = 0;
+        for (std::size_t i = 0; i < partCount; ++i) {
+            if (i != partIndex)
+                otherReserves += parts_[i].elementReserve();
+        }
+        if (bytes[9] > 32U - std::min<std::size_t>(32U, otherReserves))
+            return {MultiPartUpdateStatus::InvalidValue, partIndex, 0x00, 0};
+    }
 
     const auto updated = baseBlock
         ? parts_[partIndex].replaceFromBulkData(bytes.data() + 9, dataSize)
@@ -654,6 +673,7 @@ MultiPartNoteRouteResult MultiModeState::routeNoteOn(
         request.bankLsb = part.bankLsb();
         request.programNumberRaw = part.programNumberRaw();
         request.programNumberOneBased = part.programNumberOneBased();
+        request.elementReserve = part.elementReserve();
         request.volume = part.volume();
         request.panRaw = part.panRaw();
         request.liveControllers = part.liveControllers();
