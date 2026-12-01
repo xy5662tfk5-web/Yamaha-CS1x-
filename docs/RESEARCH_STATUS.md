@@ -19,9 +19,9 @@ Last updated: 2026-12-01
 - The 12 alternate-framing files use the exact seven-packet count sequence 0x2E, 0x17, 0x09, 0x29 x 4 with repeated 0x64/0x2F boundary markers. A derived copy replaces only those markers with standard F0/F7 boundaries.
 - Eleven derived files (Bros, Jarre, ambirak, amtrance, cs01dist, drbitch, filtsek, foggyday, magchoir, strange and wigglinx) pass all seven Yamaha checksums and the strict C++ Performance parser. They remain in a separate derived set, not inside the 894 original valid files.
 - crybass.syx has one additional terminal NUL and seven invalid checksums after marker conversion; it remains an unverified candidate.
-- The 11 strict derivatives contribute 44 decoded layer rows, 44 distinct 41-byte payloads and 42 unique Bank/Program selectors. CI summarizes this derivative collection independently.
+- The 11 strict derivatives contribute 44 decoded layer rows, 44 distinct 41-byte payloads and 42 unique Bank/Program selectors. Automated comparison against 11,704 original verified layer rows found three exact payload duplicates in `FX_Omnivor`, 41 new payloads, and four new selectors: 0:0:96, 0:0:127, 0:1:54 and 0:40:53. CI emits this comparison separately.
 - The 12 CRLF-like candidates are a separate issue. None passes all seven packet checksums after LF normalization; their per-packet validity is 3 files at 0/7, 7 at 6/7 and 2 at 5/7.
-- The inspector preserves every source file and records source/candidate SHA-256 hashes and exact marker/byte offsets. Latest full recovery run: [46621998856](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46621998856).
+- The inspector preserves every source file and records source/candidate SHA-256 hashes and exact marker/byte offsets. Latest full recovery run: [46623702186](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46621998856).
 
 
 ### Direct Wave ROM 1 reference found (MU10 / XR709A00)
