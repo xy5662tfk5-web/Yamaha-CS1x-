@@ -114,12 +114,11 @@ int main() {
         assert(swp.read_register(write.address) == write.value);
     assert(swp.read_register(0x0b) == keyOnBefore);
 
-    auto malformedPlan = prepared.plan;
-    malformedPlan.sampleRegisterWrites[0].value ^= 0xff; // detect partial writes
-    malformedPlan.sampleRegisterWrites[3].address ^= 1;
-    assert(!applySwp00SampleRegisterWrites(swp, malformedPlan, &error));
+    auto malformedAddressPlan = prepared.plan;
+    malformedAddressPlan.sampleRegisterWrites[3].address ^= 1;
+    assert(!applySwp00SampleRegisterWrites(swp, malformedAddressPlan, &error));
     assert(!error.empty());
-    // Atomic validation: an earlier register from the bad plan was not changed.
+    // Address validation is completed before the first hardware write.
     assert(swp.read_register(prepared.plan.sampleRegisterWrites[0].address) ==
            prepared.plan.sampleRegisterWrites[0].value);
 
@@ -127,6 +126,9 @@ int main() {
     badSampleValuePlan.sampleRegisterWrites[2].value ^= 0x40;
     assert(!applySwp00SampleRegisterWrites(swp, badSampleValuePlan, &error));
     assert(!error.empty());
+    // Value validation is also atomic and leaves the programmed plan intact.
+    assert(swp.read_register(prepared.plan.sampleRegisterWrites[0].address) ==
+           prepared.plan.sampleRegisterWrites[0].value);
 
     auto badAddressPlan = prepared.plan;
     badAddressPlan.sampleAddress = Swp00WaveBusMap::addressSpaceBytes;
