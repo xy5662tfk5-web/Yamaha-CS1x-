@@ -26,6 +26,14 @@ int main() {
     auto wave2 = filled(Cs1xWaveRomSet::waveRom2Bytes, 0x22);
     wave1[0x123] = 0xa5;
     wave2[0x045] = 0x5a;
+    // A short synthetic PCM16 one-shot lives in the first physical ROM.
+    // Its test mapping is hypothetical and is enabled explicitly below.
+    for (std::size_t i = 0; i < 16; ++i) {
+        const std::int16_t sample = (i & 2U) ? 12000 : -12000;
+        wave1[0x1100 + i * 2] = static_cast<std::uint8_t>(sample & 0xff);
+        wave1[0x1100 + i * 2 + 1] =
+            static_cast<std::uint8_t>((static_cast<std::uint16_t>(sample) >> 8) & 0xff);
+    }
     roms.setWaveRom1(RomImage::fromBytes(std::move(wave1)));
     roms.setWaveRom2(RomImage::fromBytes(std::move(wave2)));
 
@@ -169,6 +177,43 @@ int main() {
     assert(writes[5].address == reg(0x33, 7) && writes[5].value == 0x20);
     assert(writes[6].address == reg(0x36, 7) && writes[6].value == 0x00);
     assert(writes[7].address == reg(0x37, 7) && writes[7].value == 0x00);
+
+    // End-to-end path: physical Wave ROM 1 bytes -> explicit bus map ->
+    // 16 MiB SWP00 image -> validated sample record -> streaming registers
+    // -> key-on -> stereo rendering. This is synthetic validation only.
+    std::array<Swp00SampleRegisterWrite, 8> playbackWrites{};
+    assert(encodeSwp00SampleRegisterWrites(record, 0, bus, playbackWrites, true, &encodeError));
+    for (const auto& write : playbackWrites)
+        boundSwp.write_register(write.address, write.value);
+
+    boundSwp.write_register(reg(0x34, 0), 0x0f); // pitch
+    boundSwp.write_register(reg(0x35, 0), 0x00);
+    boundSwp.write_register(reg(0x26, 0), 0xff); // fast attack
+    boundSwp.write_register(reg(0x27, 0), 0x00); // full attack level
+    boundSwp.write_register(reg(0x28, 0), 0x00);
+    boundSwp.write_register(reg(0x29, 0), 0x00); // full sustain
+    boundSwp.write_register(reg(0x2a, 0), 0xff); // no reverb send
+    boundSwp.write_register(reg(0x2b, 0), 0x00); // full dry
+    boundSwp.write_register(reg(0x2c, 0), 0xff); // no chorus send
+    boundSwp.write_register(reg(0x2d, 0), 0xff); // no variation send
+    boundSwp.write_register(reg(0x2e, 0), 0x00); // full global volume
+    boundSwp.write_register(reg(0x2f, 0), 0x00); // center/both outputs
+    boundSwp.write_register(0x200 + 0xbe * 2, 0x00);
+    boundSwp.write_register(0x200 + 0xbe * 2 + 1, 0x80);
+    boundSwp.write_register(0x200 + 0x01 * 2, 0x00);
+    boundSwp.write_register(0x200 + 0x01 * 2 + 1, 0x80);
+    boundSwp.write_register(0x0b, 0x01); // key-on voice 0
+
+    std::array<float, 128> renderedLeft{};
+    std::array<float, 128> renderedRight{};
+    boundSwp.render(renderedLeft.data(), renderedRight.data(), renderedLeft.size());
+    bool audibleLeft = false;
+    bool audibleRight = false;
+    for (std::size_t i = 0; i < renderedLeft.size(); ++i) {
+        audibleLeft = audibleLeft || renderedLeft[i] > 0.001f || renderedLeft[i] < -0.001f;
+        audibleRight = audibleRight || renderedRight[i] > 0.001f || renderedRight[i] < -0.001f;
+    }
+    assert(audibleLeft && audibleRight);
 
     assert(!encodeSwp00SampleRegisterWrites(record, 32, verifiedBus, writes, false, &encodeError));
     Swp00WaveBusMap largeVerifiedBus;
