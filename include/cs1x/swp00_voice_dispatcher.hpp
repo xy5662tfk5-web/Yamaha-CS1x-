@@ -14,6 +14,7 @@ namespace cs1x {
 enum class Swp00LayerDispatchStatus : std::uint8_t {
     Started,
     NoIdleVoice,
+    NoVoiceDueToElementReserve,
     VoiceMapRejected,
     MissingVoiceControlProfile,
     RegisterWriteFailed
@@ -45,6 +46,7 @@ struct Swp00NoteOnResult {
     std::size_t startedVoiceCount{};
     std::size_t skippedUnsupportedParts{};
     std::size_t shiftedOutOfRangeParts{};
+    std::size_t reserveBlockedPartCount{};
     std::vector<Swp00LayerDispatchResult> layers;
 };
 
@@ -244,6 +246,17 @@ public:
     std::size_t heldNoteCount() const noexcept { return heldNotes_.size(); }
 
 private:
+    enum class VoiceOwnerKind : std::uint8_t {
+        None,
+        Performance,
+        MultiPart
+    };
+
+    struct VoiceOwner {
+        VoiceOwnerKind kind{VoiceOwnerKind::None};
+        std::uint8_t partIndex{0xff};
+    };
+
     struct VoiceLease {
         std::uint8_t layerIndex{};
         std::uint8_t channel{};
@@ -276,7 +289,14 @@ private:
     const Swp00WaveBusMap& busMap_;
     std::vector<HeldNote> heldNotes_;
     std::array<EnvelopeBaseline, 32> envelopeBaselines_{};
+    // Ownership remains until the SWP00 envelope becomes inactive, including
+    // after MIDI Note Off, so Element Reserve counts voices in release tails.
+    std::array<VoiceOwner, 32> voiceOwners_{};
     std::array<bool, 16> sustainPedalDown_{};
+
+    std::uint8_t findInactiveVoiceForMultiPart(
+        const MultiModeState& multi, std::uint8_t requestedPart,
+        std::string& error, bool& blockedByElementReserve);
     Swp00NoteOffResult noteOffInternal(
         std::uint8_t midiChannel, std::uint8_t note,
         bool multiPart, const std::array<std::uint8_t, 16>& releaseSpeedByOwner);
