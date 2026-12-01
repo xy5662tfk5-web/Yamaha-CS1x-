@@ -434,6 +434,39 @@ int main() {
         0, 60, releaseSpeeds);
     assert(calibratedOff.releasedVoiceCount == 1);
 
+    // Partial calibration may override only the confirmed register(s).
+    // The remaining mixer fields must remain byte-for-byte from the AWM2
+    // voice profile rather than being filled from guessed default curves.
+    Swp00MultiPartMixerCalibration volumeOnlyCalibration;
+    assert(volumeOnlyCalibration.setCurve(
+        Swp00MixerParameter::Volume, volumeMap,
+        WaveMapEvidence::DumpVerified,
+        "synthetic Volume-only test curve; not authentic CS1x data",
+        &mixerCalibrationError));
+    Swp00 partialCalibratedSwp;
+    Swp00VoiceDispatcher partialCalibratedDispatcher(
+        partialCalibratedSwp, voices, samples, bus);
+    partialCalibratedDispatcher.setMultiPartMixerCalibration(
+        &volumeOnlyCalibration);
+    MultiModeState partialCalibratedMulti;
+    clearElementReserves(partialCalibratedMulti);
+    const auto partialCalibratedNote =
+        partialCalibratedDispatcher.noteOnMultiPart(
+            partialCalibratedMulti, 0, 61, 100, true);
+    assert(partialCalibratedNote.status == Swp00NoteOnStatus::Started);
+    assert(partialCalibratedNote.layers[0].calibratedMixerRegisterCount == 1);
+    const auto partialChannel = partialCalibratedNote.layers[0].channel;
+    assert(partialCalibratedSwp.read_register(channelRegister(0x2e, partialChannel)) ==
+           volumeMap[100]);
+    assert(partialCalibratedSwp.read_register(channelRegister(0x2f, partialChannel)) == 0x00);
+    assert(partialCalibratedSwp.read_register(channelRegister(0x2b, partialChannel)) == 0x00);
+    assert(partialCalibratedSwp.read_register(channelRegister(0x2c, partialChannel)) == 0xff);
+    assert(partialCalibratedSwp.read_register(channelRegister(0x2a, partialChannel)) == 0xff);
+    assert(partialCalibratedSwp.read_register(channelRegister(0x2d, partialChannel)) == 0x00);
+    const auto partialCalibratedOff = partialCalibratedDispatcher.noteOffMultiPart(
+        0, 61, releaseSpeeds);
+    assert(partialCalibratedOff.releasedVoiceCount == 1);
+
     // Part 2 is assigned to the same MIDI channel. Both parts allocate separate
     // voices and retain their own owner index/release speed.
     MultiModeState twoParts;
