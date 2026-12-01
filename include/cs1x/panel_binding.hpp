@@ -124,6 +124,8 @@ public:
 private:
     static std::uint8_t clamp7(int value) noexcept;
     static int centered(std::uint8_t value) noexcept;
+    static std::uint8_t layerFieldValue(const PerformanceLayer& layer,
+                                         std::uint8_t offset) noexcept;
     static void setLayerValue(PerformanceLayer& layer,
                               std::uint8_t offset,
                               std::uint8_t value,
