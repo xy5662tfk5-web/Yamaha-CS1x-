@@ -383,3 +383,15 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - Internal SWP00 MEG datapath selection is decoded in src/swp00.cpp from `control & 0xC0`: 0x00 covers the modulation/delay family (Auto Pan, Celeste, Chorus, Delays, Flanger, Rotary Speaker, Symphonic, Tremolo, 2-band EQ); 0x40 is Phaser; 0x80 covers 3-band EQ/Amp Simulation/Distortion/Gating; 0xC0 covers Auto Wah and reverb-family Hall/Karaoke/Plate/Room/Stage. These are native DSP structures, not a one-to-one map of the full CS1x XG Effect1 Type List.
 - Tests verify provenance rejection, exact key matching including presence-state changes, no writes on mismatch, full offset/constant byte readback, MEG control write order/result, replacement by exact key, dispatcher integration and clear semantics.
 - No authentic CS1x Effect1→MEG register images are present in the repository. Test images are synthetic and only prove exact byte routing. Real Variation/Reverb/Chorus algorithms still require firmware extraction or hardware register capture for their complete MEG images; no XG type has been assigned to a native MEG mode by guess.
+
+
+### XG Drum Setup state and Drum1/Drum2 note routing (2026-12-02)
+
+- Added a separate XgDrumSetupState for two setups, each with 92 note slots (0D..5B) and 16 raw per-note bytes. Every field has a presence bit; absent data does not imply a zero-valued drum parameter.
+- Implemented XG Drum Setup Parameter Change at 3n rr xx, exact 16-byte per-note Bulk Dump at 3n rr 00 with ByteCount/checksum/7-bit validation, scoped setup reset at 00 00 7D n, and reset of both setups on XG System On/All Parameter Reset.
+- Added XgDrumNoteRequest/XgDrumNoteRouteResult and separate routeDrumNoteOn()/routeDrumNoteOff(). Part mode 2 selects Setup 1 (index 0), mode 3 selects Setup 2 (index 1). The router filters channel/Omni, Receive Note Message, Part key and velocity limits, applies Part velocity sensitivity, and preserves the per-note override bytes/presence mask.
+- Explicit per-note Rcv Note On/Off zero disables that event. An absent switch remains unknown/allowed pending the base Drum Voice/Kit defaults; it is not fabricated as zero. Key Assign is exposed semantically but its exclusive/alternate voice-group scheduling is not yet implemented.
+- Drum Thru Part mode is intentionally not sent to the internal drum voice route. Normal melodic Parts remain on routeNoteOn()/AWM2 voice zones; no drum part is forced through this path.
+- Tests cover Setup 1/2 selection, shared MIDI-channel drum Parts, per-note Rcv Note On/Off, Key Assign, Part velocity sensitivity, Receive Note Message, channel mismatch, invalid note range and unknown defaults.
+- Release CI: 15/15 passed at commit ccbd74bece536a307a1554c7c1fde005641d073e; https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46710281882 .
+- Remaining: underlying XG Drum Voice bank/program defaults and sample/velocity-zone database; true Drum Thru MIDI forwarding; Key Assign alternate-group voice handling; drum sample playback allocation and native SWP00 control image. These must be built as a drum-specific voice resolver, not a reuse of melodic AWM2 program routing.
