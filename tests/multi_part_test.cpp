@@ -344,7 +344,7 @@ int main() {
     assert(rpnNrpnState.findPart(0)->liveControllers().rpnMsb == 0x7f);
     assert(rpnNrpnState.findPart(0)->liveControllers().rpnLsb == 0x7f);
     assert(rpnNrpnState.applyMidiControlChange(0, 6, 8).status ==
-           MultiPartMidiUpdateStatus::UnsupportedController);
+           MultiPartMidiUpdateStatus::IgnoredNoParameterSelected);
     assert(rpnNrpnState.findPart(0)->raw()[0x23] == 0x4c);
 
     // NRPN 01:08..0A, 20..21 and 63..66 map exactly to the CS1x Multi Part
@@ -381,7 +381,7 @@ int main() {
     assert(rpnNrpnState.findPart(0)->liveControllers().nrpnMsb == 0x7f);
     assert(rpnNrpnState.findPart(0)->liveControllers().nrpnLsb == 0x7f);
     assert(rpnNrpnState.applyMidiControlChange(0, 6, 0).status ==
-           MultiPartMidiUpdateStatus::UnsupportedController);
+           MultiPartMidiUpdateStatus::IgnoredNoParameterSelected);
     assert(rpnNrpnState.findPart(0)->raw()[0x15] == 0x55);
 
     // Dedicated receive switches independently block RPN and NRPN.
