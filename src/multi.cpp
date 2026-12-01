@@ -418,6 +418,146 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
     return result;
 }
 
+namespace {
+int roundedRatio(int value, int numerator, int denominator) noexcept {
+    const int product = value * numerator;
+    return product >= 0
+        ? (product + denominator / 2) / denominator
+        : (product - denominator / 2) / denominator;
+}
+} // namespace
+
+std::int16_t MultiPartState::pitchModulationCentsForNote(
+    std::uint8_t note) const noexcept {
+    int cents = 0;
+    if (receivesPitchBend()) {
+        const int bendRangeSemitones = static_cast<int>(raw_[0x23]) - 0x40;
+        const int bipolarBend = static_cast<int>(liveControllers_.pitchBend) - 8192;
+        cents += roundedRatio(bendRangeSemitones * 100, bipolarBend, 8192);
+    }
+    if (receivesChannelAftertouch()) {
+        const int pitchRangeSemitones =
+            static_cast<int>(extendedRaw_[0x4d - extendedOffset]) - 0x40;
+        cents += roundedRatio(pitchRangeSemitones * 100,
+                              liveControllers_.channelAftertouch, 127);
+    }
+    if (receivesKeyAftertouch()) {
+        const int pitchRangeSemitones =
+            static_cast<int>(extendedRaw_[0x53 - extendedOffset]) - 0x40;
+        cents += roundedRatio(pitchRangeSemitones * 100,
+                              liveControllers_.keyAftertouch[note], 127);
+    }
+    return static_cast<std::int16_t>(std::clamp(cents, -7200, 7200));
+}
+
+MultiPartMidiUpdateResult MultiModeState::applyMidiPitchBend(
+    std::uint8_t midiChannel, std::uint8_t lsb, std::uint8_t msb) noexcept {
+    MultiPartMidiUpdateResult result;
+    result.midiChannel = midiChannel;
+    result.controller = 0xe0;
+    result.value = msb;
+    result.valueLsb = lsb;
+    result.pitchBend = true;
+
+    if (midiChannel > 15) {
+        result.status = MultiPartMidiUpdateStatus::InvalidMidiChannel;
+        return result;
+    }
+    if (lsb > 127 || msb > 127) {
+        result.status = MultiPartMidiUpdateStatus::InvalidValue;
+        return result;
+    }
+    result.value14 = static_cast<std::uint16_t>(
+        (static_cast<std::uint16_t>(msb) << 7U) | lsb);
+
+    bool matchedChannel = false;
+    for (auto& part : parts_) {
+        if (!receivesOnMidiChannel(part, midiChannel))
+            continue;
+        matchedChannel = true;
+        if (!part.receivesPitchBend())
+            continue;
+        part.liveControllers_.pitchBend = result.value14;
+        ++result.updatedPartCount;
+    }
+
+    result.status = result.updatedPartCount != 0
+        ? MultiPartMidiUpdateStatus::Applied
+        : (matchedChannel ? MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch
+                          : MultiPartMidiUpdateStatus::NoMatchingParts);
+    return result;
+}
+
+MultiPartMidiUpdateResult MultiModeState::applyMidiChannelAftertouch(
+    std::uint8_t midiChannel, std::uint8_t pressure) noexcept {
+    MultiPartMidiUpdateResult result;
+    result.midiChannel = midiChannel;
+    result.controller = 0xd0;
+    result.value = pressure;
+    result.aftertouch = true;
+
+    if (midiChannel > 15) {
+        result.status = MultiPartMidiUpdateStatus::InvalidMidiChannel;
+        return result;
+    }
+    if (pressure > 127) {
+        result.status = MultiPartMidiUpdateStatus::InvalidValue;
+        return result;
+    }
+
+    bool matchedChannel = false;
+    for (auto& part : parts_) {
+        if (!receivesOnMidiChannel(part, midiChannel))
+            continue;
+        matchedChannel = true;
+        if (!part.receivesChannelAftertouch())
+            continue;
+        part.liveControllers_.channelAftertouch = pressure;
+        ++result.updatedPartCount;
+    }
+
+    result.status = result.updatedPartCount != 0
+        ? MultiPartMidiUpdateStatus::Applied
+        : (matchedChannel ? MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch
+                          : MultiPartMidiUpdateStatus::NoMatchingParts);
+    return result;
+}
+
+MultiPartMidiUpdateResult MultiModeState::applyMidiKeyAftertouch(
+    std::uint8_t midiChannel, std::uint8_t note, std::uint8_t pressure) noexcept {
+    MultiPartMidiUpdateResult result;
+    result.midiChannel = midiChannel;
+    result.controller = 0xa0;
+    result.value = pressure;
+    result.aftertouch = true;
+
+    if (midiChannel > 15) {
+        result.status = MultiPartMidiUpdateStatus::InvalidMidiChannel;
+        return result;
+    }
+    if (note > 127 || pressure > 127) {
+        result.status = MultiPartMidiUpdateStatus::InvalidValue;
+        return result;
+    }
+
+    bool matchedChannel = false;
+    for (auto& part : parts_) {
+        if (!receivesOnMidiChannel(part, midiChannel))
+            continue;
+        matchedChannel = true;
+        if (!part.receivesKeyAftertouch())
+            continue;
+        part.liveControllers_.keyAftertouch[note] = pressure;
+        ++result.updatedPartCount;
+    }
+
+    result.status = result.updatedPartCount != 0
+        ? MultiPartMidiUpdateStatus::Applied
+        : (matchedChannel ? MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch
+                          : MultiPartMidiUpdateStatus::NoMatchingParts);
+    return result;
+}
+
 MultiPartMidiUpdateResult MultiModeState::applyMidiProgramChange(
     std::uint8_t midiChannel, std::uint8_t program) noexcept {
     MultiPartMidiUpdateResult result;
@@ -509,6 +649,7 @@ MultiPartNoteRouteResult MultiModeState::routeNoteOn(
         request.inputNote = note;
         request.outputNote = static_cast<std::uint8_t>(shifted);
         request.velocity = velocity;
+        request.pitchModulationCents = part.pitchModulationCentsForNote(note);
         request.bankMsb = part.bankMsb();
         request.bankLsb = part.bankLsb();
         request.programNumberRaw = part.programNumberRaw();
