@@ -434,7 +434,8 @@ Swp00MultiPartPitchUpdateResult Swp00VoiceDispatcher::updateHeldMultiPartPitch(
     Swp00MultiPartPitchUpdateResult result;
     result.midiState = midiState;
 
-    if (midiState.status != MultiPartMidiUpdateStatus::Applied)
+    if (midiState.status != MultiPartMidiUpdateStatus::Applied &&
+        midiState.status != MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch)
         return result;
     if (midiChannel > 15) {
         result.message = "MIDI channel must be in the range 0..15";
@@ -501,6 +502,14 @@ Swp00MultiPartPitchUpdateResult Swp00VoiceDispatcher::dispatchMultiPartKeyAftert
     std::uint8_t note, std::uint8_t pressure) {
     const auto update = multi.applyMidiKeyAftertouch(midiChannel, note, pressure);
     return updateHeldMultiPartPitch(multi, midiChannel, update);
+}
+
+Swp00MultiPartPitchUpdateResult Swp00VoiceDispatcher::refreshMultiPartPitch(
+    const MultiModeState& multi, std::uint8_t midiChannel) {
+    MultiPartMidiUpdateResult refresh;
+    refresh.status = MultiPartMidiUpdateStatus::Applied;
+    refresh.midiChannel = midiChannel;
+    return updateHeldMultiPartPitch(multi, midiChannel, refresh);
 }
 
 Swp00AllNotesOffResult Swp00VoiceDispatcher::allNotesOff(
