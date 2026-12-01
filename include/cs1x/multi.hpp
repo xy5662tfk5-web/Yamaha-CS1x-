@@ -178,6 +178,8 @@ public:
     std::uint8_t bankMsb() const noexcept { return raw_[0x01]; }
     std::uint8_t bankLsb() const noexcept { return raw_[0x02]; }
     std::uint8_t programNumberRaw() const noexcept { return raw_[0x03]; }
+    std::uint8_t monoPolyRaw() const noexcept { return raw_[0x05]; }
+    bool isMonoMode() const noexcept { return raw_[0x05] == 0x00; }
     std::uint16_t programNumberOneBased() const noexcept {
         return static_cast<std::uint16_t>(raw_[0x03]) + 1U;
     }
