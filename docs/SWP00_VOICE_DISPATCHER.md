@@ -223,3 +223,10 @@ CC120 is not sent through the normal Multi Note Off path. The dispatcher calls S
 The MIDI HeldNote group and Part/channel pedal/controller state are retained: CC120 silences sound, not the host's remembered key/controller state. Voice ownership is cleared so the SWP00 element can be reused; the next Note On removes any stale lease for that channel before writing a new profile. A later Note Off for the pre-CC120 key therefore cannot release a new voice that reused the same channel. CC120 bypasses Rcv Control Change and requires data byte 00. CC123/124/125 remain separate Release-based operations that respect Hold1/Sostenuto/Sustain.
 
 CC126/127 are not currently aliased to CC120: Yamaha documents them as All Sounds Off plus a Mono/Poly mode change. Their mode state and mono note-priority/legato allocator are still open.
+
+
+## Channel Mode Mono/Poly (CC126/127)
+
+The sample-accurate Multi renderer handles CC126 Mono with data 0..16 and CC127 Poly with data 00. Both first call allSoundsOffMultiPart() (the immediate terminal SWP00 envelope operation used by CC120), then write the receiving Parts' Multi Data List byte 05 to 00 (Mono) or 01 (Poly). These Channel Mode messages bypass the Part Rcv Control Change switch. Held MIDI key groups are retained and later Note Off consumes them without sending a release to the already-silenced voice.
+
+This is not yet the complete Mode4 allocator. noteOnMultiPart() still uses the polyphonic voice allocator even when the Part's Mono/Poly byte is 00; monophonic single-voice enforcement and note-priority/fallback behaviour require a separate implementation and hardware/firmware confirmation.
