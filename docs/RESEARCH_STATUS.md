@@ -32,8 +32,9 @@ Last updated: 2026-12-01
 
 - Added `Awm2VoiceMap` to resolve each routed Performance layer by bank MSB/LSB, normalized program 1–128, output key and velocity into an explicit multisample zone.
 - Each zone references an `Awm2SampleMap` record and carries root key, fine tune, evidence grade and source note. Duplicate IDs, invalid selectors/ranges and overlapping key+velocity rectangles for one program are rejected.
-- `prepareLayerNote()` validates the selected sample against the wave-bus map, then returns a playback plan with the 8 sample-register writes, canonical stream fields (sample address, start count, loop count and format), layer volume/pan/sends, raw detune, root key and semitone offset.
+- `prepareLayerNote()` validates the selected sample against the wave-bus map, then returns a playback plan with the 8 sample-register writes, canonical stream fields (sample address, start count, loop count and format), calibrated root pitch word, transposed SWP00 pitch word, layer volume/pan/sends, raw detune, root key and semitone offset.
 - `applySwp00SampleRegisterWrites()` validates all 8 channel-specific register addresses and values against the canonical plan fields (24-bit address, start, loop, format) before applying the writes to SWP00. It rejects a mutated/out-of-range plan atomically and deliberately does not issue Key On.
+- Added the generic SWP00 16-bit pitch-word decoder/encoder/transposer from MAME's signed-exponent/12-bit-mantissa formula. `Awm2VoiceZone::rootPitchWord` must be a calibrated value; the prepared pitch word is written separately through `applySwp00PitchRegisterWrite()` to registers 0x34/0x35, also without Key On. No actual CS1x root-pitch data is currently populated.
 - Pitch-to-register conversion, exact velocity-sensitivity curve and Performance AEG/FEG/filter/LFO conversion remain intentionally unimplemented until the CS1x control mapping is measured/recovered. The zone catalog is empty by default; tests use synthetic data only.
 
 ### SWP00 bus map and AWM2 sample metadata
