@@ -1,0 +1,557 @@
+#include "cs1x/panel_binding.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+namespace cs1x {
+namespace {
+
+std::uint8_t clampNoteShift(int value) noexcept {
+    return static_cast<std::uint8_t>(std::clamp(value, 0x28, 0x58));
+}
+
+int roundedDivide32(int numerator) noexcept {
+    if (numerator >= 0) return (numerator + 16) / 32;
+    return (numerator - 16) / 32;
+}
+
+} // namespace
+
+Cs1xPanelBinding::Cs1xPanelBinding(
+    DecodedPerformance& performance, MultiModeState& multi) noexcept
+    : performance_(performance), multi_(multi) {
+    refreshPerformanceBase();
+}
+
+std::uint8_t Cs1xPanelBinding::clamp7(int value) noexcept {
+    return static_cast<std::uint8_t>(std::clamp(value, 0, 127));
+}
+
+int Cs1xPanelBinding::centered(std::uint8_t value) noexcept {
+    return static_cast<int>(value) - 0x40;
+}
+
+bool Cs1xPanelBinding::selectLayer(std::uint8_t layer) noexcept {
+    if (layer >= performance_.layers.size()) return false;
+    selectedLayer_ = layer;
+    return true;
+}
+
+bool Cs1xPanelBinding::selectPart(std::uint8_t part) noexcept {
+    if (part >= MultiModeState::partCount) return false;
+    selectedPart_ = part;
+    return true;
+}
+
+bool Cs1xPanelBinding::setMidiChannel(std::uint8_t channel) noexcept {
+    if (channel > 15) return false;
+    midiChannel_ = channel;
+    return true;
+}
+
+void Cs1xPanelBinding::setLayerValue(
+    PerformanceLayer& layer, std::uint8_t offset,
+    std::uint8_t value, bool updateRaw) noexcept {
+    if (updateRaw && offset < layer.raw.size()) layer.raw[offset] = value;
+
+    switch (offset) {
+    case 0: layer.voiceBankMsb = value; break;
+    case 1: layer.voiceBankLsb = value; break;
+    case 2:
+        layer.voiceNumberRaw = value;
+        layer.voiceNumber = static_cast<std::uint8_t>(value + 1U);
+        break;
+    case 3: layer.playModeRaw = value; break;
+    case 4: layer.noteShiftRaw = value; break;
+    case 5: layer.detuneRaw[0] = value; break;
+    case 6: layer.detuneRaw[1] = value; break;
+    case 7: layer.volume = value; break;
+    case 8: layer.velocitySensitivityDepth = value; break;
+    case 9: layer.velocitySensitivityOffsetRaw = value; break;
+    case 10: layer.panRaw = value; break;
+    case 11: layer.noteLimitLow = value; break;
+    case 12: layer.noteLimitHigh = value; break;
+    case 13: layer.chorusSend = value; break;
+    case 14: layer.reverbSend = value; break;
+    case 15: layer.variationSend = value; break;
+    case 16: layer.lfoKeySync = value; break;
+    case 17: layer.filterCutoffRaw = value; break;
+    case 18: layer.filterResonanceRaw = value; break;
+    case 19: layer.ampEgAttackRaw = value; break;
+    case 20: layer.ampEgDecayRaw = value; break;
+    case 21: layer.ampEgReleaseRaw = value; break;
+    case 22: layer.receiveNoteMuteRaw = value; break;
+    case 23: layer.pitchEgInitialLevelRaw = value; break;
+    case 24: layer.pitchEgAttackTimeRaw = value; break;
+    case 25: layer.pitchEgReleaseTimeRaw = value; break;
+    case 26: layer.pitchEgReleaseLevelRaw = value; break;
+    case 27: layer.velocityLimitLow = value; break;
+    case 28: layer.velocityLimitHigh = value; break;
+    case 29: layer.ampEgSustainLevelRaw = value; break;
+    case 30: layer.lfoSpeedRaw = value; break;
+    case 31: layer.lfoWave = value; break;
+    case 32: layer.lfoAmplitudeDepthRaw = value; break;
+    case 33: layer.lfoPitchDepthRaw = value; break;
+    case 34: layer.lfoFilterDepthRaw = value; break;
+    case 35: layer.filterEgAttackRaw = value; break;
+    case 36: layer.filterEgDecayRaw = value; break;
+    case 37: layer.filterEgSustainRaw = value; break;
+    case 38: layer.filterEgReleaseRaw = value; break;
+    case 39: layer.pitchEgAttackLevelRaw = value; break;
+    case 40: layer.pitchEgDecayTimeRaw = value; break;
+    default: break;
+    }
+}
+
+bool Cs1xPanelBinding::applyAssign2Value(
+    PerformanceLayer& layer, std::uint8_t parameter, int delta) noexcept {
+    std::uint8_t offset = 0xff;
+    switch (parameter) {
+    case 1: offset = 7; break;   // Volume
+    case 2: offset = 4; break;   // Note Shift
+    case 4: offset = 10; break;  // Pan
+    case 5: offset = 13; break;  // Chorus Send
+    case 6: offset = 14; break;  // Reverb Send
+    case 8: offset = 8; break;   // Velocity Sensitivity Depth
+    case 9: offset = 9; break;   // Velocity Sensitivity Offset
+    case 10: offset = 17; break; // Filter Cutoff
+    case 11: offset = 18; break; // Filter Resonance
+    case 12: offset = 19; break; // AEG Attack
+    case 13: offset = 20; break; // AEG Decay
+    case 14: offset = 29; break; // AEG Sustain
+    case 15: offset = 21; break; // AEG Release
+    case 16: offset = 30; break; // LFO Speed
+    case 17: offset = 32; break; // LFO AMod
+    case 18: offset = 33; break; // LFO PMod
+    case 19: offset = 34; break; // LFO FMod
+    case 20: offset = 35; break; // FEG Attack
+    case 21: offset = 36; break; // FEG Decay
+    case 22: offset = 37; break; // FEG Sustain
+    case 23: offset = 38; break; // FEG Release
+    case 24: offset = 23; break; // PEG Initial Level
+    case 25: offset = 24; break; // PEG Attack Time
+    case 26: offset = 39; break; // PEG Attack Level
+    case 27: offset = 40; break; // PEG Decay Time
+    case 28: offset = 25; break; // PEG Release Time
+    case 29: offset = 26; break; // PEG Release Level
+    case 3: {
+        const int detune = std::clamp(layer.detuneTenthsHz() + delta, -128, 127);
+        const auto packed = static_cast<std::uint8_t>(detune + 128);
+        layer.detuneRaw[0] = static_cast<std::uint8_t>((packed >> 4U) & 0x0fU);
+        layer.detuneRaw[1] = static_cast<std::uint8_t>(packed & 0x0fU);
+        return true;
+    }
+    case 7: // Oscillator Pitch is listed as non-editable.
+    case 0:
+    default:
+        return false;
+    }
+
+    const int current = offset == 4
+        ? static_cast<int>(layer.noteShiftRaw)
+        : static_cast<int>(layer.raw[offset]);
+    const auto next = offset == 4
+        ? clampNoteShift(current + delta)
+        : clamp7(current + delta);
+    setLayerValue(layer, offset, next, false);
+    return true;
+}
+
+bool Cs1xPanelBinding::applyAssign1Value(
+    PerformanceCommon& common,
+    std::array<PerformanceLayer, 4>& layers,
+    std::uint8_t parameter, std::uint8_t value) noexcept {
+    switch (parameter) {
+    case 0:
+        return true; // Off
+    case 1:
+        common.volume = value; // Performance Level
+        return true;
+    case 2: {
+        // Yamaha's ASSIGN1 tempo range is MIDI at the low end, then 40..240 BPM.
+        if (value == 0) {
+            common.arpeggiatorTempoMsb = 0;
+            common.arpeggiatorTempoLsb = 0;
+        } else {
+            const int bpm = 40 + ((static_cast<int>(value) - 1) * 200 + 63) / 126;
+            common.arpeggiatorTempoMsb = static_cast<std::uint8_t>((bpm >> 7) & 0x7f);
+            common.arpeggiatorTempoLsb = static_cast<std::uint8_t>(bpm & 0x7f);
+        }
+        return true;
+    }
+    case 3:
+        common.arpeggiatorType = static_cast<std::uint8_t>(
+            (static_cast<unsigned>(value) * 32U) / 128U);
+        return true;
+    case 4:
+        common.arpeggiatorSubdivision = static_cast<std::uint8_t>(
+            (static_cast<unsigned>(value) * 10U) / 128U);
+        return true;
+    case 5: common.modulationWheelFilterControl = value; return true;
+    case 6: common.modulationWheelLfoPitchDepth = value; return true;
+    case 7: common.modulationWheelLfoFilterDepth = value; return true;
+    case 8: common.pitchBendControl = value; return true;
+    case 9: common.footControllerFilterControl = value; return true;
+    case 10: common.footControllerLfoFilterDepth = value; return true;
+    case 11: common.footControllerVariationDepth = value; return true;
+    case 12: common.portamentoTime = value; return true;
+    case 13: // FEG Decay Time; ASSIGN1 applies to all Layers.
+    case 14: // AEG Decay Time; ASSIGN1 applies to all Layers.
+    case 18: // Chorus Send; ASSIGN1 applies to all Layers.
+    case 19: // Reverb Send; ASSIGN1 applies to all Layers.
+    case 20: // Pan; ASSIGN1 applies to all Layers.
+    case 21: // LFO Speed; ASSIGN1 applies to all Layers.
+    case 22: // LFO PMod; ASSIGN1 applies to all Layers.
+    case 24: // LFO AMod; ASSIGN1 applies to all Layers.
+    case 25: // LFO FMod; ASSIGN1 applies to all Layers.
+    case 26: // FEG Attack; ASSIGN1 applies to all Layers.
+    case 27: // FEG Sustain; ASSIGN1 applies to all Layers.
+        break;
+    case 15:
+        common.sendChorusToReverb = value;
+        return true;
+    case 17: // Combined Reverb and Chorus Send.
+        for (auto& layer : layers) {
+            setLayerValue(layer, 13, value, false);
+            setLayerValue(layer, 14, value, false);
+        }
+        return true;
+    case 16: // Variation Control needs its effect-parameter destination map.
+    case 23: // Vibrato Delay is not present in the decoded layer model yet.
+    case 28: // FEG velocity sensitivity is not decoded as a typed field yet.
+    case 29: // Oscillator Pitch is read-only in the panel assignment list.
+    default:
+        return false;
+    }
+
+    std::uint8_t offset = 0xff;
+    switch (parameter) {
+    case 13: offset = 36; break;
+    case 14: offset = 20; break;
+    case 18: offset = 13; break;
+    case 19: offset = 14; break;
+    case 20: offset = 10; break;
+    case 21: offset = 30; break;
+    case 22: offset = 33; break;
+    case 24: offset = 32; break;
+    case 25: offset = 34; break;
+    case 26: offset = 35; break;
+    case 27: offset = 37; break;
+    default: return false;
+    }
+    for (auto& layer : layers) setLayerValue(layer, offset, value, false);
+    return true;
+}
+
+void Cs1xPanelBinding::rebuildPerformance() noexcept {
+    performance_.common = baseCommon_;
+    performance_.layers = baseLayers_;
+    performance_.common.knobValues = knobValues_;
+
+    for (auto& layer : performance_.layers) {
+        const int attack = static_cast<int>(layer.ampEgAttackRaw) +
+                           centered(knobValues_[0]);
+        const int release = static_cast<int>(layer.ampEgReleaseRaw) +
+                            centered(knobValues_[1]);
+        const int cutoff = static_cast<int>(layer.filterCutoffRaw) +
+                           centered(knobValues_[3]);
+        const int resonance = static_cast<int>(layer.filterResonanceRaw) +
+                              centered(knobValues_[4]);
+        setLayerValue(layer, 19, clamp7(attack), false);
+        setLayerValue(layer, 21, clamp7(release), false);
+        setLayerValue(layer, 17, clamp7(cutoff), false);
+        setLayerValue(layer, 18, clamp7(resonance), false);
+    }
+
+    assign1Supported_ = applyAssign1Value(
+        performance_.common, performance_.layers,
+        performance_.common.knob3Parameter, knobValues_[2]);
+
+    assign2Supported_ = true;
+    const int knobDisplacement = centered(knobValues_[5]);
+    for (const auto& assignment : performance_.common.knob6Parameters) {
+        const std::uint8_t layerIndex = assignment[0];
+        const std::uint8_t parameter = assignment[1];
+        if (parameter == 0) continue;
+        if (layerIndex >= performance_.layers.size()) {
+            assign2Supported_ = false;
+            continue;
+        }
+        const auto assignmentIndex = static_cast<std::size_t>(
+            &assignment - performance_.common.knob6Parameters.data());
+        const int sensitivity = std::clamp(
+            centered(performance_.common.knob6Sensitivity[assignmentIndex]),
+            -32, 32);
+        const int delta = roundedDivide32(knobDisplacement * sensitivity);
+        if (!applyAssign2Value(performance_.layers[layerIndex], parameter, delta))
+            assign2Supported_ = false;
+    }
+}
+
+Cs1xPanelStatus Cs1xPanelBinding::setKnob(
+    Cs1xPanelKnob knob, std::uint8_t value) noexcept {
+    if (value > 127) return Cs1xPanelStatus::InvalidValue;
+
+    if (knob == Cs1xPanelKnob::OutputVolume) {
+        masterVolume_ = value;
+        return Cs1xPanelStatus::Applied;
+    }
+
+    if (mode_ == Cs1xPanelMode::Utility)
+        return Cs1xPanelStatus::UnsupportedMode;
+
+    if (mode_ == Cs1xPanelMode::Multi) {
+        std::uint8_t offset = 0xff;
+        switch (knob) {
+        case Cs1xPanelKnob::Attack: offset = 0x1a; break;
+        case Cs1xPanelKnob::Release: offset = 0x1c; break;
+        case Cs1xPanelKnob::Cutoff: offset = 0x18; break;
+        case Cs1xPanelKnob::Resonance: offset = 0x19; break;
+        case Cs1xPanelKnob::Assign1:
+        case Cs1xPanelKnob::Assign2:
+            return Cs1xPanelStatus::UnsupportedMode;
+        case Cs1xPanelKnob::OutputVolume:
+            return Cs1xPanelStatus::Applied;
+        }
+        const auto result = setMultiPartParameter(offset, value);
+        return result.applied() ? Cs1xPanelStatus::Applied
+                                : Cs1xPanelStatus::InvalidValue;
+    }
+
+    std::size_t index = 0;
+    switch (knob) {
+    case Cs1xPanelKnob::Attack: index = 0; break;
+    case Cs1xPanelKnob::Release: index = 1; break;
+    case Cs1xPanelKnob::Assign1: index = 2; break;
+    case Cs1xPanelKnob::Cutoff: index = 3; break;
+    case Cs1xPanelKnob::Resonance: index = 4; break;
+    case Cs1xPanelKnob::Assign2: index = 5; break;
+    case Cs1xPanelKnob::OutputVolume: return Cs1xPanelStatus::Applied;
+    }
+    knobValues_[index] = value;
+    rebuildPerformance();
+
+    if (knob == Cs1xPanelKnob::Assign1 && !assign1Supported_)
+        return Cs1xPanelStatus::UnsupportedAssignment;
+    if (knob == Cs1xPanelKnob::Assign2 && !assign2Supported_)
+        return Cs1xPanelStatus::UnsupportedAssignment;
+    return Cs1xPanelStatus::Applied;
+}
+
+Cs1xPanelStatus Cs1xPanelBinding::recallScene(std::uint8_t scene) noexcept {
+    if (scene > 1) return Cs1xPanelStatus::InvalidValue;
+    if (mode_ != Cs1xPanelMode::Performance)
+        return Cs1xPanelStatus::UnsupportedMode;
+    const auto& values = scene == 0 ? baseCommon_.scene1 : baseCommon_.scene2;
+    knobValues_ = values;
+    activeScene_ = scene;
+    rebuildPerformance();
+    return (!assign1Supported_ || !assign2Supported_)
+        ? Cs1xPanelStatus::UnsupportedAssignment
+        : Cs1xPanelStatus::Applied;
+}
+
+Cs1xPanelStatus Cs1xPanelBinding::storeScene(std::uint8_t scene) noexcept {
+    if (scene > 1) return Cs1xPanelStatus::InvalidValue;
+    if (mode_ != Cs1xPanelMode::Performance)
+        return Cs1xPanelStatus::UnsupportedMode;
+    if (scene == 0) baseCommon_.scene1 = knobValues_;
+    else baseCommon_.scene2 = knobValues_;
+    activeScene_ = scene;
+    rebuildPerformance();
+    return Cs1xPanelStatus::Applied;
+}
+
+Cs1xPanelStatus Cs1xPanelBinding::setPerformanceLayerParameter(
+    std::uint8_t layer, std::uint8_t offset,
+    std::uint8_t value) noexcept {
+    if (layer >= baseLayers_.size() || offset >= 0x29)
+        return Cs1xPanelStatus::InvalidSelection;
+    if (value > 127) return Cs1xPanelStatus::InvalidValue;
+
+    if ((offset == 5 || offset == 6) && value > 0x0f)
+        return Cs1xPanelStatus::InvalidValue;
+    if (offset == 4 && (value < 0x28 || value > 0x58))
+        return Cs1xPanelStatus::InvalidValue;
+    if (offset == 3 && value > 1) return Cs1xPanelStatus::InvalidValue;
+    if (offset == 16 && value > 2) return Cs1xPanelStatus::InvalidValue;
+    if (offset == 22 && value > 1) return Cs1xPanelStatus::InvalidValue;
+    if (offset == 31 && value > 3) return Cs1xPanelStatus::InvalidValue;
+    if (offset == 32 && (value < 0x21 || value > 0x5f))
+        return Cs1xPanelStatus::InvalidValue;
+    if (offset == 33 && value < 0x01)
+        return Cs1xPanelStatus::InvalidValue;
+    if (offset == 34 && (value < 0x31 || value > 0x4f))
+        return Cs1xPanelStatus::InvalidValue;
+
+    auto& target = baseLayers_[layer];
+    setLayerValue(target, offset, value, true);
+    if (target.noteLimitLow > target.noteLimitHigh ||
+        target.velocityLimitLow > target.velocityLimitHigh)
+        return Cs1xPanelStatus::InvalidValue;
+    rebuildPerformance();
+    return Cs1xPanelStatus::Applied;
+}
+
+MultiPartUpdateResult Cs1xPanelBinding::setMultiPartParameter(
+    std::uint8_t offset, std::uint8_t value) noexcept {
+    auto* part = multi_.findPart(selectedPart_);
+    if (!part) {
+        MultiPartUpdateResult result{};
+        result.status = MultiPartUpdateStatus::InvalidPart;
+        result.partIndex = selectedPart_;
+        return result;
+    }
+    return part->applyParameterChange(offset, &value, 1);
+}
+
+void Cs1xPanelBinding::refreshPerformanceBase() noexcept {
+    baseCommon_ = performance_.common;
+    baseLayers_ = performance_.layers;
+    knobValues_ = baseCommon_.knobValues;
+    rebuildPerformance();
+}
+
+Cs1xPanelSnapshot Cs1xPanelBinding::snapshot() const {
+    Cs1xPanelSnapshot result{};
+    result.mode = mode_;
+    result.midiChannel = midiChannel_;
+    result.selectedLayer = selectedLayer_;
+    result.selectedPart = selectedPart_;
+    result.masterVolume = masterVolume_;
+    result.outputGain = outputGain();
+    result.activeScene = activeScene_;
+    result.knobValues = knobValues_;
+    result.assign1Parameter = performance_.common.knob3Parameter;
+    result.assign2Parameters = performance_.common.knob6Parameters;
+    result.assign2Sensitivity = performance_.common.knob6Sensitivity;
+    result.performanceLevel = performance_.common.volume;
+    result.selectedLayerVolume = performance_.layers[selectedLayer_].volume;
+    result.assign1Supported = assign1Supported_;
+    result.assign2Supported = assign2Supported_;
+
+    for (const auto character : performance_.common.name) {
+        if (character == 0 || character == ' ') break;
+        result.performanceName.push_back(static_cast<char>(character));
+    }
+
+    if (const auto* part = multi_.findPart(selectedPart_)) {
+        result.selectedPartVolume = part->volume();
+        result.selectedPartPan = part->panRaw();
+    }
+    return result;
+}
+
+float Cs1xPanelBinding::outputGain() const noexcept {
+    return static_cast<float>(masterVolume_) / 127.0f;
+}
+
+void Cs1xPanelBinding::applyOutputGain(
+    float* left, float* right, std::size_t frames) const noexcept {
+    if (!left || !right) return;
+    const float gain = outputGain();
+    if (gain == 1.0f) return;
+    for (std::size_t frame = 0; frame < frames; ++frame) {
+        left[frame] *= gain;
+        right[frame] *= gain;
+    }
+}
+
+bool Cs1xPanelBinding::queueNoteOn(
+    Swp00MidiEventQueue& queue, std::uint64_t frame,
+    std::uint8_t note, std::uint8_t velocity,
+    const std::array<std::uint8_t, 4>& releaseSpeedByLayer,
+    const std::array<std::uint8_t, 16>& releaseSpeedByPart) const noexcept {
+    if (note > 127 || velocity > 127) return false;
+    Swp00ScheduledMidiEvent event{};
+    event.type = Swp00MidiEventType::NoteOn;
+    event.absoluteFrame = frame;
+    event.midiChannel = midiChannel_;
+    event.note = note;
+    event.value = velocity;
+    event.releaseSpeedByLayer = releaseSpeedByLayer;
+    event.releaseSpeedByPart = releaseSpeedByPart;
+    return queue.enqueue(event);
+}
+
+bool Cs1xPanelBinding::queueNoteOff(
+    Swp00MidiEventQueue& queue, std::uint64_t frame,
+    std::uint8_t note,
+    const std::array<std::uint8_t, 4>& releaseSpeedByLayer,
+    const std::array<std::uint8_t, 16>& releaseSpeedByPart) const noexcept {
+    if (note > 127) return false;
+    Swp00ScheduledMidiEvent event{};
+    event.type = Swp00MidiEventType::NoteOff;
+    event.absoluteFrame = frame;
+    event.midiChannel = midiChannel_;
+    event.note = note;
+    event.releaseSpeedByLayer = releaseSpeedByLayer;
+    event.releaseSpeedByPart = releaseSpeedByPart;
+    return queue.enqueue(event);
+}
+
+bool Cs1xPanelBinding::queueControlChange(
+    Swp00MidiEventQueue& queue, std::uint64_t frame,
+    std::uint8_t controller, std::uint8_t value) const noexcept {
+    if (controller > 127 || value > 127) return false;
+    Swp00ScheduledMidiEvent event{};
+    event.type = Swp00MidiEventType::ControlChange;
+    event.absoluteFrame = frame;
+    event.midiChannel = midiChannel_;
+    event.controller = controller;
+    event.value = value;
+    return queue.enqueue(event);
+}
+
+bool Cs1xPanelBinding::queuePitchBend(
+    Swp00MidiEventQueue& queue, std::uint64_t frame,
+    std::uint8_t lsb, std::uint8_t msb) const noexcept {
+    if (lsb > 127 || msb > 127) return false;
+    Swp00ScheduledMidiEvent event{};
+    event.type = Swp00MidiEventType::PitchBend;
+    event.absoluteFrame = frame;
+    event.midiChannel = midiChannel_;
+    event.valueLsb = lsb;
+    event.value = msb;
+    return queue.enqueue(event);
+}
+
+bool Cs1xPanelBinding::queueChannelAftertouch(
+    Swp00MidiEventQueue& queue, std::uint64_t frame,
+    std::uint8_t pressure) const noexcept {
+    if (pressure > 127) return false;
+    Swp00ScheduledMidiEvent event{};
+    event.type = Swp00MidiEventType::ChannelAftertouch;
+    event.absoluteFrame = frame;
+    event.midiChannel = midiChannel_;
+    event.value = pressure;
+    return queue.enqueue(event);
+}
+
+bool Cs1xPanelBinding::queueKeyAftertouch(
+    Swp00MidiEventQueue& queue, std::uint64_t frame,
+    std::uint8_t note, std::uint8_t pressure) const noexcept {
+    if (note > 127 || pressure > 127) return false;
+    Swp00ScheduledMidiEvent event{};
+    event.type = Swp00MidiEventType::KeyAftertouch;
+    event.absoluteFrame = frame;
+    event.midiChannel = midiChannel_;
+    event.note = note;
+    event.value = pressure;
+    return queue.enqueue(event);
+}
+
+bool Cs1xPanelBinding::queueProgramChange(
+    Swp00MidiEventQueue& queue, std::uint64_t frame,
+    std::uint8_t program) const noexcept {
+    if (program > 127) return false;
+    Swp00ScheduledMidiEvent event{};
+    event.type = Swp00MidiEventType::ProgramChange;
+    event.absoluteFrame = frame;
+    event.midiChannel = midiChannel_;
+    event.value = program;
+    return queue.enqueue(event);
+}
+
+} // namespace cs1x
