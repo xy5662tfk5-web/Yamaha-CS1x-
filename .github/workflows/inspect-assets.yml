@@ -14,6 +14,8 @@ on:
       - "tools/test_compare_cs1x_wave1_reference.py"
       - "tools/summarize_cs1x_layer_payloads.py"
       - "tools/test_summarize_cs1x_layer_payloads.py"
+      - "tools/summarize_cs1x_layer_payloads.py"
+      - "tools/test_summarize_cs1x_layer_payloads.py"
       - "CMakeLists.txt"
       - "include/**"
       - "src/**"
