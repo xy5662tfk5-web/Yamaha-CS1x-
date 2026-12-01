@@ -316,7 +316,8 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
     std::uint8_t midiChannel,
     std::uint8_t note,
     std::uint8_t velocity,
-    bool allowHypothesis) {
+    bool allowHypothesis,
+    bool mergeWithPreviousGroup) {
     Swp00NoteOnResult result;
     result.midiChannel = midiChannel;
     result.note = note;
@@ -495,7 +496,21 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
         return result;
     }
 
-    heldNotes_.push_back(std::move(held));
+    bool mergedWithMelodicGroup = false;
+    if (mergeWithPreviousGroup && !heldNotes_.empty()) {
+        auto& previous = heldNotes_.back();
+        if (previous.multiPart && !previous.pendingRelease &&
+            previous.midiChannel == midiChannel && previous.note == note) {
+            previous.voices.insert(
+                previous.voices.end(),
+                std::make_move_iterator(held.voices.begin()),
+                std::make_move_iterator(held.voices.end()));
+            mergedWithMelodicGroup = true;
+        }
+    }
+    if (!mergedWithMelodicGroup)
+        heldNotes_.push_back(std::move(held));
+
     result.status = result.startedVoiceCount == routed.requestCount
         ? Swp00NoteOnStatus::Started
         : Swp00NoteOnStatus::PartiallyStarted;
