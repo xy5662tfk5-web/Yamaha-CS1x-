@@ -75,6 +75,7 @@ struct Swp00NoteOffResult {
     std::uint8_t note{};
     std::size_t releasedVoiceCount{};
     std::size_t alreadyInactiveVoiceCount{};
+    std::size_t deferredVoiceCount{};
     std::vector<Swp00LayerReleaseResult> layers;
 };
 
@@ -89,6 +90,7 @@ struct Swp00MidiNoteDispatchResult {
 struct Swp00MultiPartControlChangeResult {
     MultiPartMidiUpdateResult midiState{};
     std::size_t releasedVoiceCount{};
+    std::size_t releasedNoteGroups{};
     std::size_t deferredVoiceCount{};
     std::size_t failedVoiceCount{};
     std::string message;
