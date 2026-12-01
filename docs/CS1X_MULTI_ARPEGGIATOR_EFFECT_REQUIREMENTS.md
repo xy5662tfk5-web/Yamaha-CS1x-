@@ -47,7 +47,7 @@ The Yamaha Data List enumerates the XG Normal Voice banks and TG300B voice table
 
 The native CS1x Performance bulk-dump model contains System Data, User Performance Common Data, User Performance Layer Data and Current Performance Data; Current Performance Data is ignored in Multi Mode.
 
-Implementation needs a distinct SysEx router by model ID/address family, not a single generic Performance parser. It also needs explicit Drum Part/Drum Setup handling rather than forcing drum kits through melodic layer zones.
+Drum Setup state is now implemented separately from the Multi Part and Effect1 state: two setups, MIDI notes 0D..5B, 16 raw per-note bytes and presence bits for received overrides. The parser handles Drum Setup Parameter Change (3n rr xx), exact 16-byte per-note Bulk Dump blocks and scoped reset address 00 00 7D n; XG All Parameter Reset/System On clears the modeled Drum Setup overrides. A dedicated routeDrumNoteOn/Off path maps Part mode Drum1/Drum2 to Setup 1/2, checks channel and Receive Note Message, Part key/velocity limits, Part velocity sensitivity and explicit per-note Rcv Note On/Off fields. Drum Thru is not treated as an internal kit voice. Actual drum kit/program selection, underlying default values, sample-map resolution, allocation and SWP00 drum playback remain open; drum events are deliberately not sent through melodic AWM2 voice zones.
 
 ## Arpeggiator
 
@@ -162,3 +162,8 @@ The six XG Part mixer parameters now have an optional provenance-gated calibrati
 ## Effect1-to-MEG hardware transfer
 
 Effect1 SysEx parsing and all six global Bulk Dump blocks are already supported. The native SWP00 MEG interface is now characterized and can load an exact calibrated image: 64 offset words, 192 constant words, and the MEG control byte. Calibration profiles are keyed by all XG Effect1 bytes and their known/present state, and are accepted only when sourced from a verified hardware/firmware dump. This prevents old coefficients from being reused after any effect parameter changes. The SWP00 engine has four internal processing families selected by MEG control bits 7:6; they are not a one-to-one mapping for all CS1x XG Effect1 algorithms. Until authentic CS1x register captures or firmware tables are recovered, no production MEG image is installed and no guessed effect conversion is performed.
+
+
+## Drum Setup parser and note routing milestone
+
+The current state model covers two independent Drum Setup records. Each supported MIDI note has 16 raw override bytes and a per-field presence flag; the supported CS1x range is 0D..5B. Explicit received Rcv Note On/Off zero values suppress the relevant event; an absent field is left unresolved until the underlying drum voice/kit default is known. Drum1 Part mode selects Setup index 0; Drum2 selects Setup index 1. The dedicated drum router preserves input MIDI note and both received/transformed velocity and includes the full raw override image/presence mask in the request. It currently stops at a typed request: no XG Drum Voice sample bank/program resolver or SWP00 drum playback is claimed.
