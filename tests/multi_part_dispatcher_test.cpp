@@ -76,6 +76,53 @@ void addXgProgramZone(Awm2VoiceMap& voices) {
     assert(voices.addZone(zone, &error) == Awm2VoiceMapStatus::Prepared);
 }
 
+void addPerformanceProgramZone(Awm2VoiceMap& voices) {
+    Awm2VoiceZone zone;
+    zone.id = "performance-bank63-program1";
+    zone.bankMsb = 63;
+    zone.bankLsb = 0;
+    zone.programNumber = 1;
+    zone.keyLow = 0;
+    zone.keyHigh = 127;
+    zone.velocityLow = 1;
+    zone.velocityHigh = 127;
+    zone.rootKey = 60;
+    zone.rootPitchWord = 0x0f00;
+    zone.sampleId = "multi-part-sample";
+    zone.evidence = WaveMapEvidence::DumpVerified;
+    zone.sourceNote = "synthetic Performance mapping fixture only";
+
+    Awm2VoiceControlBlock controls;
+    controls.registers = {{
+        0x27, 0xff, 0x00, 0x00, 0x80, 0x00, 0xff, 0x00,
+        0x03, 0x10, 0xff, 0x00, 0xff, 0xff, 0x00, 0x00
+    }};
+    controls.evidence = WaveMapEvidence::Hypothesis;
+    controls.sourceNote = "synthetic SWP00 voice profile only";
+    zone.swp00Controls = controls;
+
+    std::string error;
+    assert(voices.addZone(zone, &error) == Awm2VoiceMapStatus::Prepared);
+}
+
+DecodedPerformance makeSingleLayerPerformance() {
+    DecodedPerformance performance;
+    auto& layer = performance.layers[0];
+    layer.voiceBankMsb = 63;
+    layer.voiceBankLsb = 0;
+    layer.voiceNumberRaw = 0;
+    layer.voiceNumber = 1;
+    layer.noteShiftRaw = 0x40;
+    layer.noteLimitLow = 0;
+    layer.noteLimitHigh = 127;
+    layer.velocityLimitLow = 1;
+    layer.velocityLimitHigh = 127;
+    layer.receiveNoteMuteRaw = 1;
+    layer.volume = 0x64;
+    layer.panRaw = 0x40;
+    return performance;
+}
+
 void assertEnvelopeMode(Swp00& swp, std::uint8_t channel,
                         std::uint8_t expectedMode) {
     Swp00EnvelopeStatus status{};
@@ -94,6 +141,7 @@ int main() {
 
     Awm2VoiceMap voices;
     addXgProgramZone(voices);
+    addPerformanceProgramZone(voices);
 
     Swp00 swp;
     Swp00VoiceDispatcher dispatcher(swp, voices, samples, bus);
@@ -178,6 +226,25 @@ int main() {
     assert(allOff.status == Swp00AllNotesOffStatus::Completed);
     assert(allOff.noteGroupsReleased == 2);
     assert(allOff.releasedVoiceCount == 2);
+    assert(dispatcher.heldNoteCount() == 0);
+
+    // Performance and Multi Part share the 32-channel pool, but Note Off
+    // and CC123 are mode-scoped so equal channel/note pairs stay independent.
+    const auto singlePerformance = makeSingleLayerPerformance();
+    const auto multiHeld = dispatcher.noteOnMultiPart(multi, 0, 72, 100, true);
+    const auto performanceHeld = dispatcher.noteOn(
+        singlePerformance, 0, 72, 100, true);
+    assert(multiHeld.status == Swp00NoteOnStatus::Started);
+    assert(performanceHeld.status == Swp00NoteOnStatus::Started);
+    assert(multiHeld.layers[0].channel != performanceHeld.layers[0].channel);
+    const auto performanceOnlyOff = dispatcher.noteOff(
+        0, 72, std::array<std::uint8_t, 4>{{0x22, 0, 0, 0}});
+    assert(performanceOnlyOff.releasedVoiceCount == 1);
+    assert(performanceOnlyOff.layers[0].channel == performanceHeld.layers[0].channel);
+    assertEnvelopeMode(swp, multiHeld.layers[0].channel, 0);
+    const auto multiOnlyOff = dispatcher.allNotesOffMultiPart(0, releaseSpeeds);
+    assert(multiOnlyOff.noteGroupsReleased == 1);
+    assert(multiOnlyOff.releasedVoiceCount == 1);
     assert(dispatcher.heldNoteCount() == 0);
 
     // Invalid Part release values are rejected before any release write.
