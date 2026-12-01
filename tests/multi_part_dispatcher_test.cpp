@@ -328,6 +328,112 @@ int main() {
         0, 60, releaseSpeeds);
     assert(velocityMappedOff.releasedVoiceCount == 1);
 
+    // Mixer conversion is intentionally calibration-driven. These tables are
+    // synthetic wiring fixtures, not claimed Yamaha transfer curves.
+    Swp00MultiPartMixerCalibration mixerCalibration;
+    std::array<std::uint8_t, 128> volumeMap{};
+    std::array<std::uint8_t, 128> panMap{};
+    std::array<std::uint8_t, 128> dryMap{};
+    std::array<std::uint8_t, 128> chorusMap{};
+    std::array<std::uint8_t, 128> reverbMap{};
+    std::array<std::uint8_t, 128> variationMap{};
+    for (std::size_t i = 0; i < 128; ++i) {
+        volumeMap[i] = static_cast<std::uint8_t>(255U - i);
+        panMap[i] = static_cast<std::uint8_t>(i ^ 0x5aU);
+        dryMap[i] = static_cast<std::uint8_t>(i + 10U);
+        chorusMap[i] = static_cast<std::uint8_t>(i + 20U);
+        reverbMap[i] = static_cast<std::uint8_t>(i + 30U);
+        variationMap[i] = static_cast<std::uint8_t>(i + 40U);
+    }
+    std::string mixerCalibrationError;
+    assert(mixerCalibration.setCurve(
+        Swp00MixerParameter::Volume, volumeMap, WaveMapEvidence::DumpVerified,
+        "synthetic unit-test Volume capture; not authentic CS1x data",
+        &mixerCalibrationError));
+    assert(mixerCalibration.setCurve(
+        Swp00MixerParameter::Pan, panMap, WaveMapEvidence::DumpVerified,
+        "synthetic unit-test PAN capture; not authentic CS1x data",
+        &mixerCalibrationError));
+    assert(mixerCalibration.setCurve(
+        Swp00MixerParameter::DryLevel, dryMap, WaveMapEvidence::DumpVerified,
+        "synthetic unit-test DRY capture; not authentic CS1x data",
+        &mixerCalibrationError));
+    assert(mixerCalibration.setCurve(
+        Swp00MixerParameter::ChorusSend, chorusMap, WaveMapEvidence::DumpVerified,
+        "synthetic unit-test CHO capture; not authentic CS1x data",
+        &mixerCalibrationError));
+    assert(mixerCalibration.setCurve(
+        Swp00MixerParameter::ReverbSend, reverbMap, WaveMapEvidence::DumpVerified,
+        "synthetic unit-test REV capture; not authentic CS1x data",
+        &mixerCalibrationError));
+    assert(mixerCalibration.setCurve(
+        Swp00MixerParameter::VariationSend, variationMap, WaveMapEvidence::DumpVerified,
+        "synthetic unit-test VAR capture; not authentic CS1x data",
+        &mixerCalibrationError));
+    assert(mixerCalibration.calibratedParameterCount() == 6);
+
+    Swp00 calibratedSwp;
+    Swp00VoiceDispatcher calibratedDispatcher(calibratedSwp, voices, samples, bus);
+    calibratedDispatcher.setMultiPartMixerCalibration(&mixerCalibration);
+    MultiModeState calibratedMulti;
+    clearElementReserves(calibratedMulti);
+    const auto calibratedNote = calibratedDispatcher.noteOnMultiPart(
+        calibratedMulti, 0, 60, 100, true);
+    assert(calibratedNote.status == Swp00NoteOnStatus::Started);
+    assert(calibratedNote.layers[0].calibratedMixerRegisterCount == 6);
+    const auto calibratedChannel = calibratedNote.layers[0].channel;
+    assert(calibratedSwp.read_register(channelRegister(0x2e, calibratedChannel)) ==
+           volumeMap[100]);
+    assert(calibratedSwp.read_register(channelRegister(0x2f, calibratedChannel)) ==
+           panMap[64]);
+    assert(calibratedSwp.read_register(channelRegister(0x2b, calibratedChannel)) ==
+           dryMap[127]);
+    assert(calibratedSwp.read_register(channelRegister(0x2c, calibratedChannel)) ==
+           chorusMap[0]);
+    assert(calibratedSwp.read_register(channelRegister(0x2a, calibratedChannel)) ==
+           reverbMap[40]);
+    assert(calibratedSwp.read_register(channelRegister(0x2d, calibratedChannel)) ==
+           variationMap[0]);
+
+    // CC7/CC10 refresh active voices. SysEx Dry/FX send edits are applied by
+    // an explicit mixer refresh using the same provenance-verified curves.
+    const auto calibratedVolume = calibratedDispatcher.dispatchMultiPartControlChange(
+        calibratedMulti, 0, 7, 90, releaseSpeeds);
+    assert(calibratedVolume.accepted());
+    assert(calibratedVolume.updatedVoiceCount == 1);
+    assert(calibratedSwp.read_register(channelRegister(0x2e, calibratedChannel)) ==
+           volumeMap[90]);
+    const auto calibratedPan = calibratedDispatcher.dispatchMultiPartControlChange(
+        calibratedMulti, 0, 10, 24, releaseSpeeds);
+    assert(calibratedPan.accepted());
+    assert(calibratedPan.updatedVoiceCount == 1);
+    assert(calibratedSwp.read_register(channelRegister(0x2f, calibratedChannel)) ==
+           panMap[24]);
+
+    assert(calibratedMulti.applyXgParameterChange(xgPart(0, 0x11, {100})).applied());
+    assert(calibratedMulti.applyXgParameterChange(xgPart(0, 0x12, {10})).applied());
+    assert(calibratedMulti.applyXgParameterChange(xgPart(0, 0x13, {25})).applied());
+    assert(calibratedMulti.applyXgParameterChange(xgPart(0, 0x14, {30})).applied());
+    const auto calibratedRefresh = calibratedDispatcher.refreshMultiPartMixer(
+        calibratedMulti, 0);
+    assert(calibratedRefresh.updatedVoiceCount == 1);
+    assert(calibratedRefresh.updatedRegisterCount == 6);
+    assert(calibratedSwp.read_register(channelRegister(0x2e, calibratedChannel)) ==
+           volumeMap[90]);
+    assert(calibratedSwp.read_register(channelRegister(0x2f, calibratedChannel)) ==
+           panMap[24]);
+    assert(calibratedSwp.read_register(channelRegister(0x2b, calibratedChannel)) ==
+           dryMap[100]);
+    assert(calibratedSwp.read_register(channelRegister(0x2c, calibratedChannel)) ==
+           chorusMap[10]);
+    assert(calibratedSwp.read_register(channelRegister(0x2a, calibratedChannel)) ==
+           reverbMap[25]);
+    assert(calibratedSwp.read_register(channelRegister(0x2d, calibratedChannel)) ==
+           variationMap[30]);
+    const auto calibratedOff = calibratedDispatcher.noteOffMultiPart(
+        0, 60, releaseSpeeds);
+    assert(calibratedOff.releasedVoiceCount == 1);
+
     // Part 2 is assigned to the same MIDI channel. Both parts allocate separate
     // voices and retain their own owner index/release speed.
     MultiModeState twoParts;
