@@ -28,6 +28,6 @@ releaseSpeedByLayer contains four 7-bit SWP00 release-speed bytes indexed by Per
 - Velocity sensitivity and CS1x-to-SWP00 AEG/FEG/PitchEG/filter/LFO/mixer conversion are still not inferred from layer bytes. Control registers must be supplied as explicit per-zone profiles with evidence; the current synthetic test profile is not Yamaha preset data.
 - When an inactive channel is reused, stale leases in older still-held MIDI note groups are removed. A pre-release Decay Speed/Level pair is also restored before Key On so the old release-trigger bit cannot cause an immediate-release retrigger. This prevents a late Note Off for an ended one-shot from releasing a newer voice on the reused channel.
 - Calls that inspect/write SWP00 state must be serialized against render() and other register access. No sample-accurate audio-thread scheduler is implemented.
-- Tests use invented PCM/sample addresses, a synthetic Performance and an explicitly hypothetical SWP00 control profile. They validate event/register plumbing only, not original CS1x waveform or preset sound.
+- Tests use invented PCM/sample addresses, a synthetic Performance and an explicitly hypothetical SWP00 control profile. They validate event/register plumbing and a full synthetic PCM-to-stereo render through the dispatcher, not original CS1x waveform or preset sound.
 
 See AWM2_VOICE_ZONE_MAP.md and SWP00_KEYON_RELEASE.md.

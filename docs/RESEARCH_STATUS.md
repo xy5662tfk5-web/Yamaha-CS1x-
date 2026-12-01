@@ -212,3 +212,5 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 
 - Added optional evidence-tagged per-zone SWP00 control profiles for the 16 per-voice registers 0x20..0x2F. The full dispatcher refuses to Key On a voice whose zone has no explicit profile; hypothesis-only profiles require opt-in. The normal Key On profile is rejected if its Decay Speed byte has the release-trigger bit set.
 - The dispatcher now saves the pre-release Decay Speed/Decay Level pair, restores it before reusing a released channel, and uses the full profile-aware start path. Sample/pitch-only start remains available as a lower-level bring-up helper, not a complete voice start.
+
+- Extended the dispatcher test through the SWP00 renderer: a synthetic PCM16 waveform, explicit hypothetical control profile and unity dry-path MEG coefficients are started through the Performance dispatcher and checked for non-zero left/right output. This is a complete software-path smoke test, not original CS1x audio validation.

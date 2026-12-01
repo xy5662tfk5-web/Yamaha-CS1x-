@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <iostream>
 #include <string>
+#include <vector>
 
 namespace {
 using namespace cs1x;
@@ -43,7 +44,7 @@ void addProgramZone(Awm2VoiceMap& voices, std::uint8_t program, bool withControl
     zone.velocityLow = 1;
     zone.velocityHigh = 127;
     zone.rootKey = 60;
-    zone.rootPitchWord = 0x0800;
+    zone.rootPitchWord = 0x0f00;
     zone.sampleId = "dispatcher-sample";
     zone.evidence = WaveMapEvidence::DumpVerified;
     zone.sourceNote = "synthetic mapping fixture only";
@@ -227,6 +228,36 @@ int main() {
     for (const auto& layer : exhausted.layers)
         assert(layer.status == Swp00LayerDispatchStatus::NoIdleVoice);
     assert(dispatcher.heldNoteCount() == 0);
+
+    // Full dispatcher-to-stereo smoke: invented PCM and a hypothetical control
+    // profile exercise the actual SWP00 renderer path without claiming CS1x ROM data.
+    std::vector<std::uint8_t> syntheticRom(0x1100, 0xff);
+    for (std::size_t i = 0; i < 65; ++i) {
+        const std::int16_t sample = (i & 8U) ? 12000 : -12000;
+        const auto address = 0x1000 + i * 2;
+        syntheticRom[address] = static_cast<std::uint8_t>(sample & 0xff);
+        syntheticRom[address + 1] = static_cast<std::uint8_t>(
+            (static_cast<std::uint16_t>(sample) >> 8) & 0xff);
+    }
+    Swp00 audioSwp;
+    audioSwp.set_wave_rom(std::move(syntheticRom));
+    audioSwp.write_register(0x200 + 0xbe * 2, 0x00);
+    audioSwp.write_register(0x200 + 0xbe * 2 + 1, 0x80);
+    audioSwp.write_register(0x200 + 0x01 * 2, 0x00);
+    audioSwp.write_register(0x200 + 0x01 * 2 + 1, 0x80);
+    Swp00VoiceDispatcher audioDispatcher(audioSwp, voices, samples, bus);
+    const auto audioStarted = audioDispatcher.noteOn(performance, 0, 60, 100, true);
+    assert(audioStarted.status == Swp00NoteOnStatus::Started);
+    std::array<float, 128> left{};
+    std::array<float, 128> right{};
+    audioSwp.render(left.data(), right.data(), left.size());
+    bool audibleLeft = false;
+    bool audibleRight = false;
+    for (std::size_t i = 0; i < left.size(); ++i) {
+        audibleLeft = audibleLeft || left[i] > 0.001f || left[i] < -0.001f;
+        audibleRight = audibleRight || right[i] > 0.001f || right[i] < -0.001f;
+    }
+    assert(audibleLeft && audibleRight);
 
     std::cout << "SWP00 Performance voice dispatcher tests passed.\n";
     return 0;
