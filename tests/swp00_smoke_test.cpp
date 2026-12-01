@@ -5,12 +5,78 @@
 #include <cassert>
 #include <cstdint>
 #include <iostream>
+#include <cmath>
+#include <utility>
 #include <vector>
 
 namespace {
 std::uint16_t channel_reg(std::uint8_t reg, unsigned channel)
 {
     return static_cast<std::uint16_t>(((reg & 0x3eU) << 5) | (reg & 1U) | ((channel & 0x1fU) << 1));
+}
+
+struct StereoRms {
+    double left{};
+    double right{};
+};
+
+StereoRms render_synthetic_mixer_voice(
+    std::uint8_t glo, std::uint8_t pan,
+    std::uint8_t dry, std::uint8_t reverb,
+    std::uint8_t chorus, std::uint8_t variation)
+{
+    cs1x::Swp00 voice;
+    std::vector<std::uint8_t> rom(256);
+    for (std::size_t i = 0; i < 128; ++i) {
+        const std::int16_t sample = (i & 8U) ? 12000 : -12000;
+        rom[i * 2] = static_cast<std::uint8_t>(sample & 0xff);
+        rom[i * 2 + 1] = static_cast<std::uint8_t>(
+            (static_cast<std::uint16_t>(sample) >> 8) & 0xff);
+    }
+    voice.set_wave_rom(std::move(rom));
+
+    constexpr unsigned channel = 0;
+    voice.write_register(channel_reg(0x30, channel), 0x00);
+    voice.write_register(channel_reg(0x31, channel), 0x00);
+    voice.write_register(channel_reg(0x32, channel), 0x00);
+    voice.write_register(channel_reg(0x33, channel), 0x80);
+    voice.write_register(channel_reg(0x0a, channel), 0x00);
+    voice.write_register(channel_reg(0x0b, channel), 0x40);
+    voice.write_register(channel_reg(0x34, channel), 0x0f);
+    voice.write_register(channel_reg(0x35, channel), 0x00);
+    voice.write_register(channel_reg(0x36, channel), 0x00);
+    voice.write_register(channel_reg(0x37, channel), 0x00);
+    voice.write_register(channel_reg(0x26, channel), 0xff);
+    voice.write_register(channel_reg(0x27, channel), 0x00);
+    voice.write_register(channel_reg(0x28, channel), 0x00);
+    voice.write_register(channel_reg(0x29, channel), 0x00);
+    voice.write_register(channel_reg(0x2a, channel), reverb);
+    voice.write_register(channel_reg(0x2b, channel), dry);
+    voice.write_register(channel_reg(0x2c, channel), chorus);
+    voice.write_register(channel_reg(0x2d, channel), variation);
+    voice.write_register(channel_reg(0x2e, channel), glo);
+    voice.write_register(channel_reg(0x2f, channel), pan);
+
+    // MEG dry-path unity coefficients, matching the established smoke fixture.
+    voice.write_register(0x200 + 0xbe * 2, 0x00);
+    voice.write_register(0x200 + 0xbe * 2 + 1, 0x80);
+    voice.write_register(0x200 + 0x01 * 2, 0x00);
+    voice.write_register(0x200 + 0x01 * 2 + 1, 0x80);
+    assert(cs1x::triggerSwp00VoiceKeyOn(voice, channel));
+
+    std::array<float, 128> left{};
+    std::array<float, 128> right{};
+    voice.render(left.data(), right.data(), left.size());
+
+    StereoRms result;
+    for (std::size_t i = 8; i < left.size(); ++i) {
+        result.left += static_cast<double>(left[i]) * left[i];
+        result.right += static_cast<double>(right[i]) * right[i];
+    }
+    const auto count = static_cast<double>(left.size() - 8);
+    result.left = std::sqrt(result.left / count);
+    result.right = std::sqrt(result.right / count);
+    return result;
 }
 }
 
@@ -133,6 +199,44 @@ int main()
         audible_right = audible_right || voice_right[i] > 0.001f || voice_right[i] < -0.001f;
     }
     assert(audible_left && audible_right);
+
+    // Measure the native SWP00 mixer transfer independently of any Yamaha
+    // XG-to-register conversion. These tests characterize register semantics,
+    // not CS1x firmware's mapping from XG Part values.
+    const auto unityMixer = render_synthetic_mixer_voice(
+        0x00, 0x00, 0x00, 0xff, 0xff, 0xff);
+    const auto attenuatedMixer = render_synthetic_mixer_voice(
+        0x40, 0x00, 0x00, 0xff, 0xff, 0xff);
+    const auto minimumMixer = render_synthetic_mixer_voice(
+        0xff, 0x00, 0x00, 0xff, 0xff, 0xff);
+    assert(unityMixer.left > attenuatedMixer.left);
+    assert(attenuatedMixer.left > minimumMixer.left);
+    assert(unityMixer.right > attenuatedMixer.right);
+    assert(attenuatedMixer.right > minimumMixer.right);
+
+    // Native packed PAN uses the high nibble for left attenuation and the
+    // low nibble for right attenuation. 0x0F / 0xF0 are hard L/R; 0x44
+    // produces symmetric centre attenuation.
+    const auto hardLeftMixer = render_synthetic_mixer_voice(
+        0x00, 0x0f, 0x00, 0xff, 0xff, 0xff);
+    const auto hardRightMixer = render_synthetic_mixer_voice(
+        0x00, 0xf0, 0x00, 0xff, 0xff, 0xff);
+    const auto centreMixer = render_synthetic_mixer_voice(
+        0x00, 0x44, 0x00, 0xff, 0xff, 0xff);
+    assert(hardLeftMixer.left > 0.001);
+    assert(hardLeftMixer.right < hardLeftMixer.left * 0.001);
+    assert(hardRightMixer.right > 0.001);
+    assert(hardRightMixer.left < hardRightMixer.right * 0.001);
+    assert(centreMixer.left > 0.001 && centreMixer.right > 0.001);
+    const auto centreDelta = std::abs(centreMixer.left - centreMixer.right);
+    assert(centreDelta < std::max(centreMixer.left, centreMixer.right) * 0.001);
+
+    // Dry attenuation is on the dry path; the send controls are separate
+    // attenuation inputs and must not be mistaken for the Part PAN/GLO bytes.
+    const auto dryMutedMixer = render_synthetic_mixer_voice(
+        0x00, 0x00, 0xff, 0xff, 0xff, 0xff);
+    assert(dryMutedMixer.left < unityMixer.left * 0.001);
+    assert(dryMutedMixer.right < unityMixer.right * 0.001);
 
     std::cout << "SWP00 portable core tests passed.\n";
     return 0;
