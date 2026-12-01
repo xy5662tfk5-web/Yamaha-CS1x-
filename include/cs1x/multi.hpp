@@ -70,6 +70,7 @@ public:
         return extendedRaw_;
     }
 
+    std::uint8_t elementReserve() const noexcept { return raw_[0x00]; }
     std::uint8_t bankMsb() const noexcept { return raw_[0x01]; }
     std::uint8_t bankLsb() const noexcept { return raw_[0x02]; }
     std::uint8_t programNumberRaw() const noexcept { return raw_[0x03]; }
@@ -130,6 +131,7 @@ struct MultiPartNoteRequest {
     std::uint8_t bankLsb{};
     std::uint8_t programNumberRaw{};
     std::uint16_t programNumberOneBased{};
+    std::uint8_t elementReserve{};
     std::uint8_t volume{};
     std::uint8_t panRaw{};
     MultiPartLiveControllerState liveControllers{};
