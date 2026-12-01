@@ -270,6 +270,50 @@ std::size_t Swp00VoiceDispatcher::applyMultiPartMixerValues(
     return writes;
 }
 
+std::size_t Swp00VoiceDispatcher::applyMultiPartMixerValues(
+    const MultiPartState& part, const XgDrumSetupState& drumSetups,
+    std::uint8_t setupIndex, std::uint8_t note,
+    std::uint8_t channel) noexcept {
+    if (!mixerCalibration_ ||
+        setupIndex >= XgDrumSetupState::setupCount ||
+        note < XgDrumSetupState::minNoteNumber ||
+        note > XgDrumSetupState::maxNoteNumber)
+        return 0;
+
+    const auto perKeyOrPart = [&](std::uint8_t offset,
+                                  std::uint8_t fallback) {
+        return drumSetups.hasValue(setupIndex, note, offset)
+            ? drumSetups.value(setupIndex, note, offset)
+            : fallback;
+    };
+
+    std::size_t writes = 0;
+    const auto apply = [&](Swp00MixerParameter parameter,
+                           std::uint8_t xgValue,
+                           std::uint8_t registerAddress) {
+        const auto raw = mixerCalibration_->map(parameter, xgValue);
+        if (!raw)
+            return;
+        swp_.write_register(channelRegister(registerAddress, channel), *raw);
+        ++writes;
+    };
+
+    // Drum Setup has per-key Level/Pan/FX overrides but no per-key Dry
+    // control. Absent per-key values fall back to the owning Part value.
+    apply(Swp00MixerParameter::Volume,
+          perKeyOrPart(0x02, part.volume()), 0x2e);
+    apply(Swp00MixerParameter::Pan,
+          perKeyOrPart(0x04, part.panRaw()), 0x2f);
+    apply(Swp00MixerParameter::DryLevel, part.raw()[0x11], 0x2b);
+    apply(Swp00MixerParameter::ChorusSend,
+          perKeyOrPart(0x06, part.raw()[0x12]), 0x2c);
+    apply(Swp00MixerParameter::ReverbSend,
+          perKeyOrPart(0x05, part.raw()[0x13]), 0x2a);
+    apply(Swp00MixerParameter::VariationSend,
+          perKeyOrPart(0x07, part.raw()[0x14]), 0x2d);
+    return writes;
+}
+
 Swp00MultiPartMixerUpdateResult Swp00VoiceDispatcher::refreshMultiPartMixer(
     const MultiModeState& multi, std::uint8_t midiChannel) {
     Swp00MultiPartMixerUpdateResult result;
