@@ -34,7 +34,7 @@ The documented Multi Part data is split into two independently sized blocks per 
 
 The extended block contains 17 MIDI receive switches (including Receive Note Message at 35), 12 scale-tuning offsets, channel/key aftertouch controls, AC1/AC2 assignments and depths, portamento, Pitch EG and velocity limits. The two blocks are not concatenated: the gap 29..2F is reserved and is not silently materialized as invented bytes.
 
-The repository now stores both raw blocks independently, validates documented enumerations/ranges, parses XG Parameter Change for both address ranges, and accepts each corresponding XG Multi Part Bulk Dump with its own byte count and checksum. XG System On resets both blocks for all 16 parts to Data List defaults. A deterministic Multi Part Note On router now applies receive-channel matching (including Omni/off), Receive Note Message, key and velocity windows and Note Shift. It emits intermediate per-part note requests only: drum modes are reported as unsupported by this melodic path, and requests are not yet connected to the shared 32-voice SWP00 allocator. Velocity-sense curves and conversion of Part controls to native SWP00 registers remain unimplemented rather than guessed.
+The repository now stores both raw blocks independently, validates documented enumerations/ranges, parses XG Parameter Change for both address ranges, and accepts each corresponding XG Multi Part Bulk Dump with its own byte count and checksum. XG System On resets both blocks for all 16 parts to Data List defaults. A deterministic Multi Part Note On router applies receive-channel matching (including Omni/off), Receive Note Message, key and velocity windows, and Note Shift. Its per-Part note requests now feed the existing AWM2 voice-zone resolver and the same 32-channel SWP00 allocator used by Performance mode. The dispatcher retains the Part index for FIFO Note Off, per-Part caller-supplied release speeds, sustain and CC123. A note starts only when its Bank/Program/Key/Velocity maps to an explicit sample zone with calibrated root pitch and a provenance-tagged 16-register SWP00 control profile. Drum modes remain isolated for the separate Drum Setup path; Element Reserve/voice-priority arbitration, velocity-sense curves, and conversion of XG Part tone/mixer/effect controls into native SWP00 writes remain unimplemented rather than guessed.
 
 ## XG and Drum Setup data
 
@@ -102,8 +102,8 @@ The hardware/service specifications list 11 reverb types, 11 chorus types and 43
 ## Implementation order
 
 1. Add a mode state machine: Performance vs Multi, active MIDI channel routing and receive filters.
-2. Connect MultiPartState[16] to a Multi Part dispatcher that resolves bank/program/note/velocity and shares the same 32 SWP00 channels.
-3. Extend SysEx routing to XG System, Multi Effect, Multi Part and Drum Setup address families.
+2. Complete Multi Part DSP fidelity: Element Reserve/voice-priority allocation, velocity-sense mapping, per-Part volume/pan/sends, tone controls and effect routing into measured SWP00 writes.
+3. Extend SysEx routing to XG System, Multi Effect and Drum Setup address families, including per-note Drum Setup parameters.
 4. Implement the 30 named arpeggiator patterns with exact sample-frame scheduling; preserve the two unresolved type codes as unknown.
 5. Add effect type/parameter translation into SWP00 MEG registers and sends.
 6. Add Scenes, sound-control knob assignments, sustain/hold and mode-change cleanup.
