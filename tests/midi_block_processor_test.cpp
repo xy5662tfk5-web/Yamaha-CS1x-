@@ -337,7 +337,7 @@ int main() {
     footController.type = Swp00MidiEventType::ControlChange;
     footController.absoluteFrame = 21;
     footController.midiChannel = 0;
-    footController.controller = 4;
+    footController.controller = 16; // CS1x Foot Controller
     footController.value = 67;
     assert(multiQueue.enqueue(footController));
 
