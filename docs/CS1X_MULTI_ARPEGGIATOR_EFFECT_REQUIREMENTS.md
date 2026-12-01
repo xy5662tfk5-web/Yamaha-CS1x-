@@ -138,3 +138,8 @@ The XG Part Element Reserve parameter at base offset 00 is now implemented as an
 ## Velocity Sensitivity Depth/Offset
 
 The Multi Part state now applies the XG Depth/Offset curve after raw Velocity Limit filtering and before AWM2 velocity-zone selection. With Depth/Offset both 64, incoming velocity is unchanged; Depth changes the slope, Offset shifts the curve, and the output is clipped to 1..127. The dispatcher reports both values and the selected velocity zone. The current mapping follows Yamaha S03/QY700 diagrams with integer floor rounding; the exact firmware rounding still needs capture validation. This is not yet the per-element AEG/amplitude curve for a single broad zone; conversion of transformed velocity into calibrated SWP00 control writes remains open.
+
+
+## Channel Mode CC121 Reset All Controllers
+
+CS1x Multi Mode implements timestamped CC121. It resets Pitch Bend, Aftertouch, Modulation, Expression, Hold1, Sostenuto, Soft Pedal, Portamento Switch and the Portamento Control source key, with active SWP00 voices returned to their base pitch and pending releases flushed after all hold states clear. The CS1x Data List's Multi Mode reset table explicitly leaves Foot Controller, Portamento Time, Volume, Pan, effect depths, tuning and RPN/NRPN values unchanged. The queue enforces the required CC121 data value of zero.
