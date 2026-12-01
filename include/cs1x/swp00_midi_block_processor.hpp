@@ -39,4 +39,19 @@ Swp00MidiBlockResult renderSwp00MidiBlock(
     std::size_t blockFrames,
     bool allowHypothesis = false);
 
+// XG Multi counterpart. Supports the same sample-frame event queue plus
+// per-Part Pitch Bend and Channel/Key Aftertouch. Note Off/All Notes Off use
+// 16-part release-speed arrays; this remains a serialized offline/reference
+// path until the dispatcher is made allocation-free and RT safe.
+Swp00MidiBlockResult renderSwp00MultiPartMidiBlock(
+    Swp00& swp,
+    Swp00VoiceDispatcher& dispatcher,
+    Swp00MidiEventQueue& queue,
+    MultiModeState& multi,
+    std::uint64_t blockStartFrame,
+    float* left,
+    float* right,
+    std::size_t blockFrames,
+    bool allowHypothesis = false);
+
 } // namespace cs1x
