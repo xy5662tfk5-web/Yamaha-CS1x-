@@ -828,12 +828,16 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
 
             const auto footController = part.liveControllers_.footController;
             const auto portamentoTime = part.liveControllers_.portamentoTime;
+            const auto fineTune = part.liveControllers_.rpnFineTune14;
+            const auto coarseTune = part.liveControllers_.rpnCoarseTuneSemitones;
             part.liveControllers_ = MultiPartLiveControllerState{};
             // The CS1x Data List's Multi Mode table explicitly says Foot
             // Controller and Portamento Time are NOT reset. Portamento Switch
             // turns off, and Portamento Control's source-key latch is cleared.
             part.liveControllers_.footController = footController;
             part.liveControllers_.portamentoTime = portamentoTime;
+            part.liveControllers_.rpnFineTune14 = fineTune;
+            part.liveControllers_.rpnCoarseTuneSemitones = coarseTune;
             part.extendedRaw_[0x67 - MultiPartState::extendedOffset] = 0x00;
             ++result.updatedPartCount;
         }
@@ -911,9 +915,8 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
                 matchedReceiveSwitch = true;
                 selectedParameterReceiveEnabled = true;
                 if (live.rpnMsb == 0x00 && live.rpnLsb == 0x00) {
-                    // CS1x RPN 00/00: Pitch Bend Sensitivity, 0..24
-                    // semitones. The Part Data List's Bend Pitch Control
-                    // range is 40h +/-24; RPN's 0..24 maps to 40h..58h.
+                    // Pitch Bend Sensitivity: 0..24 semitones -> Part
+                    // Bend Pitch Control 40h..58h.
                     if (controller == 6) {
                         if (value > 24) {
                             result.status = MultiPartMidiUpdateStatus::InvalidValue;
@@ -926,16 +929,11 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
                         if (updated.applied())
                             ++result.updatedPartCount;
                     } else if (controller == 38) {
-                        // The CS1x RPN table explicitly has no Data Entry LSB
-                        // for Pitch Bend Sensitivity.
+                        // No Data Entry LSB is defined for Bend Sensitivity.
                         ++result.updatedPartCount;
                     } else {
                         const int current =
                             static_cast<int>(part.raw()[0x23]) - 0x40;
-                        if (current < 0 || current > 24) {
-                            unsupportedSelectedParameter = true;
-                            continue;
-                        }
                         const int next = std::clamp(
                             current + (controller == 96 ? 1 : -1), 0, 24);
                         const auto bendPitchControl =
@@ -945,11 +943,48 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
                         if (updated.applied())
                             ++result.updatedPartCount;
                     }
+                } else if (live.rpnMsb == 0x00 && live.rpnLsb == 0x01) {
+                    // Fine Tune is 14-bit MSB:LSB. Center 40:00 (0x2000);
+                    // each integer step is exactly 100/8192 cent.
+                    auto& fineTune = part.liveControllers_.rpnFineTune14;
+                    if (controller == 6) {
+                        fineTune = static_cast<std::uint16_t>(
+                            (static_cast<std::uint16_t>(value) << 7U) |
+                            (fineTune & 0x7fU));
+                    } else if (controller == 38) {
+                        fineTune = static_cast<std::uint16_t>(
+                            (fineTune & 0x3f80U) | value);
+                    } else {
+                        const int next = std::clamp(
+                            static_cast<int>(fineTune) +
+                                (controller == 96 ? 1 : -1),
+                            0, 0x3fff);
+                        fineTune = static_cast<std::uint16_t>(next);
+                    }
+                    ++result.updatedPartCount;
+                } else if (live.rpnMsb == 0x00 && live.rpnLsb == 0x02) {
+                    // Coarse Tune is signed semitone data 28h..58h,
+                    // centered at 40h. LSB is not defined.
+                    auto& coarse = part.liveControllers_.rpnCoarseTuneSemitones;
+                    if (controller == 6) {
+                        if (value < 0x28 || value > 0x58) {
+                            result.status = MultiPartMidiUpdateStatus::InvalidValue;
+                            return result;
+                        }
+                        coarse = static_cast<std::int8_t>(
+                            static_cast<int>(value) - 0x40);
+                    } else if (controller == 38) {
+                        ++result.updatedPartCount;
+                        continue;
+                    } else {
+                        const int next = std::clamp(
+                            static_cast<int>(coarse) +
+                                (controller == 96 ? 1 : -1),
+                            -24, 24);
+                        coarse = static_cast<std::int8_t>(next);
+                    }
+                    ++result.updatedPartCount;
                 } else {
-                    // RPN 00/01 (Master Fine Tune) and 00/02 (Master
-                    // Coarse Tune) are listed by Yamaha, but their Master
-                    // tuning scope is not yet mapped to the SWP00 Part pitch
-                    // register path. Preserve selector state without guessing.
                     unsupportedSelectedParameter = true;
                 }
                 continue;
@@ -1353,6 +1388,8 @@ MultiPartNoteRouteResult MultiModeState::routeNoteOn(
         request.velocity = velocity;
         request.outputVelocity = part.applyVelocitySensitivity(velocity);
         request.pitchModulationCents = part.pitchModulationCentsForNote(note);
+        request.rpnFineTuneDelta = part.rpnFineTuneDelta();
+        request.rpnCoarseTuneSemitones = part.rpnCoarseTuneSemitones();
         request.bankMsb = part.bankMsb();
         request.bankLsb = part.bankLsb();
         request.programNumberRaw = part.programNumberRaw();
