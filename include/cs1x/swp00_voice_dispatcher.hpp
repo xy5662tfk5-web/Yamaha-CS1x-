@@ -60,6 +60,7 @@ struct Swp00LayerReleaseResult {
 
 enum class Swp00NoteOffStatus : std::uint8_t {
     Released,
+    DeferredBySustain,
     NoMatchingHeldNote,
     InvalidMidiChannel,
     InvalidReleaseSpeed
@@ -80,6 +81,16 @@ struct Swp00MidiNoteDispatchResult {
     bool interpretedAsNoteOff{};
     Swp00NoteOnResult noteOn{};
     Swp00NoteOffResult noteOff{};
+};
+
+struct Swp00SustainResult {
+    enum class Status : std::uint8_t { Updated, Unchanged, InvalidMidiChannel };
+    Status status{Status::Unchanged};
+    std::uint8_t midiChannel{};
+    bool pedalDown{};
+    std::size_t releasedNoteGroups{};
+    std::size_t releasedVoiceCount{};
+    std::vector<Swp00NoteOffResult> releasedNotes;
 };
 
 enum class Swp00AllNotesOffStatus : std::uint8_t {
@@ -141,6 +152,9 @@ public:
         std::uint8_t midiChannel,
         const std::array<std::uint8_t, 4>& releaseSpeedByLayer);
 
+    // CC64 adapter: values >= 64 mean pedal down; values 0..63 mean pedal up.
+    Swp00SustainResult setSustainPedal(std::uint8_t midiChannel, std::uint8_t value);
+
     std::size_t heldNoteCount() const noexcept { return heldNotes_.size(); }
 
 private:
@@ -153,6 +167,8 @@ private:
         std::uint8_t midiChannel{};
         std::uint8_t note{};
         std::vector<VoiceLease> voices;
+        bool pendingRelease{};
+        std::array<std::uint8_t, 4> releaseSpeedByLayer{};
     };
 
     struct EnvelopeBaseline {
@@ -167,6 +183,11 @@ private:
     const Swp00WaveBusMap& busMap_;
     std::vector<HeldNote> heldNotes_;
     std::array<EnvelopeBaseline, 32> envelopeBaselines_{};
+    std::array<bool, 16> sustainPedalDown_{};
+    Swp00NoteOffResult releaseHeldNote(
+        std::vector<HeldNote>::iterator held,
+        const std::array<std::uint8_t, 4>& releaseSpeedByLayer);
+
 };
 
 } // namespace cs1x
