@@ -1,0 +1,84 @@
+(() => {
+  "use strict";
+
+  const controls = new Map();
+  const clamp = (value) => Math.max(0, Math.min(127, Math.round(value)));
+  const knobIds = ["master_volume", "attack", "release", "assign1",
+                   "cutoff", "resonance", "assign2"];
+
+  function emit(control, value) {
+    const message = { type: "cs1x-panel-control", control, value: clamp(value) };
+    window.dispatchEvent(new CustomEvent("cs1x-panel-control", { detail: message }));
+    if (window.cs1xNativeBridge &&
+        typeof window.cs1xNativeBridge.postMessage === "function") {
+      window.cs1xNativeBridge.postMessage(JSON.stringify(message));
+    }
+    if (window.webkit && window.webkit.messageHandlers &&
+        window.webkit.messageHandlers.cs1xPanel) {
+      window.webkit.messageHandlers.cs1xPanel.postMessage(message);
+    }
+  }
+
+  function pointerValue(event, target) {
+    const rect = target.ownerSVGElement.getBoundingClientRect();
+    const svg = target.ownerSVGElement;
+    const pt = svg.createSVGPoint();
+    pt.x = event.clientX;
+    pt.y = event.clientY;
+    const local = pt.matrixTransform(svg.getScreenCTM().inverse());
+    const cx = Number(target.getAttribute("cx"));
+    const cy = Number(target.getAttribute("cy"));
+    let angle = Math.atan2(local.y - cy, local.x - cx) * 180 / Math.PI + 90;
+    while (angle < -180) angle += 360;
+    while (angle > 180) angle -= 360;
+    const normalized = Math.max(-135, Math.min(135, angle));
+    return clamp((normalized + 135) * 127 / 270);
+  }
+
+  function bindKnob(target) {
+    const control = target.dataset.control;
+    controls.set(control, target);
+    target.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      target.setPointerCapture(event.pointerId);
+      const value = pointerValue(event, target);
+      target.setAttribute("aria-valuenow", String(value));
+      emit(control, value);
+    });
+    target.addEventListener("pointermove", (event) => {
+      if (!target.hasPointerCapture(event.pointerId)) return;
+      const value = pointerValue(event, target);
+      target.setAttribute("aria-valuenow", String(value));
+      emit(control, value);
+    });
+    target.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      const current = clamp(Number(target.getAttribute("aria-valuenow") || 64));
+      const value = clamp(current + (event.key === "ArrowRight" ? 1 : -1));
+      target.setAttribute("aria-valuenow", String(value));
+      emit(control, value);
+    });
+  }
+
+  document.querySelectorAll("[data-kind='knob']").forEach(bindKnob);
+
+  window.addEventListener("message", (event) => {
+    const state = event.data;
+    if (!state || state.type !== "cs1x-panel-state" || !state.values) return;
+    for (const [control, rawValue] of Object.entries(state.values)) {
+      const target = controls.get(control);
+      if (target) target.setAttribute("aria-valuenow", String(clamp(rawValue)));
+    }
+  });
+
+  window.cs1xPanel = {
+    setValue(control, value) {
+      const target = controls.get(control);
+      if (!target || !knobIds.includes(control)) return false;
+      target.setAttribute("aria-valuenow", String(clamp(value)));
+      return true;
+    },
+    emit
+  };
+})();
