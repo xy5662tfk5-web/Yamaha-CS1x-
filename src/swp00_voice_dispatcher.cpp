@@ -641,8 +641,38 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
 
         std::string error;
         bool blockedByElementReserve = false;
-        const auto channel = findInactiveVoiceForMultiPart(
-            multi, part.partIndex, error, blockedByElementReserve);
+        const bool monoPart = part.rawParameters[0x05] == 0x00;
+        std::uint8_t channel = 0xff;
+
+        // A Mono Part owns one active SWP00 element. A new key takes over
+        // that same channel instead of consuming another element. The older
+        // key group remains present but loses ownership of the re-keyed voice,
+        // so its later Note Off cannot stop the newer note.
+        if (monoPart) {
+            for (auto note = heldNotes_.rbegin();
+                 note != heldNotes_.rend() && channel == 0xff; ++note) {
+                if (!note->multiPart || note->midiChannel != midiChannel)
+                    continue;
+                for (auto lease = note->voices.rbegin();
+                     lease != note->voices.rend(); ++lease) {
+                    if (lease->layerIndex != part.partIndex ||
+                        !lease->monophonicPartVoice)
+                        continue;
+                    Swp00EnvelopeStatus envelope{};
+                    if (!readSwp00VoiceEnvelopeStatus(
+                            swp_, lease->channel, envelope, &error)) {
+                        break;
+                    }
+                    if (envelope.active)
+                        channel = lease->channel;
+                    break;
+                }
+            }
+        }
+        if (channel == 0xff && error.empty()) {
+            channel = findInactiveVoiceForMultiPart(
+                multi, part.partIndex, error, blockedByElementReserve);
+        }
         if (channel == 0xff) {
             if (!error.empty()) {
                 layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
@@ -657,18 +687,6 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
             }
             result.layers.push_back(std::move(layerResult));
             continue;
-        }
-
-        // The common pool is shared with Performance mode. Detach stale leases
-        // before reusing a one-shot channel whose MIDI key is still held.
-        for (auto& previousNote : heldNotes_) {
-            auto& leases = previousNote.voices;
-            leases.erase(
-                std::remove_if(leases.begin(), leases.end(),
-                               [channel](const VoiceLease& lease) {
-                                   return lease.channel == channel;
-                               }),
-                leases.end());
         }
 
         auto& baseline = envelopeBaselines_[channel];
@@ -710,13 +728,31 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         layerResult.status = Swp00LayerDispatchStatus::Started;
         layerResult.channel = channel;
         result.layers.push_back(std::move(layerResult));
+
+        // Detach the previous key-group lease only after the new playback
+        // image and Key On succeeded. This keeps the old note recoverable if
+        // sample-zone preparation or a register write fails.
+        for (auto& previousNote : heldNotes_) {
+            auto& leases = previousNote.voices;
+            leases.erase(
+                std::remove_if(leases.begin(), leases.end(),
+                               [channel](const VoiceLease& lease) {
+                                   return lease.channel == channel;
+                               }),
+                leases.end());
+        }
+
         voiceOwners_[channel] = {
             VoiceOwnerKind::MultiPart, part.partIndex, midiChannel
         };
-        held.voices.push_back({
-            part.partIndex, channel, prepared.plan.pitchBaseRegisterWord,
-            part.receivesHold1, part.hold1Down, false, false, 0
-        });
+        VoiceLease lease;
+        lease.layerIndex = part.partIndex;
+        lease.channel = channel;
+        lease.pitchBaseRegisterWord = prepared.plan.pitchBaseRegisterWord;
+        lease.receivesHold1 = part.receivesHold1;
+        lease.hold1Down = part.hold1Down;
+        lease.monophonicPartVoice = monoPart;
+        held.voices.push_back(lease);
         ++result.startedVoiceCount;
     }
 
