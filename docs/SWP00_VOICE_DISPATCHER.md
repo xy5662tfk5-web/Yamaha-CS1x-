@@ -23,7 +23,7 @@ releaseSpeedByLayer contains four 7-bit SWP00 release-speed bytes indexed by Per
 
 ## Limits
 
-- Allocation policy is first inactive SWP00 channel, ascending 0..31. No voice stealing, priority, mono legato, sustain pedal or arpeggiator scheduling is claimed.
+- Performance allocation remains first inactive SWP00 channel, ascending 0..31. Multi allocation is reserve-aware: before assigning an idle channel to Part P, the dispatcher counts active owned Multi elements (including Release tails) and preserves enough idle channels for every other Part to reach its XG Element Reserve. A reserve-blocked allocation is reported distinctly from a genuinely full 32-channel pool. No active voice is stolen. Original voice-priority/stealing is not claimed.
 - One matching voice zone is selected for each Performance layer. Additional velocity/key splits are represented by non-overlapping Awm2VoiceZone records.
 - Velocity sensitivity and CS1x-to-SWP00 AEG/FEG/PitchEG/filter/LFO/mixer conversion are still not inferred from layer bytes. Control registers must be supplied as explicit per-zone profiles with evidence; the current synthetic test profile is not Yamaha preset data.
 - When an inactive channel is reused, stale leases in older still-held MIDI note groups are removed. A pre-release Decay Speed/Level pair is also restored before Key On so the old release-trigger bit cannot cause an immediate-release retrigger. This prevents a late Note Off for an ended one-shot from releasing a newer voice on the reused channel.
@@ -122,3 +122,12 @@ The Multi block event path also accepts timestamped CC0/CC32 Bank Select, Progra
 ## XG Multi Part Sostenuto
 
 Multi Part CC66 is routed through each Part's Receive Control Change and Receive Sostenuto switch (extended offset 3E). On the down transition, the dispatcher marks only currently key-held voice leases for receiving Parts as sostenutoCaptured. A voice started after CC66 is already down remains uncaptured. On Note Off, a Multi lease is deferred if it is protected by Part Hold1 or by the Sostenuto capture bit. CC66-up clears captured bits and flushes pending leases that are not still protected by Hold1 or the channel-level Sustain adapter. refreshMultiPartHold1() also reconciles Receive Sostenuto after an XG SysEx edit; disabling the receive switch clears stale captures. The Multi sample-frame renderer dispatches CC66 at the queued frame through the same per-Part control handler.
+
+
+## XG Multi Part Element Reserve
+
+Multi Part Element Reserve is read from the raw Part record at offset 00 (0..32). `MultiModeState` rejects a Parameter Change or base Bulk Dump that would make the aggregate reservation exceed 32. The defaults total 30 elements: 2 for Parts 1-9 and 11-16, and 0 for Part 10.
+
+The dispatcher tracks the owner of every one of the 32 SWP00 channels independently of MIDI key state. A channel remains owned while its envelope is in Release; only after the envelope becomes inactive is its owner cleared. Before a Multi Part gets the first idle channel, the allocator counts active elements per owner and leaves `max(0, reserve[i] - active[i])` idle channels for every other Part. When idle channels remain but are protected by another Part's reservation, the layer result is `NoVoiceDueToElementReserve`; when no idle channels remain it is `NoIdleVoice`. This policy performs no voice stealing and does not affect the existing Performance allocator.
+
+The current map treats one AWM2 zone/voice request as one SWP00 element. Multi-element original CS1x voices are not yet modeled as multiple simultaneous zone/channel allocations; the allocator therefore protects the modeled element count, not an unverified count of source patch elements.
