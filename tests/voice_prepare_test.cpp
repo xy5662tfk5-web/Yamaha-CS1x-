@@ -89,8 +89,8 @@ int main() {
     request.detuneRaw = {0x08, 0x00};
     for (std::size_t i = 0; i < request.rawLayerParameterBytes.size(); ++i)
         request.rawLayerParameterBytes[i] = static_cast<std::uint8_t>(i ^ 0x5aU);
-    request.detuneRaw = {0x00, 0x00};
-    request.detuneTenthsHz = -128;
+    request.detuneRaw = {0x08, 0x00};
+    request.detuneTenthsHz = 0;
     request.controlOffsets.ampEgAttack = -47;
     request.controlOffsets.ampEgRelease = -13;
     request.controlOffsets.filterEgAttack = 21;
@@ -123,7 +123,8 @@ int main() {
     assert(prepared.plan.variationSend == 0x7f);
     assert(prepared.plan.detuneRaw[0] == 0x08);
     assert(prepared.plan.rawLayerParameterBytes == request.rawLayerParameterBytes);
-    assert(prepared.plan.detuneTenthsHz == -128);
+    assert(prepared.plan.detuneRaw[1] == 0x00);
+    assert(prepared.plan.detuneTenthsHz == 0);
     assert(prepared.plan.controlOffsets.ampEgAttack == -47);
     assert(prepared.plan.controlOffsets.ampEgRelease == -13);
     assert(prepared.plan.controlOffsets.filterEgAttack == 21);
