@@ -31,7 +31,11 @@ Awm2VoiceMapResult result(Awm2VoiceMapStatus status, std::string message) {
 Awm2VoiceMapStatus Awm2VoiceMap::addZone(const Awm2VoiceZone& zone,
                                          std::string* error) {
     if (error) error->clear();
-    if (zone.id.empty() || zone.sampleId.empty() || zone.sourceNote.empty() ||
+    const bool validZoneKind =
+        (zone.kind == Awm2VoiceZoneKind::Melodic && zone.drumSetupIndex == 0xff) ||
+        (zone.kind == Awm2VoiceZoneKind::DrumSetup && zone.drumSetupIndex < 2);
+    if (!validZoneKind ||
+        zone.id.empty() || zone.sampleId.empty() || zone.sourceNote.empty() ||
         zone.programNumber < 1 || zone.programNumber > 128 ||
         zone.keyLow > zone.keyHigh || zone.velocityLow > zone.velocityHigh ||
         zone.rootKey > 127 || zone.rootPitchWord == 0 ||
@@ -46,6 +50,9 @@ Awm2VoiceMapStatus Awm2VoiceMap::addZone(const Awm2VoiceZone& zone,
             return fail(error, Awm2VoiceMapStatus::DuplicateZoneId,
                         "Voice zone ID already exists");
         const bool sameProgram =
+            existing.kind == zone.kind &&
+            (zone.kind != Awm2VoiceZoneKind::DrumSetup ||
+             existing.drumSetupIndex == zone.drumSetupIndex) &&
             existing.bankMsb == zone.bankMsb &&
             existing.bankLsb == zone.bankLsb &&
             existing.programNumber == zone.programNumber;
@@ -69,6 +76,33 @@ Awm2VoiceMapResult Awm2VoiceMap::prepareLayerNote(
     const Awm2SampleMap& samples,
     const Swp00WaveBusMap& busMap,
     bool allowHypothesis) const {
+    return prepareNote(request, channel, samples, busMap,
+                       Awm2VoiceZoneKind::Melodic, 0xff, allowHypothesis);
+}
+
+Awm2VoiceMapResult Awm2VoiceMap::prepareDrumNote(
+    const LayerNoteRequest& request,
+    std::uint8_t drumSetupIndex,
+    std::uint8_t channel,
+    const Awm2SampleMap& samples,
+    const Swp00WaveBusMap& busMap,
+    bool allowHypothesis) const {
+    if (drumSetupIndex >= 2)
+        return result(Awm2VoiceMapStatus::InvalidRequest,
+                      "Drum Setup index must be 0 or 1");
+    return prepareNote(request, channel, samples, busMap,
+                       Awm2VoiceZoneKind::DrumSetup,
+                       drumSetupIndex, allowHypothesis);
+}
+
+Awm2VoiceMapResult Awm2VoiceMap::prepareNote(
+    const LayerNoteRequest& request,
+    std::uint8_t channel,
+    const Awm2SampleMap& samples,
+    const Swp00WaveBusMap& busMap,
+    Awm2VoiceZoneKind kind,
+    std::uint8_t drumSetupIndex,
+    bool allowHypothesis) const {
     if (channel >= 32 || request.voiceNumber < 1 || request.voiceNumber > 128 ||
         request.inputNote > 127 || request.outputNote > 127 ||
         request.inputVelocity == 0 || request.inputVelocity > 127 ||
@@ -85,7 +119,10 @@ Awm2VoiceMapResult Awm2VoiceMap::prepareLayerNote(
 
     const Awm2VoiceZone* selected = nullptr;
     for (const auto& zone : zones_) {
-        if (zone.bankMsb != request.voiceBankMsb ||
+        if (zone.kind != kind ||
+            (kind == Awm2VoiceZoneKind::DrumSetup &&
+             zone.drumSetupIndex != drumSetupIndex) ||
+            zone.bankMsb != request.voiceBankMsb ||
             zone.bankLsb != request.voiceBankLsb ||
             zone.programNumber != request.voiceNumber)
             continue;
@@ -122,6 +159,8 @@ Awm2VoiceMapResult Awm2VoiceMap::prepareLayerNote(
     Awm2VoicePlaybackPlan plan;
     plan.zoneId = selected->id;
     plan.sampleId = selected->sampleId;
+    plan.kind = selected->kind;
+    plan.drumSetupIndex = selected->drumSetupIndex;
     plan.channel = channel;
     plan.layerIndex = request.layerIndex;
     plan.bankMsb = request.voiceBankMsb;
