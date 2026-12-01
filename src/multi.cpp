@@ -848,6 +848,31 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
         return result;
     }
 
+    // CS1x Channel Mode Mono/Poly is mirrored by each matching Multi
+    // Part's documented Mono/Poly Data List byte (offset 05). The Channel
+    // Mode command also causes All Sounds Off; the sample-accurate renderer
+    // performs that immediate envelope operation before/alongside this state
+    // update. CS1x only accepts Mono Number 0..16 and Poly data 00.
+    if (controller == 126 || controller == 127) {
+        if ((controller == 126 && value > 16) ||
+            (controller == 127 && value != 0)) {
+            result.status = MultiPartMidiUpdateStatus::InvalidValue;
+            return result;
+        }
+        const std::uint8_t monoPoly = controller == 126 ? 0x00 : 0x01;
+        for (auto& part : parts_) {
+            if (!receivesOnMidiChannel(part, midiChannel))
+                continue;
+            const auto updated = part.applyParameterChange(0x05, &monoPoly, 1);
+            if (updated.applied())
+                ++result.updatedPartCount;
+        }
+        result.status = result.updatedPartCount != 0
+            ? MultiPartMidiUpdateStatus::Applied
+            : MultiPartMidiUpdateStatus::NoMatchingParts;
+        return result;
+    }
+
     // XG RPN/NRPN message family. These are not ordinary assignable CCs:
     // each Part has separate Rcv RPN (offset 36) and Rcv NRPN (offset 37)
     // switches, and the selected parameter state is held per Part.
