@@ -12,13 +12,17 @@ Last updated: 2026-12-01
 
 ## Implemented and tested
 
-### Full Performance collection audit and CRLF recovery
+### Full Performance collection audit and source recovery
 
-- The collection audit scans 995 .syx/.sx candidates: 894 checksum-valid files (878 individual Performances and 16 banks), 74 checksum-unverified but semantically decoded Performances, and 27 structurally rejected source files.
-- The 27 rejected files are classified as 12 without complete SysEx framing, 12 with a CRLF-like extra byte causing a packet-length mismatch, 2 with Performance slot-address mismatches, and 1 common-block-only partial record.
-- A diagnostic-only normalization removes LF after CR only in a derived copy and only when all seven packet lengths then match their declared data counts. The original files are never changed.
-- All 12 derived candidates reach semantic decode only with checksum bypassed. Post-normalization checksum counts are 3 files with 0/7 valid packets, 7 with 6/7, and 2 with 5/7; none has 7/7 valid checksums.
-- The inspector now runs the strict C++ parser first and also checks all seven packet checksums independently. Only a candidate passing both gates is written to `crlf_recovery_checksum_valid/`; semantic-only candidates remain in `crlf_recovery_candidates/`. The manifest records source and derived SHA-256 hashes plus removed-byte offsets. The latest verified audit, run [46620639669](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46620639669), reports 12 diagnostic candidates and zero checksum-valid recoveries.
+- The collection audit scans 995 .syx/.sx candidates: 894 checksum-valid original files (878 individual Performances and 16 banks), 74 checksum-unverified but semantically decoded Performances, and 27 structurally rejected source files.
+- Those 27 are now classified as 12 alternate-framing marker pairs, 12 CRLF-like extra-byte packet-length mismatches, 2 Performance slot-address mismatches, and 1 common-block-only partial record.
+- The 12 alternate-framing files use the exact seven-packet count sequence 0x2E, 0x17, 0x09, 0x29 x 4 with repeated 0x64/0x2F boundary markers. A derived copy replaces only those markers with standard F0/F7 boundaries.
+- Eleven derived files (Bros, Jarre, ambirak, amtrance, cs01dist, drbitch, filtsek, foggyday, magchoir, strange and wigglinx) pass all seven Yamaha checksums and the strict C++ Performance parser. They remain in a separate derived set, not inside the 894 original valid files.
+- crybass.syx has one additional terminal NUL and seven invalid checksums after marker conversion; it remains an unverified candidate.
+- The 11 strict derivatives contribute 44 decoded layer rows, 44 distinct 41-byte payloads and 42 unique Bank/Program selectors. CI summarizes this derivative collection independently.
+- The 12 CRLF-like candidates are a separate issue. None passes all seven packet checksums after LF normalization; their per-packet validity is 3 files at 0/7, 7 at 6/7 and 2 at 5/7.
+- The inspector preserves every source file and records source/candidate SHA-256 hashes and exact marker/byte offsets. Latest full recovery run: [46621998856](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46621998856).
+
 
 ### Direct Wave ROM 1 reference found (MU10 / XR709A00)
 
