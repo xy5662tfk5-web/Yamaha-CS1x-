@@ -963,7 +963,7 @@ int main() {
     assert(drumNrpn.applyXgParameterChange(xgPart(9, 0x33, {0x00})).applied()); // general Rcv CC off
 
     const std::array<std::array<std::uint8_t, 2>, 11> drumNrpnMap{{
-        {{0x14,0x0c}}, {{0x15,0x0d}}, {{0x16,0x0e}}, {{0x17,0x0f}},
+        {{0x14,0x0b}}, {{0x15,0x0c}}, {{0x16,0x0d}}, {{0x17,0x0e}},
         {{0x18,0x00}}, {{0x19,0x01}}, {{0x1a,0x02}}, {{0x1c,0x04}},
         {{0x1d,0x05}}, {{0x1e,0x06}}, {{0x1f,0x07}}
     }};
@@ -977,6 +977,10 @@ int main() {
         assert(drumNrpn.drumSetups().hasValue(0, 36, mapping[1]));
         assert(drumNrpn.drumSetups().value(0, 36, mapping[1]) == 0x55);
     }
+    // One Drum EG Decay NRPN updates both native per-key decay stages.
+    assert(drumNrpn.drumSetups().value(0, 36, 0x0e) == 0x55);
+    assert(drumNrpn.drumSetups().value(0, 36, 0x0f) == 0x55);
+
     // Data Increment/Decrement changes an explicitly configured drum field;
     // an absent per-key field is not assigned an invented kit default.
     assert(drumNrpn.applyMidiControlChange(9, 99, 0x18).applied());
