@@ -14,7 +14,7 @@ The decoder implements Yamaha CS1x Data List tables 2-3 through 2-6:
 
 It exposes the layer voice bank MSB/LSB and voice number, play mode, centered note shift, detune bytes, volume, velocity sensitivity, pan, note and velocity limits, sends, LFO, filter, AEG, FEG and PitchEG parameters. Common arpeggiator, scene/knob, effects, controller and portamento data are decoded as well.
 
-The original 0x29-byte layer payload is now copied verbatim into every `LayerNoteRequest`. It is preserved again in `Awm2VoicePlaybackPlan`, so all AEG/FEG/PitchEG/filter/LFO bytes and any future/unknown flags survive the complete Performance → note-routing → voice-preparation path. This is raw preservation only: it does not claim that the CS1x CPU's parameter-to-SWP00 conversion has been reconstructed.
+The original 0x29-byte layer payload is now copied verbatim into every `LayerNoteRequest`. It is preserved again in `Awm2VoicePlaybackPlan`, so all AEG/FEG/PitchEG/filter/LFO bytes and any future/unknown flags survive the complete Performance → note-routing → voice-preparation path. The `cs1x_inspect` CLI also prints grouped raw AEG, FEG, PitchEG, filter, LFO and detune values plus the complete 41-byte payload as hex for every layer. This is raw preservation/inspection only: it does not claim that the CS1x CPU's parameter-to-SWP00 conversion has been reconstructed.
 
 ## Router behavior
 
