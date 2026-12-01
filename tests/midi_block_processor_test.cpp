@@ -429,6 +429,106 @@ int main() {
     assert(multiSwp.read_register(channelRegister(0x2f, 0)) ==
            framePanCurve[33]);
 
+    // CC120 All Sound Off is not the release-based CC123 path. It
+    // immediately terminates the SWP00 envelope, preserves the key group,
+    // frees the channel, and prevents a stale old Note Off from touching a
+    // newly allocated voice that reuses the same SWP00 channel.
+    Swp00 allSoundOffSwp;
+    std::vector<std::uint8_t> allSoundOffRom(256, 0xff);
+    for (std::size_t i = 0; i < 128; ++i) {
+        const std::int16_t sample = (i & 8U) ? 12000 : -12000;
+        allSoundOffRom[i * 2] = static_cast<std::uint8_t>(sample & 0xff);
+        allSoundOffRom[i * 2 + 1] = static_cast<std::uint8_t>(
+            (static_cast<std::uint16_t>(sample) >> 8) & 0xff);
+    }
+    allSoundOffSwp.set_wave_rom(std::move(allSoundOffRom));
+    allSoundOffSwp.write_register(0x200 + 0xbe * 2, 0x00);
+    allSoundOffSwp.write_register(0x200 + 0xbe * 2 + 1, 0x80);
+    allSoundOffSwp.write_register(0x200 + 0x01 * 2, 0x00);
+    allSoundOffSwp.write_register(0x200 + 0x01 * 2 + 1, 0x80);
+    Swp00VoiceDispatcher allSoundOffDispatcher(
+        allSoundOffSwp, voices, samples, bus);
+    Swp00MidiEventQueue allSoundOffQueue;
+    MultiModeState allSoundOffMulti;
+    assert(allSoundOffMulti.applyXgParameterChange(
+        xgPart(0, 0x01, {63})).applied()); // Bank MSB for test zone
+    assert(allSoundOffMulti.applyXgParameterChange(
+        xgPart(0, 0x33, {0x00})).applied()); // CC120 bypasses Rcv CC
+    const auto allSoundOffNote = allSoundOffDispatcher.noteOnMultiPart(
+        allSoundOffMulti, 0, 60, 100, true);
+    assert(allSoundOffNote.status == Swp00NoteOnStatus::Started);
+    const auto allSoundOffChannel = allSoundOffNote.layers[0].channel;
+    assert(allSoundOffDispatcher.heldNoteCount() == 1);
+    Swp00EnvelopeStatus beforeAllSoundOff{};
+    assert(readSwp00VoiceEnvelopeStatus(
+        allSoundOffSwp, allSoundOffChannel, beforeAllSoundOff));
+    assert(beforeAllSoundOff.active);
+
+    Swp00ScheduledMidiEvent cc120{};
+    cc120.type = Swp00MidiEventType::ControlChange;
+    cc120.absoluteFrame = 0;
+    cc120.midiChannel = 0;
+    cc120.controller = 120;
+    cc120.value = 0;
+    cc120.releaseSpeedByPart = partRelease;
+    assert(allSoundOffQueue.enqueue(cc120));
+    std::array<float, 1> soundOffLeft{};
+    std::array<float, 1> soundOffRight{};
+    const auto soundOffRendered = renderSwp00MultiPartMidiBlock(
+        allSoundOffSwp, allSoundOffDispatcher, allSoundOffQueue,
+        allSoundOffMulti, 0, soundOffLeft.data(), soundOffRight.data(), 1, true);
+    assert(soundOffRendered.status == Swp00MidiBlockStatus::Rendered);
+    assert(soundOffRendered.eventsProcessed == 1);
+    assert(soundOffRendered.rejectedEvents == 0);
+    assert(allSoundOffDispatcher.heldNoteCount() == 1); // key state remains
+    Swp00EnvelopeStatus silencedEnvelope{};
+    assert(readSwp00VoiceEnvelopeStatus(
+        allSoundOffSwp, allSoundOffChannel, silencedEnvelope));
+    assert(!silencedEnvelope.active);
+    assert(silencedEnvelope.mode == 3); // Immediate DECAY_DONE, no Release ramp.
+
+    // The silent channel can be reused. The old key group is retained until
+    // its Note Off, but its stale voice lease is detached before Key On.
+    const auto reusedVoice = allSoundOffDispatcher.noteOnMultiPart(
+        allSoundOffMulti, 0, 61, 100, true);
+    assert(reusedVoice.status == Swp00NoteOnStatus::Started);
+    assert(reusedVoice.layers[0].channel == allSoundOffChannel);
+    Swp00EnvelopeStatus reusedEnvelope{};
+    assert(readSwp00VoiceEnvelopeStatus(
+        allSoundOffSwp, allSoundOffChannel, reusedEnvelope));
+    assert(reusedEnvelope.active);
+    const auto oldKeyOff = allSoundOffDispatcher.noteOffMultiPart(
+        0, 60, partRelease);
+    assert(oldKeyOff.status == Swp00NoteOffStatus::Released);
+    assert(oldKeyOff.releasedVoiceCount == 0);
+    assert(readSwp00VoiceEnvelopeStatus(
+        allSoundOffSwp, allSoundOffChannel, reusedEnvelope));
+    assert(reusedEnvelope.active); // Old Note Off cannot release the new key.
+    assert(allSoundOffDispatcher.noteOffMultiPart(
+        0, 61, partRelease).releasedVoiceCount == 1);
+
+    // Non-zero CC120 data is rejected and leaves the currently sounding voice.
+    const auto invalidSoundOffNote = allSoundOffDispatcher.noteOnMultiPart(
+        allSoundOffMulti, 0, 62, 100, true);
+    assert(invalidSoundOffNote.status == Swp00NoteOnStatus::Started);
+    Swp00ScheduledMidiEvent invalidCc120 = cc120;
+    invalidCc120.absoluteFrame = 0;
+    invalidCc120.value = 1;
+    assert(allSoundOffQueue.enqueue(invalidCc120));
+    std::array<float, 1> invalidSoundOffLeft{};
+    std::array<float, 1> invalidSoundOffRight{};
+    const auto invalidSoundOffRendered = renderSwp00MultiPartMidiBlock(
+        allSoundOffSwp, allSoundOffDispatcher, allSoundOffQueue,
+        allSoundOffMulti, 0, invalidSoundOffLeft.data(),
+        invalidSoundOffRight.data(), 1, true);
+    assert(invalidSoundOffRendered.rejectedEvents == 1);
+    assert(allSoundOffDispatcher.heldNoteCount() == 1);
+    assert(readSwp00VoiceEnvelopeStatus(
+        allSoundOffSwp, invalidSoundOffNote.layers[0].channel, reusedEnvelope));
+    assert(reusedEnvelope.active);
+    assert(allSoundOffDispatcher.noteOffMultiPart(
+        0, 62, partRelease).releasedVoiceCount == 1);
+
     // CS1x Channel Mode CC123/124/125 all release Multi Part notes,
     // even when the ordinary per-Part Rcv Control Change switch is disabled.
     // Use a fresh SWP00 pool for each code: released envelope tails correctly
