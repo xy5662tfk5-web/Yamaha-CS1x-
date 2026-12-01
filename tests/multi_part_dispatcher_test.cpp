@@ -320,6 +320,66 @@ int main() {
     assert(dispatcher.heldNoteCount() == 0);
     assert(swp.read_register(channelRegister(0x28, sustained.layers[0].channel)) == 0xc4);
 
+    // XG Hold1 is independent per Part. Both Parts share MIDI channel 0, but
+    // Part 1 has Receive Hold1 disabled: its voice releases immediately while
+    // Part 0 remains held until the Part CC64 value returns below 64.
+    MultiModeState mixedHold;
+    assert(mixedHold.applyXgParameterChange(xgPart(1, 0x04, {0x00})).applied());
+    assert(mixedHold.applyXgParameterChange(xgPart(1, 0x3c, {0x00})).applied());
+    assert(mixedHold.findPart(0)->receivesHold1());
+    assert(!mixedHold.findPart(1)->receivesHold1());
+    auto mixedHoldSpeeds = releaseSpeeds;
+    mixedHoldSpeeds[0] = 0x41;
+    mixedHoldSpeeds[1] = 0x42;
+    const auto mixedHoldOn = dispatcher.noteOnMultiPart(
+        mixedHold, 0, 68, 100, true);
+    assert(mixedHoldOn.status == Swp00NoteOnStatus::Started);
+    assert(mixedHoldOn.startedVoiceCount == 2);
+
+    const auto holdDown = dispatcher.dispatchMultiPartControlChange(
+        mixedHold, 0, 64, 127, mixedHoldSpeeds);
+    assert(holdDown.accepted());
+    assert(holdDown.midiState.updatedPartCount == 1);
+    assert(mixedHold.findPart(0)->liveControllers().hold1 == 127);
+    assert(mixedHold.findPart(1)->liveControllers().hold1 == 0);
+
+    const auto mixedHoldOff = dispatcher.noteOffMultiPart(0, 68, mixedHoldSpeeds);
+    assert(mixedHoldOff.status == Swp00NoteOffStatus::DeferredBySustain);
+    assert(mixedHoldOff.releasedVoiceCount == 1);
+    assert(mixedHoldOff.deferredVoiceCount == 1);
+    assert(mixedHoldOff.layers.size() == 1);
+    assert(mixedHoldOff.layers[0].layerIndex == 1);
+    assert(dispatcher.heldNoteCount() == 1);
+    assertEnvelopeMode(swp, mixedHoldOn.layers[0].channel, 0);
+    assertEnvelopeMode(swp, mixedHoldOn.layers[1].channel, 2);
+
+    const auto holdUp = dispatcher.dispatchMultiPartControlChange(
+        mixedHold, 0, 64, 0, mixedHoldSpeeds);
+    assert(holdUp.accepted());
+    assert(holdUp.releasedVoiceCount == 1);
+    assert(holdUp.releasedNoteGroups == 1);
+    assert(dispatcher.heldNoteCount() == 0);
+    assert(swp.read_register(channelRegister(0x28, mixedHoldOn.layers[0].channel)) == 0xc1);
+
+    // An XG SysEx edit that disables Rcv Hold1 flushes a lease already deferred
+    // by that Part's old Hold1 value after explicit state refresh.
+    MultiModeState holdSysExEdit;
+    const auto holdSysExOn = dispatcher.noteOnMultiPart(
+        holdSysExEdit, 0, 68, 100, true);
+    assert(holdSysExOn.status == Swp00NoteOnStatus::Started);
+    assert(dispatcher.dispatchMultiPartControlChange(
+        holdSysExEdit, 0, 64, 127, mixedHoldSpeeds).accepted());
+    const auto holdSysExOff = dispatcher.noteOffMultiPart(
+        0, 68, mixedHoldSpeeds);
+    assert(holdSysExOff.status == Swp00NoteOffStatus::DeferredBySustain);
+    assert(dispatcher.heldNoteCount() == 1);
+    assert(holdSysExEdit.applyXgParameterChange(xgPart(0, 0x3c, {0x00})).applied());
+    const auto holdSwitchRefresh = dispatcher.refreshMultiPartHold1(
+        holdSysExEdit, 0);
+    assert(holdSwitchRefresh.releasedVoiceCount == 1);
+    assert(holdSwitchRefresh.releasedNoteGroups == 1);
+    assert(dispatcher.heldNoteCount() == 0);
+
     // The MIDI adapter maps Note On velocity zero to the Multi Part Note Off path.
     const auto adapterStart = dispatcher.dispatchMidiNoteOnMultiPart(
         multi, 0, 69, 100, releaseSpeeds, true);
