@@ -22,9 +22,9 @@ void addSyntheticSample(Awm2SampleMap& samples, Swp00WaveBusMap& bus) {
     Awm2SampleRecord sample;
     sample.id = "dispatcher-sample";
     sample.name = "Synthetic dispatcher sample";
-    sample.dataAddress = 0x1000;
+    sample.dataAddress = 0x0000;
     sample.encodedByteLength = 0x82;
-    sample.loopAnchorAddress = 0x1080;
+    sample.loopAnchorAddress = 0x0080;
     sample.preLoopSamples = 64;
     sample.loopSamples = 0;
     sample.format = Swp00SampleFormat::Pcm16;
@@ -233,10 +233,10 @@ int main() {
 
     // Full dispatcher-to-stereo smoke: invented PCM and a hypothetical control
     // profile exercise the actual SWP00 renderer path without claiming CS1x ROM data.
-    std::vector<std::uint8_t> syntheticRom(0x1100, 0xff);
+    std::vector<std::uint8_t> syntheticRom(256, 0xff);
     for (std::size_t i = 0; i < 65; ++i) {
         const std::int16_t sample = (i & 8U) ? 12000 : -12000;
-        const auto address = 0x1000 + i * 2;
+        const auto address = i * 2;
         syntheticRom[address] = static_cast<std::uint8_t>(sample & 0xff);
         syntheticRom[address + 1] = static_cast<std::uint8_t>(
             (static_cast<std::uint16_t>(sample) >> 8) & 0xff);
@@ -256,7 +256,7 @@ int main() {
     assert(audioStarted.status == Swp00NoteOnStatus::Started);
     assert(audioSwp.read_register(channelRegister(0x30, 0)) == 0x00);
     assert(audioSwp.read_register(channelRegister(0x31, 0)) == 0x00);
-    assert(audioSwp.read_register(channelRegister(0x32, 0)) == 0x10);
+    assert(audioSwp.read_register(channelRegister(0x32, 0)) == 0x00);
     assert(audioSwp.read_register(channelRegister(0x33, 0)) == 0x80);
     assert(audioSwp.read_register(channelRegister(0x0a, 0)) == 0x00);
     assert(audioSwp.read_register(channelRegister(0x0b, 0)) == 0x40);
