@@ -34,6 +34,9 @@ public:
 	void set_wave_rom(const std::vector<std::uint8_t>& bytes);
 	void set_wave_rom(std::vector<std::uint8_t>&& bytes);
 	void reset();
+	// Immediate voice mute for MIDI Channel Mode All Sound Off. This ends
+	// the envelope without simulating a normal Note Off/release.
+	bool silence_voice_immediately(std::uint8_t channel) noexcept;
 	void write_register(std::uint16_t address, std::uint8_t data);
 	std::uint8_t read_register(std::uint16_t address);
 	void render(float* left, float* right, std::size_t frames);
@@ -119,6 +122,7 @@ private:
 
 		void clear();
 		void keyon();
+		void silence_immediately();
 		u8 status() const;
 		bool active() const;
 		u16 step(u32 sample_counter);
