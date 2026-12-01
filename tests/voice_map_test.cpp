@@ -1,7 +1,9 @@
 #include "cs1x/voice_map.hpp"
 
+#include <array>
 #include <cassert>
 #include <cstdint>
+#include <string_view>
 #include <iostream>
 
 int main() {
@@ -80,6 +82,55 @@ int main() {
     assert(xgAlt.status == cs1x::VoiceResolveStatus::ResolvedWithName);
     assert(xgAlt.voiceName == "Seq Bass");
     assert(xgAlt.programChange == 39);
+    // XG Bank 40 alternatives transcribed from the CS1x Data List.
+    struct Bank40VoiceExpectation {
+        std::uint8_t program;
+        std::string_view category;
+        std::string_view name;
+    };
+    constexpr std::array<Bank40VoiceExpectation, 28> bank40Voices{{
+        {1, "Piano", "PianoStr"},
+        {3, "Piano", "ElGrPno1"},
+        {5, "Piano", "HardEl.P"},
+        {6, "Piano", "DX Phase"},
+        {17, "Organ", "16+2'2/3"},
+        {20, "Organ", "NotreDam"},
+        {21, "Organ", "Puff Org"},
+        {25, "Guitar", "Nyln&Stl"},
+        {29, "Guitar", "FunkGtr"},
+        {31, "Guitar", "FeedbkGt"},
+        {33, "Bass", "JazzRthm"},
+        {34, "Bass", "Ba&DstEG"},
+        {39, "Bass", "TeknoBa"},
+        {40, "Bass", "ModulrBa"},
+        {45, "Strings", "Susp Str"},
+        {47, "Strings", "YangChin"},
+        {49, "Ensemble", "Orchestr"},
+        {50, "Ensemble", "Warm Str"},
+        {53, "Ensemble", "ChoirStr"},
+        {55, "Ensemble", "SynVox2"},
+        {57, "Brass", "WarmTrp"},
+        {62, "Brass", "BrssSec2"},
+        {64, "Brass", "SynBras4"},
+        {66, "Reed", "Sax Sect"},
+        {67, "Reed", "BrthTnSx"},
+        {82, "Synth Lead", "PulseSaw"},
+        {99, "Synth Effects", "GlockChi"},
+        {100, "Synth Effects", "NylonEP"},
+    }};
+    for (const auto& expected : bank40Voices) {
+        const auto voice = cs1x::resolveVoice(0, 40, expected.program);
+        assert(voice.kind == cs1x::VoiceBankKind::XgNormal);
+        assert(voice.status == cs1x::VoiceResolveStatus::ResolvedWithName);
+        assert(voice.categoryCode == expected.category);
+        assert(voice.voiceName == expected.name);
+    }
+
+    const auto jarreChoir = cs1x::resolveVoice(0, 40, 53);
+    assert(jarreChoir.status == cs1x::VoiceResolveStatus::ResolvedWithName);
+    assert(jarreChoir.voiceName == "ChoirStr");
+    assert(jarreChoir.programChange == 52);
+
     const auto xgStillPending = cs1x::resolveVoice(0, 12, 113);
     assert(xgStillPending.status == cs1x::VoiceResolveStatus::ValidBankNameNotCatalogued);
     const auto sfx = cs1x::resolveVoice(64, 0, 3);
