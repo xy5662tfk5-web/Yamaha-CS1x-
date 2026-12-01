@@ -196,7 +196,7 @@ Each Drum voice lease captures the per-key Receive Note Off switch. If it is ena
 
 When a single MIDI event addresses both melodic Parts and Drum Parts on the same channel/key, the renderer starts melodic voices first and appends the drum voice leases to that event's same held-note group. One Note Off then releases all eligible melodic/drum leases and applies the per-note Receive Note Off behavior for each drum lease.
 
-The current dispatcher does not yet implement Alternate Group voice choking, Key Assign repeat/polyphony policy, or per-key Filter/FEG/AEG register mapping. Drum Setup records absent from the XG dump are not filled with guessed kit defaults; authentic factory drum bank/program/sample maps are still required for real CS1x drum fidelity.
+The dispatcher now receives note-addressed Drum NRPN updates into the per-key Drum Setup state, and live Pitch Bend/Aftertouch/RPN refresh rereads each held drum note's explicit Pitch Coarse/Fine offsets instead of replacing them with the Part-only pitch. This keeps the native SWP00 pitch word correct when a sounding drum's pitch is changed by MIDI. Per-key Filter/FEG/AEG values are stored from the CS1x NRPN table but their conversion to SWP00 LPF/envelope registers remains open. The current dispatcher does not yet implement Alternate Group voice choking or Key Assign repeat/polyphony policy. Drum Setup records absent from the XG dump are not filled with guessed kit defaults; authentic factory drum bank/program/sample maps are still required for real CS1x drum fidelity.
 
 
 ## Channel Mode note-release messages
@@ -230,3 +230,10 @@ CC126/127 are not currently aliased to CC120: Yamaha documents them as All Sound
 The sample-accurate Multi renderer handles CC126 Mono with data 0..16 and CC127 Poly with data 00. Both first call allSoundsOffMultiPart() (the immediate terminal SWP00 envelope operation used by CC120), then write the receiving Parts' Multi Data List byte 05 to 00 (Mono) or 01 (Poly). These Channel Mode messages bypass the Part Rcv Control Change switch. Held MIDI key groups are retained and later Note Off consumes them without sending a release to the already-silenced voice.
 
 This is not yet the complete Mode4 allocator. noteOnMultiPart() still uses the polyphonic voice allocator even when the Part's Mono/Poly byte is 00; monophonic single-voice enforcement and note-priority/fallback behaviour require a separate implementation and hardware/firmware confirmation.
+
+
+## Note-addressed Drum NRPN receive
+
+For a Drum1/Drum2 Part receiving the incoming MIDI channel, NRPN MSB 14..1F and NRPN LSB rr identify a per-key Drum Setup value. CC6 writes it into the Part Mode-selected Setup (Drum1=0, Drum2=1). CC96/97 increment/decrement an explicitly-present value; CC38 has no parameter byte to write. The mapping is MSB 14->Data List offset 0B (Filter Cutoff), 15->0C (Filter Resonance), 16->0D (EG Attack), 17->both 0E/0F (EG Decay1/2), 18->00 (Pitch Coarse), 19->01 (Pitch Fine), 1A->02 (Level), 1C->04 (Pan), 1D->05 (Reverb), 1E->06 (Chorus), 1F->07 (Variation). The CS1x data note rr is validated against 0D..5B; the matching Part's Rcv NRPN switch gates the data.
+
+When a held Drum voice is retuned by Part Pitch Bend/Aftertouch/RPN or a per-key Drum Pitch NRPN, the dispatcher now combines the canonical SWP00 pitch base with Part live pitch modulation and the current explicit per-key Pitch Coarse/Fine values in Drum Setup. This is verified against the live SWP00 0x34/0x35 pitch-register pair. Filter and EG NRPN values remain Data List state until native SWP00 LPF/envelope transfer functions are verified; no audible filter/EG conversion is claimed.
