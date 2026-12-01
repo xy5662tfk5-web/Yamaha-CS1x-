@@ -61,13 +61,7 @@ jobs:
         run: |
           python3 tools/inspect_performance_collection.py --inspector build/cpp/cs1x_inspect --input build/asset-review/performances_zip/Performances --out build/td01-review/performance-collection --json build/td01-review/performance-collection-manifest.json
       - name: Recover CRLF-derived candidates against checksum-valid same-name references
-        run: |
-          python3 tools/recover_cs1x_crlf_duplicates.py \\
-            --candidates build/td01-review/performance-collection/crlf_recovery_candidates \\
-            --references build/asset-review/performances_zip/Performances \\
-            --out build/td01-review/performance-collection/crlf_recovered_checksum_valid \\
-            --json build/td01-review/crlf_recovery_report.json \\
-            --markdown build/td01-review/crlf_recovery_report.md
+        run: python3 tools/recover_cs1x_crlf_duplicates.py --candidates build/td01-review/performance-collection/crlf_recovery_candidates --references build/asset-review/performances_zip/Performances --out build/td01-review/performance-collection/crlf_recovered_checksum_valid --json build/td01-review/crlf_recovery_report.json --markdown build/td01-review/crlf_recovery_report.md
       - name: Inspect TD01 tutorial disk MIDI and extract Performance fixtures
         run: python3 tools/inspect_td01_disk.py --out build/td01-review
       - name: Validate extracted real CS1x Performance data with C++ parser
