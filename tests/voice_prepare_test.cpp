@@ -31,6 +31,7 @@ int main() {
         WaveRomChip::WaveRom1_32Mbit, 0x000000, 0x000000,
         0x400000, WaveMapEvidence::Hypothesis, "synthetic test window only"
     }, &error));
+    assert(samples.add(sample, bus, true).valid());
 
     Awm2VoiceMap voices;
     Awm2VoiceZone zone;
