@@ -326,9 +326,20 @@ Swp00MultiPartMixerUpdateResult Swp00VoiceDispatcher::refreshMultiPartMixer(
         return result;
     }
 
-    for (const auto& held : heldNotes_) {
+    for (auto& held : heldNotes_) {
         if (!held.multiPart || held.midiChannel != midiChannel)
             continue;
+        for (auto& snapshot : held.monoPartVoices) {
+            const auto* part = multi.findPart(snapshot.partIndex);
+            if (!part || !snapshot.plan.swp00Controls)
+                continue;
+            MultiPartNoteRequest mixerRequest;
+            mixerRequest.volume = part->volume();
+            mixerRequest.panRaw = part->panRaw();
+            mixerRequest.rawParameters = part->raw();
+            applyMultiPartMixerValues(
+                mixerRequest, snapshot.plan.swp00Controls->registers);
+        }
         for (const auto& lease : held.voices) {
             const auto* part = multi.findPart(lease.layerIndex);
             if (!part) {
@@ -1239,6 +1250,12 @@ Swp00MultiPartControlChangeResult Swp00VoiceDispatcher::refreshMultiPartHold1Int
             lease.sostenutoCaptured = lease.sostenutoCaptured && part &&
                 part->receivesSostenuto() &&
                 part->liveControllers().sostenuto >= 64;
+        }
+        for (auto& snapshot : held->monoPartVoices) {
+            const auto* part = multi.findPart(snapshot.partIndex);
+            snapshot.lease.receivesHold1 = part && part->receivesHold1();
+            snapshot.lease.hold1Down = snapshot.lease.receivesHold1 &&
+                part->liveControllers().hold1 >= 64;
         }
 
         if (!held->pendingRelease) {
