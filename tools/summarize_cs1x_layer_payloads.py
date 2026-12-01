@@ -43,6 +43,7 @@ def input_files(path: pathlib.Path) -> list[pathlib.Path]:
 def summarize_texts(named_texts: Iterable[tuple[str, str]]) -> dict[str, object]:
     offsets = [Counter() for _ in range(LAYER_BYTES)]
     payload_counts: Counter[str] = Counter()
+    voice_groups: dict[tuple[int, int, int], dict[str, object]] = {}
     total = 0
     sources: list[dict[str, object]] = []
 
@@ -64,8 +65,17 @@ def summarize_texts(named_texts: Iterable[tuple[str, str]]) -> dict[str, object]
             total += 1
             source_rows += 1
             payload_counts[encoded.lower()] += 1
+            voice_key = (payload[0], payload[1], payload[2])
+            group = voice_groups.setdefault(voice_key, {
+                "rows": 0,
+                "payloads": Counter(),
+                "offsets": [Counter() for _ in range(LAYER_BYTES)],
+            })
+            group["rows"] += 1
+            group["payloads"][encoded.lower()] += 1
             for offset, value in enumerate(payload):
                 offsets[offset][value] += 1
+                group["offsets"][offset][value] += 1
         sources.append({"file": name, "layer_rows": source_rows})
 
     if total == 0:
@@ -84,13 +94,43 @@ def summarize_texts(named_texts: Iterable[tuple[str, str]]) -> dict[str, object]
             ],
         })
 
+    voice_summaries = []
+    for voice_key, group in sorted(voice_groups.items()):
+        bank_msb, bank_lsb, program_change = voice_key
+        variable_fields = []
+        constant_fields = []
+        for offset, counts in enumerate(group["offsets"]):
+            ordered = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+            if len(ordered) > 1:
+                variable_fields.append({
+                    "offset": f"0x{offset:02X}",
+                    "field": FIELD_NAMES[offset],
+                    "unique_values": len(ordered),
+                    "values": [{"hex": f"0x{value:02X}", "count": count} for value, count in ordered[:6]],
+                })
+            elif ordered:
+                value, count = ordered[0]
+                constant_fields.append({"offset": f"0x{offset:02X}", "field": FIELD_NAMES[offset], "hex": f"0x{value:02X}", "count": count})
+        voice_summaries.append({
+            "bank_msb": bank_msb,
+            "bank_lsb": bank_lsb,
+            "program_change": program_change,
+            "program_number": program_change + 1,
+            "layer_rows": group["rows"],
+            "unique_payloads": len(group["payloads"]),
+            "variable_fields": variable_fields,
+            "constant_fields": constant_fields,
+        })
+
     return {
         "payload_bytes": LAYER_BYTES,
         "total_layer_rows": total,
         "unique_layer_payloads": len(payload_counts),
         "duplicate_rows": total - len(payload_counts),
+        "unique_bank_program_selectors": len(voice_summaries),
         "sources": sources,
         "fields": fields,
+        "voice_bank_program_groups": voice_summaries,
         "most_repeated_payloads": [
             {"hex": value, "count": count}
             for value, count in payload_counts.most_common(10)
@@ -115,6 +155,8 @@ def render_markdown(report: dict[str, object], title: str = "CS1x Layer Paramete
     total = int(report["total_layer_rows"])
     unique = int(report["unique_layer_payloads"])
     fields = report["fields"]
+    voice_groups = report["voice_bank_program_groups"]
+    variable_groups = [group for group in voice_groups if group["variable_fields"]]
     lines = [
         f"# {title}",
         "",
@@ -122,6 +164,8 @@ def render_markdown(report: dict[str, object], title: str = "CS1x Layer Paramete
         f"- Inspected layer rows: **{total}**",
         f"- Unique full payloads: **{unique}**",
         f"- Repeated rows beyond unique payload count: **{total - unique}**",
+        f"- Unique Bank/Program selectors: **{report['unique_bank_program_selectors']}**",
+        f"- Selectors with varying layer controls: **{len(variable_groups)}**",
         "",
         "This is a frequency summary of the exact raw Data List layer payloads. "
         "Repeated records may come from overlapping individual Performance files "
@@ -138,6 +182,11 @@ def render_markdown(report: dict[str, object], title: str = "CS1x Layer Paramete
             f'| {field["offset"]} | {field["field"]} | '
             f'{field["unique_values"]} | {display} |'
         )
+    lines.extend(["", "## Variation by Bank/Program", ""])
+    lines.append("The selector is grouped by raw Bank MSB/LSB/Program Change; the displayed Program number is the Yamaha 1-based Data List number. Only fields that vary inside the group are listed.")
+    lines.extend(["", "| Bank | Program | Rows | Unique payloads | Varying fields |", "|---|---:|---:|---:|---:|"])
+    for group in voice_groups:
+        lines.append(f"| {group['bank_msb']}:{group['bank_lsb']} | {group['program_number']} | {group['layer_rows']} | {group['unique_payloads']} | {len(group['variable_fields'])} |")
     lines.extend(["", "## Input files", ""])
     for item in report["sources"]:
         lines.append(f'- `{item["file"]}`: {item["layer_rows"]} layer rows')
