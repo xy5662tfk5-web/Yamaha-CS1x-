@@ -58,63 +58,89 @@ def compare_streams(
     chunk_size: int = 64 * 1024,
     max_ranges: int = MAX_REPORTED_RANGES,
 ) -> dict[str, object]:
-    """Compare same-length streams and summarize contiguous differing ranges."""
+    """Compare streams and summarize contiguous differing byte ranges.
+
+    When one stream ends first, the remaining tail of the longer stream is
+    counted and reported in full, even when it spans multiple read chunks.
+    """
+    if chunk_size <= 0:
+        raise ValueError("chunk_size must be positive")
+    if max_ranges < 0:
+        raise ValueError("max_ranges cannot be negative")
+
     offset = 0
     difference_count = 0
     ranges: list[dict[str, int]] = []
     current_start: int | None = None
     current_end = 0
+    ranges_truncated = False
     length_mismatch = False
+
+    def close_range() -> None:
+        nonlocal current_start, ranges_truncated
+        if current_start is None:
+            return
+        if len(ranges) < max_ranges:
+            ranges.append({"start": current_start, "end_exclusive": current_end})
+        else:
+            ranges_truncated = True
+        current_start = None
 
     while True:
         a = left.read(chunk_size)
         b = right.read(chunk_size)
         if not a and not b:
             break
-        if len(a) != len(b):
-            length_mismatch = True
 
         common = min(len(a), len(b))
         for index in range(common):
+            position = offset + index
             if a[index] != b[index]:
                 difference_count += 1
-                position = offset + index
                 if current_start is None:
                     current_start = position
                 current_end = position + 1
-            elif current_start is not None:
-                if len(ranges) < max_ranges:
-                    ranges.append({"start": current_start, "end_exclusive": current_end})
-                current_start = None
-
-        if len(a) > common:
-            difference_count += len(a) - common
-            if current_start is None:
-                current_start = offset + common
-            current_end = offset + len(a)
-        elif len(b) > common:
-            difference_count += len(b) - common
-            if current_start is None:
-                current_start = offset + common
-            current_end = offset + len(b)
+            else:
+                close_range()
 
         offset += common
         if len(a) != len(b):
-            # A short read here is the terminal tail for regular ROM dump files;
-            # the excess bytes were already counted by the tail branch above.
+            length_mismatch = True
+            longer = left if len(a) > len(b) else right
+            longer_tail = a[common:] if len(a) > len(b) else b[common:]
+            tail_offset = offset
+
+            # The unmatched portion of the current chunk is one contiguous
+            # difference region with any differing bytes ending at offset.
+            if longer_tail:
+                if current_start is None:
+                    current_start = tail_offset
+                current_end = tail_offset + len(longer_tail)
+                difference_count += len(longer_tail)
+                tail_offset = current_end
+
+            # Drain the rest of the longer regular-file stream. This prevents
+            # large length mismatches from being under-counted at the first
+            # unequal read size.
+            while True:
+                extra = longer.read(chunk_size)
+                if not extra:
+                    break
+                if current_start is None:
+                    current_start = tail_offset
+                current_end = tail_offset + len(extra)
+                difference_count += len(extra)
+                tail_offset = current_end
             break
 
-    if current_start is not None and len(ranges) < max_ranges:
-        ranges.append({"start": current_start, "end_exclusive": current_end})
-
+    close_range()
     return {
         "byte_identical": difference_count == 0 and not length_mismatch,
         "difference_count": difference_count,
         "length_mismatch": length_mismatch,
         "reported_ranges": ranges,
-        "ranges_truncated": len(ranges) >= max_ranges,
+        "ranges_truncated": ranges_truncated,
     }
-
 
 def audit_wave1(path: pathlib.Path, reference_path: pathlib.Path | None = None) -> dict[str, object]:
     if not path.is_file():
