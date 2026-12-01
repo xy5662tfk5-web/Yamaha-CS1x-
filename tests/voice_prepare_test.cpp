@@ -46,6 +46,7 @@ int main() {
     zone.velocityHigh = 127;
     zone.rootKey = 60;
     zone.fineTuneCents = -3;
+    zone.rootPitchWord = 0x0800; // synthetic normalized root pitch word
     zone.sampleId = sample.id;
     zone.evidence = WaveMapEvidence::DumpVerified;
     zone.sourceNote = "synthetic mapping fixture only";
@@ -93,6 +94,9 @@ int main() {
     assert(prepared.plan.inputNote == 60 && prepared.plan.outputNote == 64);
     assert(prepared.plan.rootKey == 60 && prepared.plan.semitoneOffset == 4);
     assert(prepared.plan.fineTuneCents == -3);
+    assert(prepared.plan.rootPitchWord == 0x0800);
+    const auto expectedPitch = transposeSwp00PitchWord(0x0800, 4, -3);
+    assert(expectedPitch && prepared.plan.pitchRegisterWord == *expectedPitch);
     assert(prepared.plan.sampleAddress == sample.loopAnchorAddress);
     assert(prepared.plan.preLoopSamples == 64);
     assert(prepared.plan.loopSamples == 0);
@@ -113,6 +117,16 @@ int main() {
     for (const auto& write : prepared.plan.sampleRegisterWrites)
         assert(swp.read_register(write.address) == write.value);
     assert(swp.read_register(0x0b) == keyOnBefore);
+    assert(applySwp00PitchRegisterWrite(swp, prepared.plan, &error));
+    const auto pitchHighReg = static_cast<std::uint16_t>(((0x34 & 0x3eU) << 5) | ((5 & 0x1fU) << 1));
+    const auto pitchLowReg = static_cast<std::uint16_t>(((0x35 & 0x3eU) << 5) | 1U | ((5 & 0x1fU) << 1));
+    assert(swp.read_register(pitchHighReg) == static_cast<std::uint8_t>(prepared.plan.pitchRegisterWord >> 8));
+    assert(swp.read_register(pitchLowReg) == static_cast<std::uint8_t>(prepared.plan.pitchRegisterWord));
+
+    auto badPitchPlan = prepared.plan;
+    badPitchPlan.pitchRegisterWord ^= 0x0100;
+    assert(!applySwp00PitchRegisterWrite(swp, badPitchPlan, &error));
+    assert(!error.empty());
 
     auto malformedAddressPlan = prepared.plan;
     malformedAddressPlan.sampleRegisterWrites[3].address ^= 1;
