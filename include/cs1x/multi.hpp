@@ -318,6 +318,7 @@ enum class MultiPartMidiUpdateStatus : std::uint8_t {
     NoMatchingParts,
     IgnoredByReceiveSwitch,
     IgnoredByEffectMode,
+    IgnoredNoParameterSelected,
     UnsupportedController,
     InvalidMidiChannel,
     InvalidValue
