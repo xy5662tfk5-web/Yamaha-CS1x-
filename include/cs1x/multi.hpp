@@ -135,6 +135,12 @@ struct MultiPartLiveControllerState {
     std::uint8_t portamentoSourceNote{0xff}; // no source key latched
     std::uint8_t sostenuto{};
     std::uint8_t softPedal{};
+    // RPN/NRPN selectors are per Part because XG has independent receive
+    // switches for each Part. 7F/7F means no parameter is currently selected.
+    std::uint8_t rpnMsb{0x7f};
+    std::uint8_t rpnLsb{0x7f};
+    std::uint8_t nrpnMsb{0x7f};
+    std::uint8_t nrpnLsb{0x7f};
 };
 
 // Raw Data List 1-5 record for one XG Multi Part. The 0x29-byte payload is
@@ -184,6 +190,8 @@ public:
     // to the MIDI Note On range and is applied after raw Velocity Limit tests.
     std::uint8_t applyVelocitySensitivity(std::uint8_t receivedVelocity) const noexcept;
     bool receivesPitchBend() const noexcept { return extendedRaw_[0x30 - extendedOffset] != 0; }
+    bool receivesRpn() const noexcept { return extendedRaw_[0x36 - extendedOffset] != 0; }
+    bool receivesNrpn() const noexcept { return extendedRaw_[0x37 - extendedOffset] != 0; }
     bool receivesChannelAftertouch() const noexcept { return extendedRaw_[0x31 - extendedOffset] != 0; }
     bool receivesNoteMessages() const noexcept { return extendedRaw_[0x35 - extendedOffset] != 0; }
     bool receivesProgramChange() const noexcept { return extendedRaw_[0x32 - extendedOffset] != 0; }
