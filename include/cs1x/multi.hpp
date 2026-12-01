@@ -31,6 +31,9 @@ struct MultiPartUpdateResult {
 };
 
 struct MultiPartLiveControllerState {
+    std::uint16_t pitchBend{8192}; // 14-bit center
+    std::uint8_t channelAftertouch{};
+    std::array<std::uint8_t, 128> keyAftertouch{};
     std::uint8_t modulation{};
     std::uint8_t expression{127};
     std::uint8_t hold1{};
@@ -81,13 +84,16 @@ public:
     std::uint8_t noteLimitHigh() const noexcept { return raw_[0x10]; }
     std::uint8_t velocityLimitLow() const noexcept { return extendedRaw_[0x6d - extendedOffset]; }
     std::uint8_t velocityLimitHigh() const noexcept { return extendedRaw_[0x6e - extendedOffset]; }
-    bool receivesNoteMessages() const noexcept { return extendedRaw_[0x35 - extendedOffset] != 0; }
+    bool receivesPitchBend() const noexcept { return extendedRaw_[0x30 - extendedOffset] != 0; }
+    bool receivesChannelAftertouch() const noexcept { return extendedRaw_[0x31 - extendedOffset] != 0; }
     bool receivesProgramChange() const noexcept { return extendedRaw_[0x32 - extendedOffset] != 0; }
+    bool receivesKeyAftertouch() const noexcept { return extendedRaw_[0x34 - extendedOffset] != 0; }
     bool receivesControlChange() const noexcept { return extendedRaw_[0x33 - extendedOffset] != 0; }
     bool receivesBankSelect() const noexcept { return extendedRaw_[0x40 - extendedOffset] != 0; }
     const MultiPartLiveControllerState& liveControllers() const noexcept {
         return liveControllers_;
     }
+    std::int16_t pitchModulationCentsForNote(std::uint8_t note) const noexcept;
 
     // Returns raw-0x40 only for parameters that the Data List documents as
     // signed/centered around 0x40. False means the offset is not centered.
@@ -156,8 +162,12 @@ struct MultiPartMidiUpdateResult {
     std::uint8_t midiChannel{};
     std::uint8_t controller{0xff};
     std::uint8_t value{};
+    std::uint8_t valueLsb{};
+    std::uint16_t value14{};
     std::size_t updatedPartCount{};
     bool programChange{};
+    bool pitchBend{};
+    bool aftertouch{};
 
     bool applied() const noexcept { return status == MultiPartMidiUpdateStatus::Applied; }
 };
@@ -178,6 +188,12 @@ public:
         std::uint8_t midiChannel, std::uint8_t controller, std::uint8_t value) noexcept;
     MultiPartMidiUpdateResult applyMidiProgramChange(
         std::uint8_t midiChannel, std::uint8_t program) noexcept;
+    MultiPartMidiUpdateResult applyMidiPitchBend(
+        std::uint8_t midiChannel, std::uint8_t lsb, std::uint8_t msb) noexcept;
+    MultiPartMidiUpdateResult applyMidiChannelAftertouch(
+        std::uint8_t midiChannel, std::uint8_t pressure) noexcept;
+    MultiPartMidiUpdateResult applyMidiKeyAftertouch(
+        std::uint8_t midiChannel, std::uint8_t note, std::uint8_t pressure) noexcept;
     MultiPartNoteRouteResult routeNoteOn(
         std::uint8_t midiChannel, std::uint8_t note, std::uint8_t velocity) const noexcept;
 
