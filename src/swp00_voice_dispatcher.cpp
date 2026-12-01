@@ -170,6 +170,8 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
         }
 
         layerResult.voiceZoneId = prepared.plan.zoneId;
+        layerResult.calibratedMixerRegisterCount = static_cast<std::uint8_t>(
+            applyMultiPartMixerValues(part, prepared.plan.swp00Controls->registers));
         if (!prepared.plan.swp00Controls) {
             layerResult.status = Swp00LayerDispatchStatus::MissingVoiceControlProfile;
             layerResult.message = "The selected AWM2 zone has no explicit SWP00 0x20..0x2F control-register profile";
@@ -202,6 +204,105 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
     result.status = result.startedVoiceCount == requests.size()
         ? Swp00NoteOnStatus::Started
         : Swp00NoteOnStatus::PartiallyStarted;
+    return result;
+}
+
+void Swp00VoiceDispatcher::setMultiPartMixerCalibration(
+    const Swp00MultiPartMixerCalibration* calibration) noexcept {
+    mixerCalibration_ = calibration;
+}
+
+std::size_t Swp00VoiceDispatcher::applyMultiPartMixerValues(
+    const MultiPartNoteRequest& part,
+    std::array<std::uint8_t, 16>& controlRegisters) const noexcept {
+    if (!mixerCalibration_)
+        return 0;
+
+    std::size_t writes = 0;
+    const auto apply = [&](Swp00MixerParameter parameter,
+                           std::uint8_t xgValue,
+                           std::uint8_t registerAddress) {
+        const auto raw = mixerCalibration_->map(parameter, xgValue);
+        if (!raw)
+            return;
+        controlRegisters[registerAddress - 0x20] = *raw;
+        ++writes;
+    };
+
+    apply(Swp00MixerParameter::Volume, part.volume, 0x2e);
+    apply(Swp00MixerParameter::Pan, part.panRaw, 0x2f);
+    apply(Swp00MixerParameter::DryLevel, part.rawParameters[0x11], 0x2b);
+    apply(Swp00MixerParameter::ChorusSend, part.rawParameters[0x12], 0x2c);
+    apply(Swp00MixerParameter::ReverbSend, part.rawParameters[0x13], 0x2a);
+    apply(Swp00MixerParameter::VariationSend, part.rawParameters[0x14], 0x2d);
+    return writes;
+}
+
+std::size_t Swp00VoiceDispatcher::applyMultiPartMixerValues(
+    const MultiPartState& part, std::uint8_t channel) noexcept {
+    if (!mixerCalibration_)
+        return 0;
+
+    std::size_t writes = 0;
+    const auto apply = [&](Swp00MixerParameter parameter,
+                           std::uint8_t xgValue,
+                           std::uint8_t registerAddress) {
+        const auto raw = mixerCalibration_->map(parameter, xgValue);
+        if (!raw)
+            return;
+        swp_.write_register(channelRegister(registerAddress, channel), *raw);
+        ++writes;
+    };
+
+    apply(Swp00MixerParameter::Volume, part.volume(), 0x2e);
+    apply(Swp00MixerParameter::Pan, part.panRaw(), 0x2f);
+    apply(Swp00MixerParameter::DryLevel, part.raw()[0x11], 0x2b);
+    apply(Swp00MixerParameter::ChorusSend, part.raw()[0x12], 0x2c);
+    apply(Swp00MixerParameter::ReverbSend, part.raw()[0x13], 0x2a);
+    apply(Swp00MixerParameter::VariationSend, part.raw()[0x14], 0x2d);
+    return writes;
+}
+
+Swp00MultiPartMixerUpdateResult Swp00VoiceDispatcher::refreshMultiPartMixer(
+    const MultiModeState& multi, std::uint8_t midiChannel) {
+    Swp00MultiPartMixerUpdateResult result;
+    if (midiChannel > 15) {
+        result.message = "MIDI channel must be in the range 0..15";
+        return result;
+    }
+    if (!mixerCalibration_) {
+        result.message = "No dump/firmware-verified XG-to-SWP00 mixer calibration is installed";
+        return result;
+    }
+
+    for (const auto& held : heldNotes_) {
+        if (!held.multiPart || held.midiChannel != midiChannel)
+            continue;
+        for (const auto& lease : held.voices) {
+            const auto* part = multi.findPart(lease.layerIndex);
+            if (!part) {
+                ++result.failedVoiceCount;
+                result.message = "Held Multi Part mixer lease has no matching Part state";
+                continue;
+            }
+
+            Swp00EnvelopeStatus envelope{};
+            std::string error;
+            if (!readSwp00VoiceEnvelopeStatus(swp_, lease.channel, envelope, &error)) {
+                ++result.failedVoiceCount;
+                result.message = std::move(error);
+                continue;
+            }
+            if (!envelope.active)
+                continue;
+
+            const auto writes = applyMultiPartMixerValues(*part, lease.channel);
+            if (writes != 0) {
+                ++result.updatedVoiceCount;
+                result.updatedRegisterCount += writes;
+            }
+        }
+    }
     return result;
 }
 
@@ -310,7 +411,7 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
             baseline.valid = false;
         }
 
-        const auto prepared = voices_.prepareLayerNote(
+        auto prepared = voices_.prepareLayerNote(
             request, channel, samples_, busMap_, allowHypothesis);
         layerResult.voiceMapStatus = prepared.status;
         if (!prepared.prepared()) {
@@ -808,6 +909,14 @@ Swp00MultiPartControlChangeResult Swp00VoiceDispatcher::dispatchMultiPartControl
         if (!holdRefresh.message.empty())
             result.message = holdRefresh.message;
         return result;
+    }
+
+    if (controller == 7 || controller == 10) {
+        const auto mixerRefresh = refreshMultiPartMixer(multi, midiChannel);
+        result.updatedVoiceCount = mixerRefresh.updatedVoiceCount;
+        result.failedVoiceCount += mixerRefresh.failedVoiceCount;
+        if (!mixerRefresh.message.empty() && mixerCalibration_)
+            result.message = mixerRefresh.message;
     }
 
     if (controller == 64 || controller == 66) {
