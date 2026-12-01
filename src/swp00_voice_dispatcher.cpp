@@ -142,39 +142,12 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
     return result;
 }
 
-Swp00NoteOffResult Swp00VoiceDispatcher::noteOff(
-    std::uint8_t midiChannel,
-    std::uint8_t note,
+Swp00NoteOffResult Swp00VoiceDispatcher::releaseHeldNote(
+    std::vector<HeldNote>::iterator held,
     const std::array<std::uint8_t, 4>& releaseSpeedByLayer) {
     Swp00NoteOffResult result;
-    result.midiChannel = midiChannel;
-    result.note = note;
-
-    if (midiChannel > 15) {
-        result.status = Swp00NoteOffStatus::InvalidMidiChannel;
-        return result;
-    }
-    if (note > 127) {
-        result.status = Swp00NoteOffStatus::NoMatchingHeldNote;
-        return result;
-    }
-    if (std::any_of(releaseSpeedByLayer.begin(), releaseSpeedByLayer.end(),
-                    [](std::uint8_t speed) { return speed > 0x7f; })) {
-        result.status = Swp00NoteOffStatus::InvalidReleaseSpeed;
-        return result;
-    }
-
-    const auto held = std::find_if(
-        heldNotes_.begin(), heldNotes_.end(),
-        [midiChannel, note](const HeldNote& candidate) {
-            return candidate.midiChannel == midiChannel && candidate.note == note;
-        });
-    if (held == heldNotes_.end()) {
-        result.status = Swp00NoteOffStatus::NoMatchingHeldNote;
-        return result;
-    }
-
-    result.layers.reserve(held->voices.size());
+    result.midiChannel = held->midiChannel;
+    result.note = held->note;
     for (const auto& lease : held->voices) {
         Swp00LayerReleaseResult layerResult;
         layerResult.layerIndex = lease.layerIndex;
@@ -213,6 +186,47 @@ Swp00NoteOffResult Swp00VoiceDispatcher::noteOff(
     heldNotes_.erase(held);
     result.status = Swp00NoteOffStatus::Released;
     return result;
+}
+
+Swp00NoteOffResult Swp00VoiceDispatcher::noteOff(
+    std::uint8_t midiChannel,
+    std::uint8_t note,
+    const std::array<std::uint8_t, 4>& releaseSpeedByLayer) {
+    Swp00NoteOffResult result;
+    result.midiChannel = midiChannel;
+    result.note = note;
+
+    if (midiChannel > 15) {
+        result.status = Swp00NoteOffStatus::InvalidMidiChannel;
+        return result;
+    }
+    if (note > 127) {
+        result.status = Swp00NoteOffStatus::NoMatchingHeldNote;
+        return result;
+    }
+    if (std::any_of(releaseSpeedByLayer.begin(), releaseSpeedByLayer.end(),
+                    [](std::uint8_t speed) { return speed > 0x7f; })) {
+        result.status = Swp00NoteOffStatus::InvalidReleaseSpeed;
+        return result;
+    }
+
+    const auto held = std::find_if(
+        heldNotes_.begin(), heldNotes_.end(),
+        [midiChannel, note](const HeldNote& candidate) {
+            return candidate.midiChannel == midiChannel && candidate.note == note && !candidate.pendingRelease;
+        });
+    if (held == heldNotes_.end()) {
+        result.status = Swp00NoteOffStatus::NoMatchingHeldNote;
+        return result;
+    }
+
+    if (sustainPedalDown_[midiChannel]) {
+        held->pendingRelease = true;
+        held->releaseSpeedByLayer = releaseSpeedByLayer;
+        result.status = Swp00NoteOffStatus::DeferredBySustain;
+        return result;
+    }
+    return releaseHeldNote(held, releaseSpeedByLayer);
 }
 
 
@@ -254,20 +268,61 @@ Swp00AllNotesOffResult Swp00VoiceDispatcher::allNotesOff(
         const auto held = std::find_if(
             heldNotes_.begin(), heldNotes_.end(),
             [midiChannel](const HeldNote& candidate) {
-                return candidate.midiChannel == midiChannel;
+                return candidate.midiChannel == midiChannel && !candidate.pendingRelease;
             });
         if (held == heldNotes_.end())
             break;
 
         const auto note = held->note;
         auto released = noteOff(midiChannel, note, releaseSpeedByLayer);
-        if (released.status != Swp00NoteOffStatus::Released)
+        if (released.status != Swp00NoteOffStatus::Released &&
+            released.status != Swp00NoteOffStatus::DeferredBySustain)
             break;
         result.releasedVoiceCount += released.releasedVoiceCount;
         ++result.noteGroupsReleased;
         result.notes.push_back(std::move(released));
     }
     result.status = Swp00AllNotesOffStatus::Completed;
+    return result;
+}
+
+Swp00SustainResult Swp00VoiceDispatcher::setSustainPedal(
+    std::uint8_t midiChannel, std::uint8_t value) {
+    Swp00SustainResult result;
+    result.midiChannel = midiChannel;
+    if (midiChannel > 15) {
+        result.status = Swp00SustainStatus::InvalidMidiChannel;
+        return result;
+    }
+
+    const bool down = value >= 64;
+    result.pedalDown = down;
+    if (sustainPedalDown_[midiChannel] == down) {
+        result.status = Swp00SustainStatus::Unchanged;
+        return result;
+    }
+
+    sustainPedalDown_[midiChannel] = down;
+    result.status = Swp00SustainStatus::Updated;
+    if (down)
+        return result;
+
+    // Pedal-up flushes all Note Offs deferred while sustain was held.
+    while (true) {
+        const auto held = std::find_if(
+            heldNotes_.begin(), heldNotes_.end(),
+            [midiChannel](const HeldNote& candidate) {
+                return candidate.midiChannel == midiChannel && candidate.pendingRelease;
+            });
+        if (held == heldNotes_.end())
+            break;
+
+        const auto speeds = held->releaseSpeedByLayer;
+        auto released = releaseHeldNote(held, speeds);
+        result.releasedVoiceCount += released.releasedVoiceCount;
+        ++result.releasedNoteGroups;
+        result.releasedNotes.push_back(std::move(released));
+    }
     return result;
 }
 

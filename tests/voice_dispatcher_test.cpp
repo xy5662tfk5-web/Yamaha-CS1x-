@@ -211,8 +211,54 @@ int main() {
     assert(dispatcher.heldNoteCount() == 0);
     assert(dispatcher.allNotesOff(16, releaseSecond).status ==
            Swp00AllNotesOffStatus::InvalidMidiChannel);
+
+    // CC123 while sustain is down removes key-down state but defers envelope
+    // release until CC64 rises.
+    assert(dispatcher.setSustainPedal(9, 127).status == Swp00SustainStatus::Updated);
+    assert(dispatcher.dispatchMidiNoteOn(performance, 9, 60, 96, releaseFirst, true)
+               .noteOn.status == Swp00NoteOnStatus::Started);
+    assert(dispatcher.dispatchMidiNoteOn(performance, 9, 61, 96, releaseSecond, true)
+               .noteOn.status == Swp00NoteOnStatus::Started);
+    const auto allOffUnderPedal = dispatcher.allNotesOff(9, releaseFirst);
+    assert(allOffUnderPedal.status == Swp00AllNotesOffStatus::Completed);
+    assert(allOffUnderPedal.noteGroupsReleased == 2);
+    assert(allOffUnderPedal.releasedVoiceCount == 0);
+    assert(allOffUnderPedal.notes.size() == 2);
+    assert(allOffUnderPedal.notes[0].status == Swp00NoteOffStatus::DeferredBySustain);
+    assert(allOffUnderPedal.notes[1].status == Swp00NoteOffStatus::DeferredBySustain);
+    assert(dispatcher.heldNoteCount() == 2);
+    const auto releasePedal = dispatcher.setSustainPedal(9, 0);
+    assert(releasePedal.releasedNoteGroups == 2);
+    assert(releasePedal.releasedVoiceCount == 6);
+    assert(dispatcher.heldNoteCount() == 0);
     assert(dispatcher.allNotesOff(7, badRelease).status ==
            Swp00AllNotesOffStatus::InvalidReleaseSpeed);
+
+    // CC64 sustain defers Note Off until pedal-up, retaining each note group's
+    // own per-layer release speeds. Repeated equal notes flush FIFO.
+    const auto pedalDown = dispatcher.setSustainPedal(8, 127);
+    assert(pedalDown.status == Swp00SustainStatus::Updated && pedalDown.pedalDown);
+    assert(dispatcher.dispatchMidiNoteOn(performance, 8, 60, 100, releaseFirst, true)
+               .noteOn.status == Swp00NoteOnStatus::Started);
+    assert(dispatcher.dispatchMidiNoteOn(performance, 8, 60, 90, releaseSecond, true)
+               .noteOn.status == Swp00NoteOnStatus::Started);
+    const auto sustainOff1 = dispatcher.noteOff(8, 60, releaseFirst);
+    const auto sustainOff2 = dispatcher.noteOff(8, 60, releaseSecond);
+    assert(sustainOff1.status == Swp00NoteOffStatus::DeferredBySustain);
+    assert(sustainOff2.status == Swp00NoteOffStatus::DeferredBySustain);
+    assert(dispatcher.heldNoteCount() == 2);
+    assertMode(swp, 0, 0);
+    const auto pedalUp = dispatcher.setSustainPedal(8, 0);
+    assert(pedalUp.status == Swp00SustainStatus::Updated && !pedalUp.pedalDown);
+    assert(pedalUp.releasedNoteGroups == 2);
+    assert(pedalUp.releasedVoiceCount == 6);
+    assert(pedalUp.releasedNotes.size() == 2);
+    assert(swp.read_register(channelRegister(0x28, 0)) == 0x91);
+    assert(swp.read_register(channelRegister(0x28, 3)) == 0xb1);
+    assert(dispatcher.heldNoteCount() == 0);
+    assert(dispatcher.setSustainPedal(8, 0).status == Swp00SustainStatus::Unchanged);
+    assert(dispatcher.setSustainPedal(16, 127).status ==
+           Swp00SustainStatus::InvalidMidiChannel);
 
     assert(dispatcher.noteOn(performance, 16, 60, 100, true).status ==
            Swp00NoteOnStatus::InvalidMidiChannel);

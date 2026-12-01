@@ -224,3 +224,7 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - Hardened Detune integrity: PerformanceLayer, LayerNoteRequest and AWM2 voice-plan raw Detune defaults now use Yamaha's neutral 08 00 encoding. Voice preparation rejects a semantic Detune that does not match its two raw SysEx bytes; SWP00 pitch-register validators now recompute the final detuned pitch rather than rejecting it as a mismatch against the pre-Detune pitch.
 
 - Added MIDI Note On velocity-zero handling through dispatchMidiNoteOn(), routing velocity 0 into the existing FIFO Note Off path. Added allNotesOff() to soft-release every held note group on one MIDI channel (CC 123 semantics), with tests for repeated handling, per-layer release and invalid channel/speed rejection. Immediate All Sounds Off / CC 120 remains separate.
+
+- Added MIDI CC64 sustain state per input channel. Note Off is deferred while sustain is down, with release-speed bytes stored per held-note group; pedal-up flushes the pending groups and releases each layer. Tests cover two repeated same-key notes, per-note release values, envelope state and invalid channel handling.
+
+- Sustain regression coverage now includes All Notes Off (CC123) while CC64 is engaged: all note groups become deferred, and pedal-up releases them without a premature envelope change.

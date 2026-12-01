@@ -46,3 +46,18 @@ on one MIDI input channel, including repeated equal notes. It uses the same
 per-layer SWP00 release-speed bytes as individual Note Off and leaves channels
 occupied until the envelopes finish. This implements All Notes Off / CC 123
 semantics; it is not the immediate All Sounds Off / CC 120 operation.
+
+
+## Sustain pedal (MIDI CC64)
+
+`setSustainPedal(channel, value)` follows the MIDI 1.0 CC64 threshold:
+values 64..127 engage sustain, and values 0..63 release it. A Note Off received
+while the pedal is down marks the oldest still-key-down matching note group as
+pending release and stores that event's per-layer SWP00 release speeds. It does
+not release the SWP00 envelopes yet.
+
+On pedal-up, every pending group on that MIDI input channel is released using
+its own saved release-speed array. Repeated identical notes therefore remain
+paired FIFO, and each Performance layer keeps the release setting associated
+with its own Note Off. This is host-side MIDI behavior; it is not claimed as a
+reconstruction of the CS1x's internal sustain-pedal CPU routine.
