@@ -904,6 +904,50 @@ Swp00NoteOffResult Swp00VoiceDispatcher::noteOffMultiPart(
     return noteOffInternal(midiChannel, note, true, releaseSpeedByPart);
 }
 
+bool Swp00VoiceDispatcher::restoreMonophonicPartFallback(
+    std::vector<HeldNote>::iterator current,
+    const VoiceLease& activeLease) {
+    if (!current->multiPart || !activeLease.monophonicPartVoice)
+        return false;
+
+    // Last-note priority: the closest older key group for the same Part that
+    // remains physically held becomes active on the same SWP00 channel.
+    for (auto candidate = std::make_reverse_iterator(current);
+         candidate != heldNotes_.rend(); ++candidate) {
+        if (!candidate->multiPart ||
+            candidate->midiChannel != current->midiChannel ||
+            candidate->pendingRelease)
+            continue;
+
+        const auto snapshot = std::find_if(
+            candidate->monoPartVoices.begin(), candidate->monoPartVoices.end(),
+            [&](const MonoPartVoiceSnapshot& item) {
+                return item.partIndex == activeLease.layerIndex &&
+                       item.lease.monophonicPartVoice &&
+                       item.lease.channel == activeLease.channel;
+            });
+        if (snapshot == candidate->monoPartVoices.end())
+            continue;
+
+        std::string error;
+        if (!applySwp00CompletePlaybackAndKeyOn(
+                swp_, snapshot->plan, snapshot->allowHypothesis, &error))
+            return false;
+
+        auto resumed = snapshot->lease;
+        resumed.pendingRelease = false;
+        resumed.releaseSpeed = 0;
+        candidate->voices.push_back(resumed);
+        voiceOwners_[resumed.channel] = {
+            VoiceOwnerKind::MultiPart, resumed.layerIndex,
+            candidate->midiChannel
+        };
+        return true;
+    }
+
+    return false;
+}
+
 Swp00NoteOffResult Swp00VoiceDispatcher::noteOffInternal(
     std::uint8_t midiChannel,
     std::uint8_t note,
