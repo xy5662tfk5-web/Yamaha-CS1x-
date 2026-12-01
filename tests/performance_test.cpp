@@ -82,6 +82,11 @@ std::vector<std::uint8_t> buildPerformance(bool currentPage) {
         data[22] = (layer == 1) ? 0x00 : 0x01; // layer 2 muted
         data[27] = (layer == 3) ? 110 : ((layer == 1) ? 1 : 40);
         data[28] = 127;
+        data[19] = (layer == 0) ? 0x11 : 0x40;
+        data[20] = (layer == 0) ? 0x22 : 0x40;
+        data[21] = (layer == 0) ? 0x33 : 0x40;
+        data[35] = (layer == 0) ? 0x55 : 0x40;
+        data[40] = (layer == 0) ? 0x66 : 0x40;
         data[30] = 0x40; data[31] = 0x03;
         const std::uint8_t high = currentPage ? 0x60 : static_cast<std::uint8_t>(0x71 + layer);
         const std::uint8_t mid = currentPage ? static_cast<std::uint8_t>(layer + 1) : middle;
@@ -131,6 +136,12 @@ int main() {
         assert(requests[0].voiceBankMsb == 0x3f);
         assert(requests[0].voiceNumberRaw == 0x09);
         assert(requests[0].voiceNumber == 0x0a);
+        assert(requests[0].rawLayerParameterBytes == decoded.layers[0].raw);
+        assert(requests[0].rawLayerParameterBytes[19] == 0x11);
+        assert(requests[0].rawLayerParameterBytes[20] == 0x22);
+        assert(requests[0].rawLayerParameterBytes[21] == 0x33);
+        assert(requests[0].rawLayerParameterBytes[35] == 0x55);
+        assert(requests[0].rawLayerParameterBytes[40] == 0x66);
         assert(requests[1].layerIndex == 2);
         assert(requests[1].outputNote == 64);
         assert(requests[1].voiceNumber == 1); // raw SysEx 0 becomes PGM 1
