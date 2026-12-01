@@ -1111,6 +1111,10 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
 
                     ++result.updatedPartCount;
                     ++result.updatedDrumNoteCount;
+                    if (live.nrpnMsb == 0x1a || live.nrpnMsb == 0x1c ||
+                        live.nrpnMsb == 0x1d || live.nrpnMsb == 0x1e ||
+                        live.nrpnMsb == 0x1f)
+                        ++result.updatedDrumMixerNoteCount;
                     continue;
                 }
 
