@@ -154,6 +154,27 @@ int main() {
     badAddressPlan.sampleAddress = Swp00WaveBusMap::addressSpaceBytes;
     assert(!applySwp00SampleRegisterWrites(swp, badAddressPlan, &error));
 
+    // The combined helper validates both the stream block and pitch pair
+    // before writing any register. A malformed pitch cannot leave a partial
+    // sample address/format configuration behind.
+    Swp00 combinedSwp;
+    const auto sampleStartReg = prepared.plan.sampleRegisterWrites[0].address;
+    const originalStartValue = combinedSwp.read_register(sampleStartReg);
+    auto invalidCombinedPlan = prepared.plan;
+    invalidCombinedPlan.pitchRegisterWord ^= 0x0100;
+    assert(!applySwp00PlaybackRegisters(combinedSwp, invalidCombinedPlan, &error));
+    assert(combinedSwp.read_register(sampleStartReg) == originalStartValue);
+
+    assert(applySwp00PlaybackRegisters(combinedSwp, prepared.plan, &error));
+    for (const auto& write : prepared.plan.sampleRegisterWrites)
+        assert(combinedSwp.read_register(write.address) == write.value);
+    const auto combinedPitchHigh = static_cast<std::uint16_t>(((0x34 & 0x3eU) << 5) | ((5 & 0x1fU) << 1));
+    const auto combinedPitchLow = static_cast<std::uint16_t>(((0x35 & 0x3eU) << 5) | 1U | ((5 & 0x1fU) << 1));
+    assert(combinedSwp.read_register(combinedPitchHigh) ==
+           static_cast<std::uint8_t>(prepared.plan.pitchRegisterWord >> 8));
+    assert(combinedSwp.read_register(combinedPitchLow) ==
+           static_cast<std::uint8_t>(prepared.plan.pitchRegisterWord));
+
     auto wrongKey = request;
     wrongKey.outputNote = 90;
     assert(voices.prepareLayerNote(wrongKey, 5, samples, bus, true).status ==
