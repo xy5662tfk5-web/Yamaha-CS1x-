@@ -106,6 +106,30 @@ struct PerformanceLayer {
     int panOffset() const noexcept;
     int filterCutoffOffset() const noexcept;
     int filterResonanceOffset() const noexcept;
+
+    // Yamaha Data List signed Performance controls: raw 0x40 is neutral.
+    // These expose the documented control offsets only, not SWP00 register codes.
+    int ampEgAttackOffset() const noexcept;
+    int ampEgDecayOffset() const noexcept;
+    int ampEgReleaseOffset() const noexcept;
+    int ampEgSustainLevelOffset() const noexcept;
+    int lfoSpeedOffset() const noexcept;
+    int lfoAmplitudeDepthOffset() const noexcept;
+    int lfoPitchDepthOffset() const noexcept;
+    int lfoFilterDepthOffset() const noexcept;
+    int filterEgAttackOffset() const noexcept;
+    int filterEgDecayOffset() const noexcept;
+    int filterEgSustainLevelOffset() const noexcept;
+    int filterEgReleaseOffset() const noexcept;
+    int pitchEgInitialLevelOffset() const noexcept;
+    int pitchEgAttackTimeOffset() const noexcept;
+    int pitchEgReleaseTimeOffset() const noexcept;
+    int pitchEgReleaseLevelOffset() const noexcept;
+    int pitchEgAttackLevelOffset() const noexcept;
+    int pitchEgDecayTimeOffset() const noexcept;
+
+    // Checks the restricted Data List ranges for LFO depth/wave/key-sync fields.
+    bool lfoParametersInDocumentedRange() const noexcept;
     bool panIsRandom() const noexcept;
     bool receivesNotes() const noexcept;
 };

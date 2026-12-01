@@ -197,3 +197,11 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - The new synthetic dispatcher test covers a three-layer Performance, unique channel allocation, repeated same-note FIFO pairing, per-layer release values, invalid MIDI parameters and exhaustion without voice stealing. These tests validate event/register wiring only, not original CS1x ROM or presets.
 
 - Added stale-lease invalidation when an envelope-inactive SWP00 channel is reassigned. This handles one-shot/sample completion before the original physical MIDI Note Off and prevents that late Note Off from releasing a newer voice. A dedicated reset/reuse regression test exercises the case.
+
+
+### Yamaha Data List signed Performance-control decoding
+
+- Added signed semantic offsets for all documented AEG, FEG, PitchEG and LFO speed/depth fields. The neutral raw value is 0x40; the API returns raw - 0x40 while retaining every original byte unchanged.
+- Added Data List range validation for LFO key-sync, waveform and the restricted AMod (-31..+31), PMod (-63..+63) and FMod (-15..+15) ranges.
+- Updated cs1x_inspect to print raw bytes and signed semantic offsets side by side, including a documented-range flag. These offsets are Yamaha Performance-domain values only; no direct conversion to SWP00 envelope/filter/LFO registers is claimed.
+- Source: Yamaha-hosted CS1x Data List, MIDI Data Table 2-6: https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf (page 25).

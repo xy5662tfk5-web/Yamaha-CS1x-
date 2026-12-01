@@ -128,6 +128,28 @@ int main() {
         assert(layer0.receivesNotes());
         assert(layer0.panOffset() == 0);
         assert(layer0.filterCutoffOffset() == 0);
+        assert(layer0.ampEgAttackOffset() == -47);  // raw 0x11 - center 0x40
+        assert(layer0.ampEgDecayOffset() == -30);   // raw 0x22 - center 0x40
+        assert(layer0.ampEgReleaseOffset() == -13); // raw 0x33 - center 0x40
+        assert(layer0.ampEgSustainLevelOffset() == 0);
+        assert(layer0.lfoSpeedOffset() == 0);
+        assert(layer0.lfoAmplitudeDepthOffset() == 0);
+        assert(layer0.lfoPitchDepthOffset() == 0);
+        assert(layer0.lfoFilterDepthOffset() == 0);
+        assert(layer0.filterEgAttackOffset() == 21); // raw 0x55 - center 0x40
+        assert(layer0.filterEgDecayOffset() == 0);
+        assert(layer0.filterEgSustainLevelOffset() == 0);
+        assert(layer0.filterEgReleaseOffset() == 0);
+        assert(layer0.pitchEgInitialLevelOffset() == 0);
+        assert(layer0.pitchEgAttackTimeOffset() == 0);
+        assert(layer0.pitchEgReleaseTimeOffset() == 0);
+        assert(layer0.pitchEgReleaseLevelOffset() == 0);
+        assert(layer0.pitchEgAttackLevelOffset() == 0);
+        assert(layer0.pitchEgDecayTimeOffset() == 38); // raw 0x66 - center 0x40
+        assert(layer0.lfoParametersInDocumentedRange());
+        auto invalidLfo = layer0;
+        invalidLfo.lfoAmplitudeDepthRaw = 0x20;
+        assert(!invalidLfo.lfoParametersInDocumentedRange());
 
         const auto requests = cs1x::routePerformanceNoteOn(decoded, 64, 100);
         assert(requests.size() == 2); // layer 1 and layer 3; layer 2 is muted, layer 4 has velocity low=110

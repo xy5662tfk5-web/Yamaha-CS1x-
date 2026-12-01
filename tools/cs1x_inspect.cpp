@@ -79,17 +79,31 @@ void print(const cs1x::Performance& performance, bool requireValidChecksums) {
                   << " aeg_raw=" << unsigned(layer.ampEgAttackRaw) << '/'
                   << unsigned(layer.ampEgDecayRaw) << '/' << unsigned(layer.ampEgReleaseRaw) << '/'
                   << unsigned(layer.ampEgSustainLevelRaw)
+                  << " aeg_offset=" << layer.ampEgAttackOffset() << '/'
+                  << layer.ampEgDecayOffset() << '/' << layer.ampEgReleaseOffset() << '/'
+                  << layer.ampEgSustainLevelOffset()
                   << " feg_raw=" << unsigned(layer.filterEgAttackRaw) << '/'
                   << unsigned(layer.filterEgDecayRaw) << '/' << unsigned(layer.filterEgSustainRaw) << '/'
                   << unsigned(layer.filterEgReleaseRaw)
+                  << " feg_offset=" << layer.filterEgAttackOffset() << '/'
+                  << layer.filterEgDecayOffset() << '/' << layer.filterEgSustainLevelOffset() << '/'
+                  << layer.filterEgReleaseOffset()
                   << " pitcheg_raw=" << unsigned(layer.pitchEgInitialLevelRaw) << '/'
                   << unsigned(layer.pitchEgAttackTimeRaw) << '/' << unsigned(layer.pitchEgReleaseTimeRaw) << '/'
                   << unsigned(layer.pitchEgReleaseLevelRaw) << '/' << unsigned(layer.pitchEgAttackLevelRaw) << '/'
                   << unsigned(layer.pitchEgDecayTimeRaw)
+                  << " pitcheg_offset=" << layer.pitchEgInitialLevelOffset() << '/'
+                  << layer.pitchEgAttackTimeOffset() << '/' << layer.pitchEgReleaseTimeOffset() << '/'
+                  << layer.pitchEgReleaseLevelOffset() << '/' << layer.pitchEgAttackLevelOffset() << '/'
+                  << layer.pitchEgDecayTimeOffset()
                   << " lfo_raw=" << unsigned(layer.lfoKeySync) << '/'
                   << unsigned(layer.lfoSpeedRaw) << '/' << unsigned(layer.lfoWave) << '/'
                   << unsigned(layer.lfoAmplitudeDepthRaw) << '/' << unsigned(layer.lfoPitchDepthRaw) << '/'
-                  << unsigned(layer.lfoFilterDepthRaw);
+                  << unsigned(layer.lfoFilterDepthRaw)
+                  << " lfo_offset=" << layer.lfoSpeedOffset() << '/'
+                  << layer.lfoAmplitudeDepthOffset() << '/' << layer.lfoPitchDepthOffset() << '/'
+                  << layer.lfoFilterDepthOffset()
+                  << " lfo_range_valid=" << (layer.lfoParametersInDocumentedRange() ? "yes" : "no");
         printRawLayerPayload(layer.raw);
         std::cout << '\n';
     }

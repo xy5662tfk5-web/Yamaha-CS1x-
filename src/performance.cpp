@@ -43,6 +43,33 @@ int PerformanceLayer::velocitySensitivityOffset() const noexcept { return center
 int PerformanceLayer::panOffset() const noexcept { return centered(panRaw); }
 int PerformanceLayer::filterCutoffOffset() const noexcept { return centered(filterCutoffRaw); }
 int PerformanceLayer::filterResonanceOffset() const noexcept { return centered(filterResonanceRaw); }
+
+int PerformanceLayer::ampEgAttackOffset() const noexcept { return centered(ampEgAttackRaw); }
+int PerformanceLayer::ampEgDecayOffset() const noexcept { return centered(ampEgDecayRaw); }
+int PerformanceLayer::ampEgReleaseOffset() const noexcept { return centered(ampEgReleaseRaw); }
+int PerformanceLayer::ampEgSustainLevelOffset() const noexcept { return centered(ampEgSustainLevelRaw); }
+int PerformanceLayer::lfoSpeedOffset() const noexcept { return centered(lfoSpeedRaw); }
+int PerformanceLayer::lfoAmplitudeDepthOffset() const noexcept { return centered(lfoAmplitudeDepthRaw); }
+int PerformanceLayer::lfoPitchDepthOffset() const noexcept { return centered(lfoPitchDepthRaw); }
+int PerformanceLayer::lfoFilterDepthOffset() const noexcept { return centered(lfoFilterDepthRaw); }
+int PerformanceLayer::filterEgAttackOffset() const noexcept { return centered(filterEgAttackRaw); }
+int PerformanceLayer::filterEgDecayOffset() const noexcept { return centered(filterEgDecayRaw); }
+int PerformanceLayer::filterEgSustainLevelOffset() const noexcept { return centered(filterEgSustainRaw); }
+int PerformanceLayer::filterEgReleaseOffset() const noexcept { return centered(filterEgReleaseRaw); }
+int PerformanceLayer::pitchEgInitialLevelOffset() const noexcept { return centered(pitchEgInitialLevelRaw); }
+int PerformanceLayer::pitchEgAttackTimeOffset() const noexcept { return centered(pitchEgAttackTimeRaw); }
+int PerformanceLayer::pitchEgReleaseTimeOffset() const noexcept { return centered(pitchEgReleaseTimeRaw); }
+int PerformanceLayer::pitchEgReleaseLevelOffset() const noexcept { return centered(pitchEgReleaseLevelRaw); }
+int PerformanceLayer::pitchEgAttackLevelOffset() const noexcept { return centered(pitchEgAttackLevelRaw); }
+int PerformanceLayer::pitchEgDecayTimeOffset() const noexcept { return centered(pitchEgDecayTimeRaw); }
+
+bool PerformanceLayer::lfoParametersInDocumentedRange() const noexcept {
+    return lfoKeySync <= 2 && lfoWave <= 3 &&
+           lfoAmplitudeDepthRaw >= 0x21 && lfoAmplitudeDepthRaw <= 0x5f &&
+           lfoPitchDepthRaw >= 0x01 && lfoPitchDepthRaw <= 0x7f &&
+           lfoFilterDepthRaw >= 0x31 && lfoFilterDepthRaw <= 0x4f;
+}
+
 bool PerformanceLayer::panIsRandom() const noexcept { return panRaw == 0; }
 bool PerformanceLayer::receivesNotes() const noexcept { return receiveNoteMuteRaw != 0; }
 
