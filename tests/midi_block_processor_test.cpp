@@ -12,6 +12,20 @@
 namespace {
 using namespace cs1x;
 
+std::uint16_t channelRegister(std::uint8_t reg, std::uint8_t channel) {
+    return static_cast<std::uint16_t>(
+        ((reg & 0x3eU) << 5U) | (reg & 1U) | ((channel & 0x1fU) << 1U));
+}
+
+SysExMessage xgPart(std::uint8_t part, std::uint8_t offset,
+                    std::initializer_list<std::uint8_t> data) {
+    SysExMessage message;
+    message.bytes = {0xf0, 0x43, 0x10, 0x4c, 0x08, part, offset};
+    message.bytes.insert(message.bytes.end(), data.begin(), data.end());
+    message.bytes.push_back(0xf7);
+    return message;
+}
+
 void addSample(Awm2SampleMap& samples, Swp00WaveBusMap& bus) {
     std::string error;
     assert(bus.addWindow({
@@ -161,6 +175,98 @@ int main() {
     std::string error;
     assert(readSwp00VoiceEnvelopeStatus(swp, 0, envelope, &error));
     assert(envelope.mode == 2);
+
+    // Multi Mode uses the same frame queue but its 16-Part dispatcher. Pitch
+    // Bend/Channel AT/Key AT arrive at distinct frames and update the active
+    // SWP00 pitch word at each event boundary.
+    std::vector<std::uint8_t> multiRom(256, 0xff);
+    for (std::size_t i = 0; i < 128; ++i) {
+        const std::int16_t sample = (i & 8U) ? 12000 : -12000;
+        const auto address = i * 2;
+        multiRom[address] = static_cast<std::uint8_t>(sample & 0xff);
+        multiRom[address + 1] = static_cast<std::uint8_t>(
+            (static_cast<std::uint16_t>(sample) >> 8) & 0xff);
+    }
+
+    Swp00 multiSwp;
+    multiSwp.set_wave_rom(std::move(multiRom));
+    multiSwp.write_register(0x200 + 0xbe * 2, 0x00);
+    multiSwp.write_register(0x200 + 0xbe * 2 + 1, 0x80);
+    multiSwp.write_register(0x200 + 0x01 * 2, 0x00);
+    multiSwp.write_register(0x200 + 0x01 * 2 + 1, 0x80);
+
+    Swp00VoiceDispatcher multiDispatcher(multiSwp, voices, samples, bus);
+    Swp00MidiEventQueue multiQueue;
+    MultiModeState multi;
+    assert(multi.applyMidiControlChange(0, 0, 63).applied());
+    assert(multi.applyXgParameterChange(xgPart(0, 0x4d, {0x41})).applied());
+    assert(multi.applyXgParameterChange(xgPart(0, 0x53, {0x3f})).applied());
+
+    std::array<std::uint8_t, 16> partRelease{};
+    partRelease[0] = 0x35;
+
+    Swp00ScheduledMidiEvent multiOn{};
+    multiOn.type = Swp00MidiEventType::NoteOn;
+    multiOn.absoluteFrame = 8;
+    multiOn.midiChannel = 0;
+    multiOn.note = 60;
+    multiOn.value = 100;
+    multiOn.releaseSpeedByPart = partRelease;
+    assert(multiQueue.enqueue(multiOn));
+
+    Swp00ScheduledMidiEvent pitchBend{};
+    pitchBend.type = Swp00MidiEventType::PitchBend;
+    pitchBend.absoluteFrame = 16;
+    pitchBend.midiChannel = 0;
+    pitchBend.valueLsb = 0x7f;
+    pitchBend.value = 0x7f;
+    assert(multiQueue.enqueue(pitchBend));
+
+    Swp00ScheduledMidiEvent channelAt{};
+    channelAt.type = Swp00MidiEventType::ChannelAftertouch;
+    channelAt.absoluteFrame = 20;
+    channelAt.midiChannel = 0;
+    channelAt.value = 127;
+    assert(multiQueue.enqueue(channelAt));
+
+    Swp00ScheduledMidiEvent keyAt{};
+    keyAt.type = Swp00MidiEventType::KeyAftertouch;
+    keyAt.absoluteFrame = 22;
+    keyAt.midiChannel = 0;
+    keyAt.note = 60;
+    keyAt.value = 127;
+    assert(multiQueue.enqueue(keyAt));
+
+    Swp00ScheduledMidiEvent multiOff{};
+    multiOff.type = Swp00MidiEventType::NoteOff;
+    multiOff.absoluteFrame = 24;
+    multiOff.midiChannel = 0;
+    multiOff.note = 60;
+    multiOff.releaseSpeedByPart = partRelease;
+    assert(multiQueue.enqueue(multiOff));
+
+    std::array<float, 32> multiLeft{};
+    std::array<float, 32> multiRight{};
+    const auto multiRendered = renderSwp00MultiPartMidiBlock(
+        multiSwp, multiDispatcher, multiQueue, multi, 0,
+        multiLeft.data(), multiRight.data(), multiLeft.size(), true);
+    assert(multiRendered.status == Swp00MidiBlockStatus::Rendered);
+    assert(multiRendered.outputFrames == 32);
+    assert(multiRendered.eventsProcessed == 5);
+    assert(multiRendered.lateEvents == 0);
+    assert(multiRendered.rejectedEvents == 0);
+    assert(multiQueue.empty());
+    assert(multiDispatcher.heldNoteCount() == 0);
+
+    const auto basePitch = transposeSwp00PitchWord(0x0f00, 0, 0);
+    assert(basePitch);
+    const auto expectedFinalPitch = transposeSwp00PitchWord(*basePitch, 0, 200);
+    assert(expectedFinalPitch);
+    const auto pitchHigh = multiSwp.read_register(channelRegister(0x34, 0));
+    const auto pitchLow = multiSwp.read_register(channelRegister(0x35, 0));
+    const auto actualPitch = static_cast<std::uint16_t>(
+        (static_cast<std::uint16_t>(pitchHigh) << 8U) | pitchLow);
+    assert(actualPitch == *expectedFinalPitch);
 
     std::cout << "SWP00 MIDI block processor tests passed.\n";
     return 0;
