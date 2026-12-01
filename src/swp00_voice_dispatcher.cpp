@@ -599,16 +599,6 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
             drum.keyAssignEnabled(),
             drum.parameterPresent[0x03] ? drum.parameterOverrides[0x03] : 0
         });
-        // The playback plan has passed AWM2/SWP00 validation and Key On
-        // at its destination pitch. Move the pitch registers to the source
-        // key before the MIDI event returns to the sample-frame renderer.
-        if (portamentoRamp.active && portamentoStartPitchWord != 0) {
-            swp_.write_register(channelRegister(0x34, channel),
-                                static_cast<std::uint8_t>(portamentoStartPitchWord >> 8U));
-            swp_.write_register(channelRegister(0x35, channel),
-                                static_cast<std::uint8_t>(portamentoStartPitchWord));
-        }
-
         layerResult.status = Swp00LayerDispatchStatus::Started;
         layerResult.channel = channel;
         result.layers.push_back(std::move(layerResult));
@@ -873,6 +863,15 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
             layerResult.message = std::move(error);
             result.layers.push_back(std::move(layerResult));
             continue;
+        }
+
+        // The destination plan has passed validation and Key On. Immediately
+        // set the source pitch before the next output frame begins the glide.
+        if (portamentoRamp.active && portamentoStartPitchWord != 0) {
+            swp_.write_register(channelRegister(0x34, channel),
+                                static_cast<std::uint8_t>(portamentoStartPitchWord >> 8U));
+            swp_.write_register(channelRegister(0x35, channel),
+                                static_cast<std::uint8_t>(portamentoStartPitchWord));
         }
 
         layerResult.status = Swp00LayerDispatchStatus::Started;
