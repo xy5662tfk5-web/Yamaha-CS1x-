@@ -147,12 +147,14 @@ void MultiPartState::setLiveController(
     std::uint8_t controller, std::uint8_t value) noexcept {
     switch (controller) {
     case 1: liveControllers_.modulation = value; break;
+    case 4: liveControllers_.footController = value; break;
+    case 5: liveControllers_.portamentoTime = value; break;
     case 11: liveControllers_.expression = value; break;
     case 64: liveControllers_.hold1 = value; break;
     case 65: liveControllers_.portamento = value; break;
-    case 5: liveControllers_.portamentoTime = value; break;
     case 66: liveControllers_.sostenuto = value; break;
     case 67: liveControllers_.softPedal = value; break;
+    case 84: liveControllers_.portamentoSourceNote = value; break;
     default: break;
     }
 }
