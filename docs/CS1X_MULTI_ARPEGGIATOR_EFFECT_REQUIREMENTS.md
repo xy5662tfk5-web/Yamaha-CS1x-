@@ -34,7 +34,7 @@ The documented Multi Part data is split into two independently sized blocks per 
 
 The extended block contains 17 MIDI receive switches (including Receive Note Message at 35), 12 scale-tuning offsets, channel/key aftertouch controls, AC1/AC2 assignments and depths, portamento, Pitch EG and velocity limits. The two blocks are not concatenated: the gap 29..2F is reserved and is not silently materialized as invented bytes.
 
-The repository now stores both raw blocks independently, validates documented enumerations/ranges, parses XG Parameter Change for both address ranges, and accepts each corresponding XG Multi Part Bulk Dump with its own byte count and checksum. XG System On resets both blocks for all 16 parts to Data List defaults. MIDI CC0/CC32 Bank Select and Program Change now update matching Parts only when their respective Receive Bank Select/Receive Program Change switches are enabled, including Omni-channel broadcasts. A deterministic Multi Part Note On router applies receive-channel matching (including Omni/off), Receive Note Message, key and velocity windows, and Note Shift; its requests carry the current bank/program selection into the voice-zone resolver. Its per-Part note requests now feed the existing AWM2 voice-zone resolver and the same 32-channel SWP00 allocator used by Performance mode. The dispatcher retains the Part index for FIFO Note Off, per-Part caller-supplied release speeds, sustain and CC123. A note starts only when its Bank/Program/Key/Velocity maps to an explicit sample zone with calibrated root pitch and a provenance-tagged 16-register SWP00 control profile. Drum modes remain isolated for the separate Drum Setup path; original voice-priority/stealing, multi-element expansion, velocity-sense curves, and conversion of XG Part tone/mixer/effect controls into native SWP00 writes remain unimplemented rather than guessed.
+The repository now stores both raw blocks independently, validates documented enumerations/ranges, parses XG Parameter Change for both address ranges, and accepts each corresponding XG Multi Part Bulk Dump with its own byte count and checksum. XG System On resets both blocks for all 16 parts to Data List defaults. MIDI CC0/CC32 Bank Select and Program Change now update matching Parts only when their respective Receive Bank Select/Receive Program Change switches are enabled, including Omni-channel broadcasts. A deterministic Multi Part Note On router applies receive-channel matching (including Omni/off), Receive Note Message, key and velocity windows, and Note Shift; its requests carry the current bank/program selection into the voice-zone resolver. Its per-Part note requests now feed the existing AWM2 voice-zone resolver and the same 32-channel SWP00 allocator used by Performance mode. The dispatcher retains the Part index for FIFO Note Off, per-Part caller-supplied release speeds, sustain and CC123. A note starts only when its Bank/Program/Key/Velocity maps to an explicit sample zone with calibrated root pitch and a provenance-tagged 16-register SWP00 control profile. Drum modes remain isolated for the separate Drum Setup path; original voice-priority/stealing, multi-element voice expansion, velocity-to-amplitude response and native Part tone/effect routing remain open. XG Velocity Sensitivity is applied before AWM2 zone selection, and Element Reserve is enforced across the modeled SWP00 pool. The global XG EFFECT1 parameter state is parsed separately from Multi Part state; this does not yet program audible MEG effects.
 
 ## XG and Drum Setup data
 
@@ -91,13 +91,15 @@ The published descriptions name the 30 patterns but do not specify every step/ve
 
 ## Effects
 
-The CS1x uses global reverb, chorus and variation processing with per-layer/per-part sends. The official Data List includes parameter blocks for:
+The CS1x uses global Reverb, Chorus and Variation processing with per-Part sends. The official Data List places all three in the global XG EFFECT1 address family at 02 01 xx. The parser now stores this state independently from the 16 Multi Parts:
 
-- Reverb type, parameters, return and pan.
-- Chorus type, parameters, return and pan, plus Send Chorus To Reverb.
-- Variation type and parameter values, including multi-byte parameters and optional parameters.
+- Reverb type at 00..01; parameters 1..10 and return/pan at 02..0D; parameters 11..16 at 10..15.
+- Chorus type at 20..21; parameters 1..10, return/pan and Send Chorus To Reverb at 22..2E; parameters 11..16 at 30..35.
+- Variation type at 40..41; ten 14-bit parameter pairs at 42..55; return, pan, sends to Reverb/Chorus, connection mode, Part assignment and controller depths at 56..60; optional parameters 11..16 at 70..75.
 
-The hardware/service specifications list 11 reverb types, 11 chorus types and 43 variation types. The SWP00 core contains the DSP/MEG processing path, but that alone is not equivalent to a complete CS1x effects implementation. The missing layer is the map from XG/CS1x effect type + parameter SysEx to the exact SWP00 MEG coefficient/register writes and routing.
+The implementation validates the published parameter sizes/ranges, including two-byte type and Variation parameter fields, Pan 1..127, Variation connection 0..1, Part 0..31/off 7F and controller depths 1..127. Reserved gaps are not materialized or accepted. Only defaults explicitly printed by Yamaha are marked present: Reverb HALL1, Chorus1, Variation Delay L,C,R, published return/pan/send/connection/part/controller-depth values. Algorithm-dependent parameter defaults remain absent until an explicit XG parameter change/dump supplies them.
+
+The Data List enumerates 11 Reverb types, 11 Chorus types and 43 Variation types. The SWP00 core contains the DSP/MEG path, but this parser is control-state only. The remaining step is to translate the selected algorithm and its parameter set into the exact MEG coefficient/register writes and routing; no generic guessed effect conversion is applied.
 
 ## Implementation order
 
@@ -143,3 +145,8 @@ The Multi Part state now applies the XG Depth/Offset curve after raw Velocity Li
 ## Channel Mode CC121 Reset All Controllers
 
 CS1x Multi Mode implements timestamped CC121. It resets Pitch Bend, Aftertouch, Modulation, Expression, Hold1, Sostenuto, Soft Pedal, Portamento Switch and the Portamento Control source key, with active SWP00 voices returned to their base pitch and pending releases flushed after all hold states clear. The CS1x Data List's Multi Mode reset table explicitly leaves Foot Controller, Portamento Time, Volume, Pan, effect depths, tuning and RPN/NRPN values unchanged. The queue enforces the required CC121 data value of zero.
+
+
+## XG EFFECT1 parser milestone
+
+XG Parameter Change messages with model ID 4C and address 02 01 xx are routed to a global XgEffect1State rather than rejected as non-Part data. The raw 0x00..0x75 address image and a per-byte presence bitmap preserve the distinction between an explicitly supplied value and an algorithm-dependent default that Yamaha does not define in the parameter table. XG System On resets this global effect state to documented defaults. The implementation does not claim XG Effect1 Bulk Dump support or audible MEG programming yet.
