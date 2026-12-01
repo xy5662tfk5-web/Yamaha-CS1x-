@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 810"
+     width="1080" height="810" aria-label="Yamaha CS1x interactive control layer">
+  <title>Yamaha CS1x panel hit targets</title>
+  <g id="cs1x-knob-hit-targets" fill="transparent" stroke="transparent"
+     pointer-events="all">
+    <circle id="panel-master-volume" data-control="master_volume" data-kind="knob"
+            cx="135" cy="254" r="18" tabindex="0" role="slider"
+            aria-label="Master output volume" aria-valuemin="0" aria-valuemax="127"/>
+    <circle id="panel-attack" data-control="attack" data-kind="knob"
+            cx="225" cy="257" r="18" tabindex="0" role="slider"
+            aria-label="Attack" aria-valuemin="0" aria-valuemax="127"/>
+    <circle id="panel-release" data-control="release" data-kind="knob"
+            cx="272" cy="257" r="18" tabindex="0" role="slider"
+            aria-label="Release" aria-valuemin="0" aria-valuemax="127"/>
+    <circle id="panel-assign1" data-control="assign1" data-kind="knob"
+            cx="320" cy="257" r="18" tabindex="0" role="slider"
+            aria-label="Assign 1" aria-valuemin="0" aria-valuemax="127"/>
+    <circle id="panel-cutoff" data-control="cutoff" data-kind="knob"
+            cx="227" cy="300" r="18" tabindex="0" role="slider"
+            aria-label="Filter cutoff" aria-valuemin="0" aria-valuemax="127"/>
+    <circle id="panel-resonance" data-control="resonance" data-kind="knob"
+            cx="272" cy="300" r="18" tabindex="0" role="slider"
+            aria-label="Filter resonance" aria-valuemin="0" aria-valuemax="127"/>
+    <circle id="panel-assign2" data-control="assign2" data-kind="knob"
+            cx="320" cy="300" r="18" tabindex="0" role="slider"
+            aria-label="Assign 2" aria-valuemin="0" aria-valuemax="127"/>
+  </g>
+  <g id="cs1x-display-hit-targets" fill="transparent" stroke="transparent"
+     pointer-events="all">
+    <rect id="panel-data-encoder" data-control="data_encoder" data-kind="encoder"
+          x="620" y="238" width="37" height="40" tabindex="0"
+          role="slider" aria-label="Parameter and data encoder"
+          aria-valuemin="0" aria-valuemax="127"/>
+    <rect id="panel-edit-matrix" data-control="parameter_matrix" data-kind="matrix"
+          x="660" y="220" width="175" height="117" tabindex="0"
+          role="group" aria-label="Parameter selection matrix"/>
+    <rect id="panel-lcd" data-control="lcd" data-kind="display"
+          x="426" y="268" width="66" height="44"
+          aria-label="LCD display"/>
+  </g>
+</svg>
