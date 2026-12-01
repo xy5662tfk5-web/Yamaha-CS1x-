@@ -515,6 +515,46 @@ int main() {
         0, 60, partRelease).releasedVoiceCount == 1);
     assert(invalidModeDispatcher.heldNoteCount() == 0);
 
+    // RPN/NRPN selectors and Data Entry remain ordered sample-accurate
+    // Control Change events in the Multi renderer.
+    Swp00 parameterSwp;
+    Swp00VoiceDispatcher parameterDispatcher(parameterSwp, voices, samples, bus);
+    Swp00MidiEventQueue parameterQueue;
+    MultiModeState parameterMulti;
+    const std::array<std::array<std::uint8_t, 2>, 13> parameterEvents{{
+        {{101,0x00}}, {{100,0x00}}, {{6,10}}, {{96,0}}, {{97,0}},
+        {{101,0x7f}}, {{100,0x7f}},
+        {{99,0x01}}, {{98,0x20}}, {{6,0x50}},
+        {{99,0x7f}}, {{98,0x7f}}, {{121,0}}
+    }};
+    for (std::size_t index = 0; index < parameterEvents.size(); ++index) {
+        Swp00ScheduledMidiEvent parameterEvent{};
+        parameterEvent.type = Swp00MidiEventType::ControlChange;
+        parameterEvent.absoluteFrame = index;
+        parameterEvent.midiChannel = 0;
+        parameterEvent.controller = parameterEvents[index][0];
+        parameterEvent.value = parameterEvents[index][1];
+        parameterEvent.releaseSpeedByPart = partRelease;
+        assert(parameterQueue.enqueue(parameterEvent));
+    }
+
+    std::array<float, 13> parameterLeft{};
+    std::array<float, 13> parameterRight{};
+    const auto parameterRendered = renderSwp00MultiPartMidiBlock(
+        parameterSwp, parameterDispatcher, parameterQueue, parameterMulti,
+        0, parameterLeft.data(), parameterRight.data(),
+        parameterLeft.size(), true);
+    assert(parameterRendered.status == Swp00MidiBlockStatus::Rendered);
+    assert(parameterRendered.eventsProcessed == parameterEvents.size());
+    assert(parameterRendered.rejectedEvents == 0);
+    assert(parameterQueue.empty());
+    assert(parameterMulti.findPart(0)->raw()[0x23] == 0x4a); // RPN PB Sens=10
+    assert(parameterMulti.findPart(0)->raw()[0x18] == 0x50); // NRPN Filter Cutoff
+    assert(parameterMulti.findPart(0)->liveControllers().rpnMsb == 0x7f);
+    assert(parameterMulti.findPart(0)->liveControllers().rpnLsb == 0x7f);
+    assert(parameterMulti.findPart(0)->liveControllers().nrpnMsb == 0x7f);
+    assert(parameterMulti.findPart(0)->liveControllers().nrpnLsb == 0x7f);
+
     std::cout << "SWP00 MIDI block processor tests passed.\n";
     return 0;
 }
