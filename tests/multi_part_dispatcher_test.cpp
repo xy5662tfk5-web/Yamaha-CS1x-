@@ -214,6 +214,9 @@ int main() {
     addXgProgramZone(voices, 0, 0, 1, 1, 63);
     addXgProgramZone(voices, 0, 0, 1, 64, 127);
     addXgProgramZone(voices, 63, 12, 43);
+    // A melodic zone intentionally shares the Drum Kit bank/program/key.
+    // Drum routing must still select the explicitly typed DrumSetup zone.
+    addXgProgramZone(voices, 127, 0, 1, 60, 60);
     addXgDrumProgramZone(voices, 0, 127, 0, 1, 60, 60);
     addXgDrumProgramZone(voices, 1, 127, 0, 1, 61, 61);
     addPerformanceProgramZone(voices);
