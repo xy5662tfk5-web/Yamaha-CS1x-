@@ -382,6 +382,35 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
         return result;
     }
 
+    // CS1x MIDI Data Format: Reset All Controllers is a channel-mode message.
+    // It resets live controllers regardless of the ordinary Rcv Control Change
+    // switch, but leaves Program/Bank, Volume, Pan, Effect Sends and Pitch Bend
+    // Sensitivity untouched.
+    if (controller == 121) {
+        if (value != 0) {
+            result.status = MultiPartMidiUpdateStatus::InvalidValue;
+            return result;
+        }
+
+        for (auto& part : parts_) {
+            if (!receivesOnMidiChannel(part, midiChannel))
+                continue;
+
+            part.liveControllers_ = MultiPartLiveControllerState{};
+            // The CS1x reset table explicitly turns Portamento off and clears
+            // the controller's source-key latch. Reset the per-Part portamento
+            // switch/time currently driven by CC65/CC5, not bank/tone controls.
+            part.extendedRaw_[0x67 - MultiPartState::extendedOffset] = 0x00;
+            part.extendedRaw_[0x68 - MultiPartState::extendedOffset] = 0x00;
+            ++result.updatedPartCount;
+        }
+
+        result.status = result.updatedPartCount != 0
+            ? MultiPartMidiUpdateStatus::Applied
+            : MultiPartMidiUpdateStatus::NoMatchingParts;
+        return result;
+    }
+
     std::uint8_t receiveSwitchOffset = 0xff;
     switch (controller) {
     case 0: case 32: receiveSwitchOffset = 0x40; break; // Bank Select
