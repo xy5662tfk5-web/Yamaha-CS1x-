@@ -1457,7 +1457,9 @@ int main() {
         channelScopedSoundOff, 1, 61, 100, true);
     assert(channelOneNote.status == Swp00NoteOnStatus::Started);
     assert(channelOneNote.startedVoiceCount == 1);
+    std::cerr << "channel-cc120-before\\n";
     const auto channelZeroOff = channelScopedSoundOffDispatcher.allSoundsOffMultiPart(0);
+    std::cerr << "channel-cc120-after\\n";
     assert(channelZeroOff.status == Swp00AllSoundOffStatus::Completed);
     assert(channelZeroOff.silencedVoiceCount == 2);
     assert(channelScopedSoundOffDispatcher.heldNoteCount() == 2);
@@ -1474,8 +1476,10 @@ int main() {
         untouchedChannelOne));
     assert(untouchedChannelOne.active);
 
+    std::cerr << "channel-cc120-before-noteoff\\n";
     const auto channelZeroKeysReleased =
         channelScopedSoundOffDispatcher.noteOffMultiPart(0, 60, releaseSpeeds);
+    std::cerr << "channel-cc120-after-noteoff\\n";
     assert(channelZeroKeysReleased.status == Swp00NoteOffStatus::Released);
     assert(channelZeroKeysReleased.releasedVoiceCount == 0);
     assert(channelScopedSoundOffDispatcher.heldNoteCount() == 1);
