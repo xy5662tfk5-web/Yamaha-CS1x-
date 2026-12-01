@@ -269,7 +269,7 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         result.layers.push_back(std::move(layerResult));
         held.voices.push_back({
             part.partIndex, *channel, prepared.plan.pitchBaseRegisterWord,
-            part.receivesHold1, part.hold1Down, false, 0
+            part.receivesHold1, part.hold1Down, false, false, 0
         });
         ++result.startedVoiceCount;
     }
@@ -362,7 +362,8 @@ Swp00NoteOffResult Swp00VoiceDispatcher::releasePendingMultiPartVoices(
             continue;
         }
         if (sustainPedalDown_[held->midiChannel] ||
-            (lease->receivesHold1 && lease->hold1Down)) {
+            (lease->receivesHold1 && lease->hold1Down) ||
+            lease->sostenutoCaptured) {
             ++result.deferredVoiceCount;
             ++lease;
             continue;
@@ -640,6 +641,9 @@ Swp00MultiPartControlChangeResult Swp00VoiceDispatcher::refreshMultiPartHold1Int
             lease.receivesHold1 = part && part->receivesHold1();
             lease.hold1Down = lease.receivesHold1 &&
                               part->liveControllers().hold1 >= 64;
+            lease.sostenutoCaptured = lease.sostenutoCaptured && part &&
+                part->receivesSostenuto() &&
+                part->liveControllers().sostenuto >= 64;
         }
 
         if (!held->pendingRelease) {
@@ -673,6 +677,13 @@ Swp00MultiPartControlChangeResult Swp00VoiceDispatcher::dispatchMultiPartControl
     std::uint8_t controller, std::uint8_t value,
     const std::array<std::uint8_t, 16>& releaseSpeedByPart) {
     Swp00MultiPartControlChangeResult result;
+    if ((controller == 64 || controller == 66) && midiChannel > 15) {
+        result.midiState.status = MultiPartMidiUpdateStatus::InvalidMidiChannel;
+        result.midiState.midiChannel = midiChannel;
+        result.midiState.controller = controller;
+        result.midiState.value = value;
+        return result;
+    }
     if (controller == 64 &&
         std::any_of(releaseSpeedByPart.begin(), releaseSpeedByPart.end(),
                     [](std::uint8_t speed) { return speed > 0x7f; })) {
@@ -683,13 +694,42 @@ Swp00MultiPartControlChangeResult Swp00VoiceDispatcher::dispatchMultiPartControl
         return result;
     }
 
+    std::array<bool, 16> sostenutoWasDown{};
+    if (controller == 66) {
+        for (std::size_t partIndex = 0; partIndex < sostenutoWasDown.size(); ++partIndex) {
+            const auto* part = multi.findPart(partIndex);
+            sostenutoWasDown[partIndex] = part &&
+                part->liveControllers().sostenuto >= 64;
+        }
+    }
+
     result.midiState = multi.applyMidiControlChange(
         midiChannel, controller, value);
     if (result.midiState.status != MultiPartMidiUpdateStatus::Applied &&
         result.midiState.status != MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch)
         return result;
 
-    if (controller == 64) {
+    if (controller == 64 || controller == 66) {
+        if (controller == 66 && result.midiState.status == MultiPartMidiUpdateStatus::Applied) {
+            const bool down = value >= 64;
+            for (auto& held : heldNotes_) {
+                if (!held.multiPart || held.midiChannel != midiChannel)
+                    continue;
+                for (auto& lease : held.voices) {
+                    const auto* part = multi.findPart(lease.layerIndex);
+                    const bool receives = part && part->receivesSostenuto();
+                    if (!down || !receives) {
+                        lease.sostenutoCaptured = false;
+                    } else if (!sostenutoWasDown[lease.layerIndex] &&
+                               !held.pendingRelease) {
+                        // Sostenuto captures only keys that were already held
+                        // at the rising edge. Notes played afterwards are not captured.
+                        lease.sostenutoCaptured = true;
+                    }
+                }
+            }
+        }
+
         const auto refreshed = refreshMultiPartHold1Internal(multi, midiChannel);
         result.releasedVoiceCount = refreshed.releasedVoiceCount;
         result.releasedNoteGroups = refreshed.releasedNoteGroups;
