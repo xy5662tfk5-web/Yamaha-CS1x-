@@ -74,6 +74,28 @@ struct Swp00NoteOffResult {
     std::vector<Swp00LayerReleaseResult> layers;
 };
 
+
+struct Swp00MidiNoteDispatchResult {
+    // MIDI 1.0 Note On with velocity zero is routed as Note Off.
+    bool interpretedAsNoteOff{};
+    Swp00NoteOnResult noteOn{};
+    Swp00NoteOffResult noteOff{};
+};
+
+enum class Swp00AllNotesOffStatus : std::uint8_t {
+    Completed,
+    InvalidMidiChannel,
+    InvalidReleaseSpeed
+};
+
+struct Swp00AllNotesOffResult {
+    Swp00AllNotesOffStatus status{Swp00AllNotesOffStatus::Completed};
+    std::uint8_t midiChannel{};
+    std::size_t noteGroupsReleased{};
+    std::size_t releasedVoiceCount{};
+    std::vector<Swp00NoteOffResult> notes;
+};
+
 // Connects the decoded four-layer Performance router, explicit AWM2 zone/sample
 // maps and the 32-channel SWP00 register interface. The dispatcher only uses
 // envelope-inactive channels; it never steals an active voice.
@@ -103,6 +125,20 @@ public:
     Swp00NoteOffResult noteOff(
         std::uint8_t midiChannel,
         std::uint8_t note,
+        const std::array<std::uint8_t, 4>& releaseSpeedByLayer);
+
+    // MIDI 1.0 note input adapter: velocity 0 is interpreted as Note Off.
+    Swp00MidiNoteDispatchResult dispatchMidiNoteOn(
+        const DecodedPerformance& performance,
+        std::uint8_t midiChannel,
+        std::uint8_t note,
+        std::uint8_t velocity,
+        const std::array<std::uint8_t, 4>& releaseSpeedByLayer,
+        bool allowHypothesis = false);
+
+    // Soft-release every held key on one MIDI input channel (MIDI CC 123 semantics).
+    Swp00AllNotesOffResult allNotesOff(
+        std::uint8_t midiChannel,
         const std::array<std::uint8_t, 4>& releaseSpeedByLayer);
 
     std::size_t heldNoteCount() const noexcept { return heldNotes_.size(); }

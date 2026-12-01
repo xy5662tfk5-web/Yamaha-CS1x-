@@ -215,4 +215,60 @@ Swp00NoteOffResult Swp00VoiceDispatcher::noteOff(
     return result;
 }
 
+
+Swp00MidiNoteDispatchResult Swp00VoiceDispatcher::dispatchMidiNoteOn(
+    const DecodedPerformance& performance,
+    std::uint8_t midiChannel,
+    std::uint8_t note,
+    std::uint8_t velocity,
+    const std::array<std::uint8_t, 4>& releaseSpeedByLayer,
+    bool allowHypothesis) {
+    Swp00MidiNoteDispatchResult result;
+    if (velocity == 0) {
+        result.interpretedAsNoteOff = true;
+        result.noteOff = noteOff(midiChannel, note, releaseSpeedByLayer);
+    } else {
+        result.noteOn = noteOn(performance, midiChannel, note, velocity, allowHypothesis);
+    }
+    return result;
+}
+
+Swp00AllNotesOffResult Swp00VoiceDispatcher::allNotesOff(
+    std::uint8_t midiChannel,
+    const std::array<std::uint8_t, 4>& releaseSpeedByLayer) {
+    Swp00AllNotesOffResult result;
+    result.midiChannel = midiChannel;
+    if (midiChannel > 15) {
+        result.status = Swp00AllNotesOffStatus::InvalidMidiChannel;
+        return result;
+    }
+    if (std::any_of(releaseSpeedByLayer.begin(), releaseSpeedByLayer.end(),
+                    [](std::uint8_t speed) { return speed > 0x7f; })) {
+        result.status = Swp00AllNotesOffStatus::InvalidReleaseSpeed;
+        return result;
+    }
+
+    // Repeated notes are removed FIFO by noteOff(); loop until no held group
+    // remains on this MIDI channel.
+    while (true) {
+        const auto held = std::find_if(
+            heldNotes_.begin(), heldNotes_.end(),
+            [midiChannel](const HeldNote& candidate) {
+                return candidate.midiChannel == midiChannel;
+            });
+        if (held == heldNotes_.end())
+            break;
+
+        const auto note = held->note;
+        auto released = noteOff(midiChannel, note, releaseSpeedByLayer);
+        if (released.status != Swp00NoteOffStatus::Released)
+            break;
+        result.releasedVoiceCount += released.releasedVoiceCount;
+        ++result.noteGroupsReleased;
+        result.notes.push_back(std::move(released));
+    }
+    result.status = Swp00AllNotesOffStatus::Completed;
+    return result;
+}
+
 } // namespace cs1x

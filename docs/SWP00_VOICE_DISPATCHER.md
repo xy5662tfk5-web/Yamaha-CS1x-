@@ -31,3 +31,18 @@ releaseSpeedByLayer contains four 7-bit SWP00 release-speed bytes indexed by Per
 - Tests use invented PCM/sample addresses, a synthetic Performance and an explicitly hypothetical SWP00 control profile. They validate event/register plumbing and a full synthetic PCM-to-stereo render through the dispatcher, not original CS1x waveform or preset sound.
 
 See AWM2_VOICE_ZONE_MAP.md and SWP00_KEYON_RELEASE.md.
+
+
+## MIDI Note On zero velocity and All Notes Off
+
+`dispatchMidiNoteOn()` implements the MIDI 1.0 convention that a Note On
+message with velocity zero is a Note Off. Non-zero velocity messages enter the
+normal Performance-to-SWP00 Note On path; zero-velocity messages enter the same
+FIFO-held-note Note Off path, preserving the original MIDI input channel and
+key association.
+
+`allNotesOff(channel, releaseSpeedByLayer)` soft-releases all held note groups
+on one MIDI input channel, including repeated equal notes. It uses the same
+per-layer SWP00 release-speed bytes as individual Note Off and leaves channels
+occupied until the envelopes finish. This implements All Notes Off / CC 123
+semantics; it is not the immediate All Sounds Off / CC 120 operation.

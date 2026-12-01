@@ -186,6 +186,34 @@ int main() {
     const auto unmatched = dispatcher.noteOff(2, 60, releaseSecond);
     assert(unmatched.status == Swp00NoteOffStatus::NoMatchingHeldNote);
 
+    // MIDI 1.0 Note On velocity 0 is equivalent to Note Off.
+    const auto midiPositive = dispatcher.dispatchMidiNoteOn(
+        performance, 6, 70, 100, releaseFirst, true);
+    assert(!midiPositive.interpretedAsNoteOff);
+    assert(midiPositive.noteOn.status == Swp00NoteOnStatus::Started);
+    const auto midiZero = dispatcher.dispatchMidiNoteOn(
+        performance, 6, 70, 0, releaseFirst, true);
+    assert(midiZero.interpretedAsNoteOff);
+    assert(midiZero.noteOff.status == Swp00NoteOffStatus::Released);
+    assert(midiZero.noteOff.releasedVoiceCount == 3);
+    assert(dispatcher.heldNoteCount() == 0);
+
+    // All Notes Off soft-releases every held group on the requested MIDI channel.
+    assert(dispatcher.dispatchMidiNoteOn(performance, 7, 60, 96, releaseSecond, true)
+               .noteOn.status == Swp00NoteOnStatus::Started);
+    assert(dispatcher.dispatchMidiNoteOn(performance, 7, 61, 80, releaseSecond, true)
+               .noteOn.status == Swp00NoteOnStatus::Started);
+    const auto allOff = dispatcher.allNotesOff(7, releaseSecond);
+    assert(allOff.status == Swp00AllNotesOffStatus::Completed);
+    assert(allOff.noteGroupsReleased == 2);
+    assert(allOff.releasedVoiceCount == 6);
+    assert(allOff.notes.size() == 2);
+    assert(dispatcher.heldNoteCount() == 0);
+    assert(dispatcher.allNotesOff(16, releaseSecond).status ==
+           Swp00AllNotesOffStatus::InvalidMidiChannel);
+    assert(dispatcher.allNotesOff(7, badRelease).status ==
+           Swp00AllNotesOffStatus::InvalidReleaseSpeed);
+
     assert(dispatcher.noteOn(performance, 16, 60, 100, true).status ==
            Swp00NoteOnStatus::InvalidMidiChannel);
     assert(dispatcher.noteOn(performance, 2, 60, 0, true).status ==
