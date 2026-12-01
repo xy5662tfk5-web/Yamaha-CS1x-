@@ -5,26 +5,30 @@
 namespace cs1x {
 namespace {
 
+bool validReleaseSpeeds(const Swp00ScheduledMidiEvent& event) noexcept {
+    for (const auto speed : event.releaseSpeedByLayer) {
+        if (speed > 0x7f)
+            return false;
+    }
+    for (const auto speed : event.releaseSpeedByPart) {
+        if (speed > 0x7f)
+            return false;
+    }
+    return true;
+}
+
 bool validEvent(const Swp00ScheduledMidiEvent& event) noexcept {
     if (event.midiChannel > 15)
         return false;
     switch (event.type) {
     case Swp00MidiEventType::NoteOn:
-        return event.note <= 127 && event.value <= 127;
+        return event.note <= 127 && event.value <= 127 && validReleaseSpeeds(event);
     case Swp00MidiEventType::NoteOff:
-        return event.note <= 127;
+        return event.note <= 127 && validReleaseSpeeds(event);
     case Swp00MidiEventType::SustainPedal:
         return event.value <= 127;
     case Swp00MidiEventType::AllNotesOff:
-        for (const auto speed : event.releaseSpeedByLayer) {
-            if (speed > 0x7f)
-                return false;
-        }
-        for (const auto speed : event.releaseSpeedByPart) {
-            if (speed > 0x7f)
-                return false;
-        }
-        return true;
+        return validReleaseSpeeds(event);
     case Swp00MidiEventType::PitchBend:
         return event.value <= 127 && event.valueLsb <= 127;
     case Swp00MidiEventType::ChannelAftertouch:
