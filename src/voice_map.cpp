@@ -1190,6 +1190,34 @@ constexpr std::string_view kXgAlternativeVoiceRows = R"XGBANK(1|1|Piano|GrandPno
 24|63|Brass|PolyBrss
 24|82|Synth Lead|HeavySyn
 24|86|Synth Lead|SynthAah
+40|1|Piano|PianoStr
+40|3|Piano|ElGrPno1
+40|5|Piano|HardEl.P
+40|6|Piano|DX Phase
+40|17|Organ|16+2'2/3
+40|20|Organ|NotreDam
+40|21|Organ|Puff Org
+40|25|Guitar|Nyln&Stl
+40|29|Guitar|FunkGtr
+40|31|Guitar|FeedbkGt
+40|33|Bass|JazzRthm
+40|34|Bass|Ba&DstEG
+40|39|Bass|TeknoBa
+40|40|Bass|ModulrBa
+40|45|Strings|Susp Str
+40|47|Strings|YangChin
+40|49|Ensemble|Orchestr
+40|50|Ensemble|Warm Str
+40|53|Ensemble|ChoirStr
+40|55|Ensemble|SynVox2
+40|57|Brass|WarmTrp
+40|62|Brass|BrssSec2
+40|64|Brass|SynBras4
+40|66|Reed|Sax Sect
+40|67|Reed|BrthTnSx
+40|82|Synth Lead|PulseSaw
+40|99|Synth Effects|GlockChi
+40|100|Synth Effects|NylonEP
 )XGBANK";
 
 bool findXgAlternativeVoice(std::uint8_t bank,
