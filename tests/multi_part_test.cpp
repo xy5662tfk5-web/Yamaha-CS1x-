@@ -82,10 +82,14 @@ int main() {
     assert(reserveBudget.applyXgParameterChange(xgPart(0, 0x00, {0x05})).status ==
            MultiPartUpdateStatus::InvalidValue); // other Parts already reserve 28
     assert(reserveBudget.findPart(0)->elementReserve() == 4);
-    assert(reserveBudget.applyXgParameterChange(xgPart(9, 0x00, {0x02})).applied());
-    assert(reserveBudget.findPart(9)->elementReserve() == 2);
-    assert(reserveBudget.applyXgParameterChange(xgPart(1, 0x00, {0x03})).status ==
-           MultiPartUpdateStatus::InvalidValue); // total cannot exceed 32
+    assert(reserveBudget.applyXgParameterChange(xgPart(9, 0x00, {0x02})).status ==
+           MultiPartUpdateStatus::InvalidValue); // Part 1 now uses the remaining reserve
+
+    MultiModeState reserveDrum;
+    assert(reserveDrum.applyXgParameterChange(xgPart(9, 0x00, {0x02})).applied());
+    assert(reserveDrum.findPart(9)->elementReserve() == 2);
+    assert(reserveDrum.applyXgParameterChange(xgPart(9, 0x00, {0x03})).status ==
+           MultiPartUpdateStatus::InvalidValue); // all other Parts already reserve 30
 
     // XG Parameter Change: address 08 00 01 sets Part 1 bank MSB.
     auto bank = multi.applyXgParameterChange(xgPart(0, 0x01, {0x3f}));
