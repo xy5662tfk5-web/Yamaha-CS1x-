@@ -844,9 +844,8 @@ int main() {
     assert(glideQueue.empty());
     assert(glideDispatcher.hasActiveMultiPartPortamento());
     assert(glideDispatcher.heldNoteCount() == 2);
-    const auto glideDestinationChannel =
-        glideDispatcher.noteOffMultiPart(0, 127, partRelease).note == 127
-            ? std::uint8_t{1} : std::uint8_t{1};
+    // Part 0's first and second Poly notes occupy channels 0 and 1.
+    constexpr std::uint8_t glideDestinationChannel = 1;
     const auto glidePitchAtBoundary = readGlidePitch(glideDestinationChannel);
     const auto glideTargetWord = transposeSwp00PitchWord(0x0f00, 4, 0);
     assert(glideTargetWord);
