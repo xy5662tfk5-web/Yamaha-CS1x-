@@ -98,6 +98,58 @@ def normalize_crlf_expansion_candidate(data: bytes) -> tuple[bytes, list[dict[st
     return b"".join(normalized_messages), removed_ranges
 
 
+def checksum_diagnostics(data: bytes) -> dict[str, Any]:
+    """Report per-packet Yamaha checksum results without mutating the stream."""
+    messages: list[bytes] = []
+    position = 0
+    while position < len(data):
+        start = data.find(bytes([0xF0]), position)
+        if start < 0:
+            if position != len(data):
+                return {
+                    "message_count": len(messages),
+                    "framing_complete": False,
+                    "checksum_valid_packets": [],
+                    "checksum_invalid_packets": [],
+                    "all_checksums_valid": False,
+                }
+            break
+        if start != position:
+            return {
+                "message_count": len(messages),
+                "framing_complete": False,
+                "checksum_valid_packets": [],
+                "checksum_invalid_packets": [],
+                "all_checksums_valid": False,
+            }
+        end = data.find(bytes([0xF7]), start + 1)
+        if end < 0:
+            return {
+                "message_count": len(messages),
+                "framing_complete": False,
+                "checksum_valid_packets": [],
+                "checksum_invalid_packets": [],
+                "all_checksums_valid": False,
+            }
+        messages.append(data[start:end + 1])
+        position = end + 1
+
+    valid_packets: list[int] = []
+    invalid_packets: list[int] = []
+    for index, message in enumerate(messages):
+        if len(message) >= 12 and (sum(message[5:-1]) & 0x7F) == 0:
+            valid_packets.append(index)
+        else:
+            invalid_packets.append(index)
+    return {
+        "message_count": len(messages),
+        "framing_complete": True,
+        "checksum_valid_packets": valid_packets,
+        "checksum_invalid_packets": invalid_packets,
+        "all_checksums_valid": bool(messages) and not invalid_packets,
+    }
+
+
 def diagnose_syx_bytes(data: bytes) -> dict[str, Any]:
     """Describe packet framing/checksum/address issues without changing the file."""
     messages: list[bytes] = []
@@ -228,6 +280,7 @@ def inspect_collection(
     unverified_performances = 0
     unverified_banks = 0
     crlf_recovery_candidates = 0
+    crlf_checksum_valid_recoveries = 0
     invalid_files = 0
     skipped_large = 0
 
@@ -342,6 +395,10 @@ def inspect_collection(
             candidate_info = None
             if candidate is not None:
                 candidate_bytes, removed_ranges = candidate
+                candidate_checksums = checksum_diagnostics(candidate_bytes)
+                strict_candidate_run = None
+                fallback_candidate_run = None
+                candidate_error = ""
                 try:
                     with tempfile.NamedTemporaryFile(
                         mode="wb", suffix=source.suffix, dir=output_root, delete=False
@@ -349,8 +406,8 @@ def inspect_collection(
                         temporary.write(candidate_bytes)
                         temporary_path = pathlib.Path(temporary.name)
                     try:
-                        candidate_run = subprocess.run(
-                            [str(inspector), str(temporary_path), "--allow-invalid-checksums"],
+                        strict_candidate_run = subprocess.run(
+                            [str(inspector), str(temporary_path)],
                             check=False,
                             capture_output=True,
                             text=True,
@@ -358,31 +415,97 @@ def inspect_collection(
                             errors="replace",
                             timeout=timeout_seconds,
                         )
+                        if not is_successful_inspection(
+                            strict_candidate_run.returncode,
+                            strict_candidate_run.stdout or "",
+                        ):
+                            fallback_candidate_run = subprocess.run(
+                                [str(inspector), str(temporary_path), "--allow-invalid-checksums"],
+                                check=False,
+                                capture_output=True,
+                                text=True,
+                                encoding="utf-8",
+                                errors="replace",
+                                timeout=timeout_seconds,
+                            )
                     finally:
                         temporary_path.unlink(missing_ok=True)
                 except (OSError, subprocess.TimeoutExpired) as exc:
-                    candidate_run = None
+                    strict_candidate_run = None
+                    fallback_candidate_run = None
                     candidate_error = str(exc)
-                else:
-                    candidate_error = ""
 
-                candidate_stdout = (candidate_run.stdout or "") if candidate_run is not None else ""
-                if candidate_run is not None and is_structurally_decoded_unverified(candidate_stdout):
+                strict_candidate_stdout = (
+                    strict_candidate_run.stdout or ""
+                    if strict_candidate_run is not None else ""
+                )
+                fallback_candidate_stdout = (
+                    fallback_candidate_run.stdout or ""
+                    if fallback_candidate_run is not None else ""
+                )
+                if strict_candidate_run is not None and is_successful_inspection(
+                    strict_candidate_run.returncode, strict_candidate_stdout
+                ):
+                    destination = output_root / "crlf_recovery_checksum_valid" / relative
+                    destination.parent.mkdir(parents=True, exist_ok=True)
+                    destination.write_bytes(candidate_bytes)
+                    report_destination = destination.with_suffix(".txt")
+                    report_destination.write_text(strict_candidate_stdout, encoding="utf-8")
+                    crlf_recovery_candidates += 1
+                    crlf_checksum_valid_recoveries += 1
+                    candidate_info = {
+                        "status": "derived-crlf-checksum-valid",
+                        "transformation": "removed LF after CR within packet payload; packet checksum bytes were not changed",
+                        "removed_bytes": len(removed_ranges),
+                        "removed_ranges": removed_ranges,
+                        "checksum_diagnostics": candidate_checksums,
+                        "strict_returncode": strict_candidate_run.returncode,
+                        "candidate_file": str(destination),
+                        "inspection_report": str(report_destination),
+                        "warning": "Derived copy only; the transformed stream passes the strict parser and packet checksums, but the original bytes remain unchanged and the LF-removal hypothesis still requires independent source confirmation.",
+                    }
+                elif (
+                    fallback_candidate_run is not None
+                    and is_structurally_decoded_unverified(fallback_candidate_stdout)
+                ):
                     destination = output_root / "crlf_recovery_candidates" / relative
                     destination.parent.mkdir(parents=True, exist_ok=True)
                     destination.write_bytes(candidate_bytes)
                     report_destination = destination.with_suffix(".txt")
-                    report_destination.write_text(candidate_stdout, encoding="utf-8")
+                    report_destination.write_text(fallback_candidate_stdout, encoding="utf-8")
                     crlf_recovery_candidates += 1
                     candidate_info = {
                         "status": "candidate-semantic-decoded-checksum-unverified",
                         "transformation": "removed LF after CR within packet payload; original checksum bytes retained",
                         "removed_bytes": len(removed_ranges),
                         "removed_ranges": removed_ranges,
+                        "checksum_diagnostics": candidate_checksums,
+                        "strict_returncode": (
+                            strict_candidate_run.returncode
+                            if strict_candidate_run is not None else None
+                        ),
+                        "fallback_returncode": fallback_candidate_run.returncode,
                         "candidate_file": str(destination),
                         "inspection_report": str(report_destination),
-                        "candidate_returncode": candidate_run.returncode,
-                        "warning": "Derived copy only; this does not validate the original bytes or prove the CRLF sequence was not legitimate parameter data.",
+                        "warning": "Derived copy only; semantic decoding succeeds only with checksum bypassed. One or more packet checksums remain invalid, so this is not a verified Performance.",
+                    }
+                else:
+                    candidate_info = {
+                        "status": "candidate-not-accepted",
+                        "transformation": "removed LF after CR within packet payload",
+                        "removed_bytes": len(removed_ranges),
+                        "removed_ranges": removed_ranges,
+                        "checksum_diagnostics": candidate_checksums,
+                        "strict_returncode": (
+                            strict_candidate_run.returncode
+                            if strict_candidate_run is not None else None
+                        ),
+                        "fallback_returncode": (
+                            fallback_candidate_run.returncode
+                            if fallback_candidate_run is not None else None
+                        ),
+                        "error": candidate_error or None,
+                        "warning": "Derived candidate did not pass strict validation or the checksum-bypassed semantic decoder; original bytes remain unchanged.",
                     }
 
             invalid_files += 1
@@ -414,6 +537,7 @@ def inspect_collection(
         "unverified_performance_files": unverified_performances,
         "unverified_bank_files": unverified_banks,
         "crlf_recovery_candidates": crlf_recovery_candidates,
+        "crlf_checksum_valid_recoveries": crlf_checksum_valid_recoveries,
         "invalid_files": invalid_files,
         "skipped_large_files": skipped_large,
         "invalid_classifications": dict(invalid_classifications),
@@ -450,7 +574,8 @@ def main() -> int:
         key: report[key] for key in (
             "candidate_files", "valid_files", "valid_performance_files",
             "valid_bank_files", "unverified_files", "unverified_performance_files",
-            "unverified_bank_files", "crlf_recovery_candidates", "invalid_files", "skipped_large_files",
+            "unverified_bank_files", "crlf_recovery_candidates", "crlf_checksum_valid_recoveries",
+            "invalid_files", "skipped_large_files",
             "invalid_classifications",
         )
     }, indent=2))
