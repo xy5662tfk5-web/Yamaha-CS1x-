@@ -116,3 +116,6 @@ The AWM2 sample-map validator models SWP00's streaming block: start is the count
 ## SWP00 pitch-word conversion
 
 The core now decodes/encodes the SWP00 16-bit exponent/mantissa pitch format and transposes a calibrated root pitch by semitones and cents. A voice zone must explicitly supply its root pitch word; this generic conversion does not invent CS1x root-pitch data. See [AWM2 Voice Zone Map](docs/AWM2_VOICE_ZONE_MAP.md).
+
+
+The repository includes a [TD01 layer-parameter distribution snapshot](docs/TD01_LAYER_PARAMETER_DISTRIBUTION.md). CI also runs `tools/summarize_cs1x_layer_payloads.py` against the raw `cs1x_inspect` reports and uploads JSON/Markdown frequency tables with the extracted Performance fixtures.
