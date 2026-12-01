@@ -98,6 +98,7 @@ struct Swp00MultiPartControlChangeResult {
     std::size_t releasedNoteGroups{};
     std::size_t deferredVoiceCount{};
     std::size_t failedVoiceCount{};
+    std::size_t updatedVoiceCount{};
     std::string message;
 
     bool accepted() const noexcept {
