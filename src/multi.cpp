@@ -1018,6 +1018,83 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
             if (selectedNrpn && part.receivesNrpn()) {
                 matchedReceiveSwitch = true;
                 selectedParameterReceiveEnabled = true;
+
+                // The CS1x also defines note-addressed Drum NRPNs. Their
+                // NRPN LSB is the MIDI note number, and the parameter belongs
+                // to Drum1 (Part Mode 02 / Setup 0) or Drum2
+                // (Part Mode 03 / Setup 1), not to the melodic Part record.
+                if (live.nrpnMsb >= 0x14 && live.nrpnMsb <= 0x1f) {
+                    std::uint8_t drumParameterOffset = 0xff;
+                    switch (live.nrpnMsb) {
+                    case 0x14: drumParameterOffset = 0x0c; break; // Filter Cutoff
+                    case 0x15: drumParameterOffset = 0x0d; break; // Filter Resonance
+                    case 0x16: drumParameterOffset = 0x0e; break; // EG Attack
+                    case 0x17: drumParameterOffset = 0x0f; break; // EG Decay
+                    case 0x18: drumParameterOffset = 0x00; break; // Pitch Coarse
+                    case 0x19: drumParameterOffset = 0x01; break; // Pitch Fine
+                    case 0x1a: drumParameterOffset = 0x02; break; // Level
+                    case 0x1c: drumParameterOffset = 0x04; break; // Pan
+                    case 0x1d: drumParameterOffset = 0x05; break; // Reverb Send
+                    case 0x1e: drumParameterOffset = 0x06; break; // Chorus Send
+                    case 0x1f: drumParameterOffset = 0x07; break; // Variation Send
+                    default: break; // 0x1b is not assigned by the CS1x table
+                    }
+                    if (drumParameterOffset == 0xff ||
+                        (part.partModeRaw() != 0x02 &&
+                         part.partModeRaw() != 0x03)) {
+                        unsupportedSelectedParameter = true;
+                        continue;
+                    }
+
+                    const auto drumNote = live.nrpnLsb;
+                    if (drumNote < XgDrumSetupState::minNoteNumber ||
+                        drumNote > XgDrumSetupState::maxNoteNumber) {
+                        result.status = MultiPartMidiUpdateStatus::InvalidValue;
+                        return result;
+                    }
+                    const auto setupIndex = static_cast<std::uint8_t>(
+                        part.partModeRaw() - 0x02);
+
+                    // These Drum NRPNs are single-byte Data List parameters;
+                    // CC38 has no second byte. Do not manufacture a default
+                    // for Increment/Decrement when that per-key byte is absent.
+                    if (controller == 38) {
+                        ++result.updatedPartCount;
+                        continue;
+                    }
+
+                    std::uint8_t drumValue = value;
+                    if (dataStep) {
+                        if (!drumSetups_.hasValue(
+                                setupIndex, drumNote, drumParameterOffset)) {
+                            unsupportedSelectedParameter = true;
+                            continue;
+                        }
+                        const int current = drumSetups_.value(
+                            setupIndex, drumNote, drumParameterOffset);
+                        const int next = std::clamp(
+                            current + (controller == 96 ? 1 : -1), 0, 127);
+                        drumValue = static_cast<std::uint8_t>(next);
+                    } else if (controller != 6) {
+                        unsupportedSelectedParameter = true;
+                        continue;
+                    }
+
+                    const auto updated = drumSetups_.applyParameterChange(
+                        setupIndex, drumNote, drumParameterOffset,
+                        &drumValue, 1);
+                    if (!updated.applied()) {
+                        result.status = updated.status ==
+                            MultiPartUpdateStatus::InvalidValue
+                            ? MultiPartMidiUpdateStatus::InvalidValue
+                            : MultiPartMidiUpdateStatus::UnsupportedController;
+                        return result;
+                    }
+                    ++result.updatedPartCount;
+                    ++result.updatedDrumNoteCount;
+                    continue;
+                }
+
                 if (live.nrpnMsb != 0x01) {
                     unsupportedSelectedParameter = true;
                     continue;
