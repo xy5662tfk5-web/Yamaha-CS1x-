@@ -119,3 +119,6 @@ The core now decodes/encodes the SWP00 16-bit exponent/mantissa pitch format and
 
 
 The repository includes a [TD01 layer-parameter distribution snapshot](docs/TD01_LAYER_PARAMETER_DISTRIBUTION.md). CI also runs `tools/summarize_cs1x_layer_payloads.py` against the raw `cs1x_inspect` reports and uploads JSON/Markdown frequency tables with the extracted Performance fixtures.
+
+
+Latest CI: [46568433664](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46568433664) — 8 CTest tests, 15 Python tests (11 ROM comparison + 4 layer summarizer), 262 Performance decode operations, and 1,048 raw layer-payload rows summarized into the inspection artifact.
