@@ -405,6 +405,49 @@ int main() {
     assert(partPedalUp.releasedVoiceCount == 1);
     assert(dispatcher.heldNoteCount() == 0);
 
+    // Sostenuto captures only voices already held on its rising edge. Receive
+    // Sostenuto is per Part, so one Part can release immediately while the
+    // captured Part waits for CC66-up.
+    MultiModeState sostenutoMulti;
+    assert(sostenutoMulti.applyXgParameterChange(xgPart(1, 0x04, {0x00})).applied());
+    assert(sostenutoMulti.applyXgParameterChange(xgPart(1, 0x3e, {0x00})).applied());
+    const auto sostenutoNote = dispatcher.noteOnMultiPart(
+        sostenutoMulti, 0, 73, 100, true);
+    assert(sostenutoNote.status == Swp00NoteOnStatus::Started);
+    const auto sostenutoDown = dispatcher.dispatchMultiPartControlChange(
+        sostenutoMulti, 0, 66, 127, mixedHoldSpeeds);
+    assert(sostenutoDown.accepted());
+    assert(sostenutoDown.midiState.updatedPartCount == 1);
+    const auto sostenutoOff = dispatcher.noteOffMultiPart(
+        0, 73, mixedHoldSpeeds);
+    assert(sostenutoOff.status == Swp00NoteOffStatus::DeferredBySustain);
+    assert(sostenutoOff.releasedVoiceCount == 1);
+    assert(sostenutoOff.deferredVoiceCount == 1);
+    assert(sostenutoOff.layers.size() == 1);
+    assert(sostenutoOff.layers[0].layerIndex == 1);
+    assert(dispatcher.heldNoteCount() == 1);
+    assertEnvelopeMode(swp, sostenutoNote.layers[0].channel, 0);
+    assertEnvelopeMode(swp, sostenutoNote.layers[1].channel, 2);
+
+    const auto sostenutoUp = dispatcher.dispatchMultiPartControlChange(
+        sostenutoMulti, 0, 66, 0, mixedHoldSpeeds);
+    assert(sostenutoUp.accepted());
+    assert(sostenutoUp.releasedVoiceCount == 1);
+    assert(sostenutoUp.releasedNoteGroups == 1);
+    assert(dispatcher.heldNoteCount() == 0);
+
+    // A note played after Sostenuto was already down is not captured.
+    MultiModeState sostenutoBeforeNote;
+    assert(dispatcher.dispatchMultiPartControlChange(
+        sostenutoBeforeNote, 0, 66, 127, mixedHoldSpeeds).accepted());
+    const auto lateSostenutoNote = dispatcher.noteOnMultiPart(
+        sostenutoBeforeNote, 0, 74, 100, true);
+    assert(lateSostenutoNote.status == Swp00NoteOnStatus::Started);
+    const auto lateSostenutoOff = dispatcher.noteOffMultiPart(
+        0, 74, mixedHoldSpeeds);
+    assert(lateSostenutoOff.status == Swp00NoteOffStatus::Released);
+    assert(lateSostenutoOff.releasedVoiceCount == 1);
+
     // The MIDI adapter maps Note On velocity zero to the Multi Part Note Off path.
     const auto adapterStart = dispatcher.dispatchMidiNoteOnMultiPart(
         multi, 0, 69, 100, releaseSpeeds, true);
