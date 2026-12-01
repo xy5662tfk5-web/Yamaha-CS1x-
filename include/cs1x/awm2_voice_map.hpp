@@ -59,6 +59,12 @@ struct Awm2VoicePlaybackPlan {
     std::int16_t semitoneOffset{};
     std::int16_t fineTuneCents{};
 
+    // Canonical source values used to build and validate sampleRegisterWrites.
+    std::uint32_t sampleAddress{};
+    std::uint16_t preLoopSamples{};
+    std::uint16_t loopSamples{};
+    std::uint8_t sampleFormatControl{};
+
     std::uint8_t volume{};
     std::uint8_t panRaw{};
     std::uint8_t chorusSend{};
