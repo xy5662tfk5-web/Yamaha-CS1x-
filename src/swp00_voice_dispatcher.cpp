@@ -810,6 +810,52 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         layerResult.calibratedMixerRegisterCount = static_cast<std::uint8_t>(
             applyMultiPartMixerValues(part, prepared.plan.swp00Controls->registers));
 
+        const auto targetPitchWord = prepared.plan.pitchRegisterWord;
+        PortamentoRamp portamentoRamp{};
+        if (part.portamentoEnabled && portamentoCalibration_) {
+            const auto duration = portamentoCalibration_->framesForTime(
+                part.portamentoTime);
+            if (duration && *duration != 0) {
+                const auto wantedSource = part.portamentoSourceNote;
+                for (auto previous = heldNotes_.rbegin();
+                     previous != heldNotes_.rend(); ++previous) {
+                    if (!previous->multiPart ||
+                        previous->midiChannel != midiChannel ||
+                        previous->note == note ||
+                        (wantedSource != 0xff && previous->note != wantedSource))
+                        continue;
+                    const auto sourceLease = std::find_if(
+                        previous->voices.rbegin(), previous->voices.rend(),
+                        [&](const VoiceLease& lease) {
+                            return lease.layerIndex == part.partIndex &&
+                                   !lease.drumSetupVoice;
+                        });
+                    if (sourceLease == previous->voices.rend())
+                        continue;
+                    Swp00EnvelopeStatus sourceEnvelope{};
+                    if (!readSwp00VoiceEnvelopeStatus(
+                            swp_, sourceLease->channel, sourceEnvelope, &error) ||
+                        !sourceEnvelope.active)
+                        continue;
+                    const auto sourcePitchWord = static_cast<std::uint16_t>(
+                        (static_cast<std::uint16_t>(swp_.read_register(
+                            channelRegister(0x34, sourceLease->channel))) << 8U) |
+                        swp_.read_register(channelRegister(0x35, sourceLease->channel)));
+                    if (decodeSwp00PitchStep(sourcePitchWord) == 0 ||
+                        sourcePitchWord == targetPitchWord)
+                        break;
+
+                    portamentoRamp.startPitchWord = sourcePitchWord;
+                    portamentoRamp.targetPitchWord = targetPitchWord;
+                    portamentoRamp.totalFrames = *duration;
+                    portamentoRamp.elapsedFrames = 0;
+                    portamentoRamp.active = true;
+                    prepared.plan.pitchRegisterWord = sourcePitchWord;
+                    break;
+                }
+            }
+        }
+
         if (!applySwp00CompletePlaybackAndKeyOn(
                 swp_, prepared.plan, allowHypothesis, &error)) {
             layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
@@ -880,12 +926,14 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         lease.hold1Down = part.hold1Down;
         lease.monophonicPartVoice = monoPart;
         lease.sameNoteSingleVoice = sameNoteSingleVoice;
+        lease.portamento = portamentoRamp;
         held.voices.push_back(lease);
-        // Keep one prepared fallback image per held key. Mono uses it across
-        // different notes; Same Note Key On Assign=Single uses it only for
-        // repeated copies of this same MIDI pitch.
+        // The fallback image represents the destination note, not the
+        // transient source pitch used to begin its Portamento ramp.
+        auto fallbackPlan = prepared.plan;
+        fallbackPlan.pitchRegisterWord = targetPitchWord;
         held.monoPartVoices.push_back({
-            part.partIndex, lease, prepared.plan, allowHypothesis
+            part.partIndex, lease, fallbackPlan, allowHypothesis
         });
         ++result.startedVoiceCount;
     }
