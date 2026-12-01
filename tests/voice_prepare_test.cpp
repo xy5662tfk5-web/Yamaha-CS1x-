@@ -93,6 +93,10 @@ int main() {
     assert(prepared.plan.inputNote == 60 && prepared.plan.outputNote == 64);
     assert(prepared.plan.rootKey == 60 && prepared.plan.semitoneOffset == 4);
     assert(prepared.plan.fineTuneCents == -3);
+    assert(prepared.plan.sampleAddress == sample.loopAnchorAddress);
+    assert(prepared.plan.preLoopSamples == 64);
+    assert(prepared.plan.loopSamples == 0);
+    assert(prepared.plan.sampleFormatControl == 0x00);
     assert(prepared.plan.velocity == 100);
     assert(prepared.plan.volume == 0x64 && prepared.plan.panRaw == 0x40);
     assert(prepared.plan.chorusSend == 0x22);
@@ -118,6 +122,11 @@ int main() {
     // Atomic validation: an earlier register from the bad plan was not changed.
     assert(swp.read_register(prepared.plan.sampleRegisterWrites[0].address) ==
            prepared.plan.sampleRegisterWrites[0].value);
+
+    auto badSampleValuePlan = prepared.plan;
+    badSampleValuePlan.sampleRegisterWrites[2].value ^= 0x40;
+    assert(!applySwp00SampleRegisterWrites(swp, badSampleValuePlan, &error));
+    assert(!error.empty());
 
     auto wrongKey = request;
     wrongKey.outputNote = 90;
