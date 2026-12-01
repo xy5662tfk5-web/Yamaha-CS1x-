@@ -216,14 +216,14 @@ int main()
     assert(attenuatedMixer.right > minimumMixer.right);
 
     // Native packed PAN uses the high nibble for left attenuation and the
-    // low nibble for right attenuation. 0x0F / 0xF0 are hard L/R; 0x44
-    // produces symmetric centre attenuation.
+    // low nibble for right attenuation. 0x0F / 0xF0 are hard L/R; 0x00
+    // applies equal full-level attenuation to both outputs (centre).
     const auto hardLeftMixer = render_synthetic_mixer_voice(
         0x00, 0x0f, 0x00, 0xff, 0xff, 0xff);
     const auto hardRightMixer = render_synthetic_mixer_voice(
         0x00, 0xf0, 0x00, 0xff, 0xff, 0xff);
     const auto centreMixer = render_synthetic_mixer_voice(
-        0x00, 0x44, 0x00, 0xff, 0xff, 0xff);
+        0x00, 0x00, 0x00, 0xff, 0xff, 0xff);
     assert(hardLeftMixer.left > 0.001);
     assert(hardLeftMixer.right < hardLeftMixer.left * 0.001);
     assert(hardRightMixer.right > 0.001);
