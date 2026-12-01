@@ -93,4 +93,43 @@ std::optional<std::uint16_t> transposeSwp00PitchWord(
     return encodeSwp00PitchStep(static_cast<std::uint32_t>(rounded));
 }
 
+std::optional<std::uint16_t> offsetSwp00PitchWordByDetuneTenthsHz(
+    std::uint16_t basePitchWord,
+    std::uint8_t midiNote,
+    std::int16_t fineTuneCents,
+    std::int16_t detuneTenthsHz) noexcept {
+    if (midiNote > 127)
+        return std::nullopt;
+    const std::uint32_t baseStep = decodeSwp00PitchStep(basePitchWord);
+    if (baseStep == 0)
+        return std::nullopt;
+    if (detuneTenthsHz == 0)
+        return basePitchWord;
+
+    // MIDI note frequency with the zone's already-applied fine tuning.
+    const long double semitonePosition =
+        (static_cast<long double>(midiNote) - 69.0L) +
+        static_cast<long double>(fineTuneCents) / 100.0L;
+    const long double baseFrequency =
+        440.0L * std::exp2(semitonePosition / 12.0L);
+    const long double targetFrequency =
+        baseFrequency + static_cast<long double>(detuneTenthsHz) / 10.0L;
+    if (!std::isfinite(baseFrequency) || baseFrequency <= 0.0L ||
+        !std::isfinite(targetFrequency) || targetFrequency <= 0.0L)
+        return std::nullopt;
+
+    // SWP00 advances the sample position by the pitch step on every output
+    // frame, so its phase increment scales linearly with playback frequency.
+    const long double targetStep =
+        static_cast<long double>(baseStep) * (targetFrequency / baseFrequency);
+    if (!std::isfinite(targetStep) || targetStep < 0.5L ||
+        targetStep > static_cast<long double>(kMaxPitchStep) + 0.5L)
+        return std::nullopt;
+
+    const auto rounded = static_cast<std::uint64_t>(std::llround(targetStep));
+    if (rounded == 0 || rounded > kMaxPitchStep)
+        return std::nullopt;
+    return encodeSwp00PitchStep(static_cast<std::uint32_t>(rounded));
+}
+
 } // namespace cs1x

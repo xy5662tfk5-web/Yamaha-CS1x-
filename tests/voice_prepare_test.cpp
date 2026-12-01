@@ -89,8 +89,8 @@ int main() {
     request.detuneRaw = {0x08, 0x00};
     for (std::size_t i = 0; i < request.rawLayerParameterBytes.size(); ++i)
         request.rawLayerParameterBytes[i] = static_cast<std::uint8_t>(i ^ 0x5aU);
-    request.detuneRaw = {0x08, 0x00};
-    request.detuneTenthsHz = 0;
+    request.detuneRaw = {0x08, 0x0a};
+    request.detuneTenthsHz = 10;
     request.controlOffsets.ampEgAttack = -47;
     request.controlOffsets.ampEgRelease = -13;
     request.controlOffsets.filterEgAttack = 21;
@@ -110,7 +110,10 @@ int main() {
     assert(prepared.plan.rootKey == 60 && prepared.plan.semitoneOffset == 4);
     assert(prepared.plan.fineTuneCents == -3);
     assert(prepared.plan.rootPitchWord == 0x0800);
-    const auto expectedPitch = transposeSwp00PitchWord(0x0800, 4, -3);
+    const auto baseExpectedPitch = transposeSwp00PitchWord(0x0800, 4, -3);
+    assert(baseExpectedPitch);
+    const auto expectedPitch =
+        offsetSwp00PitchWordByDetuneTenthsHz(*baseExpectedPitch, 64, -3, 10);
     assert(expectedPitch && prepared.plan.pitchRegisterWord == *expectedPitch);
     assert(prepared.plan.sampleAddress == sample.loopAnchorAddress);
     assert(prepared.plan.preLoopSamples == 64);
@@ -121,10 +124,10 @@ int main() {
     assert(prepared.plan.chorusSend == 0x22);
     assert(prepared.plan.reverbSend == 0x28);
     assert(prepared.plan.variationSend == 0x7f);
-    assert(prepared.plan.detuneRaw[0] == 0x08);
+    assert(prepared.plan.detuneRaw[0] == 0x08 && prepared.plan.detuneRaw[1] == 0x0a);
     assert(prepared.plan.rawLayerParameterBytes == request.rawLayerParameterBytes);
     assert(prepared.plan.detuneRaw[1] == 0x00);
-    assert(prepared.plan.detuneTenthsHz == 0);
+    assert(prepared.plan.detuneTenthsHz == 10);
     assert(prepared.plan.controlOffsets.ampEgAttack == -47);
     assert(prepared.plan.controlOffsets.ampEgRelease == -13);
     assert(prepared.plan.controlOffsets.filterEgAttack == 21);

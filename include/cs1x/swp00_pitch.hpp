@@ -21,4 +21,13 @@ std::optional<std::uint16_t> transposeSwp00PitchWord(
     std::int16_t semitoneOffset,
     std::int16_t fineTuneCents) noexcept;
 
+// Apply an additive CS1x Detune offset (tenths of Hz) to a calibrated
+// pitch word. The conversion uses the MIDI note's equal-tempered frequency
+// plus the supplied fine-tune cents to obtain a physically equivalent ratio.
+std::optional<std::uint16_t> offsetSwp00PitchWordByDetuneTenthsHz(
+    std::uint16_t basePitchWord,
+    std::uint8_t midiNote,
+    std::int16_t fineTuneCents,
+    std::int16_t detuneTenthsHz) noexcept;
+
 } // namespace cs1x

@@ -35,6 +35,22 @@ int main() {
     assert(cents && semitone);
     assert(decodeSwp00PitchStep(*cents) == decodeSwp00PitchStep(*semitone));
 
+    const auto detuneZero = offsetSwp00PitchWordByDetuneTenthsHz(0x0800, 69, 0, 0);
+    assert(detuneZero && *detuneZero == 0x0800);
+    const auto detunePlusOneHz = offsetSwp00PitchWordByDetuneTenthsHz(0x0800, 69, 0, 10);
+    const auto detuneMinusOneHz = offsetSwp00PitchWordByDetuneTenthsHz(0x0800, 69, 0, -10);
+    assert(detunePlusOneHz && detuneMinusOneHz);
+    const auto plusStep = decodeSwp00PitchStep(*detunePlusOneHz);
+    const auto minusStep = decodeSwp00PitchStep(*detuneMinusOneHz);
+    assert(plusStep > 32768 && plusStep < 33000);
+    assert(minusStep < 32768 && minusStep > 32500);
+    const auto detuneWithFineTune =
+        offsetSwp00PitchWordByDetuneTenthsHz(0x0800, 69, 25, 10);
+    assert(detuneWithFineTune);
+    assert(decodeSwp00PitchStep(*detuneWithFineTune) > plusStep);
+    assert(!offsetSwp00PitchWordByDetuneTenthsHz(0x0800, 0, 0, -128));
+    assert(!offsetSwp00PitchWordByDetuneTenthsHz(0x0000, 69, 0, 10));
+
     const auto halfSemitone = transposeSwp00PitchWord(0x0800, 0, 50);
     assert(halfSemitone);
     const auto halfStep = decodeSwp00PitchStep(*halfSemitone);

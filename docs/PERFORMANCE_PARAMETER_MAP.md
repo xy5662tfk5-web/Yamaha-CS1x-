@@ -59,3 +59,22 @@ a fixed cent offset. That requires verified sample-rate/root-frequency data.
 
 Source: Yamaha CS1x Data List, MIDI Data Tables 1-5 and 2-4/2-6:
 https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf
+
+
+## Applying the decoded Detune to SWP00 pitch
+
+The SWP00 sample-streamer advances its source position by the pitch-step
+register once per output frame. The phase increment is therefore linear in
+playback frequency. The voice preparation path now applies the documented
+additive CS1x Detune offset in Hz as:
+
+`newStep = calibratedStep * (f(note, fineTune) + detuneHz) / f(note, fineTune)`
+
+The adjusted step is re-encoded with the existing SWP00 mantissa/exponent
+encoder. A non-positive resulting frequency or an unrepresentable pitch is
+rejected instead of being clamped to an arbitrary value.
+
+This is a physical frequency conversion based on the Data List's Hz units and
+the SWP00 linear phase accumulator. It is not claimed to reproduce the exact
+internal fixed-point arithmetic of the unavailable CS1x CPU firmware. The
+root pitch word must still be calibrated for the selected sample and root key.

@@ -130,11 +130,17 @@ Awm2VoiceMapResult Awm2VoiceMap::prepareLayerNote(
                                   static_cast<int>(selected->rootKey));
     plan.fineTuneCents = selected->fineTuneCents;
     plan.rootPitchWord = selected->rootPitchWord;
-    const auto pitchWord = transposeSwp00PitchWord(
+    const auto basePitchWord = transposeSwp00PitchWord(
         selected->rootPitchWord, plan.semitoneOffset, selected->fineTuneCents);
-    if (!pitchWord)
+    if (!basePitchWord)
         return result(Awm2VoiceMapStatus::InvalidRequest,
                       "Root pitch cannot be represented by the SWP00 pitch register");
+    const auto pitchWord = offsetSwp00PitchWordByDetuneTenthsHz(
+        *basePitchWord, request.outputNote, selected->fineTuneCents,
+        request.detuneTenthsHz);
+    if (!pitchWord)
+        return result(Awm2VoiceMapStatus::InvalidRequest,
+                      "CS1x Detune would produce a non-positive or unrepresentable SWP00 pitch");
     plan.pitchRegisterWord = *pitchWord;
     plan.sampleAddress = sample->loopAnchorAddress;
     plan.preLoopSamples = static_cast<std::uint16_t>(sample->preLoopSamples);
