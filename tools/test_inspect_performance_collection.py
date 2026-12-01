@@ -290,6 +290,147 @@ class BatchPerformanceInspectionTests(unittest.TestCase):
             self.assertEqual(candidate_file.read_bytes(), expected_candidate)
             self.assertEqual(source.read_bytes(), original)
 
+    def make_alternate_framing_performance(self, corrupt_checksum_packet=None, trailing_nul=False):
+        def packet(count, high, middle, low, payload=None):
+            if payload is None:
+                payload = bytes([0x40] * count)
+            self.assertEqual(len(payload), count)
+            raw = bytearray([0xF0, 0x43, 0x00, 0x4B, 0x00, count, high, middle, low])
+            raw.extend(payload)
+            checksum = (-sum(raw[5:])) & 0x7F
+            raw.extend([checksum, 0xF7])
+            return bytes(raw)
+
+        messages = [
+            packet(0x2E, 0x60, 0x00, 0x00),
+            packet(0x17, 0x60, 0x00, 0x30),
+            packet(0x09, 0x60, 0x00, 0x50),
+        ]
+        messages.extend(packet(0x29, 0x60, i + 1, 0x00) for i in range(4))
+        if corrupt_checksum_packet is not None:
+            damaged = bytearray(messages[corrupt_checksum_packet])
+            damaged[-2] = (damaged[-2] + 1) & 0x7F
+            messages[corrupt_checksum_packet] = bytes(damaged)
+
+        standard = b"".join(messages)
+        encoded = bytearray()
+        offset = 0
+        for message in messages:
+            encoded.extend([0x64])
+            encoded.extend(message[1:-1])
+            encoded.extend([0x2F])
+            offset += len(message)
+        if trailing_nul:
+            encoded.append(0x00)
+        return bytes(encoded), standard
+
+    def test_alternate_framing_markers_restore_all_seven_valid_packets(self) -> None:
+        original, expected = self.make_alternate_framing_performance()
+        candidate = batch.normalize_cs1x_alternate_framing_candidate(original)
+        self.assertIsNotNone(candidate)
+        candidate_bytes, transform = candidate
+        self.assertEqual(candidate_bytes, expected)
+        self.assertEqual(len(transform["marker_replacements"]), 7)
+        self.assertEqual(transform["removed_terminal_nul_bytes"], 0)
+        self.assertTrue(batch.checksum_diagnostics(candidate_bytes)["all_checksums_valid"])
+        diag = batch.diagnose_syx_bytes(original)
+        self.assertEqual(diag["classification"], "alternate-framing-marker-pair")
+        self.assertEqual(diag["alternate_framing_marker_replacements"], 7)
+
+    def test_alternate_framing_candidate_with_trailing_nul_is_unverified(self) -> None:
+        original, expected = self.make_alternate_framing_performance(
+            corrupt_checksum_packet=4, trailing_nul=True
+        )
+        candidate = batch.normalize_cs1x_alternate_framing_candidate(original)
+        self.assertIsNotNone(candidate)
+        candidate_bytes, transform = candidate
+        self.assertEqual(candidate_bytes, expected)
+        self.assertEqual(transform["removed_terminal_nul_bytes"], 1)
+        checksums = batch.checksum_diagnostics(candidate_bytes)
+        self.assertEqual(checksums["checksum_invalid_packets"], [4])
+
+    def test_alternate_framing_strict_candidate_is_saved_separately(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            inspector = root / "cs1x_inspect"
+            inspector.write_text("stub")
+            input_root = root / "input"
+            input_root.mkdir()
+            original, expected = self.make_alternate_framing_performance()
+            source = input_root / "Alternate.syx"
+            source.write_bytes(original)
+            output_root = root / "out"
+            calls = 0
+
+            def fake_run(args, **kwargs):
+                nonlocal calls
+                calls += 1
+                candidate_path = pathlib.Path(args[1])
+                if candidate_path == source:
+                    return CompletedProcess(args, 1, "no complete SysEx framing\\n", "bad markers")
+                return CompletedProcess(args, 0, "name=Alternate parameter_decode=valid\\n", "")
+
+            with patch.object(batch.subprocess, "run", side_effect=fake_run):
+                report = batch.inspect_collection(inspector, input_root, output_root)
+
+            self.assertEqual(calls, 3)
+            self.assertEqual(report["alternate_framing_candidates"], 1)
+            self.assertEqual(report["alternate_framing_checksum_valid_recoveries"], 1)
+            info = report["results"][0]["alternate_framing_recovery"]
+            self.assertEqual(info["status"], "derived-alternate-framing-checksum-valid")
+            self.assertTrue(info["checksum_diagnostics"]["all_checksums_valid"])
+            self.assertEqual(info["source_sha256"], hashlib.sha256(original).hexdigest())
+            self.assertEqual(info["candidate_sha256"], hashlib.sha256(expected).hexdigest())
+            recovered = output_root / "alternate_framing_checksum_valid" / "Alternate.syx"
+            self.assertEqual(recovered.read_bytes(), expected)
+            self.assertEqual(source.read_bytes(), original)
+
+    def test_alternate_framing_bad_checksums_remain_separate(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            inspector = root / "cs1x_inspect"
+            inspector.write_text("stub")
+            input_root = root / "input"
+            input_root.mkdir()
+            original, expected = self.make_alternate_framing_performance(
+                corrupt_checksum_packet=4, trailing_nul=True
+            )
+            source = input_root / "CryBass.syx"
+            source.write_bytes(original)
+            output_root = root / "out"
+            calls = 0
+
+            def fake_run(args, **kwargs):
+                nonlocal calls
+                calls += 1
+                candidate_path = pathlib.Path(args[1])
+                if candidate_path == source:
+                    return CompletedProcess(args, 1, "no complete SysEx framing\\n", "bad markers")
+                if "--allow-invalid-checksums" in args:
+                    return CompletedProcess(
+                        args, 1,
+                        "checksum=INVALID parameter_decode=valid\\n",
+                        "checksum mismatch",
+                    )
+                return CompletedProcess(args, 1, "checksum=INVALID\\n", "checksum mismatch")
+
+            with patch.object(batch.subprocess, "run", side_effect=fake_run):
+                report = batch.inspect_collection(inspector, input_root, output_root)
+
+            self.assertEqual(calls, 4)
+            self.assertEqual(report["alternate_framing_candidates"], 1)
+            self.assertEqual(report["alternate_framing_checksum_valid_recoveries"], 0)
+            info = report["results"][0]["alternate_framing_recovery"]
+            self.assertEqual(
+                info["status"],
+                "candidate-alternate-framing-semantic-decoded-checksum-unverified",
+            )
+            self.assertEqual(info["removed_terminal_nul_bytes"], 1)
+            self.assertEqual(info["checksum_diagnostics"]["checksum_invalid_packets"], [4])
+            candidate_file = output_root / "alternate_framing_candidates" / "CryBass.syx"
+            self.assertEqual(candidate_file.read_bytes(), expected)
+            self.assertEqual(source.read_bytes(), original)
+
     def test_crlf_normalizer_rejects_wrong_prefix_and_unexpanded_packets(self) -> None:
         self.assertIsNone(batch.normalize_crlf_expansion_candidate(b"not-sysex"))
         self.assertIsNone(batch.normalize_crlf_expansion_candidate(bytes([0xF0, 0x43, 0xF7])))
