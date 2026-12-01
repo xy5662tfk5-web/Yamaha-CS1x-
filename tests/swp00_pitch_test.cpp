@@ -24,7 +24,11 @@ int main() {
     assert(octaveDown && decodeSwp00PitchStep(*octaveDown) == 16384);
 
     const auto fifth = transposeSwp00PitchWord(0x0800, 7, 0);
-    assert(fifth && decodeSwp00PitchStep(*fifth) == 49152);
+    assert(fifth);
+    const auto fifthStep = decodeSwp00PitchStep(*fifth);
+    // Seven semitones is a perfect fifth (2^(7/12)); SWP00's pitch word
+    // is a finite mantissa/exponent approximation of the requested ratio.
+    assert(fifthStep > 49000 && fifthStep < 49200);
 
     const auto cents = transposeSwp00PitchWord(0x0800, 0, 100);
     const auto semitone = transposeSwp00PitchWord(0x0800, 1, 0);
