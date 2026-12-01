@@ -361,3 +361,14 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 
 - The frame-render integration test also installs synthetic Volume/Pan curves, schedules CC7 and CC10 after Note On at two distinct sample offsets, and verifies the active voice's GLO/PAN registers and Part state reflect the exact queued values.
 - Added a partial-calibration regression: when only Volume/GLO has a verified curve, the dispatcher modifies only register 0x2E; PAN, DRY, CHO, REV and VAR remain exactly as supplied by the original AWM2 voice-control profile. This prevents incomplete calibration tables from silently overwriting unverified mixer bytes.
+
+
+### XG EFFECT1 Bulk Dump and CS1x Effect Type List (2026-12-02)
+
+- Extended MultiModeState::applyXgBulkDump() to recognize global Effect1 address 02 01 xx independently of Multi Part Bulk Dump addresses.
+- Accepted only the six CS1x Data List block addresses/sizes: Reverb 00/0E and 10/06; Chorus 20/0F and 30/06; Variation 40/21 and 70/06. ByteCount, exact packet length, all 7-bit payload bytes and Yamaha checksum are verified before the global effect state is changed.
+- Added xgEffectTypeName() and XgEffect1State::typeName() for exact CS1x Effect Type List MSB/LSB combinations. The map covers Reverb, Chorus and Variation names plus explicit No Effect/THRU cells. Unsupported LSB cells return an empty name while the raw type bytes remain preserved.
+- Tests cover all six bulk blocks, their exact lengths and main fields, extension fields, wrong size/address, checksum failure, 8-bit payload rejection and atomic failure; separate type tests cover known named types, No Effect rows and unknown LSB combinations.
+- Release CI: 14/14 CTest passed at commit 53cb32ff73a9ad4b796c020b3b6271a7d03515a4. Workflow: https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46708747426 .
+- Sources: official Yamaha CS1x Data List MIDI data format and Effect1 address/size/type tables: https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf (pp. 21–23, including XG Bulk Dump checksum and Effect Type List). A separate XG Effect Default Data PDF exists, but its parameter-value matrix is scanned at too small a resolution for a reliable import in this pass; no effect-parameter defaults have been inferred from unreadable cells.
+- This is still parser/state support. It does not program MEG coefficients or claim audible reverb/chorus/variation emulation. Native algorithm parameter-to-MEG mapping and routing remain open.
