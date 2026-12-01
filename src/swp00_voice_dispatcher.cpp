@@ -446,8 +446,8 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
             baseline.valid = false;
         }
 
-        auto prepared = voices_.prepareLayerNote(
-            request, channel, samples_, busMap_, allowHypothesis);
+        auto prepared = voices_.prepareDrumNote(
+            request, drum.setupIndex, channel, samples_, busMap_, allowHypothesis);
         layerResult.voiceMapStatus = prepared.status;
         if (!prepared.prepared()) {
             layerResult.status = Swp00LayerDispatchStatus::VoiceMapRejected;
