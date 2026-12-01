@@ -101,7 +101,8 @@ int main() {
 
     assert(panel.setPerformanceLayerParameter(0, 17, 70) == Cs1xPanelStatus::Applied);
     assert(performance.layers[0].filterCutoffRaw == 127); // main Cutoff offset remains active
-    assert(panel.setPerformanceLayerParameter(0, 11, 120) == Cs1xPanelStatus::InvalidValue);
+    assert(panel.setPerformanceLayerParameter(0, 11, 120) == Cs1xPanelStatus::Applied);
+    assert(panel.setPerformanceLayerParameter(0, 12, 100) == Cs1xPanelStatus::InvalidValue);
     assert(panel.setPerformanceLayerParameter(8, 7, 90) == Cs1xPanelStatus::InvalidSelection);
 
     assert(panel.setMidiChannel(4));
@@ -112,7 +113,7 @@ int main() {
 
     panel.setMode(Cs1xPanelMode::Multi);
     assert(panel.setKnob(Cs1xPanelKnob::Attack, 88) == Cs1xPanelStatus::Applied);
-    assert(multi.findPart(2)->rawData()[0x1a] == 88);
+    assert(multi.findPart(2)->raw()[0x1a] == 88);
     auto partVolume = panel.setMultiPartParameter(0x0b, 85);
     assert(partVolume.applied());
     assert(multi.findPart(2)->volume() == 85);
