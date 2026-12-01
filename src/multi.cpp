@@ -63,6 +63,125 @@ bool receivesOnMidiChannel(const MultiPartState& part,
 
 } // namespace
 
+std::string_view xgEffectTypeName(
+    XgEffectSlot slot, std::uint8_t msb, std::uint8_t lsb) noexcept {
+    if (slot == XgEffectSlot::Reverb) {
+        if (msb == 0x00 && lsb == 0x00) return "No Effect";
+        if (msb == 0x01 && lsb == 0x00) return "Hall1";
+        if (msb == 0x01 && lsb == 0x01) return "Hall2";
+        if (msb == 0x02 && lsb == 0x00) return "Room1";
+        if (msb == 0x02 && lsb == 0x01) return "Room2";
+        if (msb == 0x02 && lsb == 0x02) return "Room3";
+        if (msb == 0x03 && lsb == 0x00) return "Stage1";
+        if (msb == 0x03 && lsb == 0x01) return "Stage2";
+        if (msb == 0x04 && lsb == 0x00) return "Plate";
+        if (msb == 0x10 && lsb == 0x00) return "White Room";
+        if (msb == 0x11 && lsb == 0x00) return "Tunnel";
+        if (msb == 0x13 && lsb == 0x00) return "Basement";
+        return {};
+    }
+
+    if (slot == XgEffectSlot::Chorus) {
+        if (msb == 0x00 && lsb == 0x00) return "No Effect";
+        if (msb == 0x41) {
+            if (lsb == 0x00) return "Chorus1";
+            if (lsb == 0x01) return "Chorus2";
+            if (lsb == 0x02) return "Chorus3";
+            if (lsb == 0x08) return "Chorus4";
+        }
+        if (msb == 0x42) {
+            if (lsb == 0x00) return "Celeste1";
+            if (lsb == 0x01) return "Celeste2";
+            if (lsb == 0x02) return "Celeste3";
+            if (lsb == 0x08) return "Celeste4";
+        }
+        if (msb == 0x43) {
+            if (lsb == 0x00) return "Flanger1";
+            if (lsb == 0x01) return "Flanger2";
+            if (lsb == 0x08) return "Flanger3";
+        }
+        return {};
+    }
+
+    if (slot != XgEffectSlot::Variation)
+        return {};
+    if (msb == 0x00 && lsb == 0x00) return "No Effect";
+    if (msb == 0x01 && lsb == 0x00) return "Reverb Hall1";
+    if (msb == 0x01 && lsb == 0x01) return "Reverb Hall2";
+    if (msb == 0x02 && lsb == 0x00) return "Reverb Room1";
+    if (msb == 0x02 && lsb == 0x01) return "Reverb Room2";
+    if (msb == 0x02 && lsb == 0x02) return "Reverb Room3";
+    if (msb == 0x03 && lsb == 0x00) return "Reverb Stage1";
+    if (msb == 0x03 && lsb == 0x01) return "Reverb Stage2";
+    if (msb == 0x04 && lsb == 0x00) return "Reverb Plate";
+    if (msb == 0x05 && lsb == 0x00) return "Delay L,C,R";
+    if (msb == 0x06 && lsb == 0x00) return "Delay L,R";
+    if (msb == 0x07 && lsb == 0x00) return "Echo";
+    if (msb == 0x08 && lsb == 0x00) return "Cross Delay";
+    if (msb == 0x09 && lsb == 0x00) return "Early Ref1";
+    if (msb == 0x09 && lsb == 0x01) return "Early Ref2";
+    if (msb == 0x0a && lsb == 0x00) return "Gate Reverb";
+    if (msb == 0x0b && lsb == 0x00) return "Reverse Gate";
+    if (msb >= 0x0c && msb <= 0x13 && lsb == 0x00)
+        return "No Effect (system) / THRU (insertion)";
+    if (msb == 0x14) {
+        if (lsb == 0x00) return "Reverb Karaoke1";
+        if (lsb == 0x01) return "Reverb Karaoke2";
+        if (lsb == 0x02) return "Reverb Karaoke3";
+    }
+    if (msb == 0x15 && lsb == 0x00)
+        return "No Effect (system) / THRU (insertion)";
+    if (msb == 0x40 && lsb == 0x00) return "THRU";
+    if (msb == 0x41) {
+        if (lsb == 0x00) return "Chorus1";
+        if (lsb == 0x01) return "Chorus2";
+        if (lsb == 0x02) return "Chorus3";
+        if (lsb == 0x08) return "Chorus4";
+    }
+    if (msb == 0x42) {
+        if (lsb == 0x00) return "Celeste1";
+        if (lsb == 0x01) return "Celeste2";
+        if (lsb == 0x02) return "Celeste3";
+        if (lsb == 0x08) return "Celeste4";
+    }
+    if (msb == 0x43) {
+        if (lsb == 0x00) return "Flanger1";
+        if (lsb == 0x01) return "Flanger2";
+        if (lsb == 0x08) return "Flanger3";
+    }
+    if (msb == 0x44 && lsb == 0x00) return "Symphonic";
+    if (msb == 0x45 && lsb == 0x00) return "Rotary Speaker";
+    if (msb == 0x46 && lsb == 0x00) return "Tremolo";
+    if (msb == 0x47 && lsb == 0x00) return "Auto Pan";
+    if (msb == 0x48) {
+        if (lsb == 0x00) return "Phaser1";
+        if (lsb == 0x08) return "Phaser2";
+    }
+    if (msb == 0x49 && lsb == 0x00) return "Distortion";
+    if (msb == 0x4a && lsb == 0x00) return "Overdrive";
+    if (msb == 0x4b && lsb == 0x00) return "Guitar Amp Simulator";
+    if (msb == 0x4c && lsb == 0x00) return "3 Band EQ";
+    if (msb == 0x4d && lsb == 0x00) return "2 Band EQ";
+    if (msb == 0x4e && lsb == 0x00) return "Auto Wah";
+    if (msb >= 0x4f && msb <= 0x7f && lsb == 0x00)
+        return "THRU";
+    return {};
+}
+
+std::string_view XgEffect1State::typeName(XgEffectSlot slot) const noexcept {
+    std::uint8_t offset = 0;
+    switch (slot) {
+    case XgEffectSlot::Reverb: offset = 0x00; break;
+    case XgEffectSlot::Chorus: offset = 0x20; break;
+    case XgEffectSlot::Variation: offset = 0x40; break;
+    default: return {};
+    }
+    if (!hasValue(offset) || !hasValue(static_cast<std::uint8_t>(offset + 1)))
+        return {};
+    return xgEffectTypeName(slot, value(offset),
+                            value(static_cast<std::uint8_t>(offset + 1)));
+}
+
 std::uint8_t XgEffect1State::parameterSizeAt(std::uint8_t offset) noexcept {
     // XG EFFECT1 parameter groups from the CS1x Data List, Table 1-4.
     if (offset == 0x00 || offset == 0x20 || offset == 0x40)
