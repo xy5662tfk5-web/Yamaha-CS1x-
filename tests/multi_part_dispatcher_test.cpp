@@ -380,6 +380,31 @@ int main() {
     assert(holdSwitchRefresh.releasedNoteGroups == 1);
     assert(dispatcher.heldNoteCount() == 0);
 
+    // Channel-wide Sustain and XG Part Hold1 compose: pedal-up releases the
+    // Part without Hold1, while the Part with Hold1 remains pending.
+    MultiModeState combinedHold;
+    assert(combinedHold.applyXgParameterChange(xgPart(1, 0x04, {0x00})).applied());
+    assert(combinedHold.applyXgParameterChange(xgPart(1, 0x3c, {0x00})).applied());
+    assert(dispatcher.dispatchMultiPartControlChange(
+        combinedHold, 0, 64, 127, mixedHoldSpeeds).accepted());
+    assert(dispatcher.setSustainPedal(0, 127).status == Swp00SustainStatus::Updated);
+    const auto combinedHoldOn = dispatcher.noteOnMultiPart(
+        combinedHold, 0, 69, 100, true);
+    assert(combinedHoldOn.status == Swp00NoteOnStatus::Started);
+    const auto combinedHoldOff = dispatcher.noteOffMultiPart(
+        0, 69, mixedHoldSpeeds);
+    assert(combinedHoldOff.status == Swp00NoteOffStatus::DeferredBySustain);
+    assert(combinedHoldOff.deferredVoiceCount == 2);
+    const auto channelPedalUp = dispatcher.setSustainPedal(0, 0);
+    assert(channelPedalUp.releasedVoiceCount == 1);
+    assert(dispatcher.heldNoteCount() == 1);
+    assertEnvelopeMode(swp, combinedHoldOn.layers[0].channel, 0);
+    assertEnvelopeMode(swp, combinedHoldOn.layers[1].channel, 2);
+    const auto partPedalUp = dispatcher.dispatchMultiPartControlChange(
+        combinedHold, 0, 64, 0, mixedHoldSpeeds);
+    assert(partPedalUp.releasedVoiceCount == 1);
+    assert(dispatcher.heldNoteCount() == 0);
+
     // The MIDI adapter maps Note On velocity zero to the Multi Part Note Off path.
     const auto adapterStart = dispatcher.dispatchMidiNoteOnMultiPart(
         multi, 0, 69, 100, releaseSpeeds, true);
