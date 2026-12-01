@@ -106,3 +106,6 @@ The core now includes an explicit, evidence-aware `Swp00WaveBusMap` and an `Awm2
 ## Performance layer to AWM2 voice-zone preparation
 
 The code now has an `Awm2VoiceMap` that resolves a routed Performance layer by bank MSB/LSB, normalized program number, output key and input velocity into an explicit multisample zone. Each zone points to an `Awm2SampleMap` record and prepares SWP00 sample-register writes plus root-key/semitone and mix metadata. No real CS1x zones are preloaded because the AWM2 sample directory and physical Wave ROM dump are not yet recovered. Pitch register scaling, the exact velocity-sensitivity curve and Performance envelope/filter/LFO conversion remain open. See [AWM2 Voice Zone Map](docs/AWM2_VOICE_ZONE_MAP.md).
+
+
+The AWM2 sample-map validator models SWP00's streaming block: start is the count of samples before the loop anchor, the sample address points at position zero, and a neighbouring sample is required for linear interpolation. Guard bytes and pre-loop coverage are checked before any register write plan is produced.
