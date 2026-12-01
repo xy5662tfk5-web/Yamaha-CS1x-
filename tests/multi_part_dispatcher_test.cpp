@@ -646,6 +646,83 @@ int main() {
     assert(rpnPitchDispatcher.noteOffMultiPart(
         0, 60, releaseSpeeds).releasedVoiceCount == 1);
 
+    // Portamento is driven by a measured frame-time curve, not a guessed
+    // milliseconds formula. CC84 selects the still-held source key.
+    Swp00PortamentoCalibration portamentoCalibration;
+    std::array<std::uint32_t, Swp00PortamentoCalibration::valueCount>
+        portamentoFrames{};
+    for (std::size_t value = 0; value < portamentoFrames.size(); ++value)
+        portamentoFrames[value] = static_cast<std::uint32_t>(value * 10U);
+    assert(portamentoCalibration.setFrameCurve(
+        portamentoFrames, WaveMapEvidence::DumpVerified,
+        "synthetic test transfer curve; validates frame-ramp integration only"));
+
+    auto portamentoSwp = std::make_unique<Swp00>();
+    Swp00VoiceDispatcher portamentoDispatcher(
+        *portamentoSwp, voices, samples, bus);
+    portamentoDispatcher.setPortamentoCalibration(&portamentoCalibration);
+    MultiModeState portamentoMulti;
+    clearElementReserves(portamentoMulti);
+    assert(portamentoDispatcher.dispatchMultiPartControlChange(
+        portamentoMulti, 0, 65, 127, releaseSpeeds).accepted());
+    assert(portamentoDispatcher.dispatchMultiPartControlChange(
+        portamentoMulti, 0, 5, 20, releaseSpeeds).accepted());
+    assert(portamentoDispatcher.dispatchMultiPartControlChange(
+        portamentoMulti, 0, 84, 60, releaseSpeeds).accepted());
+
+    const auto portamentoSource = portamentoDispatcher.noteOnMultiPart(
+        portamentoMulti, 0, 60, 100, true);
+    assert(portamentoSource.status == Swp00NoteOnStatus::Started);
+    const auto sourceChannel = portamentoSource.layers[0].channel;
+    const auto readPortamentoPitch = [&portamentoSwp](std::uint8_t channel) {
+        return static_cast<std::uint16_t>(
+            (static_cast<std::uint16_t>(portamentoSwp->read_register(
+                channelRegister(0x34, channel))) << 8U) |
+            portamentoSwp->read_register(channelRegister(0x35, channel)));
+    };
+    const auto sourcePortamentoPitch = readPortamentoPitch(sourceChannel);
+    const auto portamentoTarget = transposeSwp00PitchWord(0x0f00, 4, 0);
+    assert(portamentoTarget && sourcePortamentoPitch == 0x0f00);
+
+    const auto portamentoDestination = portamentoDispatcher.noteOnMultiPart(
+        portamentoMulti, 0, 64, 100, true);
+    assert(portamentoDestination.status == Swp00NoteOnStatus::Started);
+    const auto destinationChannel = portamentoDestination.layers[0].channel;
+    assert(destinationChannel != sourceChannel);
+    assert(portamentoDispatcher.hasActiveMultiPartPortamento());
+    assert(readPortamentoPitch(destinationChannel) == sourcePortamentoPitch);
+
+    assert(portamentoDispatcher.advanceMultiPartPortamentoFrames(100) == 1);
+    const auto middlePortamentoPitch = readPortamentoPitch(destinationChannel);
+    assert(middlePortamentoPitch != sourcePortamentoPitch);
+    assert(middlePortamentoPitch != *portamentoTarget);
+    assert(portamentoDispatcher.hasActiveMultiPartPortamento());
+
+    assert(portamentoDispatcher.advanceMultiPartPortamentoFrames(100) == 1);
+    assert(readPortamentoPitch(destinationChannel) == *portamentoTarget);
+    assert(!portamentoDispatcher.hasActiveMultiPartPortamento());
+    assert(portamentoDispatcher.noteOffMultiPart(
+        0, 64, releaseSpeeds).releasedVoiceCount == 1);
+    assert(portamentoDispatcher.noteOffMultiPart(
+        0, 60, releaseSpeeds).releasedVoiceCount == 1);
+
+    // Without a verified curve, the same Portamento controls remain stored
+    // but the new voice starts at its destination pitch immediately.
+    portamentoDispatcher.setPortamentoCalibration(nullptr);
+    const auto noCurveSource = portamentoDispatcher.noteOnMultiPart(
+        portamentoMulti, 0, 60, 100, true);
+    const auto noCurveDestination = portamentoDispatcher.noteOnMultiPart(
+        portamentoMulti, 0, 64, 100, true);
+    assert(noCurveSource.status == Swp00NoteOnStatus::Started);
+    assert(noCurveDestination.status == Swp00NoteOnStatus::Started);
+    assert(!portamentoDispatcher.hasActiveMultiPartPortamento());
+    assert(readPortamentoPitch(noCurveDestination.layers[0].channel) ==
+           *portamentoTarget);
+    assert(portamentoDispatcher.noteOffMultiPart(
+        0, 64, releaseSpeeds).releasedVoiceCount == 1);
+    assert(portamentoDispatcher.noteOffMultiPart(
+        0, 60, releaseSpeeds).releasedVoiceCount == 1);
+
     // Bank Select MSB/LSB + Program Change modify the selected Part and the
     // updated selector must resolve to a distinct AWM2 zone before Key On.
     MultiModeState selectedProgram;
