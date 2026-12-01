@@ -183,3 +183,8 @@ Per-Part RPN and NRPN selection is now handled with the separate Rcv RPN/Rcv NRP
 ## Mono/Poly allocator progress
 
 Multi Part Mono/Poly offset 05 now controls actual voice allocation. Poly retains independent SWP00 channel allocation. Mono reuses one Part channel, keeps a snapshot for each held key and restores the most recent still-held note on Note Off. Superseded lower-key Note Off cannot stop the top note. Sustain and Hold1 defer restoration until release, and Poly-to-Mono transition collapses existing Part voices to the newest key. Portamento pitch glide remains open; Mono priority must not be confused with a portamento implementation.
+
+
+## Same Note Key On Assign progress
+
+The Multi Part Same Note Key On Assign byte at offset 06 is now consumed by the allocator. In Poly mode, Single (00) shares one active voice channel across repeated Note Ons of the same Part/key, while other pitches remain polyphonic; Multi (01) assigns each duplicate key its own voice. Held key snapshots preserve correct Note Off accounting. Mono mode still applies across all incoming pitches and uses last-note priority. CC120 invalidates those suspended fallback snapshots so immediate All Sound Off cannot resurrect a held lower key. Portamento glide remains the next separate pitch-path task.
