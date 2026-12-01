@@ -212,6 +212,20 @@ Swp00MidiBlockResult renderSwp00MultiPartMidiBlock(
             break;
         }
         case Swp00MidiEventType::ControlChange: {
+            // CS1x Channel Mode: All Notes Off and both Omni Mode changes
+            // perform the same note-release action. They bypass Rcv CC.
+            if (event.controller == 123 || event.controller == 124 ||
+                event.controller == 125) {
+                if (event.value != 0) {
+                    accepted = false;
+                } else {
+                    const auto allOff = dispatcher.allNotesOffMultiPart(
+                        event.midiChannel, event.releaseSpeedByPart);
+                    accepted = allOff.status == Swp00AllNotesOffStatus::Completed;
+                }
+                break;
+            }
+
             if (event.controller == 7 || event.controller == 10 ||
                 event.controller == 64 || event.controller == 66 ||
                 event.controller == 91 || event.controller == 93 ||
