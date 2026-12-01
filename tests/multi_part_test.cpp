@@ -658,7 +658,7 @@ int main() {
         MultiPartUpdateStatus::InvalidValue);
     assert(drumState.applyXgParameterChange(
         xgDrumSetup(0, 60, 0x10, {0x00})).status ==
-        MultiPartUpdateStatus::InvalidParameter);
+        MultiPartUpdateStatus::InvalidLength);
     assert(drumState.applyXgParameterChange(
         xgDrumSetup(0, 60, 0x0f, {0x80})).status ==
         MultiPartUpdateStatus::InvalidValue);
