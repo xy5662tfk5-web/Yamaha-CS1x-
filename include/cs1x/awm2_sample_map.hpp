@@ -2,6 +2,7 @@
 
 #include "cs1x/swp00_wave_bus_map.hpp"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -57,6 +58,22 @@ struct SampleMapValidation {
 
     bool valid() const noexcept { return status == SampleMapStatus::Valid; }
 };
+
+
+struct Swp00SampleRegisterWrite {
+    std::uint16_t address{};
+    std::uint8_t value{};
+};
+
+// Produces the SWP00 streaming-block writes for one voice. The sample record
+// and its complete encoded span must pass the evidence-aware bus-map validator.
+bool encodeSwp00SampleRegisterWrites(
+    const Awm2SampleRecord& record,
+    std::uint8_t channel,
+    const Swp00WaveBusMap& busMap,
+    std::array<Swp00SampleRegisterWrite, 8>& writes,
+    bool allowHypothesis = false,
+    std::string* error = nullptr);
 
 class Awm2SampleMap {
 public:
