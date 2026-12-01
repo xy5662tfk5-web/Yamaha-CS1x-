@@ -30,6 +30,7 @@ struct Swp00LayerDispatchResult {
     std::uint8_t receivedVelocity{};
     std::uint8_t appliedVelocity{};
     std::uint8_t calibratedMixerRegisterCount{};
+    std::uint8_t drumSetupIndex{0xff};
     std::string voiceZoneId;
     std::string message;
 };
@@ -83,6 +84,7 @@ struct Swp00NoteOffResult {
     std::uint8_t note{};
     std::size_t releasedVoiceCount{};
     std::size_t alreadyInactiveVoiceCount{};
+    std::size_t ignoredByDrumNoteOffVoiceCount{};
     std::size_t deferredVoiceCount{};
     std::vector<Swp00LayerReleaseResult> layers;
 };
@@ -192,6 +194,13 @@ public:
 
     // Multi Mode adapter: routes each normal XG Part to the same 32-voice pool.
     // Part index is retained in layerIndex for diagnostics and release-speed lookup.
+    Swp00NoteOnResult noteOnDrumSetup(
+        const MultiModeState& multi,
+        std::uint8_t midiChannel,
+        std::uint8_t note,
+        std::uint8_t velocity,
+        bool allowHypothesis = false);
+
     Swp00NoteOnResult noteOnMultiPart(
         const MultiModeState& multi,
         std::uint8_t midiChannel,
@@ -296,6 +305,11 @@ private:
         bool sostenutoCaptured{};
         bool pendingRelease{};
         std::uint8_t releaseSpeed{};
+        bool drumSetupVoice{};
+        bool receivesDrumNoteOff{true};
+        std::uint8_t drumSetupIndex{0xff};
+        bool keyAssignEnabled{true};
+        std::uint8_t alternateGroup{};
     };
 
     struct HeldNote {
