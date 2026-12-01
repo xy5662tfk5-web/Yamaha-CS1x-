@@ -1498,10 +1498,23 @@ int main() {
     clearElementReserves(monoSoundOffMulti);
     assert(monoSoundOffMulti.applyXgParameterChange(
         xgPart(0, 0x05, {0x00})).applied());
+    std::cerr << "mono-cc120-before-lower-on\\n";
     const auto monoSoundOffLower = monoSoundOffDispatcher.noteOnMultiPart(
         monoSoundOffMulti, 0, 60, 100, true);
+    std::cerr << "mono-cc120-after-lower-on\\n";
+    if (monoSoundOffLower.layers.empty()) {
+        std::cerr << "mono-cc120-lower-no-layer: "
+                  << static_cast<int>(monoSoundOffLower.status) << "\\n";
+        return 1;
+    }
     const auto monoSoundOffUpper = monoSoundOffDispatcher.noteOnMultiPart(
         monoSoundOffMulti, 0, 64, 100, true);
+    std::cerr << "mono-cc120-after-upper-on\\n";
+    if (monoSoundOffUpper.layers.empty()) {
+        std::cerr << "mono-cc120-upper-no-layer: "
+                  << static_cast<int>(monoSoundOffUpper.status) << "\\n";
+        return 1;
+    }
     assert(monoSoundOffLower.layers[0].channel ==
            monoSoundOffUpper.layers[0].channel);
     std::cerr << "mono-cc120-before\\n";
