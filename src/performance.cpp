@@ -101,7 +101,9 @@ PerformanceLayerControlOffsets PerformanceLayer::controlOffsets() const noexcept
         static_cast<std::int8_t>(pitchEgReleaseLevelOffset()),
         static_cast<std::int8_t>(pitchEgAttackLevelOffset()),
         static_cast<std::int8_t>(pitchEgDecayTimeOffset()),
-        lfoParametersInDocumentedRange()
+        lfoParametersInDocumentedRange(),
+        static_cast<std::int8_t>(filterCutoffOffset()),
+        static_cast<std::int8_t>(filterResonanceOffset())
     };
 }
 
@@ -322,6 +324,7 @@ std::vector<LayerNoteRequest> routePerformanceNoteOn(
         request.detuneTenthsHz = static_cast<std::int16_t>(layer.detuneTenthsHz());
         request.rawLayerParameterBytes = layer.raw;
         request.controlOffsets = layer.controlOffsets();
+        request.commonParameters = performance.common;
         requests.push_back(request);
     }
     return requests;
