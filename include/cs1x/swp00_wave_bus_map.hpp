@@ -9,6 +9,8 @@
 
 namespace cs1x {
 
+class Swp00;
+
 enum class WaveMapEvidence : std::uint8_t {
     Hypothesis,
     SchematicVerified,
@@ -54,6 +56,21 @@ public:
     bool covers(std::uint32_t address,
                 std::size_t length,
                 bool allowHypothesis = false) const noexcept;
+
+    // Materializes the verified physical windows into SWP00's 16 MiB logical
+    // address space. Unmapped gaps are filled with 0xff. Output is unchanged
+    // if any window is unverified or its physical chip is not loaded.
+    bool materializeAddressSpace(const Cs1xWaveRomSet& roms,
+                                 std::vector<std::uint8_t>& output,
+                                 bool allowHypothesis = false,
+                                 std::string* error = nullptr) const;
+
+    // Builds the address space once and transfers ownership into SWP00
+    // without a second 16 MiB copy.
+    bool bindToSwp00(Swp00& swp,
+                     const Cs1xWaveRomSet& roms,
+                     bool allowHypothesis = false,
+                     std::string* error = nullptr) const;
 
 private:
     std::vector<WaveRomWindow> windows_;
