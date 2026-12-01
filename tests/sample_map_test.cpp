@@ -135,6 +135,30 @@ int main() {
     invalidFormat.formatControl = 0x80;
     assert(samples.validate(invalidFormat, verifiedBus).status == SampleMapStatus::InvalidFormat);
     assert(samples.add(record, verifiedBus).valid());
+
+    std::array<Swp00SampleRegisterWrite, 8> writes{};
+    std::string encodeError;
+    assert(encodeSwp00SampleRegisterWrites(record, 7, verifiedBus, writes, false, &encodeError));
+    const auto reg = [](std::uint8_t number, unsigned channel) {
+        return static_cast<std::uint16_t>(((number & 0x3eU) << 5) |
+                                          (number & 1U) |
+                                          ((channel & 0x1fU) << 1));
+    };
+    assert(writes[0].address == reg(0x0a, 7) && writes[0].value == 0x00);
+    assert(writes[1].address == reg(0x0b, 7) && writes[1].value == 0x10);
+    assert(writes[2].address == reg(0x30, 7) && writes[2].value == 0x00);
+    assert(writes[3].address == reg(0x31, 7) && writes[3].value == 0x00);
+    assert(writes[4].address == reg(0x32, 7) && writes[4].value == 0x11);
+    assert(writes[5].address == reg(0x33, 7) && writes[5].value == 0x20);
+    assert(writes[6].address == reg(0x36, 7) && writes[6].value == 0x00);
+    assert(writes[7].address == reg(0x37, 7) && writes[7].value == 0x00);
+
+    assert(!encodeSwp00SampleRegisterWrites(record, 32, verifiedBus, writes, false, &encodeError));
+    auto tooLongStart = record;
+    tooLongStart.preLoopSamples = 0x10000;
+    tooLongStart.encodedByteLength = 0x20000;
+    assert(!encodeSwp00SampleRegisterWrites(tooLongStart, 7, verifiedBus, writes, false, &encodeError));
+    assert(!encodeSwp00SampleRegisterWrites(record, 7, bus, writes, false, &encodeError));
     assert(samples.find("unit-test-pcm16") != nullptr);
     assert(samples.add(record, verifiedBus).status == SampleMapStatus::DuplicateId);
 
