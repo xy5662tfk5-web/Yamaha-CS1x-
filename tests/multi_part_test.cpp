@@ -235,6 +235,55 @@ int main() {
     assert(controllerState.findPart(0)->volume() == 92);
     assert(controllerState.applyMidiControlChange(0, 10, 64).applied());
 
+    // XG Velocity Sensitivity: Depth=64 / Offset=64 is transparent;
+    // Depth controls slope, Offset moves the curve in two velocity units per
+    // setting step. Result is clamped to the MIDI Note On range 1..127.
+    MultiModeState velocityState;
+    const auto velocityDefault = velocityState.routeNoteOn(0, 60, 64);
+    assert(velocityDefault.routed());
+    assert(velocityDefault.requests[0].velocity == 64);
+    assert(velocityDefault.requests[0].outputVelocity == 64);
+    assert(velocityState.findPart(0)->applyVelocitySensitivity(1) == 1);
+    assert(velocityState.findPart(0)->applyVelocitySensitivity(127) == 127);
+
+    assert(velocityState.applyXgParameterChange(xgPart(0, 0x0c, {0x20})).applied());
+    const auto halfDepth = velocityState.routeNoteOn(0, 60, 127);
+    assert(halfDepth.requests[0].velocity == 127);
+    assert(halfDepth.requests[0].outputVelocity == 64);
+    assert(velocityState.findPart(0)->applyVelocitySensitivity(65) == 33);
+
+    // Depth zero produces a fixed velocity determined by Offset.
+    assert(velocityState.applyXgParameterChange(xgPart(0, 0x0c, {0x00})).applied());
+    assert(velocityState.applyXgParameterChange(xgPart(0, 0x0d, {0x70})).applied());
+    assert(velocityState.findPart(0)->applyVelocitySensitivity(1) == 97);
+    assert(velocityState.findPart(0)->applyVelocitySensitivity(127) == 97);
+    assert(velocityState.applyXgParameterChange(xgPart(0, 0x0d, {0x40})).applied());
+    assert(velocityState.findPart(0)->applyVelocitySensitivity(127) == 1);
+    assert(velocityState.applyXgParameterChange(xgPart(0, 0x0d, {0x7f})).applied());
+    assert(velocityState.findPart(0)->applyVelocitySensitivity(1) == 127);
+
+    // Offset below 64 attenuates/clips the lower portion; above 64 raises it.
+    assert(velocityState.applyXgParameterChange(xgPart(0, 0x0c, {0x40})).applied());
+    assert(velocityState.applyXgParameterChange(xgPart(0, 0x0d, {0x20})).applied());
+    assert(velocityState.findPart(0)->applyVelocitySensitivity(64) == 1);
+    assert(velocityState.findPart(0)->applyVelocitySensitivity(127) == 64);
+    assert(velocityState.applyXgParameterChange(xgPart(0, 0x0d, {0x60})).applied());
+    assert(velocityState.findPart(0)->applyVelocitySensitivity(1) == 65);
+    assert(velocityState.findPart(0)->applyVelocitySensitivity(64) == 127);
+
+    // Velocity Limit is tested against the received MIDI velocity before the
+    // Part sensitivity curve: an offset cannot make an out-of-range note play.
+    assert(velocityState.applyXgParameterChange(xgPart(0, 0x6d, {90})).applied());
+    assert(velocityState.applyXgParameterChange(xgPart(0, 0x6e, {127})).applied());
+    assert(velocityState.applyXgParameterChange(xgPart(0, 0x0c, {0x00})).applied());
+    assert(velocityState.applyXgParameterChange(xgPart(0, 0x0d, {0x7f})).applied());
+    assert(velocityState.routeNoteOn(0, 60, 89).status ==
+           MultiPartNoteRouteStatus::NoMatchingParts);
+    const auto velocityLimitBoundary = velocityState.routeNoteOn(0, 60, 90);
+    assert(velocityLimitBoundary.routed());
+    assert(velocityLimitBoundary.requests[0].velocity == 90);
+    assert(velocityLimitBoundary.requests[0].outputVelocity == 127);
+
     // Pitch Bend and both Aftertouch classes are receive-switch filtered
     // independently for each XG Part. Default Bend Pitch Control is +2 semitones.
     MultiModeState pitchState;
