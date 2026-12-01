@@ -608,6 +608,106 @@ int main() {
         0, 60, releaseSpeeds);
     assert(calibratedOff.releasedVoiceCount == 1);
 
+    // The same DumpVerified calibration API applies per-key Drum Setup
+    // Level/Pan/FX values to the active SWP00 voice. Synthetic tables here
+    // verify register routing only, not authentic Yamaha transfer curves.
+    Swp00 drumMixerSwp;
+    Swp00VoiceDispatcher drumMixerDispatcher(
+        drumMixerSwp, voices, samples, bus);
+    drumMixerDispatcher.setMultiPartMixerCalibration(&mixerCalibration);
+    MultiModeState drumMixerMulti;
+    clearElementReserves(drumMixerMulti);
+    assert(drumMixerMulti.applyXgParameterChange(
+        xgPart(9, 0x04, {0x09})).applied());
+    assert(drumMixerMulti.applyXgParameterChange(
+        xgPart(9, 0x07, {0x02})).applied());
+    assert(drumMixerMulti.applyXgParameterChange(
+        xgPart(9, 0x01, {0x7f})).applied());
+    assert(drumMixerMulti.applyXgParameterChange(
+        xgPart(9, 0x02, {0x00})).applied());
+    assert(drumMixerMulti.applyXgParameterChange(
+        xgPart(9, 0x03, {0x00})).applied());
+    assert(drumMixerMulti.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x02, {80})).applied()); // Level
+    assert(drumMixerMulti.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x04, {30})).applied()); // Pan
+    assert(drumMixerMulti.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x05, {40})).applied()); // Reverb
+    assert(drumMixerMulti.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x06, {50})).applied()); // Chorus
+    assert(drumMixerMulti.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x07, {60})).applied()); // Variation
+    assert(drumMixerMulti.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x0a, {0x01})).applied()); // Receive Note On
+
+    const auto calibratedDrum = drumMixerDispatcher.noteOnDrumSetup(
+        drumMixerMulti, 9, 60, 100, true);
+    assert(calibratedDrum.status == Swp00NoteOnStatus::Started);
+    assert(calibratedDrum.layers[0].calibratedMixerRegisterCount == 6);
+    const auto calibratedDrumChannel = calibratedDrum.layers[0].channel;
+    assert(drumMixerSwp.read_register(channelRegister(0x2e, calibratedDrumChannel)) ==
+           volumeMap[80]);
+    assert(drumMixerSwp.read_register(channelRegister(0x2f, calibratedDrumChannel)) ==
+           panMap[30]);
+    assert(drumMixerSwp.read_register(channelRegister(0x2b, calibratedDrumChannel)) ==
+           dryMap[127]);
+    assert(drumMixerSwp.read_register(channelRegister(0x2c, calibratedDrumChannel)) ==
+           chorusMap[50]);
+    assert(drumMixerSwp.read_register(channelRegister(0x2a, calibratedDrumChannel)) ==
+           reverbMap[40]);
+    assert(drumMixerSwp.read_register(channelRegister(0x2d, calibratedDrumChannel)) ==
+           variationMap[60]);
+
+    const auto selectDrumMixerNrpn = [&](std::uint8_t msb) {
+        assert(drumMixerDispatcher.dispatchMultiPartControlChange(
+            drumMixerMulti, 9, 99, msb, releaseSpeeds).accepted());
+        assert(drumMixerDispatcher.dispatchMultiPartControlChange(
+            drumMixerMulti, 9, 98, 60, releaseSpeeds).accepted());
+    };
+    selectDrumMixerNrpn(0x1a); // Drum Level
+    const auto liveDrumLevel = drumMixerDispatcher.dispatchMultiPartControlChange(
+        drumMixerMulti, 9, 6, 90, releaseSpeeds);
+    assert(liveDrumLevel.accepted());
+    assert(liveDrumLevel.midiState.updatedDrumMixerNoteCount == 1);
+    assert(liveDrumLevel.updatedVoiceCount == 1);
+    assert(drumMixerSwp.read_register(channelRegister(0x2e, calibratedDrumChannel)) ==
+           volumeMap[90]);
+
+    selectDrumMixerNrpn(0x1c); // Drum Pan
+    const auto liveDrumPan = drumMixerDispatcher.dispatchMultiPartControlChange(
+        drumMixerMulti, 9, 6, 24, releaseSpeeds);
+    assert(liveDrumPan.accepted());
+    assert(liveDrumPan.updatedVoiceCount == 1);
+    assert(drumMixerSwp.read_register(channelRegister(0x2f, calibratedDrumChannel)) ==
+           panMap[24]);
+
+    selectDrumMixerNrpn(0x1d); // Drum Reverb Send
+    const auto liveDrumReverb = drumMixerDispatcher.dispatchMultiPartControlChange(
+        drumMixerMulti, 9, 6, 53, releaseSpeeds);
+    assert(liveDrumReverb.accepted());
+    assert(liveDrumReverb.updatedVoiceCount == 1);
+    assert(drumMixerSwp.read_register(channelRegister(0x2a, calibratedDrumChannel)) ==
+           reverbMap[53]);
+
+    selectDrumMixerNrpn(0x1e); // Drum Chorus Send
+    const auto liveDrumChorus = drumMixerDispatcher.dispatchMultiPartControlChange(
+        drumMixerMulti, 9, 6, 54, releaseSpeeds);
+    assert(liveDrumChorus.accepted());
+    assert(liveDrumChorus.updatedVoiceCount == 1);
+    assert(drumMixerSwp.read_register(channelRegister(0x2c, calibratedDrumChannel)) ==
+           chorusMap[54]);
+
+    selectDrumMixerNrpn(0x1f); // Drum Variation Send
+    const auto liveDrumVariation = drumMixerDispatcher.dispatchMultiPartControlChange(
+        drumMixerMulti, 9, 6, 61, releaseSpeeds);
+    assert(liveDrumVariation.accepted());
+    assert(liveDrumVariation.updatedVoiceCount == 1);
+    assert(drumMixerSwp.read_register(channelRegister(0x2d, calibratedDrumChannel)) ==
+           variationMap[61]);
+    const auto calibratedDrumOff = drumMixerDispatcher.noteOffMultiPart(
+        9, 60, releaseSpeeds);
+    assert(calibratedDrumOff.releasedVoiceCount == 1);
+
     // Partial calibration may override only the confirmed register(s).
     // The remaining mixer fields must remain byte-for-byte from the AWM2
     // voice profile rather than being filled from guessed default curves.
