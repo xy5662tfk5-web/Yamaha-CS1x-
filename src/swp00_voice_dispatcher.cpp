@@ -389,7 +389,7 @@ Swp00MultiPartMixerUpdateResult Swp00VoiceDispatcher::refreshMultiPartMixer(
             applyMultiPartMixerValues(
                 mixerRequest, snapshot.plan.swp00Controls->registers);
         }
-        for (const auto& lease : held.voices) {
+        for (auto& lease : held.voices) {
             const auto* part = multi.findPart(lease.layerIndex);
             if (!part) {
                 ++result.failedVoiceCount;
@@ -1113,6 +1113,7 @@ bool Swp00VoiceDispatcher::restoreMonophonicPartFallback(
             return false;
 
         auto resumed = snapshot->lease;
+        resumed.portamento = {}; // restored snapshot is its destination pitch
         resumed.monophonicPartVoice = activeLease.monophonicPartVoice;
         resumed.sameNoteSingleVoice = activeLease.sameNoteSingleVoice;
         resumed.pendingRelease = false;
@@ -1355,10 +1356,29 @@ Swp00MultiPartPitchUpdateResult Swp00VoiceDispatcher::updateHeldMultiPartPitch(
                 continue;
             }
 
+            std::uint16_t registerPitchWord = *pitchWord;
+            if (lease.portamento.active &&
+                lease.portamento.totalFrames != 0) {
+                lease.portamento.targetPitchWord = *pitchWord;
+                const auto interpolated = interpolateSwp00PitchWord(
+                    lease.portamento.startPitchWord,
+                    lease.portamento.targetPitchWord,
+                    lease.portamento.elapsedFrames,
+                    lease.portamento.totalFrames);
+                if (interpolated)
+                    registerPitchWord = *interpolated;
+            }
             swp_.write_register(channelRegister(0x34, lease.channel),
-                                static_cast<std::uint8_t>(*pitchWord >> 8));
+                                static_cast<std::uint8_t>(registerPitchWord >> 8));
             swp_.write_register(channelRegister(0x35, lease.channel),
-                                static_cast<std::uint8_t>(*pitchWord));
+                                static_cast<std::uint8_t>(registerPitchWord));
+            for (auto& snapshot : held.monoPartVoices) {
+                if (snapshot.partIndex == lease.layerIndex &&
+                    snapshot.lease.channel == lease.channel) {
+                    snapshot.plan.pitchRegisterWord = *pitchWord;
+                    snapshot.lease.portamento = lease.portamento;
+                }
+            }
             ++result.updatedVoiceCount;
         }
     }
