@@ -845,6 +845,7 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
     }
 
     std::uint8_t receiveSwitchOffset = 0xff;
+    bool generalReceiveControlChangeOnly = false;
     switch (controller) {
     case 0: case 32: receiveSwitchOffset = 0x40; break; // Bank Select
     case 1: receiveSwitchOffset = 0x38; break;          // Modulation
@@ -856,22 +857,38 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
     case 64: receiveSwitchOffset = 0x3c; break;         // Hold 1
     case 66: receiveSwitchOffset = 0x3e; break;         // Sostenuto
     case 67: receiveSwitchOffset = 0x3f; break;         // Soft pedal
+    case 91: case 93: case 94:
+        // CS1x documents no dedicated receive switches for effect-depth CCs;
+        // the general Rcv Control Change switch gates them.
+        generalReceiveControlChangeOnly = true;
+        break;
     default:
         result.status = MultiPartMidiUpdateStatus::UnsupportedController;
         return result;
     }
 
     bool matchedChannel = false;
+    bool matchedReceiveControlChange = false;
+    bool ignoredByEffectMode = false;
     for (auto& part : parts_) {
         if (!receivesOnMidiChannel(part, midiChannel))
             continue;
         matchedChannel = true;
 
-        // XG has both the general Rcv Control Change switch and a dedicated
-        // receive switch for the individual controller family.
-        if (!part.receivesControlChange() ||
+        // XG has a general Rcv Control Change switch and dedicated receive
+        // switches for several controller families. Effect-depth CC91/93/94
+        // are gated only by the general switch in the CS1x receive table.
+        if (!part.receivesControlChange())
+            continue;
+        matchedReceiveControlChange = true;
+        if (!generalReceiveControlChangeOnly &&
             part.extendedRaw()[receiveSwitchOffset - MultiPartState::extendedOffset] == 0)
             continue;
+
+        if (controller == 94 && !effect1_.variationIsSystemEffect()) {
+            ignoredByEffectMode = true;
+            continue; // CC94 is ineffective while Variation is an Insertion effect.
+        }
 
         MultiPartUpdateResult updated;
         switch (controller) {
@@ -903,6 +920,15 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
         case 10:
             updated = part.applyParameterChange(0x0e, &value, 1);
             break;
+        case 91:
+            updated = part.applyParameterChange(0x13, &value, 1); // Reverb Send
+            break;
+        case 93:
+            updated = part.applyParameterChange(0x12, &value, 1); // Chorus Send
+            break;
+        case 94:
+            updated = part.applyParameterChange(0x14, &value, 1); // Variation Send (System only)
+            break;
         default:
             break;
         }
@@ -910,12 +936,15 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
             ++result.updatedPartCount;
     }
 
-    if (result.updatedPartCount != 0)
+    if (result.updatedPartCount != 0) {
         result.status = MultiPartMidiUpdateStatus::Applied;
-    else
+    } else if (ignoredByEffectMode && matchedReceiveControlChange) {
+        result.status = MultiPartMidiUpdateStatus::IgnoredByEffectMode;
+    } else {
         result.status = matchedChannel
             ? MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch
             : MultiPartMidiUpdateStatus::NoMatchingParts;
+    }
     return result;
 }
 
