@@ -75,6 +75,8 @@ struct PerformanceLayerControlOffsets {
     std::int8_t pitchEgAttackLevel{};
     std::int8_t pitchEgDecayTime{};
     bool lfoParametersInDocumentedRange{};
+    std::int8_t filterCutoff{};
+    std::int8_t filterResonance{};
 };
 
 struct PerformanceLayer {
@@ -192,6 +194,9 @@ struct LayerNoteRequest {
     // Exact 41-byte Yamaha SysEx layer payload, including unknown controls.
     std::array<std::uint8_t, 0x29> rawLayerParameterBytes{};
     PerformanceLayerControlOffsets controlOffsets{};
+    // Effective Common block after panel-knob assignments; the raw layer bytes
+    // above remain the exact source payload for provenance and later mapping.
+    PerformanceCommon commonParameters{};
 };
 
 // Decodes the seven native CS1x data packets into named Data List parameters.
