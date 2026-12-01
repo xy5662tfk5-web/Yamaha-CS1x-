@@ -77,6 +77,8 @@ Swp00MidiBlockResult renderSwp00MidiBlock(
         case Swp00MidiEventType::PitchBend:
         case Swp00MidiEventType::ChannelAftertouch:
         case Swp00MidiEventType::KeyAftertouch:
+        case Swp00MidiEventType::ControlChange:
+        case Swp00MidiEventType::ProgramChange:
             accepted = false; // Multi-only events are handled by the Multi block path.
             break;
         }
@@ -182,6 +184,26 @@ Swp00MidiBlockResult renderSwp00MultiPartMidiBlock(
                 multi, event.midiChannel, event.note, event.value);
             accepted = update.midiState.status == MultiPartMidiUpdateStatus::Applied ||
                        update.midiState.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch;
+            break;
+        }
+        case Swp00MidiEventType::ControlChange: {
+            // CC64 has a distinct sustain-envelope path. The generic Part CC
+            // state update is not enough to implement per-Part Hold1 release.
+            if (event.controller == 64) {
+                accepted = false;
+                break;
+            }
+            const auto update = multi.applyMidiControlChange(
+                event.midiChannel, event.controller, event.value);
+            accepted = update.status == MultiPartMidiUpdateStatus::Applied ||
+                       update.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch;
+            break;
+        }
+        case Swp00MidiEventType::ProgramChange: {
+            const auto update = multi.applyMidiProgramChange(
+                event.midiChannel, event.value);
+            accepted = update.status == MultiPartMidiUpdateStatus::Applied ||
+                       update.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch;
             break;
         }
         }
