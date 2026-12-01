@@ -23,6 +23,17 @@ std::uint8_t interpolate7(std::uint8_t first, std::uint8_t second,
     return static_cast<std::uint8_t>((weighted + 63) / 127);
 }
 
+std::uint8_t clampLayerParameter(std::uint8_t offset,
+                                 std::uint8_t value) noexcept {
+    switch (offset) {
+    case 4: return clampNoteShift(value);
+    case 32: return static_cast<std::uint8_t>(std::clamp<int>(value, 0x21, 0x5f));
+    case 33: return static_cast<std::uint8_t>(std::clamp<int>(value, 0x01, 0x7f));
+    case 34: return static_cast<std::uint8_t>(std::clamp<int>(value, 0x31, 0x4f));
+    default: return value;
+    }
+}
+
 } // namespace
 
 Cs1xPanelBinding::Cs1xPanelBinding(
@@ -190,9 +201,7 @@ bool Cs1xPanelBinding::applyAssign2Value(
     }
 
     const int current = static_cast<int>(layerFieldValue(layer, offset));
-    const auto next = offset == 4
-        ? clampNoteShift(current + delta)
-        : clamp7(current + delta);
+    const auto next = clampLayerParameter(offset, clamp7(current + delta));
     setLayerValue(layer, offset, next, false);
     return true;
 }
@@ -409,6 +418,7 @@ Cs1xPanelStatus Cs1xPanelBinding::storeScene(std::uint8_t scene) noexcept {
 }
 
 Cs1xPanelStatus Cs1xPanelBinding::setSceneMorph(std::uint8_t value) noexcept {
+    if (value > 127) return Cs1xPanelStatus::InvalidValue;
     if (mode_ != Cs1xPanelMode::Performance)
         return Cs1xPanelStatus::UnsupportedMode;
     sceneMorphValue_ = value;
