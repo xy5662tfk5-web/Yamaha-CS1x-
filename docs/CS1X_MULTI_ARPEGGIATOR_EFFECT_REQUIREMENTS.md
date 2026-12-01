@@ -178,3 +178,8 @@ The Drum1/Drum2 event path reaches the AWM2 Drum Setup voice resolver and shared
 
 Per-Part RPN and NRPN selection is now handled with the separate Rcv RPN/Rcv NRPN switches. RPN 00/00 Pitch Bend Sensitivity writes Part Bend Pitch Control and updates active SWP00 pitch words without retriggering. CC96/97 increment/decrement the sensitivity by one semitone. The supported CS1x NRPN MSB 01 mappings write Vibrato Rate/Depth/Delay, Filter Cutoff/Resonance and EG Attack/Decay/Release into the matching Part Data List offsets. RPN Master Fine/Coarse Tune (00/01 and 00/02) now feed the same per-Part SWP00 pitch conversion as Pitch Bend Sensitivity. Fine Tune keeps the full 14-bit 100/8192-cent step; Coarse Tune is -24..+24 semitones, and all three RPN tuning parameters update active held voices without retriggering. The remaining state-only section is the NRPN vibrato/filter/EG-to-native-voice-control conversion; complete audible modulation/filter/envelope behavior remains a sound-engine task.
 
+
+
+## Mono/Poly allocator progress
+
+Multi Part Mono/Poly offset 05 now controls actual voice allocation. Poly retains independent SWP00 channel allocation. Mono reuses one Part channel, keeps a snapshot for each held key and restores the most recent still-held note on Note Off. Superseded lower-key Note Off cannot stop the top note. Sustain and Hold1 defer restoration until release, and Poly-to-Mono transition collapses existing Part voices to the newest key. Portamento pitch glide remains open; Mono priority must not be confused with a portamento implementation.
