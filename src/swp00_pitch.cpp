@@ -93,6 +93,43 @@ std::optional<std::uint16_t> transposeSwp00PitchWord(
     return encodeSwp00PitchStep(static_cast<std::uint32_t>(rounded));
 }
 
+std::optional<std::uint16_t> transposeSwp00PitchWordWithRpnTuning(
+    std::uint16_t rootPitchWord,
+    std::int16_t coarseTuneSemitones,
+    std::int32_t fineTuneRpnDelta,
+    std::int16_t modulationCents) noexcept {
+    if (coarseTuneSemitones < -24 || coarseTuneSemitones > 24 ||
+        fineTuneRpnDelta < -8192 || fineTuneRpnDelta > 8191)
+        return std::nullopt;
+
+    const std::uint32_t rootStep = decodeSwp00PitchStep(rootPitchWord);
+    if (rootStep == 0)
+        return std::nullopt;
+
+    // RPN 00/01 has 14-bit centre 0x2000 and one step of 100/8192 cent.
+    // Dividing that value by 100 cents/semitone gives fineTuneDelta/8192
+    // semitones. Keep the fractional semitone here instead of rounding the
+    // RPN parameter to whole cents.
+    const long double semitones =
+        static_cast<long double>(coarseTuneSemitones) +
+        static_cast<long double>(fineTuneRpnDelta) / 8192.0L +
+        static_cast<long double>(modulationCents) / 100.0L;
+    const long double multiplier = std::exp2(semitones / 12.0L);
+    if (!std::isfinite(multiplier) || multiplier <= 0.0L)
+        return std::nullopt;
+
+    const long double target =
+        static_cast<long double>(rootStep) * multiplier;
+    if (!std::isfinite(target) || target < 0.5L ||
+        target > static_cast<long double>(kMaxPitchStep) + 0.5L)
+        return std::nullopt;
+
+    const auto rounded = static_cast<std::uint64_t>(std::llround(target));
+    if (rounded == 0 || rounded > kMaxPitchStep)
+        return std::nullopt;
+    return encodeSwp00PitchStep(static_cast<std::uint32_t>(rounded));
+}
+
 std::optional<std::uint16_t> offsetSwp00PitchWordByDetuneTenthsHz(
     std::uint16_t basePitchWord,
     std::uint8_t midiNote,
