@@ -247,6 +247,9 @@ int main() {
            MultiPartMidiUpdateStatus::InvalidValue);
 
     MultiModeState controllerState;
+    assert(controllerState.applyMidiControlChange(0, 4, 77).status ==
+           MultiPartMidiUpdateStatus::UnsupportedController); // Generic MIDI Foot Controller is not CS1x CC16
+    assert(controllerState.applyMidiControlChange(0, 16, 77).applied()); // CS1x Foot Controller
     assert(controllerState.applyMidiControlChange(0, 1, 88).applied()); // Modulation
     assert(controllerState.applyMidiControlChange(0, 7, 92).applied()); // Volume
     assert(controllerState.applyMidiControlChange(0, 10, 24).applied()); // Pan
@@ -268,6 +271,7 @@ int main() {
     assert(livePart.liveControllers.hold1 == 127);
     assert(livePart.liveControllers.sostenuto == 63);
     assert(livePart.liveControllers.softPedal == 127);
+    assert(livePart.liveControllers.footController == 77);
     assert(controllerState.findPart(0)->extendedRaw()[0x67 - 0x30] == 1);
     assert(controllerState.findPart(0)->extendedRaw()[0x68 - 0x30] == 47);
 
@@ -329,7 +333,7 @@ int main() {
     assert(resetState.applyMidiControlChange(0, 7, 92).applied());
     assert(resetState.applyMidiControlChange(0, 10, 24).applied());
     assert(resetState.applyMidiControlChange(0, 1, 88).applied());
-    assert(resetState.applyMidiControlChange(0, 4, 77).applied());
+    assert(resetState.applyMidiControlChange(0, 16, 77).applied());
     assert(resetState.applyMidiControlChange(0, 11, 64).applied());
     assert(resetState.applyMidiControlChange(0, 5, 41).applied());
     assert(resetState.applyMidiControlChange(0, 65, 127).applied());
