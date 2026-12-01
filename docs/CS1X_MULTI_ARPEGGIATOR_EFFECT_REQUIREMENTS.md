@@ -1,0 +1,112 @@
+# CS1x Performance, Multi, XG effects and arpeggiator requirements
+
+Source of truth for exposed MIDI behavior: Yamaha CS1x Data List (official Yamaha PDF), supplemented by the Owner's Manual and Service Manual.
+
+## Operating modes
+
+### Performance mode
+
+- 128 Preset Performances and 128 User Performances.
+- A Performance contains up to four independent AWM2 layers.
+- Each layer can select its own voice and has key/velocity limits, note shift, detune, pan/volume/sends and tone-control offsets.
+- Two Scene memories per Performance snapshot sound-control-knob positions/assignments.
+- Performance Common data, Layer data and Current Performance data use the CS1x-native SysEx model ID.
+- The current project already decodes the common/layer structures and has a four-layer SWP00 dispatcher. The remaining critical work is exact conversion of decoded Performance parameters into per-voice SWP00 registers, and mapping all scene/knob assignments.
+
+### Multi mode
+
+The CS1x Data List defines 16 independent parts. The MIDI Parameter Change table for MULTI PART includes, per part:
+
+- Element reserve.
+- Bank Select MSB/LSB and Program Number.
+- Receive channel, Mono/Poly and same-note Key-On assignment.
+- Part mode (normal, drum-thru, drum 1/2).
+- Note shift and detune.
+- Velocity sensitivity depth/offset.
+- Volume, pan, note limits and Dry/Chorus/Reverb/Variation sends.
+- Vibrato rate/depth/delay.
+- Filter cutoff/resonance and EG attack/decay/release.
+- Mod-wheel and pitch-bend controls for pitch, filter, amp and LFO depths.
+
+The documented Multi Part SysEx address block begins at 08 nn 00, where nn selects the part. The exact table is Yamaha CS1x Data List MIDI Data Table 1-5. Part 10 has special defaults (drum bank/part mode), and its parameters are not identical to ordinary melodic parts.
+
+The repository currently has Performance routing but no dedicated 16-entry MultiPartState/Part Dispatcher. This is a separate missing engine subsystem, not simply a wider Performance.
+
+## XG and Drum Setup data
+
+The Yamaha Data List enumerates the XG Normal Voice banks and TG300B voice tables, plus XG and TG300B drum voice tables. In Multi mode the received XG bulk data includes:
+
+- System Data.
+- Multi Effect Data.
+- Multi Part Data.
+- Drum Setup Data.
+
+The native CS1x Performance bulk-dump model contains System Data, User Performance Common Data, User Performance Layer Data and Current Performance Data; Current Performance Data is ignored in Multi Mode.
+
+Implementation needs a distinct SysEx router by model ID/address family, not a single generic Performance parser. It also needs explicit Drum Part/Drum Setup handling rather than forcing drum kits through melodic layer zones.
+
+## Arpeggiator
+
+The official Data List defines these control fields:
+
+| Parameter | Documented values |
+|---|---|
+| Tempo | Two-byte field; 0 selects MIDI clock; internal range is documented as 40–240 BPM, default annotation 140 BPM |
+| Type | MIDI parameter table shows a 0–31 selector range and default value 09 |
+| Subdivide | 0–9, from 3/8 through 1/32; default 7 (1/16) |
+| Arpeggiator state | 0 off, 1 on, 2 hold; the default annotation also references split-on behavior |
+
+The Arpeggiator Type List (Data List p. 17) explicitly names these families:
+
+- UpOct1/2/4 and DwOct1/2/4.
+- UpDwAOct1/2/4 and UpDwBOct1/2/4.
+- RandmOct1/2/4.
+- Techno-A/B/C/D.
+- DAHouse.
+- SyncopaA/B.
+- Echo&Pan, TekkEcho, SweepLine, PulseLine.
+- BassLineA/B/C/D.
+
+**Specification inconsistency to resolve:** the printed Type List contains 30 named entries, while the MIDI parameter description refers to a 0–31 selector. Preserve the raw 5-bit value and do not invent undocumented names for the remaining selector values. A real-device capture or firmware trace is needed to resolve the upper codes and any split behavior.
+
+The current repository has a sample-frame MIDI queue and block renderer capable of placing generated notes at exact audio-frame offsets. It does not yet have the ArpeggiatorEngine that turns held input notes into the CS1x pattern events.
+
+### Required arpeggiator state
+
+A correct engine needs:
+
+- Held-note set per Performance input channel and the note-on velocity for each held key.
+- FIFO duplicate-note handling and note-off semantics.
+- Arpeggiator on/off/hold state and split-point behavior.
+- Tempo source selection (MIDI clock vs internal tempo).
+- Subdivision-to-frame scheduling, phase continuity across audio blocks and tempo changes.
+- The selected pattern's note ordering, octave range, velocity/accent sequence and special Techno/House/Bass patterns.
+- Deterministic handling of Stop, sustain, All Notes Off and mode changes.
+
+The published descriptions name the 30 patterns but do not specify every step/velocity/timing detail. Those need either a hardware capture or firmware evidence.
+
+## Effects
+
+The CS1x uses global reverb, chorus and variation processing with per-layer/per-part sends. The official Data List includes parameter blocks for:
+
+- Reverb type, parameters, return and pan.
+- Chorus type, parameters, return and pan, plus Send Chorus To Reverb.
+- Variation type and parameter values, including multi-byte parameters and optional parameters.
+
+The hardware/service specifications list 11 reverb types, 11 chorus types and 43 variation types. The SWP00 core contains the DSP/MEG processing path, but that alone is not equivalent to a complete CS1x effects implementation. The missing layer is the map from XG/CS1x effect type + parameter SysEx to the exact SWP00 MEG coefficient/register writes and routing.
+
+## Implementation order
+
+1. Add a mode state machine: Performance vs Multi, active MIDI channel routing and receive filters.
+2. Add MultiPartState[16] and a Multi Part dispatcher that resolves bank/program/note/velocity and shares the same 32 SWP00 channels.
+3. Extend SysEx routing to XG System, Multi Effect, Multi Part and Drum Setup address families.
+4. Implement the 30 named arpeggiator patterns with exact sample-frame scheduling; preserve the two unresolved type codes as unknown.
+5. Add effect type/parameter translation into SWP00 MEG registers and sends.
+6. Add Scenes, sound-control knob assignments, sustain/hold and mode-change cleanup.
+7. Validate against real CS1x MIDI captures and reference audio before claiming exactness.
+
+## Sources
+
+- Yamaha CS1x Data List, official PDF, Performance lists, voice banks, Arpeggiator Type List, MIDI Data Format and Multi Part/Effect tables: https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf
+- Yamaha CS1x Owner's Manual, Performance banks, four layers and Scene memories: https://synthfool.com/docs/Yamaha/CS_Series/Yamaha%20CS-1X%20Owners%20Manual.pdf
+- Yamaha CS1x Service Manual: https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf

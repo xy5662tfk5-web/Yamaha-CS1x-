@@ -160,3 +160,12 @@ The MKS2 keyboard-side HD63B05 has close donor candidates. The CS2x service manu
 ## Closest host-CPU/SWP00 reference: MAME MU10
 
 MAME's MU10 driver is more useful than MU50 for the CS1x host-control path: it uses H8/3002 and SWP00 together, and declares the exact 4-MiB XR709A00 Wave ROM 1 reference image used in the CS1x service-manual parts list. However, MU10 uses a 12-MHz CPU, a 512-KiB Main ROM, 32-KiB RAM, and MIDI on SCI1. The CS1x uses 16 MHz, a 1-MiB Main ROM, two SRAM devices, and the service manual assigns MIDI to RXD0/TXD0 while RXD1 is keyboard data. See [MAME MU10 host/SWP00 comparison](MU10_HOST_REFERENCE.md). Do not transplant the MU10 memory map or SCI port unchanged.
+
+
+## Mode, arpeggiator and XG control requirements
+
+The native sound engine also needs a mode layer above the four-layer Performance dispatcher. Yamaha's official Data List documents 16-part Multi Mode with per-part Bank/Program/receive-channel, Mono/Poly, drum mode, note-shift, detune, velocity, volume/pan, note limits, sends, vibrato, filter, EG, mod-wheel and pitch-bend controls. XG bulk data includes System, Multi Effect, Multi Part and Drum Setup blocks. Performance mode remains a separate 1–4 layer structure with two Scene memories.
+
+The Data List documents an arpeggiator tempo, subdivision (0–9), off/on/hold state and a Type selector. The page-17 type list names 30 patterns, while the parameter table's selector description refers to 0–31; the two top codes must remain unresolved until a device capture or firmware trace. The current project has sample-frame MIDI scheduling but no dedicated MultiPartState engine or ArpeggiatorEngine yet.
+
+See [CS1x mode, Multi and arpeggiator requirements](CS1X_MULTI_ARPEGGIATOR_EFFECT_REQUIREMENTS.md).
