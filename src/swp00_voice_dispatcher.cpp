@@ -19,6 +19,65 @@ Swp00VoiceDispatcher::Swp00VoiceDispatcher(
     const Swp00WaveBusMap& busMap) noexcept
     : swp_(swp), voices_(voices), samples_(samples), busMap_(busMap) {}
 
+std::uint8_t Swp00VoiceDispatcher::findInactiveVoiceForMultiPart(
+    const MultiModeState& multi, std::uint8_t requestedPart,
+    std::string& error, bool& blockedByElementReserve) {
+    blockedByElementReserve = false;
+    if (requestedPart >= MultiModeState::partCount) {
+        error = "Multi Part index is outside 0..15";
+        return 0xff;
+    }
+
+    std::array<std::uint8_t, 32> idleChannels{};
+    std::size_t idleCount = 0;
+    std::array<std::size_t, MultiModeState::partCount> activePartElements{};
+
+    for (std::size_t channel = 0; channel < voiceOwners_.size(); ++channel) {
+        Swp00EnvelopeStatus envelope{};
+        if (!readSwp00VoiceEnvelopeStatus(
+                swp_, static_cast<std::uint8_t>(channel), envelope, &error))
+            return 0xff;
+
+        if (!envelope.active) {
+            // A one-shot may have ended naturally while its MIDI key remains
+            // held. The released tone-generator element is now genuinely free.
+            voiceOwners_[channel] = {};
+            idleChannels[idleCount++] = static_cast<std::uint8_t>(channel);
+            continue;
+        }
+
+        const auto& owner = voiceOwners_[channel];
+        if (owner.kind == VoiceOwnerKind::MultiPart &&
+            owner.partIndex < MultiModeState::partCount)
+            ++activePartElements[owner.partIndex];
+    }
+
+    // Each Part's reserve protects that many tone-generator elements, not
+    // MIDI notes. A mapped note currently consumes one SWP00 element/channel.
+    // Keep enough idle elements for every other Part to reach its reservation.
+    std::size_t elementsStillReservedForOthers = 0;
+    for (std::size_t partIndex = 0;
+         partIndex < MultiModeState::partCount; ++partIndex) {
+        if (partIndex == requestedPart)
+            continue;
+        const auto* part = multi.findPart(partIndex);
+        if (!part)
+            continue;
+        const auto reserve = static_cast<std::size_t>(part->elementReserve());
+        if (activePartElements[partIndex] < reserve)
+            elementsStillReservedForOthers +=
+                reserve - activePartElements[partIndex];
+    }
+
+    if (idleCount == 0)
+        return 0xff;
+    if (idleCount <= elementsStillReservedForOthers) {
+        blockedByElementReserve = true;
+        return 0xff;
+    }
+    return idleChannels[0];
+}
+
 Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
     const DecodedPerformance& performance,
     std::uint8_t midiChannel,
@@ -60,11 +119,17 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
         layerResult.layerIndex = request.layerIndex;
 
         std::string error;
-        const auto channel = findFirstInactiveSwp00Voice(swp_, &error);
-        if (!channel) {
+        bool blockedByElementReserve = false;
+        const auto channel = findInactiveVoiceForMultiPart(
+            multi, part.partIndex, error, blockedByElementReserve);
+        if (channel == 0xff) {
             if (!error.empty()) {
                 layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
                 layerResult.message = std::move(error);
+            } else if (blockedByElementReserve) {
+                layerResult.status = Swp00LayerDispatchStatus::NoVoiceDueToElementReserve;
+                layerResult.message = "Idle SWP00 elements are protected by other Multi Parts' Element Reserve";
+                ++result.reserveBlockedPartCount;
             } else {
                 layerResult.status = Swp00LayerDispatchStatus::NoIdleVoice;
                 layerResult.message = "All 32 SWP00 envelope channels are active";
@@ -126,6 +191,7 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
         layerResult.status = Swp00LayerDispatchStatus::Started;
         layerResult.channel = *channel;
         result.layers.push_back(std::move(layerResult));
+        voiceOwners_[*channel] = {VoiceOwnerKind::Performance, 0xff};
         held.voices.push_back({request.layerIndex, *channel});
         ++result.startedVoiceCount;
     }
@@ -267,6 +333,9 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         layerResult.status = Swp00LayerDispatchStatus::Started;
         layerResult.channel = *channel;
         result.layers.push_back(std::move(layerResult));
+        voiceOwners_[*channel] = {
+            VoiceOwnerKind::MultiPart, part.partIndex
+        };
         held.voices.push_back({
             part.partIndex, *channel, prepared.plan.pitchBaseRegisterWord,
             part.receivesHold1, part.hold1Down, false, false, 0
@@ -300,6 +369,7 @@ Swp00LayerReleaseResult Swp00VoiceDispatcher::releaseHeldVoice(
         return layerResult;
     }
     if (!envelope.active) {
+        voiceOwners_[lease.channel] = {};
         layerResult.status = Swp00LayerReleaseStatus::AlreadyInactive;
         return layerResult;
     }
