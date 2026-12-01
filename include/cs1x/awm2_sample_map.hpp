@@ -22,6 +22,7 @@ enum class SampleMapStatus : std::uint8_t {
     InvalidId,
     InvalidAddress,
     InvalidLength,
+    InvalidFormat,
     InvalidAnchor,
     Unmapped,
     EvidenceNotVerified,
@@ -45,6 +46,7 @@ struct Awm2SampleRecord {
     std::uint32_t loopSamples{};
 
     Swp00SampleFormat format{Swp00SampleFormat::Pcm16};
+    std::uint8_t formatControl{}; // full SWP00 format register, including low six control bits
     WaveMapEvidence evidence{WaveMapEvidence::Hypothesis};
     std::string sourceNote;
 };
