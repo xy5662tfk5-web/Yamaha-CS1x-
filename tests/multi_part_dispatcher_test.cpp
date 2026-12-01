@@ -238,6 +238,42 @@ int main() {
     const auto preModulatedOff = dispatcher.noteOffMultiPart(0, 62, releaseSpeeds);
     assert(preModulatedOff.releasedVoiceCount == 1);
 
+    // An XG SysEx depth edit changes the pitch of a held voice immediately
+    // when the host calls refreshMultiPartPitch(); disabling Rcv Pitch Bend
+    // clears the old modulation even though the next Bend event is ignored.
+    MultiModeState liveEditMulti;
+    const auto liveEditNote = dispatcher.noteOnMultiPart(
+        liveEditMulti, 0, 65, 100, true);
+    assert(liveEditNote.status == Swp00NoteOnStatus::Started);
+    const auto liveEditChannel = liveEditNote.layers[0].channel;
+    const auto liveEditBase = readPitchWord(liveEditChannel);
+
+    const auto liveEditBend = dispatcher.dispatchMultiPartPitchBend(
+        liveEditMulti, 0, 0x7f, 0x7f);
+    assert(liveEditBend.updatedVoiceCount == 1);
+    const auto twoSemitones = transposeSwp00PitchWord(liveEditBase, 0, 200);
+    assert(twoSemitones && readPitchWord(liveEditChannel) == *twoSemitones);
+
+    assert(liveEditMulti.applyXgParameterChange(xgPart(0, 0x23, {0x44})).applied());
+    const auto bendDepthRefresh = dispatcher.refreshMultiPartPitch(liveEditMulti, 0);
+    assert(bendDepthRefresh.updatedVoiceCount == 1);
+    const auto fourSemitones = transposeSwp00PitchWord(liveEditBase, 0, 400);
+    assert(fourSemitones && readPitchWord(liveEditChannel) == *fourSemitones);
+
+    assert(liveEditMulti.applyXgParameterChange(xgPart(0, 0x30, {0x00})).applied());
+    const auto switchRefresh = dispatcher.refreshMultiPartPitch(liveEditMulti, 0);
+    assert(switchRefresh.updatedVoiceCount == 1);
+    assert(readPitchWord(liveEditChannel) == liveEditBase);
+
+    const auto ignoredBendRefresh = dispatcher.dispatchMultiPartPitchBend(
+        liveEditMulti, 0, 0x00, 0x00);
+    assert(ignoredBendRefresh.midiState.status ==
+           MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch);
+    assert(ignoredBendRefresh.updatedVoiceCount == 1);
+    assert(readPitchWord(liveEditChannel) == liveEditBase);
+    const auto liveEditOff = dispatcher.noteOffMultiPart(0, 65, releaseSpeeds);
+    assert(liveEditOff.releasedVoiceCount == 1);
+
     // Bank Select MSB/LSB + Program Change modify the selected Part and the
     // updated selector must resolve to a distinct AWM2 zone before Key On.
     MultiModeState selectedProgram;
