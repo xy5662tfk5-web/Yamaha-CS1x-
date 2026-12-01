@@ -464,7 +464,8 @@ Swp00NoteOffResult Swp00VoiceDispatcher::noteOffInternal(
     while (lease != held->voices.end()) {
         lease->releaseSpeed = releaseSpeedByOwner[lease->layerIndex];
         const bool deferredByChannelSustain = sustainPedalDown_[midiChannel];
-        const bool deferredByPartHold = lease->receivesHold1 && lease->hold1Down;
+        const bool deferredByPartHold =
+            (lease->receivesHold1 && lease->hold1Down) || lease->sostenutoCaptured;
         if (deferredByChannelSustain || deferredByPartHold) {
             lease->pendingRelease = true;
             ++result.deferredVoiceCount;
