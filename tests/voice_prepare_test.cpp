@@ -1,0 +1,134 @@
+#include "cs1x/awm2_voice_map.hpp"
+
+#include <cassert>
+#include <cstdint>
+#include <iostream>
+#include <string>
+
+int main() {
+    using namespace cs1x;
+
+    // A synthetic sample and explicit map window exercise only the data path;
+    // no original CS1x bank/program-to-waveform mapping is claimed here.
+    Awm2SampleMap samples;
+    Awm2SampleRecord sample;
+    sample.id = "test-piano-zone";
+    sample.name = "Synthetic test sample";
+    sample.dataAddress = 0x1000;
+    sample.encodedByteLength = 0x80;
+    sample.loopAnchorAddress = 0x1080;
+    sample.preLoopSamples = 64;
+    sample.loopSamples = 0;
+    sample.format = Swp00SampleFormat::Pcm16;
+    sample.formatControl = 0x00;
+    sample.evidence = WaveMapEvidence::DumpVerified;
+    sample.sourceNote = "generated unit-test PCM bytes only";
+    assert(samples.add(sample, Swp00WaveBusMap{}, true).status == SampleMapStatus::Unmapped);
+
+    Swp00WaveBusMap bus;
+    std::string error;
+    assert(bus.addWindow({
+        WaveRomChip::WaveRom1_32Mbit, 0x000000, 0x000000,
+        0x400000, WaveMapEvidence::Hypothesis, "synthetic test window only"
+    }, &error));
+
+    Awm2VoiceMap voices;
+    Awm2VoiceZone zone;
+    zone.id = "test-program-1-middle-c";
+    zone.bankMsb = 63;
+    zone.bankLsb = 0;
+    zone.programNumber = 1;
+    zone.keyLow = 48;
+    zone.keyHigh = 72;
+    zone.velocityLow = 1;
+    zone.velocityHigh = 127;
+    zone.rootKey = 60;
+    zone.fineTuneCents = -3;
+    zone.sampleId = sample.id;
+    zone.evidence = WaveMapEvidence::DumpVerified;
+    zone.sourceNote = "synthetic mapping fixture only";
+    assert(voices.addZone(zone, &error) == Awm2VoiceMapStatus::Prepared);
+
+    // Zone validation rejects duplicates, invalid ranges and overlapping
+    // key/velocity rectangles for the same bank/program selector.
+    assert(voices.addZone(zone, &error) == Awm2VoiceMapStatus::DuplicateZoneId);
+    auto overlap = zone;
+    overlap.id = "overlap";
+    overlap.keyLow = 60;
+    overlap.keyHigh = 80;
+    assert(voices.addZone(overlap, &error) == Awm2VoiceMapStatus::OverlappingZones);
+    auto invalid = zone;
+    invalid.id = "invalid-range";
+    invalid.keyLow = 90;
+    invalid.keyHigh = 10;
+    assert(voices.addZone(invalid, &error) == Awm2VoiceMapStatus::InvalidZone);
+
+    LayerNoteRequest request;
+    request.layerIndex = 2;
+    request.voiceBankMsb = 63;
+    request.voiceBankLsb = 0;
+    request.voiceNumberRaw = 0;
+    request.voiceNumber = 1;
+    request.inputNote = 60;
+    request.outputNote = 64; // +4 semitones after Performance Note Shift
+    request.inputVelocity = 100;
+    request.volume = 0x64;
+    request.panRaw = 0x40;
+    request.chorusSend = 0x22;
+    request.reverbSend = 0x28;
+    request.variationSend = 0x7f;
+    request.detuneRaw = {0x08, 0x00};
+
+    auto prepared = voices.prepareLayerNote(request, 5, samples, bus, false);
+    assert(prepared.status == Awm2VoiceMapStatus::EvidenceNotVerified);
+    prepared = voices.prepareLayerNote(request, 5, samples, bus, true);
+    assert(prepared.prepared());
+    assert(prepared.plan.zoneId == zone.id);
+    assert(prepared.plan.sampleId == sample.id);
+    assert(prepared.plan.channel == 5);
+    assert(prepared.plan.layerIndex == 2);
+    assert(prepared.plan.programNumber == 1);
+    assert(prepared.plan.inputNote == 60 && prepared.plan.outputNote == 64);
+    assert(prepared.plan.rootKey == 60 && prepared.plan.semitoneOffset == 4);
+    assert(prepared.plan.fineTuneCents == -3);
+    assert(prepared.plan.velocity == 100);
+    assert(prepared.plan.volume == 0x64 && prepared.plan.panRaw == 0x40);
+    assert(prepared.plan.chorusSend == 0x22);
+    assert(prepared.plan.reverbSend == 0x28);
+    assert(prepared.plan.variationSend == 0x7f);
+    assert(prepared.plan.detuneRaw[0] == 0x08);
+    assert(prepared.plan.sampleRegisterWrites[2].value == 0x00);
+
+    auto wrongKey = request;
+    wrongKey.outputNote = 90;
+    assert(voices.prepareLayerNote(wrongKey, 5, samples, bus, true).status ==
+           Awm2VoiceMapStatus::NoMatchingZone);
+    auto wrongVelocity = request;
+    wrongVelocity.inputVelocity = 0;
+    assert(voices.prepareLayerNote(wrongVelocity, 5, samples, bus, true).status ==
+           Awm2VoiceMapStatus::InvalidRequest);
+    auto wrongProgram = request;
+    wrongProgram.voiceNumber = 2;
+    assert(voices.prepareLayerNote(wrongProgram, 5, samples, bus, true).status ==
+           Awm2VoiceMapStatus::NoMatchingZone);
+    assert(voices.prepareLayerNote(request, 32, samples, bus, true).status ==
+           Awm2VoiceMapStatus::InvalidRequest);
+
+    auto hypothesisZone = zone;
+    hypothesisZone.id = "hypothesis-zone";
+    hypothesisZone.bankLsb = 1;
+    hypothesisZone.evidence = WaveMapEvidence::Hypothesis;
+    assert(voices.addZone(hypothesisZone, &error) == Awm2VoiceMapStatus::Prepared);
+    auto hypothesisRequest = request;
+    hypothesisRequest.voiceBankLsb = 1;
+    assert(voices.prepareLayerNote(hypothesisRequest, 5, samples, bus, false).status ==
+           Awm2VoiceMapStatus::EvidenceNotVerified);
+
+    Awm2SampleMap missingSamples;
+    assert(voices.prepareLayerNote(request, 5, missingSamples, bus, true).status ==
+           Awm2VoiceMapStatus::MissingSample);
+
+    assert(awm2VoiceMapStatusName(Awm2VoiceMapStatus::Prepared) == "prepared");
+    std::cout << "AWM2 voice-zone map and Performance-to-sample preparation tests passed.\n";
+    return 0;
+}
