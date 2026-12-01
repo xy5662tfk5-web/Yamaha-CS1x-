@@ -91,6 +91,7 @@ public:
     bool receivesKeyAftertouch() const noexcept { return extendedRaw_[0x34 - extendedOffset] != 0; }
     bool receivesControlChange() const noexcept { return extendedRaw_[0x33 - extendedOffset] != 0; }
     bool receivesHold1() const noexcept { return extendedRaw_[0x3c - extendedOffset] != 0; }
+    bool receivesSostenuto() const noexcept { return extendedRaw_[0x3e - extendedOffset] != 0; }
     bool receivesBankSelect() const noexcept { return extendedRaw_[0x40 - extendedOffset] != 0; }
     const MultiPartLiveControllerState& liveControllers() const noexcept {
         return liveControllers_;
