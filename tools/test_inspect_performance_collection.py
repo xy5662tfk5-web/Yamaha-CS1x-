@@ -161,10 +161,128 @@ class BatchPerformanceInspectionTests(unittest.TestCase):
         candidate_bytes, removed = candidate
         self.assertEqual(len(removed), 1)
         self.assertEqual(candidate_bytes, b"".join(messages))
-        # The checksum remains unchanged; the candidate is not promoted to valid.
+        checksum_report = batch.checksum_diagnostics(candidate_bytes)
+        self.assertTrue(checksum_report["all_checksums_valid"])
+        self.assertEqual(checksum_report["checksum_invalid_packets"], [])
+        # The synthetic candidate passes checksum math; real source candidates
+        # still require the strict C++ inspector and provenance review.
         diag = batch.diagnose_syx_bytes(bytes(original))
         self.assertEqual(diag["classification"], "crlf-expanded-packet-length")
         self.assertTrue(diag["crlf_expansion_candidate"])
+
+    def make_crlf_expanded_performance(self, corrupt_checksum_packet=None):
+        def packet(count, high, middle, low, payload=None):
+            if payload is None:
+                payload = bytes([0x40] * count)
+            self.assertEqual(len(payload), count)
+            raw = bytearray([0xF0, 0x43, 0x00, 0x4B, 0x00, count, high, middle, low])
+            raw.extend(payload)
+            checksum = (-sum(raw[5:])) & 0x7F
+            raw.extend([checksum, 0xF7])
+            return bytes(raw)
+
+        messages = [
+            packet(0x2E, 0x60, 0x00, 0x00),
+            packet(0x17, 0x60, 0x00, 0x30),
+            packet(0x09, 0x60, 0x00, 0x50),
+        ]
+        for i in range(4):
+            payload = bytearray([0x40] * 0x29)
+            if i == 0:
+                payload[10] = 0x0D
+                payload[11] = 0x40
+            messages.append(packet(0x29, 0x60, i + 1, 0x00, bytes(payload)))
+        if corrupt_checksum_packet is not None:
+            damaged = bytearray(messages[corrupt_checksum_packet])
+            damaged[-2] = (damaged[-2] + 1) & 0x7F
+            messages[corrupt_checksum_packet] = bytes(damaged)
+
+        unexpanded = b"".join(messages)
+        index = unexpanded.find(bytes([0x0D, 0x40]))
+        self.assertGreater(index, 0)
+        original = unexpanded[:index + 1] + b"\x0A" + unexpanded[index + 1:]
+        candidate = batch.normalize_crlf_expansion_candidate(original)
+        self.assertIsNotNone(candidate)
+        return original, candidate[0]
+
+    def test_crlf_candidate_that_passes_strict_validation_is_separated(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            inspector = root / "cs1x_inspect"
+            inspector.write_text("stub")
+            input_root = root / "input"
+            input_root.mkdir()
+            original, expected_candidate = self.make_crlf_expanded_performance()
+            source = input_root / "Recovered.syx"
+            source.write_bytes(original)
+            output_root = root / "out"
+            calls = 0
+
+            def fake_run(args, **kwargs):
+                nonlocal calls
+                calls += 1
+                candidate_path = pathlib.Path(args[1])
+                if candidate_path == source:
+                    return CompletedProcess(args, 1, "checksum=INVALID\\n", "invalid packet length")
+                return CompletedProcess(args, 0, "name=Recovered parameter_decode=valid\\n", "")
+
+            with patch.object(batch.subprocess, "run", side_effect=fake_run):
+                report = batch.inspect_collection(inspector, input_root, output_root)
+
+            self.assertEqual(calls, 3)
+            self.assertEqual(report["crlf_recovery_candidates"], 1)
+            self.assertEqual(report["crlf_checksum_valid_recoveries"], 1)
+            self.assertEqual(report["valid_files"], 0)
+            self.assertEqual(report["invalid_files"], 1)
+            self.assertEqual(source.read_bytes(), original)
+            info = report["results"][0]["crlf_recovery"]
+            self.assertEqual(info["status"], "derived-crlf-checksum-valid")
+            self.assertTrue(info["checksum_diagnostics"]["all_checksums_valid"])
+            recovered = output_root / "crlf_recovery_checksum_valid" / "Recovered.syx"
+            self.assertEqual(recovered.read_bytes(), expected_candidate)
+            self.assertTrue(recovered.with_suffix(".txt").is_file())
+
+    def test_crlf_candidate_with_remaining_bad_checksum_stays_unverified(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            inspector = root / "cs1x_inspect"
+            inspector.write_text("stub")
+            input_root = root / "input"
+            input_root.mkdir()
+            original, expected_candidate = self.make_crlf_expanded_performance(
+                corrupt_checksum_packet=1
+            )
+            source = input_root / "Damaged.syx"
+            source.write_bytes(original)
+            output_root = root / "out"
+            calls = 0
+
+            def fake_run(args, **kwargs):
+                nonlocal calls
+                calls += 1
+                candidate_path = pathlib.Path(args[1])
+                if candidate_path == source:
+                    return CompletedProcess(args, 1, "checksum=INVALID\\n", "invalid packet length")
+                if "--allow-invalid-checksums" in args:
+                    return CompletedProcess(
+                        args, 1,
+                        "checksum=INVALID parameter_decode=valid\\n",
+                        "checksum mismatch",
+                    )
+                return CompletedProcess(args, 1, "checksum=INVALID\\n", "checksum mismatch")
+
+            with patch.object(batch.subprocess, "run", side_effect=fake_run):
+                report = batch.inspect_collection(inspector, input_root, output_root)
+
+            self.assertEqual(calls, 4)
+            self.assertEqual(report["crlf_recovery_candidates"], 1)
+            self.assertEqual(report["crlf_checksum_valid_recoveries"], 0)
+            info = report["results"][0]["crlf_recovery"]
+            self.assertEqual(info["status"], "candidate-semantic-decoded-checksum-unverified")
+            self.assertEqual(info["checksum_diagnostics"]["checksum_invalid_packets"], [1])
+            candidate_file = output_root / "crlf_recovery_candidates" / "Damaged.syx"
+            self.assertEqual(candidate_file.read_bytes(), expected_candidate)
+            self.assertEqual(source.read_bytes(), original)
 
     def test_crlf_normalizer_rejects_wrong_prefix_and_unexpanded_packets(self) -> None:
         self.assertIsNone(batch.normalize_crlf_expansion_candidate(b"not-sysex"))
