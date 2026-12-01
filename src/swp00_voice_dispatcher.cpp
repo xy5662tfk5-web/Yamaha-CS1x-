@@ -1592,6 +1592,15 @@ Swp00AllSoundOffResult Swp00VoiceDispatcher::allSoundsOffMultiPart(
         ++result.silencedVoiceCount;
     }
 
+    // CC120 is an immediate sound stop, not a key-release event. Keep host
+    // held-key groups so later Note Offs are consumed normally, but discard
+    // suspended Mono fallback snapshots for this input channel: no older
+    // key may be re-keyed after All Sound Off.
+    for (auto& held : heldNotes_) {
+        if (held.multiPart && held.midiChannel == midiChannel)
+            held.monoPartVoices.clear();
+    }
+
     result.status = Swp00AllSoundOffStatus::Completed;
     return result;
 }
