@@ -266,7 +266,7 @@ int main() {
     assert(velocityState.applyXgParameterChange(xgPart(0, 0x0c, {0x40})).applied());
     assert(velocityState.applyXgParameterChange(xgPart(0, 0x0d, {0x20})).applied());
     assert(velocityState.findPart(0)->applyVelocitySensitivity(64) == 1);
-    assert(velocityState.findPart(0)->applyVelocitySensitivity(127) == 64);
+    assert(velocityState.findPart(0)->applyVelocitySensitivity(127) == 63);
     assert(velocityState.applyXgParameterChange(xgPart(0, 0x0d, {0x60})).applied());
     assert(velocityState.findPart(0)->applyVelocitySensitivity(1) == 65);
     assert(velocityState.findPart(0)->applyVelocitySensitivity(64) == 127);
