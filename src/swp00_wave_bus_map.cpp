@@ -1,8 +1,10 @@
 #include "cs1x/swp00_wave_bus_map.hpp"
+#include "cs1x/swp00.hpp"
 
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
+#include <utility>
 
 namespace cs1x {
 namespace {
@@ -119,6 +121,50 @@ bool Swp00WaveBusMap::covers(std::uint32_t address,
             return true;
     }
     return false;
+}
+
+bool Swp00WaveBusMap::materializeAddressSpace(
+    const Cs1xWaveRomSet& roms,
+    std::vector<std::uint8_t>& output,
+    bool allowHypothesis,
+    std::string* error) const {
+    if (error) error->clear();
+    if (windows_.empty()) {
+        if (error) *error = "Cannot materialize an empty SWP00 wave-bus map";
+        return false;
+    }
+
+    std::vector<std::uint8_t> mapped(addressSpaceBytes, 0xff);
+    for (const auto& window : windows_) {
+        if (!evidenceAllowed(window.evidence, allowHypothesis)) {
+            if (error) *error = "Refusing to materialize a hypothesis-only Wave ROM window";
+            return false;
+        }
+
+        for (std::uint32_t offset = 0; offset < window.length; ++offset) {
+            std::uint8_t value = 0xff;
+            if (!roms.readByte(window.chip, window.chipOffset + offset, value)) {
+                if (error) *error = "A physical Wave ROM window refers to an unloaded chip or invalid offset";
+                return false;
+            }
+            mapped[window.busBase + offset] = value;
+        }
+    }
+
+    output = std::move(mapped);
+    return true;
+}
+
+bool Swp00WaveBusMap::bindToSwp00(
+    Swp00& swp,
+    const Cs1xWaveRomSet& roms,
+    bool allowHypothesis,
+    std::string* error) const {
+    std::vector<std::uint8_t> mapped;
+    if (!materializeAddressSpace(roms, mapped, allowHypothesis, error))
+        return false;
+    swp.set_wave_rom(std::move(mapped));
+    return true;
 }
 
 } // namespace cs1x
