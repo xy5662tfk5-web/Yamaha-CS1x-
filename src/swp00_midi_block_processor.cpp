@@ -190,7 +190,8 @@ Swp00MidiBlockResult renderSwp00MultiPartMidiBlock(
             break;
         }
         case Swp00MidiEventType::ControlChange: {
-            if (event.controller == 64 || event.controller == 66 ||
+            if (event.controller == 7 || event.controller == 10 ||
+                event.controller == 64 || event.controller == 66 ||
                 event.controller == 121) {
                 const auto update = dispatcher.dispatchMultiPartControlChange(
                     multi, event.midiChannel, event.controller, event.value,
