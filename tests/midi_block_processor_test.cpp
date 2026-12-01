@@ -278,10 +278,9 @@ int main() {
     assert(multiQueue.enqueue(multiOff));
 
     Swp00ScheduledMidiEvent holdUp{};
-    holdUp.type = Swp00MidiEventType::ControlChange;
+    holdUp.type = Swp00MidiEventType::SustainPedal;
     holdUp.absoluteFrame = 26;
     holdUp.midiChannel = 0;
-    holdUp.controller = 64;
     holdUp.value = 0;
     holdUp.releaseSpeedByPart = partRelease;
     assert(multiQueue.enqueue(holdUp));
