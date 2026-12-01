@@ -111,6 +111,7 @@ int main() {
     assert(swp.read_register(0x0b) == keyOnBefore);
 
     auto malformedPlan = prepared.plan;
+    malformedPlan.sampleRegisterWrites[0].value ^= 0xff; // detect partial writes
     malformedPlan.sampleRegisterWrites[3].address ^= 1;
     assert(!applySwp00SampleRegisterWrites(swp, malformedPlan, &error));
     assert(!error.empty());
