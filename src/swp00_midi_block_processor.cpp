@@ -187,10 +187,11 @@ Swp00MidiBlockResult renderSwp00MultiPartMidiBlock(
             break;
         }
         case Swp00MidiEventType::ControlChange: {
-            // CC64 has a distinct sustain-envelope path. The generic Part CC
-            // state update is not enough to implement per-Part Hold1 release.
             if (event.controller == 64) {
-                accepted = false;
+                const auto update = dispatcher.dispatchMultiPartControlChange(
+                    multi, event.midiChannel, event.controller, event.value,
+                    event.releaseSpeedByPart);
+                accepted = update.accepted();
                 break;
             }
             const auto update = multi.applyMidiControlChange(
