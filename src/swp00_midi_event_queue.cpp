@@ -26,7 +26,7 @@ bool validEvent(const Swp00ScheduledMidiEvent& event) noexcept {
     case Swp00MidiEventType::NoteOff:
         return event.note <= 127 && validReleaseSpeeds(event);
     case Swp00MidiEventType::SustainPedal:
-        return event.value <= 127;
+        return event.value <= 127 && validReleaseSpeeds(event);
     case Swp00MidiEventType::AllNotesOff:
         return validReleaseSpeeds(event);
     case Swp00MidiEventType::PitchBend:
