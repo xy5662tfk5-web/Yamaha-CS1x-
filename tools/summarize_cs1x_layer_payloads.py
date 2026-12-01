@@ -8,6 +8,7 @@ additional semantics or convert any value to SWP00 registers.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import pathlib
 import re
@@ -138,6 +139,92 @@ def summarize_texts(named_texts: Iterable[tuple[str, str]]) -> dict[str, object]
     }
 
 
+def collect_layer_payload_index(
+    path: pathlib.Path,
+) -> tuple[dict[str, set[str]], dict[tuple[int, int, int], set[str]], int]:
+    files = input_files(path)
+    payload_sources: dict[str, set[str]] = {}
+    selector_sources: dict[tuple[int, int, int], set[str]] = {}
+    row_count = 0
+    for file in files:
+        try:
+            text = file.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            raise OSError(f"Could not read inspection report {file}: {exc}") from exc
+        for match in RAW_PATTERN.finditer(text):
+            encoded = match.group(1).lower()
+            if len(encoded) != LAYER_BYTES * 2:
+                raise ValueError(
+                    f"{file}: raw_layer payload has {len(encoded) // 2} bytes; "
+                    f"expected {LAYER_BYTES}"
+                )
+            try:
+                payload = bytes.fromhex(encoded)
+            except ValueError as exc:
+                raise ValueError(f"{file}: invalid raw_layer hex payload") from exc
+            if len(payload) != LAYER_BYTES:
+                raise ValueError(f"{file}: decoded raw_layer length is not {LAYER_BYTES}")
+            row_count += 1
+            payload_sources.setdefault(encoded, set()).add(str(file))
+            selector = (payload[0], payload[1], payload[2])
+            selector_sources.setdefault(selector, set()).add(str(file))
+    return payload_sources, selector_sources, row_count
+
+
+def compare_layer_sets(
+    candidate_path: pathlib.Path,
+    reference_path: pathlib.Path,
+) -> dict[str, object]:
+    candidate_payloads, candidate_selectors, candidate_rows = collect_layer_payload_index(
+        candidate_path
+    )
+    reference_payloads, reference_selectors, reference_rows = collect_layer_payload_index(
+        reference_path
+    )
+    candidate_keys = set(candidate_payloads)
+    reference_keys = set(reference_payloads)
+    shared_payloads = sorted(candidate_keys & reference_keys)
+    novel_payloads = sorted(candidate_keys - reference_keys)
+    shared_selectors = set(candidate_selectors) & set(reference_selectors)
+    novel_selectors = sorted(set(candidate_selectors) - set(reference_selectors))
+
+    return {
+        "reference_path": str(reference_path),
+        "candidate_rows": candidate_rows,
+        "reference_rows": reference_rows,
+        "candidate_unique_payloads": len(candidate_keys),
+        "reference_unique_payloads": len(reference_keys),
+        "exact_shared_payloads": len(shared_payloads),
+        "novel_unique_payloads": len(novel_payloads),
+        "shared_selectors": len(shared_selectors),
+        "new_selectors": [
+            {
+                "bank_msb": key[0],
+                "bank_lsb": key[1],
+                "program_change": key[2],
+                "program_number": key[2] + 1,
+                "candidate_files": sorted(candidate_selectors[key]),
+            }
+            for key in novel_selectors
+        ],
+        "exact_duplicate_payloads": [
+            {
+                "sha256": hashlib.sha256(bytes.fromhex(encoded)).hexdigest(),
+                "candidate_files": sorted(candidate_payloads[encoded]),
+                "reference_files": sorted(reference_payloads[encoded]),
+            }
+            for encoded in shared_payloads
+        ],
+        "novel_payloads": [
+            {
+                "sha256": hashlib.sha256(bytes.fromhex(encoded)).hexdigest(),
+                "candidate_files": sorted(candidate_payloads[encoded]),
+            }
+            for encoded in novel_payloads
+        ],
+    }
+
+
 def summarize_paths(path: pathlib.Path) -> dict[str, object]:
     files = input_files(path)
     if not files:
@@ -187,6 +274,34 @@ def render_markdown(report: dict[str, object], title: str = "CS1x Layer Paramete
     lines.extend(["", "| Bank | Program | Rows | Unique payloads | Varying fields |", "|---|---:|---:|---:|---:|"])
     for group in voice_groups:
         lines.append(f"| {group['bank_msb']}:{group['bank_lsb']} | {group['program_number']} | {group['layer_rows']} | {group['unique_payloads']} | {len(group['variable_fields'])} |")
+    comparison = report.get("comparison")
+    if comparison:
+        lines.extend([
+            "",
+            "## Exact comparison with reference collection",
+            "",
+            f"- Reference: **{comparison['reference_path']}**",
+            f"- Candidate rows: **{comparison['candidate_rows']}**",
+            f"- Reference rows: **{comparison['reference_rows']}**",
+            f"- Exact shared 41-byte payloads: **{comparison['exact_shared_payloads']}**",
+            f"- New unique candidate payloads: **{comparison['novel_unique_payloads']}**",
+            f"- New Bank/Program selectors: **{len(comparison['new_selectors'])}**",
+            "",
+            "| New selector | Program | Candidate source files |",
+            "|---|---:|---|",
+        ])
+        for selector in comparison["new_selectors"]:
+            lines.append(
+                f"| {selector['bank_msb']}:{selector['bank_lsb']} | "
+                f"{selector['program_number']} | "
+                f"{', '.join(pathlib.Path(name).name for name in selector['candidate_files'])} |"
+            )
+        lines.extend([
+            "",
+            "Exact shared payloads are byte-identical to one or more records in the reference set; "
+            "new payload hashes identify candidate data not present in that set.",
+            "",
+        ])
     lines.extend(["", "## Input files", ""])
     for item in report["sources"]:
         lines.append(f'- `{item["file"]}`: {item["layer_rows"]} layer rows')
@@ -208,11 +323,15 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, type=pathlib.Path,
                         help="cs1x_inspect text report or directory of .txt reports")
+    parser.add_argument("--compare-input", type=pathlib.Path,
+                        help="optional reference directory/file for exact payload comparison")
     parser.add_argument("--json", type=pathlib.Path, help="write machine-readable JSON")
     parser.add_argument("--markdown", type=pathlib.Path, help="write a Markdown frequency report")
     args = parser.parse_args()
     try:
         report = summarize_paths(args.input)
+        if args.compare_input:
+            report["comparison"] = compare_layer_sets(args.input, args.compare_input)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     rendered = json.dumps(report, indent=2)
