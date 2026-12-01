@@ -97,6 +97,8 @@ Run the local comparison tool with legally obtained images:
 
     python3 tools/compare_cs1x_wave1_reference.py --wave1 /path/to/CS1x_Wave1.bin --reference /path/to/MU10_xr709a0.ic11 --wave2 /path/to/CS1x_Wave2.bin
 
+To inspect only the 512 KiB chip against the 4 MiB reference, omit `--wave1`; the tool will search for an exact byte-for-byte subimage at any offset.
+
 See [the MU10 reference note](docs/CS1X_WAVE1_MU10_REFERENCE.md). ROM images are not included in this repository.
 
 ## Sample-map and SWP00 integration layer
