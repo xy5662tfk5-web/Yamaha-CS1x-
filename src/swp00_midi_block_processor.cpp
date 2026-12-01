@@ -214,7 +214,8 @@ Swp00MidiBlockResult renderSwp00MultiPartMidiBlock(
         case Swp00MidiEventType::ControlChange: {
             if (event.controller == 7 || event.controller == 10 ||
                 event.controller == 64 || event.controller == 66 ||
-                event.controller == 121) {
+                event.controller == 91 || event.controller == 93 ||
+                event.controller == 94 || event.controller == 121) {
                 const auto update = dispatcher.dispatchMultiPartControlChange(
                     multi, event.midiChannel, event.controller, event.value,
                     event.releaseSpeedByPart);
