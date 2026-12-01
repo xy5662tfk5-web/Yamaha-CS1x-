@@ -47,6 +47,9 @@ SampleMapValidation Awm2SampleMap::validate(const Awm2SampleRecord& record,
     if (record.sourceNote.empty())
         return invalid(SampleMapStatus::InvalidId, "Sample record must cite its source/evidence");
 
+    if ((record.formatControl >> 6) != static_cast<std::uint8_t>(record.format))
+        return invalid(SampleMapStatus::InvalidFormat, "Format enum does not match the SWP00 format-control register");
+
     if (record.encodedByteLength == 0)
         return invalid(SampleMapStatus::InvalidLength, "Encoded sample byte length must be non-zero");
 
