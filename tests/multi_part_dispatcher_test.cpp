@@ -448,6 +448,25 @@ int main() {
     assert(lateSostenutoOff.status == Swp00NoteOffStatus::Released);
     assert(lateSostenutoOff.releasedVoiceCount == 1);
 
+    // A SysEx Receive Sostenuto switch change reconciles already-captured
+    // voices on explicit refresh, just like the Hold1 switch refresh.
+    MultiModeState sostenutoSysExEdit;
+    const auto sostenutoSysExOn = dispatcher.noteOnMultiPart(
+        sostenutoSysExEdit, 0, 75, 100, true);
+    assert(sostenutoSysExOn.status == Swp00NoteOnStatus::Started);
+    assert(dispatcher.dispatchMultiPartControlChange(
+        sostenutoSysExEdit, 0, 66, 127, mixedHoldSpeeds).accepted());
+    const auto sostenutoSysExOff = dispatcher.noteOffMultiPart(
+        0, 75, mixedHoldSpeeds);
+    assert(sostenutoSysExOff.status == Swp00NoteOffStatus::DeferredBySustain);
+    assert(dispatcher.heldNoteCount() == 1);
+    assert(sostenutoSysExEdit.applyXgParameterChange(xgPart(0, 0x3e, {0x00})).applied());
+    const auto sostenutoSysExRefresh = dispatcher.refreshMultiPartHold1(
+        sostenutoSysExEdit, 0);
+    assert(sostenutoSysExRefresh.releasedVoiceCount == 1);
+    assert(sostenutoSysExRefresh.releasedNoteGroups == 1);
+    assert(dispatcher.heldNoteCount() == 0);
+
     // The MIDI adapter maps Note On velocity zero to the Multi Part Note Off path.
     const auto adapterStart = dispatcher.dispatchMidiNoteOnMultiPart(
         multi, 0, 69, 100, releaseSpeeds, true);
