@@ -1234,6 +1234,12 @@ XgDrumNoteRouteResult MultiModeState::routeDrumNoteOn(
         request.midiChannel = midiChannel;
         request.setupIndex = setupIndex;
         request.inputNote = note;
+        request.bankMsb = part.bankMsb();
+        request.bankLsb = part.bankLsb();
+        request.programNumberRaw = part.programNumberRaw();
+        request.programNumberOneBased = part.programNumberOneBased();
+        request.partVolume = part.volume();
+        request.partPanRaw = part.panRaw();
         request.receivedVelocity = velocity;
         request.outputVelocity = part.applyVelocitySensitivity(velocity);
         request.parameterOverrides = *raw;
@@ -1305,6 +1311,12 @@ XgDrumNoteRouteResult MultiModeState::routeDrumNoteOff(
         request.midiChannel = midiChannel;
         request.setupIndex = setupIndex;
         request.inputNote = note;
+        request.bankMsb = part.bankMsb();
+        request.bankLsb = part.bankLsb();
+        request.programNumberRaw = part.programNumberRaw();
+        request.programNumberOneBased = part.programNumberOneBased();
+        request.partVolume = part.volume();
+        request.partPanRaw = part.panRaw();
         request.parameterOverrides = *raw;
         for (std::size_t parameter = 0;
              parameter < XgDrumSetupState::parameterCount; ++parameter) {
