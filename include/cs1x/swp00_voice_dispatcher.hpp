@@ -164,6 +164,21 @@ struct Swp00AllNotesOffResult {
     std::vector<Swp00NoteOffResult> notes;
 };
 
+enum class Swp00AllSoundOffStatus : std::uint8_t {
+    Completed,
+    InvalidMidiChannel,
+    RegisterReadFailed,
+    RegisterWriteFailed
+};
+
+struct Swp00AllSoundOffResult {
+    Swp00AllSoundOffStatus status{Swp00AllSoundOffStatus::Completed};
+    std::uint8_t midiChannel{};
+    std::size_t silencedVoiceCount{};
+    std::size_t alreadyInactiveVoiceCount{};
+    std::string message;
+};
+
 // Connects both the four-layer Performance router and the 16-part XG Multi
 // router to explicit AWM2 zone/sample maps and the same 32-channel SWP00 pool.
 // The dispatcher only uses envelope-inactive channels; it never steals an
@@ -282,6 +297,11 @@ public:
         std::uint8_t midiChannel,
         const std::array<std::uint8_t, 16>& releaseSpeedByPart);
 
+    // Immediate CC120 semantics: silence current Multi Part voices without
+    // synthesizing Note Off, clearing held-note groups or resetting pedals.
+    Swp00AllSoundOffResult allSoundsOffMultiPart(
+        std::uint8_t midiChannel);
+
     // CC64 adapter: values >= 64 mean pedal down; values 0..63 mean pedal up.
     Swp00SustainResult setSustainPedal(std::uint8_t midiChannel, std::uint8_t value);
 
@@ -297,6 +317,7 @@ private:
     struct VoiceOwner {
         VoiceOwnerKind kind{VoiceOwnerKind::None};
         std::uint8_t partIndex{0xff};
+        std::uint8_t midiChannel{0xff};
     };
 
     struct VoiceLease {
