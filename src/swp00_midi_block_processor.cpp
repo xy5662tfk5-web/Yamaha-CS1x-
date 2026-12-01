@@ -226,6 +226,29 @@ Swp00MidiBlockResult renderSwp00MultiPartMidiBlock(
                 break;
             }
 
+            // CS1x Mono/Poly both perform All Sounds Off immediately,
+            // then update the Mono/Poly field of every Part receiving this
+            // MIDI channel. Mono accepts its documented mono-number 0..16;
+            // Poly accepts data 00 only.
+            if (event.controller == 126 || event.controller == 127) {
+                const bool validModeData =
+                    event.controller == 126 ? event.value <= 16
+                                            : event.value == 0;
+                if (!validModeData) {
+                    accepted = false;
+                } else {
+                    const auto silenced =
+                        dispatcher.allSoundsOffMultiPart(event.midiChannel);
+                    const auto mode = multi.applyMidiControlChange(
+                        event.midiChannel, event.controller, event.value);
+                    accepted =
+                        silenced.status == Swp00AllSoundOffStatus::Completed &&
+                        (mode.status == MultiPartMidiUpdateStatus::Applied ||
+                         mode.status == MultiPartMidiUpdateStatus::NoMatchingParts);
+                }
+                break;
+            }
+
             // CS1x Channel Mode: All Notes Off and both Omni Mode changes
             // perform the same note-release action. They bypass Rcv CC.
             if (event.controller == 123 || event.controller == 124 ||
