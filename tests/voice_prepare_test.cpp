@@ -52,6 +52,12 @@ int main() {
     zone.sourceNote = "synthetic mapping fixture only";
     assert(voices.addZone(zone, &error) == Awm2VoiceMapStatus::Prepared);
 
+    auto missingRootPitch = zone;
+    missingRootPitch.id = "missing-root-pitch";
+    missingRootPitch.rootPitchWord = 0;
+    assert(voices.addZone(missingRootPitch, &error) == Awm2VoiceMapStatus::InvalidZone);
+    assert(!error.empty());
+
     // Zone validation rejects duplicates, invalid ranges and overlapping
     // key/velocity rectangles for the same bank/program selector.
     assert(voices.addZone(zone, &error) == Awm2VoiceMapStatus::DuplicateZoneId);
