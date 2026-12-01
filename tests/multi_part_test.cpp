@@ -720,8 +720,16 @@ int main() {
     MultiModeState drumRouting;
     assert(drumRouting.applyXgParameterChange(xgPart(0, 0x04, {0x00})).applied());
     assert(drumRouting.applyXgParameterChange(xgPart(0, 0x07, {0x02})).applied());
+    assert(drumRouting.applyXgParameterChange(xgPart(0, 0x01, {0x7f})).applied());
+    assert(drumRouting.applyXgParameterChange(xgPart(0, 0x02, {0x07})).applied());
+    assert(drumRouting.applyXgParameterChange(xgPart(0, 0x03, {0x03})).applied());
+    assert(drumRouting.applyXgParameterChange(xgPart(0, 0x0b, {0x66})).applied());
+    assert(drumRouting.applyXgParameterChange(xgPart(0, 0x0e, {0x20})).applied());
     assert(drumRouting.applyXgParameterChange(xgPart(1, 0x04, {0x00})).applied());
     assert(drumRouting.applyXgParameterChange(xgPart(1, 0x07, {0x03})).applied());
+    assert(drumRouting.applyXgParameterChange(xgPart(1, 0x01, {0x7f})).applied());
+    assert(drumRouting.applyXgParameterChange(xgPart(1, 0x02, {0x01})).applied());
+    assert(drumRouting.applyXgParameterChange(xgPart(1, 0x03, {0x09})).applied());
     assert(drumRouting.applyXgParameterChange(xgPart(2, 0x04, {0x00})).applied());
     assert(drumRouting.applyXgParameterChange(xgPart(2, 0x07, {0x01})).applied()); // Drum Thru
 
@@ -750,6 +758,12 @@ int main() {
     assert(drumOneOff.requests[0].partIndex == 1);
     assert(drumOneOff.requests[0].setupIndex == 1);
     assert(drumOneOff.requests[0].inputNote == 38);
+    assert(drumOneOff.requests[0].bankMsb == 0x7f);
+    assert(drumOneOff.requests[0].bankLsb == 0x01);
+    assert(drumOneOff.requests[0].programNumberRaw == 0x09);
+    assert(drumOneOff.requests[0].programNumberOneBased == 10);
+    assert(drumOneOff.requests[0].partVolume == 100);
+    assert(drumOneOff.requests[0].partPanRaw == 0x40);
     assert(drumOneOff.requests[0].receivedVelocity == 100);
     assert(drumOneOff.requests[0].outputVelocity == 50);
     assert(drumOneOff.requests[0].parameterPresent[0x08]);
@@ -774,8 +788,12 @@ int main() {
     assert(bothDrums.routed() && bothDrums.requestCount == 2);
     assert(bothDrums.requests[0].partIndex == 0);
     assert(bothDrums.requests[0].setupIndex == 0);
+    assert(bothDrums.requests[0].programNumberOneBased == 4);
+    assert(bothDrums.requests[0].partVolume == 0x66);
+    assert(bothDrums.requests[0].partPanRaw == 0x20);
     assert(bothDrums.requests[1].partIndex == 1);
     assert(bothDrums.requests[1].setupIndex == 1);
+    assert(bothDrums.requests[1].programNumberOneBased == 10);
     assert(bothDrums.requests[0].outputVelocity == 100);
     assert(bothDrums.requests[1].outputVelocity == 50);
 
