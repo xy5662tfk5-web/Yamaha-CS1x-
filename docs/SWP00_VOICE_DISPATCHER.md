@@ -253,3 +253,10 @@ The Multi dispatcher reads Part Mono/Poly offset 05. Poly (01) uses the regular 
 On Note Off of the active Mono key, the dispatcher searches older held groups for the closest still-held snapshot for the same Part and MIDI channel. It restores that AWM2 sample address, voice-control block and pitch pair and triggers Key On on the same channel, then transfers the lease to the resumed key group. A Note Off for a superseded lower key simply removes its snapshot. Sustain and Hold1/Sostenuto deferrals run before the fallback; a held upper key therefore remains active until its hold is lifted.
 
 If a Part switches from Poly to Mono while multiple voices are active, the next note uses the most recent Part channel and silences other Part-owned channels only after the new playback plan is ready. Failed silence keeps the old lease attached. Live RPN/Bend pitch, Hold1 and verified mixer calibration are copied into suspended snapshots so fallback resumes current controller/mixer values, not stale ones. This does not implement Portamento glide: pitch interpolation remains separate.
+
+
+## Same Note Key On Assign and All Sound Off
+
+The allocator reads Multi Part Data List offset 06. In Poly mode, 00 (Single) reuses the active Part channel for another Note On of the same MIDI key and leaves other pitches on independent channels. 01 (Multi) allocates independent SWP00 voices for duplicate keys. Each held key group retains its prepared AWM2/SWP00 snapshot, allowing deterministic Note Off counting: an older duplicate key's Note Off consumes its key group without releasing the shared Single-assigned sound; the remaining active duplicate is released by its own Note Off. Mono mode remains broader and reuses a Part channel across different pitches with last-note priority.
+
+CC120 All Sound Off silences current channel voices immediately, then clears suspended Mono/Single priority snapshots for that input MIDI channel. Held key groups are preserved only for MIDI Note Off accounting; they cannot restart a voice that was explicitly silenced by CC120.
