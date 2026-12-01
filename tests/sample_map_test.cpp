@@ -129,6 +129,10 @@ int main() {
     assert(Awm2SampleMap::minimumEncodedSpanBytes(16, 0, Swp00SampleFormat::Pcm8) == 17);
     assert(Awm2SampleMap::minimumEncodedSpanBytes(16, 0, Swp00SampleFormat::Compressed8) == 17);
     assert(Awm2SampleMap::minimumEncodedSpanBytes(0, 1, Swp00SampleFormat::Pcm16) == 4);
+    assert(Awm2SampleMap::minimumEncodedSpanBytes(0, 0, Swp00SampleFormat::Pcm16) == 4);
+    assert(Awm2SampleMap::minimumEncodedSpanBytes(0, 0, Swp00SampleFormat::Pcm12) == 6);
+    assert(Awm2SampleMap::minimumEncodedSpanBytes(0, 0, Swp00SampleFormat::Pcm8) == 2);
+    assert(Awm2SampleMap::minimumEncodedSpanBytes(0, 0, Swp00SampleFormat::Compressed8) == 2);
     assert(Awm2SampleMap::minimumEncodedBytes(UINT64_MAX, Swp00SampleFormat::Pcm16) == 0);
     assert(samples.validate(record, verifiedBus).valid());
 
@@ -137,6 +141,17 @@ int main() {
     missingInterpolationGuard.encodedByteLength = 0x20;
     assert(samples.validate(missingInterpolationGuard, verifiedBus).status ==
            SampleMapStatus::InvalidLength);
+
+    auto zeroStartOneShot = record;
+    zeroStartOneShot.id = "zero-start-one-shot";
+    zeroStartOneShot.preLoopSamples = 0;
+    zeroStartOneShot.loopSamples = 0;
+    zeroStartOneShot.loopAnchorAddress = zeroStartOneShot.dataAddress;
+    zeroStartOneShot.encodedByteLength = 2;
+    assert(samples.validate(zeroStartOneShot, verifiedBus).status ==
+           SampleMapStatus::InvalidLength);
+    zeroStartOneShot.encodedByteLength = 4;
+    assert(samples.validate(zeroStartOneShot, verifiedBus).valid());
 
     auto missingPreLoopBytes = record;
     missingPreLoopBytes.id = "missing-preloop-bytes";
