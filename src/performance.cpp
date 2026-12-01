@@ -257,6 +257,7 @@ std::vector<LayerNoteRequest> routePerformanceNoteOn(
         request.reverbSend = layer.reverbSend;
         request.variationSend = layer.variationSend;
         request.detuneRaw = layer.detuneRaw;
+        request.rawLayerParameterBytes = layer.raw;
         requests.push_back(request);
     }
     return requests;
