@@ -37,7 +37,9 @@ The script:
 - validates Wave ROM 1 is exactly 4 MiB and Wave ROM 2 is exactly 512 KiB;
 - calculates CRC32, SHA-1 and SHA-256;
 - checks Wave ROM 1 against the published MAME MU10 hash;
-- optionally compares a supplied MU10 reference byte-for-byte and reports contiguous mismatch ranges;
+- optionally compares Wave ROM 1 byte-for-byte against a supplied MU10 reference and reports contiguous mismatch ranges;
+- optionally searches the entire 4 MiB reference for exact, unaligned occurrences of the 512 KiB Wave ROM 2 image;
+- reports all exact matching offsets, or `no-exact-wave2-subimage-found` without claiming that the data is unique;
 - never transforms, concatenates or writes over input dumps.
 
 No ROM image is downloaded, redistributed or embedded in the source repository.
