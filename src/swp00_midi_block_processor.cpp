@@ -74,6 +74,116 @@ Swp00MidiBlockResult renderSwp00MidiBlock(
             accepted = allOff.status == Swp00AllNotesOffStatus::Completed;
             break;
         }
+        case Swp00MidiEventType::PitchBend:
+        case Swp00MidiEventType::ChannelAftertouch:
+        case Swp00MidiEventType::KeyAftertouch:
+            accepted = false; // Multi-only events are handled by the Multi block path.
+            break;
+        }
+        if (!accepted)
+            ++result.rejectedEvents;
+    }
+
+    if (renderCursor < blockFrames) {
+        const auto segmentFrames = blockFrames - renderCursor;
+        swp.render(left + renderCursor, right + renderCursor, segmentFrames);
+    }
+
+    result.outputFrames = blockFrames;
+    return result;
+}
+
+Swp00MidiBlockResult renderSwp00MultiPartMidiBlock(
+    Swp00& swp,
+    Swp00VoiceDispatcher& dispatcher,
+    Swp00MidiEventQueue& queue,
+    MultiModeState& multi,
+    std::uint64_t blockStartFrame,
+    float* left,
+    float* right,
+    std::size_t blockFrames,
+    bool allowHypothesis) {
+    Swp00MidiBlockResult result;
+    if (blockFrames == 0)
+        return result;
+    if (left == nullptr || right == nullptr) {
+        result.status = Swp00MidiBlockStatus::InvalidBuffer;
+        return result;
+    }
+    if (blockFrames > std::numeric_limits<std::uint64_t>::max() - blockStartFrame) {
+        result.status = Swp00MidiBlockStatus::FrameRangeOverflow;
+        return result;
+    }
+
+    std::size_t renderCursor = 0;
+    Swp00ScheduledMidiEvent event{};
+    while (queue.popNextEventInBlock(blockStartFrame, blockFrames, event)) {
+        const auto eventOffset = event.sampleOffset;
+        if (eventOffset > renderCursor) {
+            const auto segmentFrames = eventOffset - renderCursor;
+            swp.render(left + renderCursor, right + renderCursor, segmentFrames);
+            renderCursor = eventOffset;
+        }
+
+        ++result.eventsProcessed;
+        if (event.late)
+            ++result.lateEvents;
+
+        bool accepted = true;
+        switch (event.type) {
+        case Swp00MidiEventType::NoteOn: {
+            const auto dispatched = dispatcher.dispatchMidiNoteOnMultiPart(
+                multi, event.midiChannel, event.note, event.value,
+                event.releaseSpeedByPart, allowHypothesis);
+            if (dispatched.interpretedAsNoteOff) {
+                accepted = dispatched.noteOff.status == Swp00NoteOffStatus::Released ||
+                           dispatched.noteOff.status == Swp00NoteOffStatus::DeferredBySustain;
+            } else {
+                accepted = dispatched.noteOn.status == Swp00NoteOnStatus::Started ||
+                           dispatched.noteOn.status == Swp00NoteOnStatus::PartiallyStarted;
+            }
+            break;
+        }
+        case Swp00MidiEventType::NoteOff: {
+            const auto released = dispatcher.noteOffMultiPart(
+                event.midiChannel, event.note, event.releaseSpeedByPart);
+            accepted = released.status == Swp00NoteOffStatus::Released ||
+                       released.status == Swp00NoteOffStatus::DeferredBySustain;
+            break;
+        }
+        case Swp00MidiEventType::SustainPedal: {
+            const auto sustain = dispatcher.setSustainPedal(
+                event.midiChannel, event.value);
+            accepted = sustain.status != Swp00SustainStatus::InvalidMidiChannel;
+            break;
+        }
+        case Swp00MidiEventType::AllNotesOff: {
+            const auto allOff = dispatcher.allNotesOffMultiPart(
+                event.midiChannel, event.releaseSpeedByPart);
+            accepted = allOff.status == Swp00AllNotesOffStatus::Completed;
+            break;
+        }
+        case Swp00MidiEventType::PitchBend: {
+            const auto update = dispatcher.dispatchMultiPartPitchBend(
+                multi, event.midiChannel, event.valueLsb, event.value);
+            accepted = update.midiState.status == MultiPartMidiUpdateStatus::Applied ||
+                       update.midiState.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch;
+            break;
+        }
+        case Swp00MidiEventType::ChannelAftertouch: {
+            const auto update = dispatcher.dispatchMultiPartChannelAftertouch(
+                multi, event.midiChannel, event.value);
+            accepted = update.midiState.status == MultiPartMidiUpdateStatus::Applied ||
+                       update.midiState.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch;
+            break;
+        }
+        case Swp00MidiEventType::KeyAftertouch: {
+            const auto update = dispatcher.dispatchMultiPartKeyAftertouch(
+                multi, event.midiChannel, event.note, event.value);
+            accepted = update.midiState.status == MultiPartMidiUpdateStatus::Applied ||
+                       update.midiState.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch;
+            break;
+        }
         }
         if (!accepted)
             ++result.rejectedEvents;
