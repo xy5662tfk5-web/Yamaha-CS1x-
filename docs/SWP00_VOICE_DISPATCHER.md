@@ -101,3 +101,16 @@ real-time-safe AU/VST callback implementation: the dispatcher currently uses
 dynamic result and held-note containers. The queue itself is fixed-capacity and
 allocation-free, but the complete dispatcher still needs a preallocated voice
 state/result API before it can be certified callback-safe.
+
+
+## XG Multi Part Pitch Bend and Aftertouch
+
+The Multi dispatcher exposes dispatchMultiPartPitchBend(), dispatchMultiPartChannelAftertouch() and dispatchMultiPartKeyAftertouch(). Each message updates the 16-Part state subject to receive channel/Omni and the dedicated XG receive switch. Pitch-producing depth fields are the base Part Bend Pitch Control (offset 23), Channel Aftertouch Pitch Control (extended offset 4D) and Key Aftertouch Pitch Control (extended offset 53). The 14-bit Bend range is centered at 8192; the depth fields are centered at raw 0x40.
+
+Each held Multi voice lease retains the canonical base SWP00 pitch word (after sample-root transposition, fine tune and Detune). A live update recomputes the final word from that base and writes the channel's pitch pair at SWP00 0x34/0x35. This avoids cumulative rounding when the wheel moves repeatedly. New notes include the current Part pitch state before Key On. After an XG SysEx change to the receive switches or pitch-depth fields, call refreshMultiPartPitch() for the affected MIDI channel so already-held voices are recalculated immediately. Disabled receive switches suppress that modulation source rather than leaving stale pitch bend active.
+
+## Frame-scheduled XG Multi MIDI events
+
+Swp00MidiEventQueue additionally carries 14-bit Pitch Bend (valueLsb + value/MSB), Channel Aftertouch and Key Aftertouch events. renderSwp00MultiPartMidiBlock() consumes Note On/Off, Sustain, CC123, Bend and both Aftertouch types in timestamp order, rendering each audio segment up to the event's sample offset before applying it. Multi Note Off/All Notes Off use a 16-entry per-Part release-speed array. The original Performance block renderer deliberately rejects the Multi-only Bend/Aftertouch events; use the Multi renderer for XG Multi mode.
+
+The renderer/dispatcher remains a deterministic offline/reference integration, not a certified audio-callback implementation: held-note/result containers allocate dynamically and calls must be serialized against render/register access. Channel/Key Aftertouch Pitch Control is implemented here; their filter/amp/LFO destinations are not yet translated to SWP00 controls. Exact firmware scheduling and real CS1x output still require hardware captures/reference audio.
