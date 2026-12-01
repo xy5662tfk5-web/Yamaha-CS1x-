@@ -75,6 +75,8 @@ struct Awm2VoicePlaybackPlan {
     std::uint8_t reverbSend{};
     std::uint8_t variationSend{};
     std::array<std::uint8_t, 2> detuneRaw{};
+    // Exact source bytes are retained for future CS1x-specific control mapping.
+    std::array<std::uint8_t, 0x29> rawLayerParameterBytes{};
 
     // Sample-stream writes are prepared separately from the pitch pair.
     // rootPitchWord must come from a calibrated voice/sample record; it is
