@@ -71,6 +71,8 @@ public:
     std::uint8_t velocityLimitLow() const noexcept { return extendedRaw_[0x6d - extendedOffset]; }
     std::uint8_t velocityLimitHigh() const noexcept { return extendedRaw_[0x6e - extendedOffset]; }
     bool receivesNoteMessages() const noexcept { return extendedRaw_[0x35 - extendedOffset] != 0; }
+    bool receivesProgramChange() const noexcept { return extendedRaw_[0x32 - extendedOffset] != 0; }
+    bool receivesBankSelect() const noexcept { return extendedRaw_[0x40 - extendedOffset] != 0; }
 
     // Returns raw-0x40 only for parameters that the Data List documents as
     // signed/centered around 0x40. False means the offset is not centered.
@@ -120,6 +122,26 @@ struct MultiPartNoteRouteResult {
     bool routed() const noexcept { return status == MultiPartNoteRouteStatus::Routed; }
 };
 
+enum class MultiPartMidiUpdateStatus : std::uint8_t {
+    Applied,
+    NoMatchingParts,
+    IgnoredByReceiveSwitch,
+    UnsupportedController,
+    InvalidMidiChannel,
+    InvalidValue
+};
+
+struct MultiPartMidiUpdateResult {
+    MultiPartMidiUpdateStatus status{MultiPartMidiUpdateStatus::NoMatchingParts};
+    std::uint8_t midiChannel{};
+    std::uint8_t controller{0xff};
+    std::uint8_t value{};
+    std::size_t updatedPartCount{};
+    bool programChange{};
+
+    bool applied() const noexcept { return status == MultiPartMidiUpdateStatus::Applied; }
+};
+
 // 16-part XG Multi state. The XG Parameter Change wire format is
 // F0 43 1n 4C aa bb cc data... F7. The Multi Part address family is 08 pp xx,
 // where pp is the zero-based part number and xx is the Data List 1-5 offset.
@@ -132,6 +154,10 @@ public:
 
     MultiPartUpdateResult applyXgParameterChange(const SysExMessage& message) noexcept;
     MultiPartUpdateResult applyXgBulkDump(const SysExMessage& message) noexcept;
+    MultiPartMidiUpdateResult applyMidiControlChange(
+        std::uint8_t midiChannel, std::uint8_t controller, std::uint8_t value) noexcept;
+    MultiPartMidiUpdateResult applyMidiProgramChange(
+        std::uint8_t midiChannel, std::uint8_t program) noexcept;
     MultiPartNoteRouteResult routeNoteOn(
         std::uint8_t midiChannel, std::uint8_t note, std::uint8_t velocity) const noexcept;
 
