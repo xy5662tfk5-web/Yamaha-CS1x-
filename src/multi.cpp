@@ -477,10 +477,16 @@ void MultiPartState::setLiveController(
     switch (controller) {
     case 1: liveControllers_.modulation = value; break;
     case 16: liveControllers_.footController = value; break;
-    case 5: liveControllers_.portamentoTime = value; break;
+    case 5:
+        liveControllers_.portamentoTime = value;
+        liveControllers_.portamentoTimeReceived = true;
+        break;
     case 11: liveControllers_.expression = value; break;
     case 64: liveControllers_.hold1 = value; break;
-    case 65: liveControllers_.portamento = value; break;
+    case 65:
+        liveControllers_.portamento = value;
+        liveControllers_.portamentoSwitchReceived = true;
+        break;
     case 66: liveControllers_.sostenuto = value; break;
     case 67: liveControllers_.softPedal = value; break;
     case 84: liveControllers_.portamentoSourceNote = value; break;
@@ -828,6 +834,7 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
 
             const auto footController = part.liveControllers_.footController;
             const auto portamentoTime = part.liveControllers_.portamentoTime;
+            const auto portamentoTimeReceived = part.liveControllers_.portamentoTimeReceived;
             const auto fineTune = part.liveControllers_.rpnFineTune14;
             const auto coarseTune = part.liveControllers_.rpnCoarseTuneSemitones;
             part.liveControllers_ = MultiPartLiveControllerState{};
@@ -836,6 +843,7 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
             // turns off, and Portamento Control's source-key latch is cleared.
             part.liveControllers_.footController = footController;
             part.liveControllers_.portamentoTime = portamentoTime;
+            part.liveControllers_.portamentoTimeReceived = portamentoTimeReceived;
             part.liveControllers_.rpnFineTune14 = fineTune;
             part.liveControllers_.rpnCoarseTuneSemitones = coarseTune;
             part.extendedRaw_[0x67 - MultiPartState::extendedOffset] = 0x00;
@@ -1523,6 +1531,10 @@ MultiPartNoteRouteResult MultiModeState::routeNoteOn(
         request.pitchModulationCents = part.pitchModulationCentsForNote(note);
         request.rpnFineTuneDelta = part.rpnFineTuneDelta();
         request.rpnCoarseTuneSemitones = part.rpnCoarseTuneSemitones();
+        request.portamentoEnabled = part.liveControllers().portamentoSwitchReceived &&
+                                    part.liveControllers().portamento >= 64;
+        request.portamentoTime = part.liveControllers().portamentoTime;
+        request.portamentoSourceNote = part.liveControllers().portamentoSourceNote;
         request.bankMsb = part.bankMsb();
         request.bankLsb = part.bankLsb();
         request.programNumberRaw = part.programNumberRaw();
