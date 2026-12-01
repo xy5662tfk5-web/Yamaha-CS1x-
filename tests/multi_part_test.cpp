@@ -1019,6 +1019,7 @@ int main() {
            MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch);
     assert(drumNrpn.applyMidiControlChange(9, 6, 0x40).status ==
            MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch);
+    assert(drumNrpn.drumSetups().value(0, 36, 0x0b) == 0x55);
     assert(drumNrpn.drumSetups().value(0, 36, 0x0c) == 0x55);
 
     // The new Drum NRPN values are surfaced by the existing Drum note router.
@@ -1027,8 +1028,8 @@ int main() {
     const auto drumNrpnRoute = drumNrpn.routeDrumNoteOn(9, 36, 100);
     assert(drumNrpnRoute.routed() && drumNrpnRoute.requestCount == 1);
     assert(drumNrpnRoute.requests[0].setupIndex == 0);
-    assert(drumNrpnRoute.requests[0].parameterPresent[0x0c]);
-    assert(drumNrpnRoute.requests[0].parameterOverrides[0x0c] == 0x55);
+    assert(drumNrpnRoute.requests[0].parameterPresent[0x0b]);
+    assert(drumNrpnRoute.requests[0].parameterOverrides[0x0b] == 0x55);
     assert(drumNrpnRoute.requests[0].parameterPresent[0x00]);
     assert(drumNrpnRoute.requests[0].parameterOverrides[0x00] == 0x50);
 
