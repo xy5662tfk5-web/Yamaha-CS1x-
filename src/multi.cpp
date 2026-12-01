@@ -398,12 +398,15 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
             if (!receivesOnMidiChannel(part, midiChannel))
                 continue;
 
+            const auto footController = part.liveControllers_.footController;
+            const auto portamentoTime = part.liveControllers_.portamentoTime;
             part.liveControllers_ = MultiPartLiveControllerState{};
-            // The CS1x reset table explicitly turns Portamento off and clears
-            // the controller's source-key latch. Reset the per-Part portamento
-            // switch/time currently driven by CC65/CC5, not bank/tone controls.
+            // The CS1x Data List's Multi Mode table explicitly says Foot
+            // Controller and Portamento Time are NOT reset. Portamento Switch
+            // turns off, and Portamento Control's source-key latch is cleared.
+            part.liveControllers_.footController = footController;
+            part.liveControllers_.portamentoTime = portamentoTime;
             part.extendedRaw_[0x67 - MultiPartState::extendedOffset] = 0x00;
-            part.extendedRaw_[0x68 - MultiPartState::extendedOffset] = 0x00;
             ++result.updatedPartCount;
         }
 
