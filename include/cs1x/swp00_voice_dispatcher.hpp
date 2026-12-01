@@ -25,6 +25,9 @@ struct Swp00LayerDispatchResult {
     Swp00LayerDispatchStatus status{Swp00LayerDispatchStatus::VoiceMapRejected};
     Awm2VoiceMapStatus voiceMapStatus{Awm2VoiceMapStatus::InvalidRequest};
     std::uint8_t channel{0xff};
+    std::uint8_t receivedVelocity{};
+    std::uint8_t appliedVelocity{};
+    std::string voiceZoneId;
     std::string message;
 };
 
