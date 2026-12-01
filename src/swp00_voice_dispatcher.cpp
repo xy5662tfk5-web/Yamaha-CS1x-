@@ -367,6 +367,8 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
         request.outputNote = drum.inputNote;
         request.inputVelocity = drum.outputVelocity;
         request.pitchModulationCents = part->pitchModulationCentsForNote(note);
+        request.rpnFineTuneDelta = part->rpnFineTuneDelta();
+        request.rpnCoarseTuneSemitones = part->rpnCoarseTuneSemitones();
 
         // Drum Setup Pitch Coarse/Fine are optional per-key overrides. Only
         // explicitly supplied values participate; an absent byte leaves the
@@ -569,6 +571,8 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         request.outputNote = part.outputNote;
         request.inputVelocity = part.outputVelocity; // transformed before velocity-zone lookup
         request.pitchModulationCents = part.pitchModulationCents;
+        request.rpnFineTuneDelta = part.rpnFineTuneDelta;
+        request.rpnCoarseTuneSemitones = part.rpnCoarseTuneSemitones;
         request.volume = part.volume;
         request.panRaw = part.panRaw;
         request.velocitySensitivityDepth = part.rawParameters[0x0c];
