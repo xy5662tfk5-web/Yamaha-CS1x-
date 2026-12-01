@@ -268,7 +268,8 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         layerResult.channel = *channel;
         result.layers.push_back(std::move(layerResult));
         held.voices.push_back({
-            part.partIndex, *channel, prepared.plan.pitchBaseRegisterWord
+            part.partIndex, *channel, prepared.plan.pitchBaseRegisterWord,
+            part.receivesHold1, part.hold1Down, false, 0
         });
         ++result.startedVoiceCount;
     }
@@ -285,49 +286,109 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
     return result;
 }
 
+Swp00LayerReleaseResult Swp00VoiceDispatcher::releaseHeldVoice(
+    const VoiceLease& lease, std::uint8_t releaseSpeed) {
+    Swp00LayerReleaseResult layerResult;
+    layerResult.layerIndex = lease.layerIndex;
+    layerResult.channel = lease.channel;
+
+    Swp00EnvelopeStatus envelope{};
+    std::string error;
+    if (!readSwp00VoiceEnvelopeStatus(swp_, lease.channel, envelope, &error)) {
+        layerResult.status = Swp00LayerReleaseStatus::Failed;
+        layerResult.message = std::move(error);
+        return layerResult;
+    }
+    if (!envelope.active) {
+        layerResult.status = Swp00LayerReleaseStatus::AlreadyInactive;
+        return layerResult;
+    }
+
+    const auto decaySpeedAddress = channelRegister(0x28, lease.channel);
+    const auto decayLevelAddress = channelRegister(0x29, lease.channel);
+    const auto priorDecaySpeed = swp_.read_register(decaySpeedAddress);
+    const auto priorDecayLevel = swp_.read_register(decayLevelAddress);
+    if (!triggerSwp00VoiceRelease(swp_, lease.channel, releaseSpeed, &error)) {
+        layerResult.status = Swp00LayerReleaseStatus::Failed;
+        layerResult.message = std::move(error);
+        return layerResult;
+    }
+
+    envelopeBaselines_[lease.channel] = {
+        priorDecaySpeed, priorDecayLevel, true
+    };
+    layerResult.status = Swp00LayerReleaseStatus::Released;
+    return layerResult;
+}
+
 Swp00NoteOffResult Swp00VoiceDispatcher::releaseHeldNote(
     std::vector<HeldNote>::iterator held,
     const std::array<std::uint8_t, 16>& releaseSpeedByOwner) {
     Swp00NoteOffResult result;
     result.midiChannel = held->midiChannel;
     result.note = held->note;
-    for (const auto& lease : held->voices) {
-        Swp00LayerReleaseResult layerResult;
-        layerResult.layerIndex = lease.layerIndex;
-        layerResult.channel = lease.channel;
 
-        Swp00EnvelopeStatus envelope{};
-        std::string error;
-        if (!readSwp00VoiceEnvelopeStatus(swp_, lease.channel, envelope, &error)) {
-            layerResult.status = Swp00LayerReleaseStatus::Failed;
-            layerResult.message = std::move(error);
-        } else if (!envelope.active) {
-            layerResult.status = Swp00LayerReleaseStatus::AlreadyInactive;
+    for (const auto& lease : held->voices) {
+        const auto layerResult = releaseHeldVoice(
+            lease, releaseSpeedByOwner[lease.layerIndex]);
+        if (layerResult.status == Swp00LayerReleaseStatus::Released)
+            ++result.releasedVoiceCount;
+        else if (layerResult.status == Swp00LayerReleaseStatus::AlreadyInactive)
             ++result.alreadyInactiveVoiceCount;
-        } else {
-            const auto decaySpeedAddress = channelRegister(0x28, lease.channel);
-            const auto decayLevelAddress = channelRegister(0x29, lease.channel);
-            const auto priorDecaySpeed = swp_.read_register(decaySpeedAddress);
-            const auto priorDecayLevel = swp_.read_register(decayLevelAddress);
-            if (!triggerSwp00VoiceRelease(
-                    swp_, lease.channel, releaseSpeedByOwner[lease.layerIndex], &error)) {
-                layerResult.status = Swp00LayerReleaseStatus::Failed;
-                layerResult.message = std::move(error);
-            } else {
-                envelopeBaselines_[lease.channel] = {
-                    priorDecaySpeed, priorDecayLevel, true
-                };
-                layerResult.status = Swp00LayerReleaseStatus::Released;
-                ++result.releasedVoiceCount;
-            }
-        }
-        result.layers.push_back(std::move(layerResult));
+        else
+            ++result.deferredVoiceCount;
+        result.layers.push_back(layerResult);
     }
 
-    // The key has been released at the MIDI level. SWP00 retains its channels
-    // until their release envelopes become inactive.
+    // Performance-mode release remains group-based. Multi Part partial release
+    // uses releasePendingMultiPartVoices() so independently held Parts survive.
     heldNotes_.erase(held);
-    result.status = Swp00NoteOffStatus::Released;
+    result.status = result.deferredVoiceCount != 0
+        ? Swp00NoteOffStatus::DeferredBySustain
+        : Swp00NoteOffStatus::Released;
+    return result;
+}
+
+Swp00NoteOffResult Swp00VoiceDispatcher::releasePendingMultiPartVoices(
+    std::vector<HeldNote>::iterator held) {
+    Swp00NoteOffResult result;
+    result.midiChannel = held->midiChannel;
+    result.note = held->note;
+
+    auto lease = held->voices.begin();
+    while (lease != held->voices.end()) {
+        if (!lease->pendingRelease) {
+            ++lease;
+            continue;
+        }
+        if (sustainPedalDown_[held->midiChannel] ||
+            (lease->receivesHold1 && lease->hold1Down)) {
+            ++result.deferredVoiceCount;
+            ++lease;
+            continue;
+        }
+
+        const auto layerResult = releaseHeldVoice(*lease, lease->releaseSpeed);
+        result.layers.push_back(layerResult);
+        if (layerResult.status == Swp00LayerReleaseStatus::Released) {
+            ++result.releasedVoiceCount;
+            lease = held->voices.erase(lease);
+        } else if (layerResult.status == Swp00LayerReleaseStatus::AlreadyInactive) {
+            ++result.alreadyInactiveVoiceCount;
+            lease = held->voices.erase(lease);
+        } else {
+            ++result.deferredVoiceCount;
+            ++lease;
+        }
+    }
+
+    if (held->voices.empty()) {
+        heldNotes_.erase(held);
+        result.status = Swp00NoteOffStatus::Released;
+    } else {
+        held->pendingRelease = true;
+        result.status = Swp00NoteOffStatus::DeferredBySustain;
+    }
     return result;
 }
 
@@ -383,13 +444,57 @@ Swp00NoteOffResult Swp00VoiceDispatcher::noteOffInternal(
         return result;
     }
 
-    if (sustainPedalDown_[midiChannel]) {
-        held->pendingRelease = true;
-        held->releaseSpeedByOwner = releaseSpeedByOwner;
-        result.status = Swp00NoteOffStatus::DeferredBySustain;
-        return result;
+    if (!multiPart) {
+        if (sustainPedalDown_[midiChannel]) {
+            held->pendingRelease = true;
+            held->releaseSpeedByOwner = releaseSpeedByOwner;
+            result.deferredVoiceCount = held->voices.size();
+            result.status = Swp00NoteOffStatus::DeferredBySustain;
+            return result;
+        }
+        return releaseHeldNote(held, releaseSpeedByOwner);
     }
-    return releaseHeldNote(held, releaseSpeedByOwner);
+
+    // XG Hold 1 is per Part, not per MIDI channel. Release melodic Parts
+    // independently and retain only those leases whose Hold 1 is engaged.
+    held->pendingRelease = true;
+    held->releaseSpeedByOwner = releaseSpeedByOwner;
+    auto lease = held->voices.begin();
+    while (lease != held->voices.end()) {
+        lease->releaseSpeed = releaseSpeedByOwner[lease->layerIndex];
+        const bool deferredByChannelSustain = sustainPedalDown_[midiChannel];
+        const bool deferredByPartHold = lease->receivesHold1 && lease->hold1Down;
+        if (deferredByChannelSustain || deferredByPartHold) {
+            lease->pendingRelease = true;
+            ++result.deferredVoiceCount;
+            ++lease;
+            continue;
+        }
+
+        const auto layerResult = releaseHeldVoice(*lease, lease->releaseSpeed);
+        result.layers.push_back(layerResult);
+        if (layerResult.status == Swp00LayerReleaseStatus::Released) {
+            ++result.releasedVoiceCount;
+            lease = held->voices.erase(lease);
+        } else if (layerResult.status == Swp00LayerReleaseStatus::AlreadyInactive) {
+            ++result.alreadyInactiveVoiceCount;
+            lease = held->voices.erase(lease);
+        } else {
+            // Keep a failed release attached to the key group so a later
+            // pedal/Part refresh can retry instead of losing ownership.
+            lease->pendingRelease = true;
+            ++result.deferredVoiceCount;
+            ++lease;
+        }
+    }
+
+    if (held->voices.empty()) {
+        heldNotes_.erase(held);
+        result.status = Swp00NoteOffStatus::Released;
+    } else {
+        result.status = Swp00NoteOffStatus::DeferredBySustain;
+    }
+    return result;
 }
 
 
@@ -512,6 +617,89 @@ Swp00MultiPartPitchUpdateResult Swp00VoiceDispatcher::refreshMultiPartPitch(
     return updateHeldMultiPartPitch(multi, midiChannel, refresh);
 }
 
+Swp00MultiPartControlChangeResult Swp00VoiceDispatcher::refreshMultiPartHold1Internal(
+    const MultiModeState& multi, std::uint8_t midiChannel) {
+    Swp00MultiPartControlChangeResult result;
+    result.midiState.midiChannel = midiChannel;
+    result.midiState.controller = 64;
+    if (midiChannel > 15) {
+        result.midiState.status = MultiPartMidiUpdateStatus::InvalidMidiChannel;
+        return result;
+    }
+
+    std::size_t i = 0;
+    while (i < heldNotes_.size()) {
+        auto held = heldNotes_.begin() + static_cast<std::ptrdiff_t>(i);
+        if (!held->multiPart || held->midiChannel != midiChannel) {
+            ++i;
+            continue;
+        }
+
+        for (auto& lease : held->voices) {
+            const auto* part = multi.findPart(lease.layerIndex);
+            lease.receivesHold1 = part && part->receivesHold1();
+            lease.hold1Down = lease.receivesHold1 &&
+                              part->liveControllers().hold1 >= 64;
+        }
+
+        if (!held->pendingRelease) {
+            ++i;
+            continue;
+        }
+
+        auto released = releasePendingMultiPartVoices(held);
+        result.releasedVoiceCount += released.releasedVoiceCount;
+        result.deferredVoiceCount += released.deferredVoiceCount;
+        result.failedVoiceCount += static_cast<std::size_t>(std::count_if(
+            released.layers.begin(), released.layers.end(),
+            [](const Swp00LayerReleaseResult& layer) {
+                return layer.status == Swp00LayerReleaseStatus::Failed;
+            }));
+        if (released.status == Swp00NoteOffStatus::Released) {
+            ++result.releasedNoteGroups;
+            // The group was erased; the next element now occupies index i.
+        } else {
+            ++i;
+        }
+    }
+
+    result.midiState.status = MultiPartMidiUpdateStatus::Applied;
+    result.midiState.updatedPartCount = 1;
+    return result;
+}
+
+Swp00MultiPartControlChangeResult Swp00VoiceDispatcher::dispatchMultiPartControlChange(
+    MultiModeState& multi, std::uint8_t midiChannel,
+    std::uint8_t controller, std::uint8_t value,
+    const std::array<std::uint8_t, 16>& releaseSpeedByPart) {
+    Swp00MultiPartControlChangeResult result;
+    result.midiState = multi.applyMidiControlChange(
+        midiChannel, controller, value);
+    if (result.midiState.status != MultiPartMidiUpdateStatus::Applied &&
+        result.midiState.status != MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch)
+        return result;
+
+    if (controller == 64) {
+        const auto refreshed = refreshMultiPartHold1Internal(multi, midiChannel);
+        result.releasedVoiceCount = refreshed.releasedVoiceCount;
+        result.releasedNoteGroups = refreshed.releasedNoteGroups;
+        result.deferredVoiceCount = refreshed.deferredVoiceCount;
+        result.failedVoiceCount = refreshed.failedVoiceCount;
+        // Release speeds are supplied at Note Off and stored per lease. Validate
+        // the current queue payload even though CC64 does not consume it.
+        if (std::any_of(releaseSpeedByPart.begin(), releaseSpeedByPart.end(),
+                        [](std::uint8_t speed) { return speed > 0x7f; })) {
+            result.midiState.status = MultiPartMidiUpdateStatus::InvalidValue;
+        }
+    }
+    return result;
+}
+
+Swp00MultiPartControlChangeResult Swp00VoiceDispatcher::refreshMultiPartHold1(
+    const MultiModeState& multi, std::uint8_t midiChannel) {
+    return refreshMultiPartHold1Internal(multi, midiChannel);
+}
+
 Swp00AllNotesOffResult Swp00VoiceDispatcher::allNotesOff(
     std::uint8_t midiChannel,
     const std::array<std::uint8_t, 4>& releaseSpeedByLayer) {
@@ -611,21 +799,34 @@ Swp00SustainResult Swp00VoiceDispatcher::setSustainPedal(
     if (down)
         return result;
 
-    // Pedal-up flushes all Note Offs deferred while sustain was held.
-    while (true) {
-        const auto held = std::find_if(
-            heldNotes_.begin(), heldNotes_.end(),
-            [midiChannel](const HeldNote& candidate) {
-                return candidate.midiChannel == midiChannel && candidate.pendingRelease;
-            });
-        if (held == heldNotes_.end())
-            break;
+    // Pedal-up flushes channel-sustain leases. Multi Part leases that still
+    // have their own XG Hold 1 engaged remain pending independently.
+    std::size_t i = 0;
+    while (i < heldNotes_.size()) {
+        auto held = heldNotes_.begin() + static_cast<std::ptrdiff_t>(i);
+        if (held->midiChannel != midiChannel || !held->pendingRelease) {
+            ++i;
+            continue;
+        }
 
-        const auto speeds = held->releaseSpeedByOwner;
-        auto released = releaseHeldNote(held, speeds);
-        result.releasedVoiceCount += released.releasedVoiceCount;
-        ++result.releasedNoteGroups;
-        result.releasedNotes.push_back(std::move(released));
+        if (held->multiPart) {
+            auto released = releasePendingMultiPartVoices(held);
+            result.releasedVoiceCount += released.releasedVoiceCount;
+            result.releasedNotes.push_back(std::move(released));
+            if (result.releasedNotes.back().status == Swp00NoteOffStatus::Released) {
+                ++result.releasedNoteGroups;
+                // Erased; stay on this index.
+            } else {
+                ++i;
+            }
+        } else {
+            const auto speeds = held->releaseSpeedByOwner;
+            auto released = releaseHeldNote(held, speeds);
+            result.releasedVoiceCount += released.releasedVoiceCount;
+            result.releasedNotes.push_back(std::move(released));
+            ++result.releasedNoteGroups;
+            // Performance group was erased.
+        }
     }
     return result;
 }
