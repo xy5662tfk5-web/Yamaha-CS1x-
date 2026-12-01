@@ -156,8 +156,31 @@ int main() {
     assert(dispatcher.noteOff(2, 60, badRelease).status ==
            Swp00NoteOffStatus::InvalidReleaseSpeed);
 
-    // Exhaust the remaining channels. No active channel may be stolen.
-    for (std::uint8_t channel = 6; channel < 32; ++channel)
+    // A one-shot may end naturally while its MIDI key is still held.
+    // After SWP00 reset makes those channels idle, a new Note On reuses them.
+    // The old Note Off must consume its empty note record, not release the new sound.
+    swp.reset();
+    const auto naturallyExpired = dispatcher.noteOn(performance, 4, 60, 100, true);
+    assert(naturallyExpired.startedVoiceCount == 3);
+    assert(naturallyExpired.layers[0].channel == 0);
+    swp.reset(); // Simulate all three one-shot envelopes becoming inactive.
+    const auto reused = dispatcher.noteOn(performance, 4, 62, 100, true);
+    assert(reused.startedVoiceCount == 3);
+    assert(reused.layers[0].channel == 0);
+    const std::array<std::uint8_t, 4> releaseOld{{0x10, 0x10, 0x10, 0}};
+    const auto oldOff = dispatcher.noteOff(4, 60, releaseOld);
+    assert(oldOff.status == Swp00NoteOffStatus::Released);
+    assert(oldOff.releasedVoiceCount == 0);
+    assert(oldOff.layers.empty());
+    assertMode(swp, 0, 0); // The reused channel remains in its new Attack.
+    const std::array<std::uint8_t, 4> releaseNew{{0x20, 0x20, 0x20, 0}};
+    const auto newOff = dispatcher.noteOff(4, 62, releaseNew);
+    assert(newOff.releasedVoiceCount == 3);
+    assertMode(swp, 0, 2);
+
+    // Exhaust all channels. No active channel may be stolen.
+    swp.reset();
+    for (std::uint8_t channel = 0; channel < 32; ++channel)
         assert(triggerSwp00VoiceKeyOn(swp, channel));
     const auto exhausted = dispatcher.noteOn(performance, 2, 64, 100, true);
     assert(exhausted.status == Swp00NoteOnStatus::NoVoiceStarted);

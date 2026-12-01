@@ -67,6 +67,20 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
             continue;
         }
 
+        // This channel is envelope-inactive and is about to be reassigned.
+        // Detach any older held-note record (for example, a one-shot that
+        // ended naturally while its MIDI key was still physically held), so
+        // its later Note Off cannot release the new sound on this channel.
+        for (auto& previousNote : heldNotes_) {
+            auto& leases = previousNote.voices;
+            leases.erase(
+                std::remove_if(leases.begin(), leases.end(),
+                               [channel](const VoiceLease& lease) {
+                                   return lease.channel == *channel;
+                               }),
+                leases.end());
+        }
+
         const auto prepared = voices_.prepareLayerNote(
             request, *channel, samples_, busMap_, allowHypothesis);
         layerResult.voiceMapStatus = prepared.status;
