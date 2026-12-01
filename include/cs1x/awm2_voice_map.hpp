@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cs1x/awm2_sample_map.hpp"
+#include "cs1x/swp00_pitch.hpp"
 #include "cs1x/performance.hpp"
 
 #include <array>
@@ -36,6 +37,7 @@ struct Awm2VoiceZone {
 
     std::uint8_t rootKey{60};
     std::int16_t fineTuneCents{};
+    std::uint16_t rootPitchWord{}; // calibrated SWP00 pitch word for the root key
     std::string sampleId;
 
     WaveMapEvidence evidence{WaveMapEvidence::Hypothesis};
@@ -58,6 +60,8 @@ struct Awm2VoicePlaybackPlan {
     std::uint8_t rootKey{};
     std::int16_t semitoneOffset{};
     std::int16_t fineTuneCents{};
+    std::uint16_t rootPitchWord{};
+    std::uint16_t pitchRegisterWord{};
 
     // Canonical source values used to build and validate sampleRegisterWrites.
     std::uint32_t sampleAddress{};
