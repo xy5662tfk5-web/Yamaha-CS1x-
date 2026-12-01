@@ -30,7 +30,6 @@ struct Awm2VoiceControlBlock {
     std::array<std::uint8_t, 16> registers{};
     WaveMapEvidence evidence{WaveMapEvidence::Hypothesis};
     std::string sourceNote;
-    std::optional<Awm2VoiceControlBlock> swp00Controls;
 };
 
 struct Awm2VoiceZone {
@@ -51,6 +50,7 @@ struct Awm2VoiceZone {
 
     WaveMapEvidence evidence{WaveMapEvidence::Hypothesis};
     std::string sourceNote;
+    std::optional<Awm2VoiceControlBlock> swp00Controls;
 };
 
 struct Awm2VoicePlaybackPlan {
