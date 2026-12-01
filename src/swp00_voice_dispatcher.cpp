@@ -191,6 +191,7 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         request.inputNote = part.inputNote;
         request.outputNote = part.outputNote;
         request.inputVelocity = part.velocity; // velocity-sense curve is not yet reconstructed
+        request.pitchModulationCents = part.pitchModulationCents;
         request.volume = part.volume;
         request.panRaw = part.panRaw;
         request.velocitySensitivityDepth = part.rawParameters[0x0c];
@@ -266,7 +267,9 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         layerResult.status = Swp00LayerDispatchStatus::Started;
         layerResult.channel = *channel;
         result.layers.push_back(std::move(layerResult));
-        held.voices.push_back({part.partIndex, *channel});
+        held.voices.push_back({
+            part.partIndex, *channel, prepared.plan.pitchBaseRegisterWord
+        });
         ++result.startedVoiceCount;
     }
 
@@ -423,6 +426,81 @@ Swp00MidiNoteDispatchResult Swp00VoiceDispatcher::dispatchMidiNoteOnMultiPart(
                                         allowHypothesis);
     }
     return result;
+}
+
+Swp00MultiPartPitchUpdateResult Swp00VoiceDispatcher::updateHeldMultiPartPitch(
+    const MultiModeState& multi, std::uint8_t midiChannel,
+    const MultiPartMidiUpdateResult& midiState) {
+    Swp00MultiPartPitchUpdateResult result;
+    result.midiState = midiState;
+
+    if (midiState.status != MultiPartMidiUpdateStatus::Applied)
+        return result;
+    if (midiChannel > 15) {
+        result.message = "MIDI channel must be in the range 0..15";
+        return result;
+    }
+
+    for (auto& held : heldNotes_) {
+        if (!held.multiPart || held.midiChannel != midiChannel)
+            continue;
+
+        for (const auto& lease : held.voices) {
+            const auto* part = multi.findPart(lease.layerIndex);
+            if (!part || lease.pitchBaseRegisterWord == 0) {
+                ++result.failedVoiceCount;
+                result.message = "Held Multi Part voice has no valid Part/base pitch record";
+                continue;
+            }
+
+            Swp00EnvelopeStatus envelope{};
+            std::string error;
+            if (!readSwp00VoiceEnvelopeStatus(swp_, lease.channel, envelope, &error)) {
+                ++result.failedVoiceCount;
+                result.message = std::move(error);
+                continue;
+            }
+            if (!envelope.active)
+                continue;
+
+            const auto pitchWord = transposeSwp00PitchWord(
+                lease.pitchBaseRegisterWord, 0,
+                part->pitchModulationCentsForNote(held.note));
+            if (!pitchWord) {
+                ++result.failedVoiceCount;
+                result.message = "Multi Part Pitch Bend/Aftertouch exceeds the SWP00 pitch range";
+                continue;
+            }
+
+            swp_.write_register(channelRegister(0x34, lease.channel),
+                                static_cast<std::uint8_t>(*pitchWord >> 8));
+            swp_.write_register(channelRegister(0x35, lease.channel),
+                                static_cast<std::uint8_t>(*pitchWord));
+            ++result.updatedVoiceCount;
+        }
+    }
+
+    return result;
+}
+
+Swp00MultiPartPitchUpdateResult Swp00VoiceDispatcher::dispatchMultiPartPitchBend(
+    MultiModeState& multi, std::uint8_t midiChannel,
+    std::uint8_t lsb, std::uint8_t msb) {
+    const auto update = multi.applyMidiPitchBend(midiChannel, lsb, msb);
+    return updateHeldMultiPartPitch(multi, midiChannel, update);
+}
+
+Swp00MultiPartPitchUpdateResult Swp00VoiceDispatcher::dispatchMultiPartChannelAftertouch(
+    MultiModeState& multi, std::uint8_t midiChannel, std::uint8_t pressure) {
+    const auto update = multi.applyMidiChannelAftertouch(midiChannel, pressure);
+    return updateHeldMultiPartPitch(multi, midiChannel, update);
+}
+
+Swp00MultiPartPitchUpdateResult Swp00VoiceDispatcher::dispatchMultiPartKeyAftertouch(
+    MultiModeState& multi, std::uint8_t midiChannel,
+    std::uint8_t note, std::uint8_t pressure) {
+    const auto update = multi.applyMidiKeyAftertouch(midiChannel, note, pressure);
+    return updateHeldMultiPartPitch(multi, midiChannel, update);
 }
 
 Swp00AllNotesOffResult Swp00VoiceDispatcher::allNotesOff(
