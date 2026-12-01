@@ -21,6 +21,15 @@ std::optional<std::uint16_t> transposeSwp00PitchWord(
     std::int16_t semitoneOffset,
     std::int16_t fineTuneCents) noexcept;
 
+// Apply CS1x RPN Master Coarse Tune (semitones), 14-bit Master Fine Tune
+// delta (MSB:LSB packed minus 0x2000; each step is 100/8192 cent), and
+// existing live Part modulation without quantizing fine tuning to whole cents.
+std::optional<std::uint16_t> transposeSwp00PitchWordWithRpnTuning(
+    std::uint16_t rootPitchWord,
+    std::int16_t coarseTuneSemitones,
+    std::int32_t fineTuneRpnDelta,
+    std::int16_t modulationCents) noexcept;
+
 // Apply an additive CS1x Detune offset (tenths of Hz) to a calibrated
 // pitch word. The conversion uses the MIDI note's equal-tempered frequency
 // plus the supplied fine-tune cents to obtain a physically equivalent ratio.
