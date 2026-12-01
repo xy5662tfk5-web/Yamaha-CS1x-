@@ -218,7 +218,7 @@ Swp00MidiBlockResult renderSwp00MultiPartMidiBlock(
                 if (event.value != 0) {
                     accepted = false;
                 } else {
-                    const allSoundOff =
+                    const auto allSoundOff =
                         dispatcher.allSoundsOffMultiPart(event.midiChannel);
                     accepted =
                         allSoundOff.status == Swp00AllSoundOffStatus::Completed;
