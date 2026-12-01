@@ -179,3 +179,10 @@ When a verified curve is installed, the Multi Note On path applies the mapped by
 
 
 Frame-accurate coverage now exercises calibrated CC7/CC10 after a Multi Part voice has started: the renderer splits at the queued sample offset, updates Part state, and writes the mapped GLO/PAN value to the active channel before rendering the next segment. Partial tables are supported deliberately; if only Volume is calibrated, only GLO is overridden and the other five mixer bytes retain their original profile values.
+
+
+## Global XG Effect1 to SWP00 MEG
+
+`Swp00MegEffectCalibration` maps an exact `XgEffect1State` snapshot (all raw bytes plus per-byte presence state) to a complete native `Swp00MegEffectImage`. The image contains 0x80 bytes for the MEG offset bank, 0x180 bytes for the constant bank and one MEG control byte. Only `WaveMapEvidence::DumpVerified` profiles with a provenance note can be installed. `Swp00VoiceDispatcher::applyMultiPartSystemEffect1()` applies the currently matching profile from `MultiModeState::effect1()`; it writes offset registers 0x180..0x1FF, constant registers 0x200..0x37F and selects the MEG mode at register 0x04 last. If the current Effect1 bytes or presence map have changed, the method returns false without touching the MEG registers.
+
+The SWP00 implementation selects four native processing families using `MEG_CONTROL & 0xC0`: modulation/delay; Phaser; 3-band EQ/Amp/Distortion/Gate; and Wah/reverb. The complete coefficient image is algorithm-specific. There is currently no authentic CS1x profile in the repository; synthetic test images must not be used for sound production.
