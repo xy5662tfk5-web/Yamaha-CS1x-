@@ -121,3 +121,8 @@ The hardware/service specifications list 11 reverb types, 11 chorus types and 43
 The XG receive switches at offsets 30/31/34 gate Pitch Bend, Channel Aftertouch and Key Aftertouch. The pitch-related Data List controls are Part offset 23 (Bend Pitch Control), extended offset 4D (Channel Aftertouch Pitch Control) and 53 (Key Aftertouch Pitch Control). Current implementation stores 14-bit Bend and pressure values per Part/per key, applies only the documented pitch contributions to active/new SWP00 voices, and exposes refresh after SysEx depth/switch edits. Other Aftertouch destinations (filter, amplitude and LFO) are preserved as raw parameters but are not yet translated into SWP00 writes.
 
 The sample-frame MIDI queue now schedules Pitch Bend and both Aftertouch classes in XG Multi mode through renderSwp00MultiPartMidiBlock(). It splits audio rendering at event offsets so the pitch register change occurs at the queued frame. This deterministic path is not yet real-time callback safe and still needs comparison against hardware captures.
+
+
+## Sample-frame MIDI selectors and controller events
+
+The XG Multi block renderer accepts timestamped CC0/CC32 Bank Select, Program Change and supported per-Part Control Change events. This lets a MIDI sequence change a Part's bank/program/volume at a precise frame and then route a later Note On through the updated selection. The current queue path intentionally rejects generic CC64 because the Multi Part Receive Hold1 switch is per-Part; the channel-level SustainPedal event is not yet a faithful substitute when parts sharing a MIDI channel have different Hold1 receive settings. Implementing that requires per-Part deferred Note Off / lease release state.
