@@ -951,8 +951,10 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
                             static_cast<std::uint8_t>(0x40U + value);
                         const auto updated = part.applyParameterChange(
                             0x23, &bendPitchControl, 1);
-                        if (updated.applied())
+                        if (updated.applied()) {
                             ++result.updatedPartCount;
+                            result.pitchStateChanged = true;
+                        }
                     } else if (controller == 38) {
                         // No Data Entry LSB is defined for Bend Sensitivity.
                         ++result.updatedPartCount;
@@ -965,8 +967,10 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
                             static_cast<std::uint8_t>(0x40 + next);
                         const auto updated = part.applyParameterChange(
                             0x23, &bendPitchControl, 1);
-                        if (updated.applied())
+                        if (updated.applied()) {
                             ++result.updatedPartCount;
+                            result.pitchStateChanged = true;
+                        }
                     }
                 } else if (live.rpnMsb == 0x00 && live.rpnLsb == 0x01) {
                     // Fine Tune is 14-bit MSB:LSB. Center 40:00 (0x2000);
@@ -987,6 +991,7 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
                         fineTune = static_cast<std::uint16_t>(next);
                     }
                     ++result.updatedPartCount;
+                    result.pitchStateChanged = true;
                 } else if (live.rpnMsb == 0x00 && live.rpnLsb == 0x02) {
                     // Coarse Tune is signed semitone data 28h..58h,
                     // centered at 40h. LSB is not defined.
@@ -1009,6 +1014,7 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
                         coarse = static_cast<std::int8_t>(next);
                     }
                     ++result.updatedPartCount;
+                    result.pitchStateChanged = true;
                 } else {
                     unsupportedSelectedParameter = true;
                 }
@@ -1111,6 +1117,8 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
 
                     ++result.updatedPartCount;
                     ++result.updatedDrumNoteCount;
+                    if (live.nrpnMsb == 0x18 || live.nrpnMsb == 0x19)
+                        result.pitchStateChanged = true;
                     if (live.nrpnMsb == 0x1a || live.nrpnMsb == 0x1c ||
                         live.nrpnMsb == 0x1d || live.nrpnMsb == 0x1e ||
                         live.nrpnMsb == 0x1f)
