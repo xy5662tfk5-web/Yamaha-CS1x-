@@ -1012,6 +1012,14 @@ void Swp00::set_wave_rom(const std::vector<std::uint8_t>& bytes)
 	m_rom_cache.bind(&m_wave_rom);
 }
 
+void Swp00::set_wave_rom(std::vector<std::uint8_t>&& bytes)
+{
+	if (bytes.size() > 0x1000000)
+		throw std::invalid_argument("SWP00 waveform ROM exceeds its 24-bit address space");
+	m_wave_rom = std::move(bytes);
+	m_rom_cache.bind(&m_wave_rom);
+}
+
 void Swp00::reset()
 {
 	reset_state();
