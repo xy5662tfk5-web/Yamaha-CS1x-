@@ -1147,6 +1147,61 @@ int main() {
     assertEnvelopeMode(drumSwp, mixedMelodic.layers[0].channel, 2);
     assertEnvelopeMode(drumSwp, mixedDrum.layers[0].channel, 2);
 
+    // All Sound Off is scoped by the MIDI input channel recorded when
+    // each voice was allocated: two Parts on channel 0 are silenced, while a
+    // third Part sounding on channel 1 is unaffected.
+    Swp00 channelScopedSoundOffSwp;
+    Swp00VoiceDispatcher channelScopedSoundOffDispatcher(
+        channelScopedSoundOffSwp, voices, samples, bus);
+    MultiModeState channelScopedSoundOff;
+    clearElementReserves(channelScopedSoundOff);
+    assert(channelScopedSoundOff.applyXgParameterChange(
+        xgPart(1, 0x04, {0x00})).applied()); // Part 2 joins MIDI channel 1
+    assert(channelScopedSoundOff.applyXgParameterChange(
+        xgPart(2, 0x04, {0x01})).applied()); // Part 3 stays on MIDI channel 2
+
+    const auto channelZeroNotes = channelScopedSoundOffDispatcher.noteOnMultiPart(
+        channelScopedSoundOff, 0, 60, 100, true);
+    assert(channelZeroNotes.status == Swp00NoteOnStatus::Started);
+    assert(channelZeroNotes.startedVoiceCount == 2);
+    assert(channelZeroNotes.layers[0].layerIndex == 0);
+    assert(channelZeroNotes.layers[1].layerIndex == 1);
+    const auto channelOneNote = channelScopedSoundOffDispatcher.noteOnMultiPart(
+        channelScopedSoundOff, 1, 61, 100, true);
+    assert(channelOneNote.status == Swp00NoteOnStatus::Started);
+    assert(channelOneNote.startedVoiceCount == 1);
+    const auto channelZeroOff = channelScopedSoundOffDispatcher.allSoundsOffMultiPart(0);
+    assert(channelZeroOff.status == Swp00AllSoundOffStatus::Completed);
+    assert(channelZeroOff.silencedVoiceCount == 2);
+    assert(channelScopedSoundOffDispatcher.heldNoteCount() == 2);
+
+    for (const auto& layer : channelZeroNotes.layers) {
+        Swp00EnvelopeStatus silenced{};
+        assert(readSwp00VoiceEnvelopeStatus(
+            channelScopedSoundOffSwp, layer.channel, silenced));
+        assert(!silenced.active && silenced.mode == 3);
+    }
+    Swp00EnvelopeStatus untouchedChannelOne{};
+    assert(readSwp00VoiceEnvelopeStatus(
+        channelScopedSoundOffSwp, channelOneNote.layers[0].channel,
+        untouchedChannelOne));
+    assert(untouchedChannelOne.active);
+
+    const auto channelZeroKeysReleased =
+        channelScopedSoundOffDispatcher.noteOffMultiPart(0, 60, releaseSpeeds);
+    assert(channelZeroKeysReleased.status == Swp00NoteOffStatus::Released);
+    assert(channelZeroKeysReleased.releasedVoiceCount == 0);
+    assert(channelScopedSoundOffDispatcher.heldNoteCount() == 1);
+    assert(readSwp00VoiceEnvelopeStatus(
+        channelScopedSoundOffSwp, channelOneNote.layers[0].channel,
+        untouchedChannelOne));
+    assert(untouchedChannelOne.active);
+
+    assert(channelScopedSoundOffDispatcher.noteOffMultiPart(
+        1, 61, releaseSpeeds).releasedVoiceCount == 1);
+    assertEnvelopeMode(channelScopedSoundOffSwp,
+                       channelOneNote.layers[0].channel, 2);
+
     // Invalid Part release values are rejected before any release write.
     releaseSpeeds[15] = 0x80;
     assert(dispatcher.noteOffMultiPart(0, 60, releaseSpeeds).status ==
