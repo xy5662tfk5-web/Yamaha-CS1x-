@@ -34,7 +34,9 @@ Last updated: 2026-12-01
 - Bus windows are bounds-checked against the 24-bit SWP00 address space and physical chip capacity; overlaps are rejected. Hypothesis-only mappings cannot be read unless a caller explicitly opts in.
 - Added `Awm2SampleMap` records for data span, encoded byte count, loop-anchor address, pre-loop sample count, loop sample count, format and provenance.
 - The sample-format sizing helper follows SWP00's 16/12/8/compressed-8 bit stream formats. It treats the calculated size as a minimum because interpolation may need guard bytes.
-- The sample validator requires the complete encoded data span to be covered by eligible wave-bus windows. Unit tests use synthetic ROM contents and hypothetical mappings only; no real CS1x bus window has been asserted.
+- The sample validator requires the complete encoded data span to be covered by eligible verified SWP00 bus windows. `Swp00WaveBusMap::materializeAddressSpace()` builds the 16 MiB SWP00 logical image from explicit physical-chip windows, fills unmapped gaps with 0xFF and rejects hypothesis-only windows by default. `bindToSwp00()` transfers ownership into SWP00 without a second full-size copy.
+- `encodeSwp00SampleRegisterWrites()` translates a validated record into the eight streaming-block writes (16-bit start, full format-control byte, 24-bit sample address, 16-bit loop) for channels 0–31. It does not issue key-on.
+- The sample-map test now renders synthetic PCM16 end-to-end: physical Wave ROM image → explicit test bus map → 16 MiB SWP00 view → sample-register encoder → key-on → stereo output. This validates software integration only; the test mapping is hypothetical and no real CS1x IC20/IC22 chip-select wiring or authentic ROM data is asserted.
 
 ### Physical CS1x Wave ROM inventory
 
@@ -101,8 +103,8 @@ Last updated: 2026-12-01
 ### Automated validation
 
 - CMake builds `cs1x_core`, `cs1x_inspect`, `cs1x_swp00_test`, `cs1x_performance_test`, `cs1x_voice_map_test`, `cs1x_wave_rom_set_test` and `cs1x_sample_map_test`.
-- CTest covers the SysEx checksum/Performance/bank parser, the SWP00 register map/ROM port/synthetic stereo PCM path, the semantic Performance decoder/four-layer note router, the CS1x bank/program resolver, two-chip Wave ROM inventory and evidence-aware SWP00 bus/AWM2 sample-map validation.
-- GitHub Actions run `46500526279` completed successfully: all five CTest tests passed, all six Wave ROM comparison Python tests passed, and the archive/TD01 inspection plus semantic parsing of real Performance fixtures succeeded. The prior Voice Map CI emitted 1,048 real Performance layer summaries, with 534 bank/program pairs resolved to catalogued names.
+- CTest covers the SysEx checksum/Performance/bank parser, the SWP00 register map/ROM port/synthetic stereo PCM path, the semantic Performance decoder/four-layer note router, the CS1x bank/program resolver, two-chip Wave ROM inventory and evidence-aware SWP00 bus/AWM2 sample-map validation including end-to-end synthetic PCM playback.
+- GitHub Actions run `46562031523` completed successfully on the ROM-to-SWP00 integration commit: all six CTest tests passed, the Wave ROM comparison Python tests passed, and archive/TD01 inspection plus semantic parsing of real Performance fixtures succeeded. The new sample-map test also rendered synthetic PCM16 audio through the materialized two-chip SWP00 address space. The prior Voice Map CI emitted 1,048 real Performance layer summaries, with 534 bank/program pairs resolved to catalogued names.
 
 ## Hardware identity — confirmed from the June 1996 CS1x Service Manual
 
