@@ -19,6 +19,8 @@ A zone is not a waveform. It only points from a documented voice selector/key/ve
 
 `prepareLayerNote()` accepts a `LayerNoteRequest` from `routePerformanceNoteOn()`, selects the zone that matches bank/program/output-note/input-velocity and validates the referenced sample against the SWP00 wave-bus map. If valid, it emits an `Awm2VoicePlaybackPlan` containing the sample register writes plus note/root-key offset and Performance mix controls.
 
+`applySwp00SampleRegisterWrites()` applies only the validated sample-stream block from a prepared plan. It checks the 24-bit address, target channel and every register/value pair against the plan's canonical source fields before performing any writes. It is atomic with respect to validation and does not issue Key On.
+
 The plan deliberately does not convert semitone offset/fine tune into a SWP00 pitch register value: that conversion profile must be measured or derived from the CS1x control path. It also does not apply the exact Performance velocity-sensitivity curve or translate AEG/FEG/filter/LFO into their SWP00-native values. Those remain separate reverse-engineering tasks.
 
 Overlapping key+velocity rectangles for the same bank/program are rejected because this first resolver expects a single winning zone, not crossfaded velocity layers. Future evidence may justify a dedicated crossfade model.
