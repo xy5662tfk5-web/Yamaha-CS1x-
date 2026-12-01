@@ -218,7 +218,6 @@ int main() {
         "synthetic frame-render test Pan curve; not authentic CS1x data",
         &frameMixerError));
     multiDispatcher.setMultiPartMixerCalibration(&frameMixerCalibration);
-    MultiModeState multi;
     assert(multi.applyXgParameterChange(xgPart(0, 0x4d, {0x41})).applied());
     assert(multi.applyXgParameterChange(xgPart(0, 0x53, {0x3f})).applied());
 
