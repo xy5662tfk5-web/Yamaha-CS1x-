@@ -355,6 +355,38 @@ int main() {
         0, 60, releaseSpeeds).releasedVoiceCount == 1);
     assert(monoSustainDispatcher.heldNoteCount() == 0);
 
+    // Switching an already-sounding Poly Part to Mono collapses its old
+    // voices to the newest key's channel; older key groups cannot terminate
+    // the replacement Mono voice.
+    Swp00 polyToMonoSwp;
+    Swp00VoiceDispatcher polyToMonoDispatcher(
+        polyToMonoSwp, voices, samples, bus);
+    MultiModeState polyToMonoMulti;
+    clearElementReserves(polyToMonoMulti);
+    const auto polyHeldLower = polyToMonoDispatcher.noteOnMultiPart(
+        polyToMonoMulti, 0, 60, 100, true);
+    const auto polyHeldUpper = polyToMonoDispatcher.noteOnMultiPart(
+        polyToMonoMulti, 0, 64, 100, true);
+    assert(polyHeldLower.layers[0].channel != polyHeldUpper.layers[0].channel);
+    assert(polyToMonoMulti.applyXgParameterChange(
+        xgPart(0, 0x05, {0x00})).applied());
+    const auto enteredMono = polyToMonoDispatcher.noteOnMultiPart(
+        polyToMonoMulti, 0, 67, 100, true);
+    assert(enteredMono.status == Swp00NoteOnStatus::Started);
+    assert(enteredMono.layers[0].channel == polyHeldUpper.layers[0].channel);
+    Swp00EnvelopeStatus silencedOldPoly{};
+    assert(readSwp00VoiceEnvelopeStatus(
+        polyToMonoSwp, polyHeldLower.layers[0].channel, silencedOldPoly));
+    assert(!silencedOldPoly.active);
+    assertEnvelopeMode(polyToMonoSwp, enteredMono.layers[0].channel, 0);
+    assert(polyToMonoDispatcher.noteOffMultiPart(
+        0, 60, releaseSpeeds).releasedVoiceCount == 0);
+    assert(polyToMonoDispatcher.noteOffMultiPart(
+        0, 64, releaseSpeeds).releasedVoiceCount == 0);
+    assert(polyToMonoDispatcher.noteOffMultiPart(
+        0, 67, releaseSpeeds).releasedVoiceCount == 1);
+    assert(polyToMonoDispatcher.heldNoteCount() == 0);
+
     // Poly Parts remain unchanged: simultaneous keys consume independent
     // SWP00 elements and each Note Off releases only its own lease.
     Swp00 polySwp;
