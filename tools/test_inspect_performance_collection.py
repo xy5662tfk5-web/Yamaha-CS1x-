@@ -66,6 +66,7 @@ class BatchPerformanceInspectionTests(unittest.TestCase):
                 report = batch.inspect_collection(inspector, input_root, output_root)
 
             self.assertEqual(report["invalid_files"], 1)
+            self.assertEqual(report["invalid_classifications"], {"no-complete-sysex-framing": 1})
             self.assertEqual(report["valid_files"], 0)
             self.assertIn("invalid checksum", report["results"][0]["reason"])
 
