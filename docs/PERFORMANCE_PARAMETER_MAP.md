@@ -22,6 +22,10 @@ The original 0x29-byte layer payload is now copied verbatim into every `LayerNot
 
 The router deliberately passes the original velocity through after key/velocity window filtering. The CS1x velocity-sensitivity depth/offset values are retained, but their exact velocity response curve has not yet been measured or reconstructed. Real Editor Performance examples show Receive Note values of 1 on active layers and 0 on unused layers; the model treats 1 as enabled. The output requests are an intermediate voice-allocation contract, not SWP00 register writes.
 
+## Raw layer value statistics
+
+`cs1x_inspect` emits the entire original 0x29-byte layer payload. `tools/summarize_cs1x_layer_payloads.py` builds per-offset histograms from those reports without translating the values. The current TD01 snapshot has 1,048 inspected layer rows and 450 unique payloads; see `docs/TD01_LAYER_PARAMETER_DISTRIBUTION.md`. These counts are useful for choosing test inputs and spotting constants, but they do not establish the conversion curves.
+
 ## Remaining connection to SWP00
 
 The SWP00 engine requires a resolved sample start address, loop point, sample format and pitch increment, plus SWP00-native envelope/filter/LFO/mixer register values. The Performance's voice bank/program identifiers are now available to a future verified CS1x AWM2 voice/sample map. The Data List does not define the CPU's conversion curves from CS1x layer controls to SWP00 register encodings, so this stage does not guess those conversions or trigger a voice with invented sample addresses.
