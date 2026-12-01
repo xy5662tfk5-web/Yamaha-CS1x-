@@ -844,6 +844,163 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
         return result;
     }
 
+    // XG RPN/NRPN message family. These are not ordinary assignable CCs:
+    // each Part has separate Rcv RPN (offset 36) and Rcv NRPN (offset 37)
+    // switches, and the selected parameter state is held per Part.
+    const bool rpnSelector = controller == 100 || controller == 101;
+    const bool nrpnSelector = controller == 98 || controller == 99;
+    const bool dataEntry = controller == 6 || controller == 38;
+    const bool dataStep = controller == 96 || controller == 97;
+    if (rpnSelector || nrpnSelector || dataEntry || dataStep) {
+        bool matchedChannel = false;
+        bool matchedReceiveSwitch = false;
+        bool unsupportedSelectedParameter = false;
+
+        for (auto& part : parts_) {
+            if (!receivesOnMidiChannel(part, midiChannel))
+                continue;
+            matchedChannel = true;
+
+            if (rpnSelector) {
+                if (!part.receivesRpn())
+                    continue;
+                matchedReceiveSwitch = true;
+                if (controller == 101) {
+                    part.liveControllers_.rpnMsb = value;
+                } else {
+                    part.liveControllers_.rpnLsb = value;
+                }
+                // Selecting RPN cancels the active NRPN selector. 7F/7F is
+                // the documented null selection; it does not alter values.
+                part.liveControllers_.nrpnMsb = 0x7f;
+                part.liveControllers_.nrpnLsb = 0x7f;
+                ++result.updatedPartCount;
+                continue;
+            }
+
+            if (nrpnSelector) {
+                if (!part.receivesNrpn())
+                    continue;
+                matchedReceiveSwitch = true;
+                if (controller == 99) {
+                    part.liveControllers_.nrpnMsb = value;
+                } else {
+                    part.liveControllers_.nrpnLsb = value;
+                }
+                // Selecting NRPN cancels the active RPN selector.
+                part.liveControllers_.rpnMsb = 0x7f;
+                part.liveControllers_.rpnLsb = 0x7f;
+                ++result.updatedPartCount;
+                continue;
+            }
+
+            const auto& live = part.liveControllers_;
+            const bool selectedRpn =
+                live.rpnMsb != 0x7f || live.rpnLsb != 0x7f;
+            const bool selectedNrpn =
+                live.nrpnMsb != 0x7f || live.nrpnLsb != 0x7f;
+
+            if (selectedRpn && part.receivesRpn()) {
+                matchedReceiveSwitch = true;
+                if (live.rpnMsb == 0x00 && live.rpnLsb == 0x00) {
+                    // CS1x RPN 00/00: Pitch Bend Sensitivity, 0..24
+                    // semitones. The Part Data List's Bend Pitch Control
+                    // range is 40h +/-24; RPN's 0..24 maps to 40h..58h.
+                    if (controller == 6) {
+                        if (value > 24) {
+                            result.status = MultiPartMidiUpdateStatus::InvalidValue;
+                            return result;
+                        }
+                        const auto bendPitchControl =
+                            static_cast<std::uint8_t>(0x40U + value);
+                        const auto updated = part.applyParameterChange(
+                            0x23, &bendPitchControl, 1);
+                        if (updated.applied())
+                            ++result.updatedPartCount;
+                    } else if (controller == 38) {
+                        // The CS1x RPN table explicitly has no Data Entry LSB
+                        // for Pitch Bend Sensitivity.
+                        ++result.updatedPartCount;
+                    } else {
+                        const int current =
+                            static_cast<int>(part.raw()[0x23]) - 0x40;
+                        if (current < 0 || current > 24) {
+                            unsupportedSelectedParameter = true;
+                            continue;
+                        }
+                        const int next = std::clamp(
+                            current + (controller == 96 ? 1 : -1), 0, 24);
+                        const auto bendPitchControl =
+                            static_cast<std::uint8_t>(0x40 + next);
+                        const auto updated = part.applyParameterChange(
+                            0x23, &bendPitchControl, 1);
+                        if (updated.applied())
+                            ++result.updatedPartCount;
+                    }
+                } else {
+                    // RPN 00/01 (Master Fine Tune) and 00/02 (Master
+                    // Coarse Tune) are listed by Yamaha, but their Master
+                    // tuning scope is not yet mapped to the SWP00 Part pitch
+                    // register path. Preserve selector state without guessing.
+                    unsupportedSelectedParameter = true;
+                }
+                continue;
+            }
+
+            if (selectedNrpn && part.receivesNrpn()) {
+                matchedReceiveSwitch = true;
+                if (live.nrpnMsb != 0x01) {
+                    unsupportedSelectedParameter = true;
+                    continue;
+                }
+                std::uint8_t parameterOffset = 0xff;
+                switch (live.nrpnLsb) {
+                case 0x08: parameterOffset = 0x15; break; // Vibrato Rate
+                case 0x09: parameterOffset = 0x16; break; // Vibrato Depth
+                case 0x0a: parameterOffset = 0x17; break; // Vibrato Delay
+                case 0x20: parameterOffset = 0x18; break; // Filter Cutoff
+                case 0x21: parameterOffset = 0x19; break; // Filter Resonance
+                case 0x63: parameterOffset = 0x1a; break; // EG Attack
+                case 0x64: parameterOffset = 0x1b; break; // EG Decay
+                case 0x66: parameterOffset = 0x1c; break; // EG Release
+                default: break;
+                }
+                if (parameterOffset == 0xff) {
+                    unsupportedSelectedParameter = true;
+                    continue;
+                }
+                if (controller == 38) {
+                    // The published CS1x NRPN entries use Data Entry MSB
+                    // only; no LSB is defined for these parameters.
+                    ++result.updatedPartCount;
+                    continue;
+                }
+                if (controller != 6) {
+                    unsupportedSelectedParameter = true;
+                    continue;
+                }
+                const auto updated = part.applyParameterChange(
+                    parameterOffset, &value, 1);
+                if (updated.applied())
+                    ++result.updatedPartCount;
+                continue;
+            }
+        }
+
+        if (result.updatedPartCount != 0) {
+            result.status = MultiPartMidiUpdateStatus::Applied;
+        } else if (unsupportedSelectedParameter) {
+            result.status = MultiPartMidiUpdateStatus::UnsupportedController;
+        } else {
+            result.status = matchedChannel
+                ? (matchedReceiveSwitch
+                    ? MultiPartMidiUpdateStatus::UnsupportedController
+                    : MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch)
+                : MultiPartMidiUpdateStatus::NoMatchingParts;
+        }
+        return result;
+    }
+
     std::uint8_t receiveSwitchOffset = 0xff;
     bool generalReceiveControlChangeOnly = false;
     switch (controller) {
