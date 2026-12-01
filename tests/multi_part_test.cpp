@@ -260,7 +260,7 @@ int main() {
     assert(pitchState.applyXgParameterChange(xgPart(0, 0x34, {0x00})).applied());
     const auto keyAtIgnored = pitchState.applyMidiKeyAftertouch(0, 60, 0);
     assert(keyAtIgnored.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch);
-    assert(pitchState.routeNoteOn(0, 60, 100).requests[0].pitchModulationCents == 100);
+    assert(pitchState.routeNoteOn(0, 60, 100).requests[0].pitchModulationCents == 0);
     assert(pitchState.applyMidiPitchBend(0, 128, 0).status ==
            MultiPartMidiUpdateStatus::InvalidValue);
     assert(pitchState.applyMidiChannelAftertouch(16, 10).status ==
