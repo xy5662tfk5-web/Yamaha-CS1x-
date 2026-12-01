@@ -28,6 +28,7 @@ struct Swp00LayerDispatchResult {
     std::uint8_t channel{0xff};
     std::uint8_t receivedVelocity{};
     std::uint8_t appliedVelocity{};
+    std::uint8_t calibratedMixerRegisterCount{};
     std::string voiceZoneId;
     std::string message;
 };
