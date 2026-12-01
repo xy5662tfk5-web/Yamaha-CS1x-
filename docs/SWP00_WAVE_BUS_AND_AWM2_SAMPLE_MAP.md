@@ -51,6 +51,8 @@ A sample record is not considered valid unless its entire encoded byte span is c
 
 MAME's streaming-block code documents pitch as a 16-bit signed-exponent/12-bit-mantissa word and computes the phase step as `((word & 0x0fff) << (8 + sign_extend(word >> 12))) >> 4`. `swp00_pitch.hpp` exposes the matching decoder, nearest-step encoder and semitone/cents transposer. A voice zone may carry a calibrated root-key pitch word; the prepared plan retains the root and transposed words, and `applySwp00PitchRegisterWrite()` validates and writes the channel's 0x34/0x35 pair. The writer does not issue Key On.
 
+`applySwp00PlaybackRegisters()` is the combined atomic setup path for the sample and pitch register groups; it deliberately stops before Key On.
+
 The pitch conversion is generic SWP00 math. It does not discover the correct root pitch for a CS1x voice. Real zones must supply root-pitch words recovered from the AWM2 directory or measured against CS1x behavior. The test value 0x0800 is only a synthetic unity-step fixture.
 
 ## Current CS1x hardware knowledge
