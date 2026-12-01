@@ -1026,10 +1026,10 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
                 if (live.nrpnMsb >= 0x14 && live.nrpnMsb <= 0x1f) {
                     std::uint8_t drumParameterOffset = 0xff;
                     switch (live.nrpnMsb) {
-                    case 0x14: drumParameterOffset = 0x0c; break; // Filter Cutoff
-                    case 0x15: drumParameterOffset = 0x0d; break; // Filter Resonance
-                    case 0x16: drumParameterOffset = 0x0e; break; // EG Attack
-                    case 0x17: drumParameterOffset = 0x0f; break; // EG Decay
+                    case 0x14: drumParameterOffset = 0x0b; break; // Filter Cutoff
+                    case 0x15: drumParameterOffset = 0x0c; break; // Filter Resonance
+                    case 0x16: drumParameterOffset = 0x0d; break; // EG Attack
+                    case 0x17: drumParameterOffset = 0x0e; break; // EG Decay1 + Decay2
                     case 0x18: drumParameterOffset = 0x00; break; // Pitch Coarse
                     case 0x19: drumParameterOffset = 0x01; break; // Pitch Fine
                     case 0x1a: drumParameterOffset = 0x02; break; // Level
@@ -1080,19 +1080,39 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
                         continue;
                     }
 
-                    const auto updated = drumSetups_.applyParameterChange(
-                        setupIndex, drumNote, drumParameterOffset,
-                        &drumValue, 1);
-                    if (!updated.applied()) {
-                        result.status = updated.status ==
-                            MultiPartUpdateStatus::InvalidValue
-                            ? MultiPartMidiUpdateStatus::InvalidValue
-                            : MultiPartMidiUpdateStatus::UnsupportedController;
-                        return result;
+                    if (live.nrpnMsb == 0x17) {
+                        // The CS1x maps Drum EG Decay NRPN to both native
+                        // per-key stages (Decay1 0E and Decay2 0F).
+                        const std::array<std::uint8_t, 2> decayValues{{
+                            drumValue, drumValue
+                        }};
+                        const auto updated = drumSetups_.applyParameterChange(
+                            setupIndex, drumNote, 0x0e,
+                            decayValues.data(), decayValues.size());
+                        if (!updated.applied()) {
+                            result.status = updated.status ==
+                                MultiPartUpdateStatus::InvalidValue
+                                ? MultiPartMidiUpdateStatus::InvalidValue
+                                : MultiPartMidiUpdateStatus::UnsupportedController;
+                            return result;
+                        }
+                    } else {
+                        const auto updated = drumSetups_.applyParameterChange(
+                            setupIndex, drumNote, drumParameterOffset,
+                            &drumValue, 1);
+                        if (!updated.applied()) {
+                            result.status = updated.status ==
+                                MultiPartUpdateStatus::InvalidValue
+                                ? MultiPartMidiUpdateStatus::InvalidValue
+                                : MultiPartMidiUpdateStatus::UnsupportedController;
+                            return result;
+                        }
                     }
+
                     ++result.updatedPartCount;
                     ++result.updatedDrumNoteCount;
                     continue;
+                    /*
                 }
 
                 if (live.nrpnMsb != 0x01) {
