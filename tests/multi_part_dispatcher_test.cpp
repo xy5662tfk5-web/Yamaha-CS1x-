@@ -547,6 +547,8 @@ int main() {
     assert(dispatcher.dispatchMultiPartControlChange(
         resetMulti, 0, 4, 90, releaseSpeeds).accepted());
     assert(dispatcher.dispatchMultiPartControlChange(
+        resetMulti, 0, 5, 41, releaseSpeeds).accepted());
+    assert(dispatcher.dispatchMultiPartControlChange(
         resetMulti, 0, 11, 80, releaseSpeeds).accepted());
     assert(dispatcher.dispatchMultiPartControlChange(
         resetMulti, 0, 64, 127, releaseSpeeds).accepted());
@@ -575,7 +577,9 @@ int main() {
     assert(resetMulti.findPart(0)->liveControllers().pitchBend == 8192);
     assert(resetMulti.findPart(0)->liveControllers().channelAftertouch == 0);
     assert(resetMulti.findPart(0)->liveControllers().modulation == 0);
-    assert(resetMulti.findPart(0)->liveControllers().footController == 0);
+    assert(resetMulti.findPart(0)->liveControllers().footController == 90);
+    assert(resetMulti.findPart(0)->liveControllers().portamentoTime == 41);
+    assert(resetMulti.findPart(0)->extendedRaw()[0x68 - 0x30] == 41);
     assert(resetMulti.findPart(0)->liveControllers().expression == 127);
     assert(resetMulti.findPart(0)->liveControllers().hold1 == 0);
     assert(resetMulti.findPart(0)->liveControllers().sostenuto == 0);
