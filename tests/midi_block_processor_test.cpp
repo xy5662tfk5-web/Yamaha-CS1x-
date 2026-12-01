@@ -199,6 +199,26 @@ int main() {
     Swp00VoiceDispatcher multiDispatcher(multiSwp, voices, samples, bus);
     Swp00MidiEventQueue multiQueue;
     MultiModeState multi;
+    Swp00MultiPartMixerCalibration frameMixerCalibration;
+    std::array<std::uint8_t, 128> frameVolumeCurve{};
+    std::array<std::uint8_t, 128> framePanCurve{};
+    for (std::size_t value = 0; value < 128; ++value) {
+        frameVolumeCurve[value] = static_cast<std::uint8_t>(255U - value);
+        framePanCurve[value] = static_cast<std::uint8_t>(value ^ 0x35U);
+    }
+    std::string frameMixerError;
+    assert(frameMixerCalibration.setCurve(
+        Swp00MixerParameter::Volume, frameVolumeCurve,
+        WaveMapEvidence::DumpVerified,
+        "synthetic frame-render test Volume curve; not authentic CS1x data",
+        &frameMixerError));
+    assert(frameMixerCalibration.setCurve(
+        Swp00MixerParameter::Pan, framePanCurve,
+        WaveMapEvidence::DumpVerified,
+        "synthetic frame-render test Pan curve; not authentic CS1x data",
+        &frameMixerError));
+    multiDispatcher.setMultiPartMixerCalibration(&frameMixerCalibration);
+    MultiModeState multi;
     assert(multi.applyXgParameterChange(xgPart(0, 0x4d, {0x41})).applied());
     assert(multi.applyXgParameterChange(xgPart(0, 0x53, {0x3f})).applied());
 
@@ -253,6 +273,24 @@ int main() {
     sostenutoDown.controller = 66;
     sostenutoDown.value = 127;
     assert(multiQueue.enqueue(sostenutoDown));
+
+    Swp00ScheduledMidiEvent liveVolume{};
+    liveVolume.type = Swp00MidiEventType::ControlChange;
+    liveVolume.absoluteFrame = 12;
+    liveVolume.midiChannel = 0;
+    liveVolume.controller = 7;
+    liveVolume.value = 77;
+    liveVolume.releaseSpeedByPart = partRelease;
+    assert(multiQueue.enqueue(liveVolume));
+
+    Swp00ScheduledMidiEvent livePan{};
+    livePan.type = Swp00MidiEventType::ControlChange;
+    livePan.absoluteFrame = 13;
+    livePan.midiChannel = 0;
+    livePan.controller = 10;
+    livePan.value = 33;
+    livePan.releaseSpeedByPart = partRelease;
+    assert(multiQueue.enqueue(livePan));
 
     Swp00ScheduledMidiEvent pitchBend{};
     pitchBend.type = Swp00MidiEventType::PitchBend;
@@ -332,14 +370,15 @@ int main() {
         multiLeft.data(), multiRight.data(), multiLeft.size(), true);
     assert(multiRendered.status == Swp00MidiBlockStatus::Rendered);
     assert(multiRendered.outputFrames == 32);
-    assert(multiRendered.eventsProcessed == 15);
+    assert(multiRendered.eventsProcessed == 17);
     assert(multiRendered.lateEvents == 0);
     assert(multiRendered.rejectedEvents == 0);
     assert(multiQueue.empty());
     assert(multiDispatcher.heldNoteCount() == 0);
     assert(multi.findPart(0)->bankMsb() == 63);
     assert(multi.findPart(0)->programNumberOneBased() == 2);
-    assert(multi.findPart(0)->volume() == 90);
+    assert(multi.findPart(0)->volume() == 77);
+    assert(multi.findPart(0)->panRaw() == 33);
     assert(multi.findPart(0)->liveControllers().hold1 == 0);
     assert(multi.findPart(0)->liveControllers().sostenuto == 0);
     assert(multi.findPart(0)->liveControllers().pitchBend == 8192);
@@ -356,6 +395,10 @@ int main() {
     const auto actualPitch = static_cast<std::uint16_t>(
         (static_cast<std::uint16_t>(pitchHigh) << 8U) | pitchLow);
     assert(actualPitch == expectedFinalPitch);
+    assert(multiSwp.read_register(channelRegister(0x2e, 0)) ==
+           frameVolumeCurve[77]);
+    assert(multiSwp.read_register(channelRegister(0x2f, 0)) ==
+           framePanCurve[33]);
 
     std::cout << "SWP00 MIDI block processor tests passed.\n";
     return 0;
