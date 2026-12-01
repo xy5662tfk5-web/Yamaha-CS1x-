@@ -254,6 +254,12 @@ struct XgDrumNoteRequest {
     std::uint8_t midiChannel{};
     std::uint8_t setupIndex{};
     std::uint8_t inputNote{};
+    std::uint8_t bankMsb{};
+    std::uint8_t bankLsb{};
+    std::uint8_t programNumberRaw{};
+    std::uint16_t programNumberOneBased{};
+    std::uint8_t partVolume{};
+    std::uint8_t partPanRaw{};
     std::uint8_t receivedVelocity{};
     std::uint8_t outputVelocity{};
     std::array<std::uint8_t, XgDrumSetupState::parameterCount> parameterOverrides{};
