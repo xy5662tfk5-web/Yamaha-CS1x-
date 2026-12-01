@@ -220,6 +220,14 @@ int main() {
     programSelect.value = 1; // XG Program Change is zero-based; select Data List Program 2.
     assert(multiQueue.enqueue(programSelect));
 
+    Swp00ScheduledMidiEvent partVolume{};
+    partVolume.type = Swp00MidiEventType::ControlChange;
+    partVolume.absoluteFrame = 6;
+    partVolume.midiChannel = 0;
+    partVolume.controller = 7;
+    partVolume.value = 90;
+    assert(multiQueue.enqueue(partVolume));
+
     Swp00ScheduledMidiEvent multiOn{};
     multiOn.type = Swp00MidiEventType::NoteOn;
     multiOn.absoluteFrame = 8;
@@ -267,13 +275,14 @@ int main() {
         multiLeft.data(), multiRight.data(), multiLeft.size(), true);
     assert(multiRendered.status == Swp00MidiBlockStatus::Rendered);
     assert(multiRendered.outputFrames == 32);
-    assert(multiRendered.eventsProcessed == 7);
+    assert(multiRendered.eventsProcessed == 8);
     assert(multiRendered.lateEvents == 0);
     assert(multiRendered.rejectedEvents == 0);
     assert(multiQueue.empty());
     assert(multiDispatcher.heldNoteCount() == 0);
     assert(multi.findPart(0)->bankMsb() == 63);
     assert(multi.findPart(0)->programNumberOneBased() == 2);
+    assert(multi.findPart(0)->volume() == 90);
 
     const auto basePitch = transposeSwp00PitchWord(0x0f00, 0, 0);
     assert(basePitch);
