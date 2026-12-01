@@ -337,8 +337,11 @@ int main() {
     const auto sustainUpper = monoSustainDispatcher.noteOnMultiPart(
         monoSustainMulti, 0, 64, 100, true);
     assert(sustainLower.layers[0].channel == sustainUpper.layers[0].channel);
-    const auto sustainPitch = monoSustainSwp.read_register(
-        channelRegister(0x34, sustainLower.layers[0].channel));
+    const auto sustainPitch = static_cast<std::uint16_t>(
+        (static_cast<std::uint16_t>(monoSustainSwp.read_register(
+             channelRegister(0x34, sustainLower.layers[0].channel))) << 8U) |
+        monoSustainSwp.read_register(
+            channelRegister(0x35, sustainLower.layers[0].channel)));
     assert(monoSustainDispatcher.setSustainPedal(0, 127).status ==
            Swp00SustainStatus::Updated);
     const auto sustainUpperOff = monoSustainDispatcher.noteOffMultiPart(
@@ -348,9 +351,15 @@ int main() {
     const auto sustainPedalUp = monoSustainDispatcher.setSustainPedal(0, 0);
     assert(sustainPedalUp.status == Swp00SustainStatus::Updated);
     assert(monoSustainDispatcher.heldNoteCount() == 1);
+    assert(sustainPedalUp.releasedNotes.size() == 1);
+    assert(sustainPedalUp.releasedNotes[0].resumedMonophonicVoiceCount == 1);
     assertEnvelopeMode(monoSustainSwp, sustainLower.layers[0].channel, 0);
-    assert(monoSustainSwp.read_register(
-        channelRegister(0x34, sustainLower.layers[0].channel)) == sustainPitch);
+    const auto restoredSustainPitch = static_cast<std::uint16_t>(
+        (static_cast<std::uint16_t>(monoSustainSwp.read_register(
+             channelRegister(0x34, sustainLower.layers[0].channel))) << 8U) |
+        monoSustainSwp.read_register(
+            channelRegister(0x35, sustainLower.layers[0].channel)));
+    assert(restoredSustainPitch == sustainPitch);
     assert(monoSustainDispatcher.noteOffMultiPart(
         0, 60, releaseSpeeds).releasedVoiceCount == 1);
     assert(monoSustainDispatcher.heldNoteCount() == 0);
