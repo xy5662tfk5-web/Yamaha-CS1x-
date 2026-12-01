@@ -978,11 +978,27 @@ Swp00MultiPartPitchUpdateResult Swp00VoiceDispatcher::updateHeldMultiPartPitch(
             if (!envelope.active)
                 continue;
 
+            int modulationCents = part->pitchModulationCentsForNote(held.note);
+            if (lease.drumSetupVoice) {
+                // Drum1/Drum2 Pitch Coarse/Fine are per-key overrides. Keep
+                // them live when Bend/Aftertouch/RPN changes recalculate an
+                // already sounding drum voice; read presence rather than
+                // inventing the underlying kit's absent defaults.
+                const auto& drumSetups = multi.drumSetups();
+                if (drumSetups.hasValue(lease.drumSetupIndex, held.note, 0x00))
+                    modulationCents +=
+                        (static_cast<int>(drumSetups.value(
+                            lease.drumSetupIndex, held.note, 0x00)) - 0x40) * 100;
+                if (drumSetups.hasValue(lease.drumSetupIndex, held.note, 0x01))
+                    modulationCents += static_cast<int>(drumSetups.value(
+                        lease.drumSetupIndex, held.note, 0x01)) - 0x40;
+            }
+
             const auto pitchWord = transposeSwp00PitchWordWithRpnTuning(
                 lease.pitchBaseRegisterWord,
                 part->rpnCoarseTuneSemitones(),
                 part->rpnFineTuneDelta(),
-                part->pitchModulationCentsForNote(held.note));
+                static_cast<std::int16_t>(std::clamp(modulationCents, -7200, 7200)));
             if (!pitchWord) {
                 ++result.failedVoiceCount;
                 result.message = "Multi Part Pitch Bend/Aftertouch exceeds the SWP00 pitch range";
