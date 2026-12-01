@@ -134,16 +134,38 @@ Swp00MidiBlockResult renderSwp00MultiPartMidiBlock(
         bool accepted = true;
         switch (event.type) {
         case Swp00MidiEventType::NoteOn: {
-            const auto dispatched = dispatcher.dispatchMidiNoteOnMultiPart(
-                multi, event.midiChannel, event.note, event.value,
-                event.releaseSpeedByPart, allowHypothesis);
-            if (dispatched.interpretedAsNoteOff) {
+            if (event.value == 0) {
+                // MIDI velocity-zero Note On is a Note Off for the combined
+                // melodic + Drum Setup voice group.
+                const auto dispatched = dispatcher.dispatchMidiNoteOnMultiPart(
+                    multi, event.midiChannel, event.note, 0,
+                    event.releaseSpeedByPart, allowHypothesis);
                 accepted = dispatched.noteOff.status == Swp00NoteOffStatus::Released ||
                            dispatched.noteOff.status == Swp00NoteOffStatus::DeferredBySustain;
-            } else {
-                accepted = dispatched.noteOn.status == Swp00NoteOnStatus::Started ||
-                           dispatched.noteOn.status == Swp00NoteOnStatus::PartiallyStarted;
+                break;
             }
+
+            // A single XG MIDI event may address melodic and Drum1/Drum2 Parts
+            // sharing this channel. Start melodic Parts first, then merge drum
+            // leases into the just-created key group so one Note Off reaches all
+            // Parts exactly once.
+            const auto heldBefore = dispatcher.heldNoteCount();
+            const auto melodic = dispatcher.noteOnMultiPart(
+                multi, event.midiChannel, event.note, event.value,
+                allowHypothesis);
+            const bool melodicGroupCreated =
+                dispatcher.heldNoteCount() > heldBefore;
+            const auto drums = dispatcher.noteOnDrumSetup(
+                multi, event.midiChannel, event.note, event.value,
+                allowHypothesis, melodicGroupCreated);
+
+            const bool melodicStarted =
+                melodic.status == Swp00NoteOnStatus::Started ||
+                melodic.status == Swp00NoteOnStatus::PartiallyStarted;
+            const bool drumsStarted =
+                drums.status == Swp00NoteOnStatus::Started ||
+                drums.status == Swp00NoteOnStatus::PartiallyStarted;
+            accepted = melodicStarted || drumsStarted;
             break;
         }
         case Swp00MidiEventType::NoteOff: {
