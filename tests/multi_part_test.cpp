@@ -60,6 +60,9 @@ int main() {
     const auto* part16 = multi.findPart(15);
     assert(part1 && part10 && part16);
     assert(part1->bankMsb() == 0x00);
+    assert(part1->elementReserve() == 2);
+    assert(part10->elementReserve() == 0);
+    assert(part16->elementReserve() == 2);
     assert(part10->bankMsb() == 0x7f);
     assert(part10->partModeRaw() == 0x01);
     assert(part1->programNumberOneBased() == 1);
@@ -70,6 +73,19 @@ int main() {
     assert(part1->receivesNoteMessages());
     assert(part1->extendedRaw()[0x37 - 0x30] == 1); // XG receives NRPN by default
     assert(multi.findPart(16) == nullptr);
+
+    // Element Reserve is a shared 32-element budget. The defaults use 30:
+    // 2 for Parts 1-9 and 11-16, 0 for Part 10.
+    MultiModeState reserveBudget;
+    assert(reserveBudget.applyXgParameterChange(xgPart(0, 0x00, {0x04})).applied());
+    assert(reserveBudget.findPart(0)->elementReserve() == 4);
+    assert(reserveBudget.applyXgParameterChange(xgPart(0, 0x00, {0x05})).status ==
+           MultiPartUpdateStatus::InvalidValue); // other Parts already reserve 28
+    assert(reserveBudget.findPart(0)->elementReserve() == 4);
+    assert(reserveBudget.applyXgParameterChange(xgPart(9, 0x00, {0x02})).applied());
+    assert(reserveBudget.findPart(9)->elementReserve() == 2);
+    assert(reserveBudget.applyXgParameterChange(xgPart(1, 0x00, {0x03})).status ==
+           MultiPartUpdateStatus::InvalidValue); // total cannot exceed 32
 
     // XG Parameter Change: address 08 00 01 sets Part 1 bank MSB.
     auto bank = multi.applyXgParameterChange(xgPart(0, 0x01, {0x3f}));
@@ -305,6 +321,12 @@ int main() {
     assert(multi.applyXgBulkDump(badBulkModel).status ==
            MultiPartUpdateStatus::NotXgBulkDump);
 
+    auto overBudgetBase = multi.findPart(0)->raw();
+    overBudgetBase[0x00] = 0x05;
+    assert(multi.applyXgBulkDump(xgBulk(0, overBudgetBase)).status ==
+           MultiPartUpdateStatus::InvalidValue);
+    assert(multi.findPart(0)->elementReserve() == 2);
+
     auto extendedPayload = multi.findPart(0)->extendedRaw();
     extendedPayload[0x35 - 0x30] = 0x00;
     extendedPayload[0x6d - 0x30] = 0x20;
@@ -336,6 +358,7 @@ int main() {
     assert(defaultRoute.requestCount == 1);
     assert(defaultRoute.requests[0].partIndex == 0);
     assert(defaultRoute.requests[0].programNumberOneBased == 1);
+    assert(defaultRoute.requests[0].elementReserve == 2);
     assert(defaultRoute.requests[0].detuneTenthsHz == 0);
 
     assert(routing.applyXgParameterChange(xgPart(1, 0x04, {0x00})).applied());
