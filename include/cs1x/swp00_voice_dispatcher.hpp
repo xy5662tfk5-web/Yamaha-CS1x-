@@ -2,6 +2,7 @@
 
 #include "cs1x/awm2_voice_map.hpp"
 #include "cs1x/multi.hpp"
+#include "cs1x/swp00_mixer_calibration.hpp"
 
 #include <array>
 #include <cstddef>
@@ -105,6 +106,15 @@ struct Swp00MultiPartControlChangeResult {
         return midiState.status == MultiPartMidiUpdateStatus::Applied ||
                midiState.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch;
     }
+};
+
+struct Swp00MultiPartMixerUpdateResult {
+    std::size_t updatedVoiceCount{};
+    std::size_t updatedRegisterCount{};
+    std::size_t failedVoiceCount{};
+    std::string message;
+
+    bool updated() const noexcept { return updatedRegisterCount != 0; }
 };
 
 struct Swp00MultiPartPitchUpdateResult {
@@ -228,6 +238,14 @@ public:
     // pitch depths, Receive Hold1 or Receive Sostenuto; refreshes active Multi Parts.
     Swp00MultiPartPitchUpdateResult refreshMultiPartPitch(
         const MultiModeState& multi, std::uint8_t midiChannel);
+
+    // Mixer transfer laws are accepted only from DumpVerified captures/firmware
+    // tables. A null pointer disables XG-to-SWP00 mixer translation.
+    void setMultiPartMixerCalibration(
+        const Swp00MultiPartMixerCalibration* calibration) noexcept;
+    Swp00MultiPartMixerUpdateResult refreshMultiPartMixer(
+        const MultiModeState& multi, std::uint8_t midiChannel);
+
     Swp00MultiPartControlChangeResult dispatchMultiPartControlChange(
         MultiModeState& multi, std::uint8_t midiChannel,
         std::uint8_t controller, std::uint8_t value,
@@ -291,6 +309,7 @@ private:
     const Awm2VoiceMap& voices_;
     const Awm2SampleMap& samples_;
     const Swp00WaveBusMap& busMap_;
+    const Swp00MultiPartMixerCalibration* mixerCalibration_{};
     std::vector<HeldNote> heldNotes_;
     std::array<EnvelopeBaseline, 32> envelopeBaselines_{};
     // Ownership remains until the SWP00 envelope becomes inactive, including
@@ -316,6 +335,11 @@ private:
     Swp00MultiPartPitchUpdateResult updateHeldMultiPartPitch(
         const MultiModeState& multi, std::uint8_t midiChannel,
         const MultiPartMidiUpdateResult& midiState);
+    std::size_t applyMultiPartMixerValues(
+        const MultiPartNoteRequest& part,
+        std::array<std::uint8_t, 16>& controlRegisters) const noexcept;
+    std::size_t applyMultiPartMixerValues(
+        const MultiPartState& part, std::uint8_t channel) noexcept;
 
 };
 
