@@ -77,6 +77,12 @@ Awm2VoiceMapResult Awm2VoiceMap::prepareLayerNote(
                       "Layer note contains an invalid channel, bank, program, note or velocity");
     }
 
+    if (request.detuneTenthsHz != decodeCs1xDetuneTenthsHz(request.detuneRaw)) {
+        return result(Awm2VoiceMapStatus::InvalidRequest,
+                      "Layer note Detune value does not match its original two SysEx bytes");
+    }
+
+
     const Awm2VoiceZone* selected = nullptr;
     for (const auto& zone : zones_) {
         if (zone.bankMsb != request.voiceBankMsb ||
@@ -230,8 +236,17 @@ bool applySwp00PitchRegisterWrite(
         if (error) *error = "Prepared pitch plan has an invalid SWP00 channel";
         return false;
     }
-    const auto expected = transposeSwp00PitchWord(
+    if (plan.detuneTenthsHz != decodeCs1xDetuneTenthsHz(plan.detuneRaw)) {
+        if (error) *error = "Prepared Detune value does not match its original two SysEx bytes";
+        return false;
+    }
+    const auto basePitch = transposeSwp00PitchWord(
         plan.rootPitchWord, plan.semitoneOffset, plan.fineTuneCents);
+    std::optional<std::uint16_t> expected;
+    if (basePitch) {
+        expected = offsetSwp00PitchWordByDetuneTenthsHz(
+            *basePitch, plan.outputNote, plan.fineTuneCents, plan.detuneTenthsHz);
+    }
     if (!expected || *expected != plan.pitchRegisterWord) {
         if (error) *error = "Prepared pitch word does not match canonical root pitch/transposition";
         return false;
@@ -288,8 +303,17 @@ bool applySwp00PlaybackRegisters(
         }
     }
 
-    const auto expectedPitch = transposeSwp00PitchWord(
+    if (plan.detuneTenthsHz != decodeCs1xDetuneTenthsHz(plan.detuneRaw)) {
+        if (error) *error = "Prepared Detune value does not match its original two SysEx bytes";
+        return false;
+    }
+    const auto basePitch = transposeSwp00PitchWord(
         plan.rootPitchWord, plan.semitoneOffset, plan.fineTuneCents);
+    std::optional<std::uint16_t> expectedPitch;
+    if (basePitch) {
+        expectedPitch = offsetSwp00PitchWordByDetuneTenthsHz(
+            *basePitch, plan.outputNote, plan.fineTuneCents, plan.detuneTenthsHz);
+    }
     if (!expectedPitch || *expectedPitch != plan.pitchRegisterWord) {
         if (error) *error = "Prepared pitch word does not match canonical root pitch/transposition";
         return false;

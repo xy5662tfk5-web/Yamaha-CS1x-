@@ -78,3 +78,9 @@ This is a physical frequency conversion based on the Data List's Hz units and
 the SWP00 linear phase accumulator. It is not claimed to reproduce the exact
 internal fixed-point arithmetic of the unavailable CS1x CPU firmware. The
 root pitch word must still be calibrated for the selected sample and root key.
+
+
+Before using a routed layer note, AWM2 preparation verifies that the signed
+Detune value still matches the two original SysEx nibbles. The same canonical
+Detune calculation is repeated by the pitch-register write validators, so a
+prepared pitch word cannot be silently altered after preparation.

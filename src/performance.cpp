@@ -39,10 +39,15 @@ int centered(std::uint8_t value) noexcept {
 } // namespace
 
 int PerformanceLayer::noteShiftSemitones() const noexcept { return centered(noteShiftRaw); }
-int PerformanceLayer::detuneTenthsHz() const noexcept {
+int decodeCs1xDetuneTenthsHz(
+    const std::array<std::uint8_t, 2>& raw) noexcept {
     const auto packed = static_cast<std::uint8_t>(
-        ((detuneRaw[0] & 0x0fU) << 4U) | (detuneRaw[1] & 0x0fU));
+        ((raw[0] & 0x0fU) << 4U) | (raw[1] & 0x0fU));
     return static_cast<int>(packed) - 0x80;
+}
+
+int PerformanceLayer::detuneTenthsHz() const noexcept {
+    return decodeCs1xDetuneTenthsHz(detuneRaw);
 }
 
 int PerformanceLayer::velocitySensitivityOffset() const noexcept { return centered(velocitySensitivityOffsetRaw); }

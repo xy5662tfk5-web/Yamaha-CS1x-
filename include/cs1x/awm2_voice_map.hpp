@@ -83,7 +83,7 @@ struct Awm2VoicePlaybackPlan {
     std::uint8_t chorusSend{};
     std::uint8_t reverbSend{};
     std::uint8_t variationSend{};
-    std::array<std::uint8_t, 2> detuneRaw{};
+    std::array<std::uint8_t, 2> detuneRaw{{0x08, 0x00}};
     std::int16_t detuneTenthsHz{}; // 0.1 Hz units; requires sample-rate context for pitch conversion
     // Exact source bytes are retained for future CS1x-specific control mapping.
     std::array<std::uint8_t, 0x29> rawLayerParameterBytes{};

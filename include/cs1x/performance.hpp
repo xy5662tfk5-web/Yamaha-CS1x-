@@ -12,6 +12,8 @@ namespace cs1x {
 // Semantic view of Yamaha CS1x Data List tables 2-3 through 2-6.
 // All source bytes are retained; centered fields expose decoded signed values
 // only where the Data List explicitly defines a center of 0x40.
+int decodeCs1xDetuneTenthsHz(const std::array<std::uint8_t, 2>& raw) noexcept;
+
 struct PerformanceCommon {
     std::array<std::uint8_t, 8> name{};
     std::uint8_t category{};
@@ -84,7 +86,7 @@ struct PerformanceLayer {
     std::uint8_t voiceNumber{};    // Data List/UI value 1..128
     std::uint8_t playModeRaw{};
     std::uint8_t noteShiftRaw{};
-    std::array<std::uint8_t, 2> detuneRaw{};
+    std::array<std::uint8_t, 2> detuneRaw{{0x08, 0x00}};
 
     std::uint8_t volume{};
     std::uint8_t velocitySensitivityDepth{};
@@ -182,7 +184,7 @@ struct LayerNoteRequest {
     std::uint8_t chorusSend{};
     std::uint8_t reverbSend{};
     std::uint8_t variationSend{};
-    std::array<std::uint8_t, 2> detuneRaw{};
+    std::array<std::uint8_t, 2> detuneRaw{{0x08, 0x00}};
     std::int16_t detuneTenthsHz{}; // decoded offset in 0.1 Hz units; not yet converted to SWP00 pitch
     // Exact 41-byte Yamaha SysEx layer payload, including unknown controls.
     std::array<std::uint8_t, 0x29> rawLayerParameterBytes{};

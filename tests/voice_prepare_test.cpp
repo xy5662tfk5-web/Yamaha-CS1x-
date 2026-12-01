@@ -126,8 +126,14 @@ int main() {
     assert(prepared.plan.variationSend == 0x7f);
     assert(prepared.plan.detuneRaw[0] == 0x08 && prepared.plan.detuneRaw[1] == 0x0a);
     assert(prepared.plan.rawLayerParameterBytes == request.rawLayerParameterBytes);
-    assert(prepared.plan.detuneRaw[1] == 0x00);
+    assert(prepared.plan.detuneRaw[1] == 0x0a);
     assert(prepared.plan.detuneTenthsHz == 10);
+
+    auto inconsistentDetune = request;
+    inconsistentDetune.detuneTenthsHz = 11;
+    const auto rejectedDetune = voices.prepareLayerNote(
+        inconsistentDetune, 5, samples, bus, true);
+    assert(!rejectedDetune.prepared());
     assert(prepared.plan.controlOffsets.ampEgAttack == -47);
     assert(prepared.plan.controlOffsets.ampEgRelease == -13);
     assert(prepared.plan.controlOffsets.filterEgAttack == 21);
