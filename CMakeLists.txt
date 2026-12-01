@@ -9,6 +9,7 @@ add_library(cs1x_core STATIC
     src/swp00_wave_bus_map.cpp
     src/awm2_sample_map.cpp
     src/awm2_voice_map.cpp
+    src/swp00_pitch.cpp
     src/sysex.cpp
     src/performance.cpp
     src/voice_map.cpp
@@ -56,4 +57,8 @@ if(CS1X_BUILD_TESTS)
     add_executable(cs1x_voice_prepare_test tests/voice_prepare_test.cpp)
     target_link_libraries(cs1x_voice_prepare_test PRIVATE cs1x_core)
     add_test(NAME cs1x_voice_prepare_test COMMAND cs1x_voice_prepare_test)
+
+    add_executable(cs1x_swp00_pitch_test tests/swp00_pitch_test.cpp)
+    target_link_libraries(cs1x_swp00_pitch_test PRIVATE cs1x_core)
+    add_test(NAME cs1x_swp00_pitch_test COMMAND cs1x_swp00_pitch_test)
 endif()
