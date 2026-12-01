@@ -1531,8 +1531,10 @@ MultiPartNoteRouteResult MultiModeState::routeNoteOn(
         request.pitchModulationCents = part.pitchModulationCentsForNote(note);
         request.rpnFineTuneDelta = part.rpnFineTuneDelta();
         request.rpnCoarseTuneSemitones = part.rpnCoarseTuneSemitones();
+        // CC65 is normalized to the CS1x Part switch byte 0/1 before
+        // storage; the live flag records that the switch was explicitly set.
         request.portamentoEnabled = part.liveControllers().portamentoSwitchReceived &&
-                                    part.liveControllers().portamento >= 64;
+                                    part.liveControllers().portamento != 0;
         request.portamentoTime = part.liveControllers().portamentoTime;
         request.portamentoSourceNote = part.liveControllers().portamentoSourceNote;
         request.bankMsb = part.bankMsb();
