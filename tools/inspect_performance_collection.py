@@ -151,6 +151,59 @@ def checksum_diagnostics(data: bytes) -> dict[str, Any]:
     }
 
 
+def normalize_cs1x_alternate_framing_candidate(
+    data: bytes,
+) -> tuple[bytes, dict[str, Any]] | None:
+    """Restore the observed CS1Xtreme 0x64...0x2F packet wrapper in a copy.
+
+    The candidate is accepted only when exactly seven packets have the CS1x
+    edit-buffer data-count sequence 0x2E, 0x17, 0x09, 0x29 x 4, each packet
+    has the same Yamaha/model header, and every packet ends at its declared
+    count boundary. A single terminal NUL is recorded and omitted as padding;
+    no other trailing bytes are tolerated.
+    """
+    expected_counts = [0x2E, 0x17, 0x09, 0x29, 0x29, 0x29, 0x29]
+    output = bytearray()
+    marker_replacements: list[dict[str, int]] = []
+    position = 0
+
+    for packet_index, expected_count in enumerate(expected_counts):
+        if position + 9 > len(data) or data[position] != 0x64:
+            return None
+        if data[position + 1:position + 5] != bytes([0x43, 0x00, 0x4B, 0x00]):
+            return None
+        count = data[position + 5]
+        if count != expected_count:
+            return None
+        packet_length = count + 11
+        end = position + packet_length
+        if end > len(data) or data[end - 1] != 0x2F:
+            return None
+
+        packet = bytearray(data[position:end])
+        marker_replacements.append({
+            "packet": packet_index,
+            "start_offset": position,
+            "original_start": 0x64,
+            "replacement_start": 0xF0,
+            "end_offset": end - 1,
+            "original_end": 0x2F,
+            "replacement_end": 0xF7,
+        })
+        packet[0] = 0xF0
+        packet[-1] = 0xF7
+        output.extend(packet)
+        position = end
+
+    trailing = data[position:]
+    if trailing not in (b"", b"\\x00"):
+        return None
+    return bytes(output), {
+        "marker_replacements": marker_replacements,
+        "removed_terminal_padding_bytes": len(trailing),
+    }
+
+
 def diagnose_syx_bytes(data: bytes) -> dict[str, Any]:
     """Describe packet framing/checksum/address issues without changing the file."""
     messages: list[bytes] = []
@@ -177,6 +230,7 @@ def diagnose_syx_bytes(data: bytes) -> dict[str, Any]:
     checksum_invalid = []
     length_mismatches = []
     crlf_candidate = normalize_crlf_expansion_candidate(data)
+    alternate_framing_candidate = normalize_cs1x_alternate_framing_candidate(data)
     command_summary = []
     headers = [m for m in messages if len(m) > 8 and m[5] == 0x2e]
     slot_mismatches = []
@@ -225,7 +279,9 @@ def diagnose_syx_bytes(data: bytes) -> dict[str, Any]:
                         "actual_slot": message[7],
                     })
 
-    if not messages:
+    if alternate_framing_candidate is not None:
+        classification = "alternate-framing-marker-pair"
+    elif not messages:
         classification = "no-complete-sysex-framing"
     elif len(messages) == 3 and [m[5] for m in messages if len(m) > 5][:1] == [0x2e]:
         classification = "common-blocks-only-no-layer-packets"
@@ -254,6 +310,15 @@ def diagnose_syx_bytes(data: bytes) -> dict[str, Any]:
         "packet_length_mismatches": length_mismatches,
         "crlf_expansion_candidate": crlf_candidate is not None,
         "crlf_expansion_removed_bytes": len(crlf_candidate[1]) if crlf_candidate else 0,
+        "alternate_framing_candidate": alternate_framing_candidate is not None,
+        "alternate_framing_marker_replacements": (
+            len(alternate_framing_candidate[1]["marker_replacements"])
+            if alternate_framing_candidate else 0
+        ),
+        "alternate_framing_removed_terminal_padding_bytes": (
+            alternate_framing_candidate[1]["removed_terminal_padding_bytes"]
+            if alternate_framing_candidate else 0
+        ),
         "slot_mismatches": slot_mismatches,
         "packet_headers": command_summary,
     }
@@ -282,6 +347,8 @@ def inspect_collection(
     unverified_banks = 0
     crlf_recovery_candidates = 0
     crlf_checksum_valid_recoveries = 0
+    alternate_framing_candidates = 0
+    alternate_framing_checksum_valid_recoveries = 0
     invalid_files = 0
     skipped_large = 0
 
@@ -309,6 +376,135 @@ def inspect_collection(
                 timeout=timeout_seconds,
             )
         except subprocess.TimeoutExpired:
+            alternate_info = None
+            if candidate is None:
+                alternate = normalize_cs1x_alternate_framing_candidate(original_bytes)
+                if alternate is not None:
+                    alternate_bytes, alternate_transform = alternate
+                    alternate_checksums = checksum_diagnostics(alternate_bytes)
+                    strict_alternate_run = None
+                    fallback_alternate_run = None
+                    alternate_error = ""
+                    try:
+                        with tempfile.NamedTemporaryFile(
+                            mode="wb", suffix=source.suffix, dir=output_root, delete=False
+                        ) as temporary:
+                            temporary.write(alternate_bytes)
+                            temporary_path = pathlib.Path(temporary.name)
+                        try:
+                            strict_alternate_run = subprocess.run(
+                                [str(inspector), str(temporary_path)],
+                                check=False,
+                                capture_output=True,
+                                text=True,
+                                encoding="utf-8",
+                                errors="replace",
+                                timeout=timeout_seconds,
+                            )
+                            if not (
+                                alternate_checksums["all_checksums_valid"]
+                                and is_successful_inspection(
+                                    strict_alternate_run.returncode,
+                                    strict_alternate_run.stdout or "",
+                                )
+                            ):
+                                fallback_alternate_run = subprocess.run(
+                                    [str(inspector), str(temporary_path), "--allow-invalid-checksums"],
+                                    check=False,
+                                    capture_output=True,
+                                    text=True,
+                                    encoding="utf-8",
+                                    errors="replace",
+                                    timeout=timeout_seconds,
+                                )
+                        finally:
+                            temporary_path.unlink(missing_ok=True)
+                    except (OSError, subprocess.TimeoutExpired) as exc:
+                        strict_alternate_run = None
+                        fallback_alternate_run = None
+                        alternate_error = str(exc)
+
+                    strict_alternate_stdout = (
+                        strict_alternate_run.stdout or ""
+                        if strict_alternate_run is not None else ""
+                    )
+                    fallback_alternate_stdout = (
+                        fallback_alternate_run.stdout or ""
+                        if fallback_alternate_run is not None else ""
+                    )
+                    strict_alternate_valid = (
+                        alternate_checksums["all_checksums_valid"]
+                        and strict_alternate_run is not None
+                        and is_successful_inspection(
+                            strict_alternate_run.returncode, strict_alternate_stdout
+                        )
+                    )
+                    if strict_alternate_valid:
+                        destination = output_root / "alternate_framing_checksum_valid" / relative
+                        destination.parent.mkdir(parents=True, exist_ok=True)
+                        destination.write_bytes(alternate_bytes)
+                        report_destination = destination.with_suffix(".txt")
+                        report_destination.write_text(strict_alternate_stdout, encoding="utf-8")
+                        alternate_framing_candidates += 1
+                        alternate_framing_checksum_valid_recoveries += 1
+                        alternate_info = {
+                            "status": "derived-alternate-framing-checksum-valid",
+                            "transformation": "replaced seven 0x64/0x2F packet boundary pairs with 0xF0/0xF7",
+                            **alternate_transform,
+                            "checksum_diagnostics": alternate_checksums,
+                            "source_sha256": source_sha256,
+                            "candidate_sha256": hashlib.sha256(alternate_bytes).hexdigest(),
+                            "strict_returncode": strict_alternate_run.returncode,
+                            "candidate_file": str(destination),
+                            "inspection_report": str(report_destination),
+                            "warning": "Derived copy only; all seven packet checksums and the strict parser pass, but the original alternate-framing source remains unchanged.",
+                        }
+                    elif (
+                        fallback_alternate_run is not None
+                        and is_structurally_decoded_unverified(fallback_alternate_stdout)
+                    ):
+                        destination = output_root / "alternate_framing_candidates" / relative
+                        destination.parent.mkdir(parents=True, exist_ok=True)
+                        destination.write_bytes(alternate_bytes)
+                        report_destination = destination.with_suffix(".txt")
+                        report_destination.write_text(fallback_alternate_stdout, encoding="utf-8")
+                        alternate_framing_candidates += 1
+                        alternate_info = {
+                            "status": "candidate-alternate-framing-semantic-decoded-checksum-unverified",
+                            "transformation": "replaced seven 0x64/0x2F packet boundary pairs with 0xF0/0xF7",
+                            **alternate_transform,
+                            "checksum_diagnostics": alternate_checksums,
+                            "source_sha256": source_sha256,
+                            "candidate_sha256": hashlib.sha256(alternate_bytes).hexdigest(),
+                            "strict_returncode": (
+                                strict_alternate_run.returncode
+                                if strict_alternate_run is not None else None
+                            ),
+                            "fallback_returncode": fallback_alternate_run.returncode,
+                            "candidate_file": str(destination),
+                            "inspection_report": str(report_destination),
+                            "warning": "Derived copy only; semantic decoding succeeds only with checksum bypassed. One or more packet checksums remain invalid.",
+                        }
+                    else:
+                        alternate_info = {
+                            "status": "candidate-not-accepted",
+                            "transformation": "replaced seven 0x64/0x2F packet boundary pairs with 0xF0/0xF7",
+                            **alternate_transform,
+                            "checksum_diagnostics": alternate_checksums,
+                            "source_sha256": source_sha256,
+                            "candidate_sha256": hashlib.sha256(alternate_bytes).hexdigest(),
+                            "strict_returncode": (
+                                strict_alternate_run.returncode
+                                if strict_alternate_run is not None else None
+                            ),
+                            "fallback_returncode": (
+                                fallback_alternate_run.returncode
+                                if fallback_alternate_run is not None else None
+                            ),
+                            "error": alternate_error or None,
+                            "warning": "Derived candidate did not pass strict validation or checksum-bypassed semantic decoding.",
+                        }
+
             invalid_files += 1
             results.append({
                 "file": str(relative),
@@ -529,6 +725,7 @@ def inspect_collection(
                 "structure": structure,
                 "source_sha256": source_sha256,
                 "crlf_recovery": candidate_info,
+                "alternate_framing_recovery": alternate_info,
                 "size_bytes": size,
                 "returncode": completed.returncode,
                 "fallback_returncode": fallback.returncode if fallback is not None else None,
@@ -552,6 +749,8 @@ def inspect_collection(
         "unverified_bank_files": unverified_banks,
         "crlf_recovery_candidates": crlf_recovery_candidates,
         "crlf_checksum_valid_recoveries": crlf_checksum_valid_recoveries,
+        "alternate_framing_candidates": alternate_framing_candidates,
+        "alternate_framing_checksum_valid_recoveries": alternate_framing_checksum_valid_recoveries,
         "invalid_files": invalid_files,
         "skipped_large_files": skipped_large,
         "invalid_classifications": dict(invalid_classifications),
@@ -589,6 +788,7 @@ def main() -> int:
             "candidate_files", "valid_files", "valid_performance_files",
             "valid_bank_files", "unverified_files", "unverified_performance_files",
             "unverified_bank_files", "crlf_recovery_candidates", "crlf_checksum_valid_recoveries",
+            "alternate_framing_candidates", "alternate_framing_checksum_valid_recoveries",
             "invalid_files", "skipped_large_files",
             "invalid_classifications",
         )
