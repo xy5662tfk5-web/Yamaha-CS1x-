@@ -273,15 +273,16 @@ MultiPartUpdateResult MultiModeState::applyXgBulkDump(
 
     const std::size_t dataSize =
         (static_cast<std::size_t>(bytes[4]) << 7) | bytes[5];
+    if (bytes[6] != kMultiPartAddressHigh ||
+        (bytes[8] != 0x00 && bytes[8] != MultiPartState::extendedOffset))
+        return {MultiPartUpdateStatus::UnsupportedAddress, 0xff, bytes[8], 0};
+
     const bool baseBlock = bytes[8] == 0x00 &&
                            dataSize == MultiPartState::rawSize;
     const bool extendedBlock = bytes[8] == MultiPartState::extendedOffset &&
                                dataSize == MultiPartState::extendedRawSize;
     if ((!baseBlock && !extendedBlock) || bytes.size() != dataSize + 11U)
         return {MultiPartUpdateStatus::InvalidLength, 0xff, bytes[8], 0};
-
-    if (bytes[6] != kMultiPartAddressHigh)
-        return {MultiPartUpdateStatus::UnsupportedAddress, 0xff, bytes[8], 0};
 
     for (std::size_t i = 4; i <= 9U + dataSize; ++i) {
         if (bytes[i] > 0x7f)
@@ -290,14 +291,14 @@ MultiPartUpdateResult MultiModeState::applyXgBulkDump(
 
     const auto partIndex = bytes[7];
     if (partIndex >= partCount)
-        return {MultiPartUpdateStatus::InvalidPart, partIndex, 0x00, 0};
+        return {MultiPartUpdateStatus::InvalidPart, partIndex, bytes[8], 0};
 
     // Yamaha XG checksum: Byte Count + Start Address + Data + Checksum == 0 mod 128.
     std::uint32_t sum = 0;
     for (std::size_t i = 4; i <= 9U + dataSize; ++i)
         sum += bytes[i];
     if ((sum & 0x7fU) != 0)
-        return {MultiPartUpdateStatus::InvalidChecksum, partIndex, 0x00, 0};
+        return {MultiPartUpdateStatus::InvalidChecksum, partIndex, bytes[8], 0};
 
     const auto updated = baseBlock
         ? parts_[partIndex].replaceFromBulkData(bytes.data() + 9, dataSize)
