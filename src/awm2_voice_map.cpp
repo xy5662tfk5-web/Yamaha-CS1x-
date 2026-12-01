@@ -188,8 +188,11 @@ Awm2VoiceMapResult Awm2VoiceMap::prepareNote(
                       "CS1x Detune would produce a non-positive or unrepresentable SWP00 pitch");
     plan.pitchBaseRegisterWord = *pitchBaseWord;
     plan.pitchModulationCents = request.pitchModulationCents;
-    const auto pitchWord = transposeSwp00PitchWord(
-        *pitchBaseWord, 0, request.pitchModulationCents);
+    plan.rpnFineTuneDelta = request.rpnFineTuneDelta;
+    plan.rpnCoarseTuneSemitones = request.rpnCoarseTuneSemitones;
+    const auto pitchWord = transposeSwp00PitchWordWithRpnTuning(
+        *pitchBaseWord, request.rpnCoarseTuneSemitones,
+        request.rpnFineTuneDelta, request.pitchModulationCents);
     if (!pitchWord)
         return result(Awm2VoiceMapStatus::InvalidRequest,
                       "Live Pitch Bend/Aftertouch would produce an unrepresentable SWP00 pitch");
@@ -294,7 +297,9 @@ bool applySwp00PitchRegisterWrite(
             *basePitch, plan.outputNote, plan.fineTuneCents, plan.detuneTenthsHz);
     }
     const auto expected = expectedBase
-        ? transposeSwp00PitchWord(*expectedBase, 0, plan.pitchModulationCents)
+        ? transposeSwp00PitchWordWithRpnTuning(
+              *expectedBase, plan.rpnCoarseTuneSemitones,
+              plan.rpnFineTuneDelta, plan.pitchModulationCents)
         : std::nullopt;
     if (!expectedBase || *expectedBase != plan.pitchBaseRegisterWord ||
         !expected || *expected != plan.pitchRegisterWord) {
@@ -365,7 +370,9 @@ bool applySwp00PlaybackRegisters(
             *basePitch, plan.outputNote, plan.fineTuneCents, plan.detuneTenthsHz);
     }
     const auto expected = expectedBase
-        ? transposeSwp00PitchWord(*expectedBase, 0, plan.pitchModulationCents)
+        ? transposeSwp00PitchWordWithRpnTuning(
+              *expectedBase, plan.rpnCoarseTuneSemitones,
+              plan.rpnFineTuneDelta, plan.pitchModulationCents)
         : std::nullopt;
     if (!expectedBase || *expectedBase != plan.pitchBaseRegisterWord ||
         !expected || *expected != plan.pitchRegisterWord) {
