@@ -52,10 +52,17 @@ std::size_t Awm2SampleMap::minimumEncodedSpanBytes(
     std::uint64_t preLoopSamples,
     std::uint64_t loopSamples,
     Swp00SampleFormat format) noexcept {
-    // SWP00 reads a second sample for linear interpolation. For a one-shot
-    // record (loopSamples == 0), the one guard sample is at the loop anchor.
+    // SWP00 reads a second sample for linear interpolation. With a normal
+    // loop, this is the sample immediately after the last loop sample. With
+    // a one-shot (loopSamples == 0), playback stops after the pre-loop region:
+    // if preLoopSamples > 0, the anchor is the interpolation guard; if both
+    // counters are zero, SWP00 still renders position 0 once and reads
+    // position 1 as its interpolation neighbour.
     if (loopSamples == std::numeric_limits<std::uint64_t>::max())
         return 0;
+    if (preLoopSamples == 0 && loopSamples == 0) {
+        return minimumEncodedBytes(2u, format);
+    }
 
     const std::size_t before = preLoopSamples == 0
         ? 0 : minimumEncodedBytes(preLoopSamples, format);
