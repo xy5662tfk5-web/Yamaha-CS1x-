@@ -176,7 +176,7 @@ int main() {
 
     MultiModeState broadcast;
     assert(broadcast.applyXgParameterChange(xgPart(1, 0x04, {0x10})).applied());
-    const auto omniProgram = broadcast.applyMidiProgramChange(4, 7);
+    const auto omniProgram = broadcast.applyMidiProgramChange(0, 7);
     assert(omniProgram.applied() && omniProgram.updatedPartCount == 2);
     assert(broadcast.findPart(0)->programNumberRaw() == 7);
     assert(broadcast.findPart(1)->programNumberRaw() == 7);
