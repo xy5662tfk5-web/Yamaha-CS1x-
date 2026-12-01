@@ -12,6 +12,7 @@ from collections import Counter
 import json
 import pathlib
 import subprocess
+import tempfile
 from typing import Any
 
 VALID_EXTENSIONS = {".syx", ".sx"}
@@ -44,6 +45,59 @@ def is_structurally_decoded_unverified(stdout: str) -> bool:
     return "parameter_decode=valid" in stdout
 
 
+def normalize_crlf_expansion_candidate(data: bytes) -> tuple[bytes, list[dict[str, int]]] | None:
+    """Create a diagnostic-only copy with LF removed after CR inside packet data.
+
+    The original bytes are never changed. The candidate is returned only when
+    every F0...F7 packet is complete and its post-normalization length exactly
+    matches the packet's declared data-byte count. Checksums are deliberately
+    left untouched and must remain marked unverified.
+    """
+    messages: list[bytes] = []
+    position = 0
+    while position < len(data):
+        start = data.find(bytes([0xF0]), position)
+        if start < 0:
+            if position != len(data):
+                return None
+            break
+        if start != position:
+            return None
+        end = data.find(bytes([0xF7]), start + 1)
+        if end < 0:
+            return None
+        messages.append(data[start:end + 1])
+        position = end + 1
+
+    if len(messages) != 7:
+        return None
+
+    normalized_messages: list[bytes] = []
+    removed_ranges: list[dict[str, int]] = []
+    offset = 0
+    for packet_index, message in enumerate(messages):
+        if len(message) < 12 or message[0] != 0xF0 or message[-1] != 0xF7:
+            return None
+        packet = bytearray(message)
+        i = 9
+        while i < len(packet) - 2:
+            if packet[i] == 0x0D and packet[i + 1] == 0x0A:
+                removed_ranges.append({
+                    "packet": packet_index,
+                    "original_offset": offset + i + 1,
+                })
+                del packet[i + 1]
+            i += 1
+        if len(packet) != packet[5] + 11:
+            return None
+        normalized_messages.append(bytes(packet))
+        offset += len(message)
+
+    if not removed_ranges:
+        return None
+    return b"".join(normalized_messages), removed_ranges
+
+
 def diagnose_syx_bytes(data: bytes) -> dict[str, Any]:
     """Describe packet framing/checksum/address issues without changing the file."""
     messages: list[bytes] = []
@@ -69,6 +123,7 @@ def diagnose_syx_bytes(data: bytes) -> dict[str, Any]:
 
     checksum_invalid = []
     length_mismatches = []
+    crlf_candidate = normalize_crlf_expansion_candidate(data)
     command_summary = []
     headers = [m for m in messages if len(m) > 8 and m[5] == 0x2e]
     slot_mismatches = []
@@ -125,6 +180,8 @@ def diagnose_syx_bytes(data: bytes) -> dict[str, Any]:
         classification = "performance-slot-address-mismatch"
     elif non_sysex_prefix_bytes:
         classification = "non-sysex-prefix-or-interleaved-bytes"
+    elif length_mismatches and crlf_candidate is not None:
+        classification = "crlf-expanded-packet-length"
     elif length_mismatches:
         classification = "packet-length-vs-declared-count-mismatch"
     elif checksum_invalid:
@@ -142,6 +199,8 @@ def diagnose_syx_bytes(data: bytes) -> dict[str, Any]:
         "first_16_bytes_hex": data[:16].hex(),
         "checksum_invalid_packets": checksum_invalid,
         "packet_length_mismatches": length_mismatches,
+        "crlf_expansion_candidate": crlf_candidate is not None,
+        "crlf_expansion_removed_bytes": len(crlf_candidate[1]) if crlf_candidate else 0,
         "slot_mismatches": slot_mismatches,
         "packet_headers": command_summary,
     }
@@ -168,6 +227,7 @@ def inspect_collection(
     unverified_files = 0
     unverified_performances = 0
     unverified_banks = 0
+    crlf_recovery_candidates = 0
     invalid_files = 0
     skipped_large = 0
 
@@ -267,20 +327,71 @@ def inspect_collection(
                 "fallback_returncode": fallback.returncode,
             })
         else:
-            invalid_files += 1
             message = (fallback_error or
                        ((fallback.stderr or "").strip() if fallback is not None else "") or
                        stderr.strip() or stdout.strip() or
                        f"cs1x_inspect exit code {completed.returncode}")
             try:
-                structure = diagnose_syx_bytes(source.read_bytes())
+                original_bytes = source.read_bytes()
+                structure = diagnose_syx_bytes(original_bytes)
             except OSError as read_error:
+                original_bytes = b""
                 structure = {"classification": "file-read-error", "reason": str(read_error)}
+
+            candidate = normalize_crlf_expansion_candidate(original_bytes)
+            candidate_info = None
+            if candidate is not None:
+                candidate_bytes, removed_ranges = candidate
+                try:
+                    with tempfile.NamedTemporaryFile(
+                        mode="wb", suffix=source.suffix, dir=output_root, delete=False
+                    ) as temporary:
+                        temporary.write(candidate_bytes)
+                        temporary_path = pathlib.Path(temporary.name)
+                    try:
+                        candidate_run = subprocess.run(
+                            [str(inspector), str(temporary_path), "--allow-invalid-checksums"],
+                            check=False,
+                            capture_output=True,
+                            text=True,
+                            encoding="utf-8",
+                            errors="replace",
+                            timeout=timeout_seconds,
+                        )
+                    finally:
+                        temporary_path.unlink(missing_ok=True)
+                except (OSError, subprocess.TimeoutExpired) as exc:
+                    candidate_run = None
+                    candidate_error = str(exc)
+                else:
+                    candidate_error = ""
+
+                candidate_stdout = (candidate_run.stdout or "") if candidate_run is not None else ""
+                if candidate_run is not None and is_structurally_decoded_unverified(candidate_stdout):
+                    destination = output_root / "crlf_recovery_candidates" / relative
+                    destination.parent.mkdir(parents=True, exist_ok=True)
+                    destination.write_bytes(candidate_bytes)
+                    report_destination = destination.with_suffix(".txt")
+                    report_destination.write_text(candidate_stdout, encoding="utf-8")
+                    crlf_recovery_candidates += 1
+                    candidate_info = {
+                        "status": "candidate-semantic-decoded-checksum-unverified",
+                        "transformation": "removed LF after CR within packet payload; original checksum bytes retained",
+                        "removed_bytes": len(removed_ranges),
+                        "removed_ranges": removed_ranges,
+                        "candidate_file": str(destination),
+                        "inspection_report": str(report_destination),
+                        "candidate_returncode": candidate_run.returncode,
+                        "warning": "Derived copy only; this does not validate the original bytes or prove the CRLF sequence was not legitimate parameter data.",
+                    }
+
+            invalid_files += 1
             results.append({
                 "file": str(relative),
                 "status": "invalid",
                 "reason": message[-1200:],
                 "structure": structure,
+                "crlf_recovery": candidate_info,
                 "size_bytes": size,
                 "returncode": completed.returncode,
                 "fallback_returncode": fallback.returncode if fallback is not None else None,
@@ -302,6 +413,7 @@ def inspect_collection(
         "unverified_files": unverified_files,
         "unverified_performance_files": unverified_performances,
         "unverified_bank_files": unverified_banks,
+        "crlf_recovery_candidates": crlf_recovery_candidates,
         "invalid_files": invalid_files,
         "skipped_large_files": skipped_large,
         "invalid_classifications": dict(invalid_classifications),
@@ -338,7 +450,7 @@ def main() -> int:
         key: report[key] for key in (
             "candidate_files", "valid_files", "valid_performance_files",
             "valid_bank_files", "unverified_files", "unverified_performance_files",
-            "unverified_bank_files", "invalid_files", "skipped_large_files",
+            "unverified_bank_files", "crlf_recovery_candidates", "invalid_files", "skipped_large_files",
             "invalid_classifications",
         )
     }, indent=2))
