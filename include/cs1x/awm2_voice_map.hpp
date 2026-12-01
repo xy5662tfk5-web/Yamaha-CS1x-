@@ -32,7 +32,14 @@ struct Awm2VoiceControlBlock {
     std::string sourceNote;
 };
 
+enum class Awm2VoiceZoneKind : std::uint8_t {
+    Melodic,
+    DrumSetup
+};
+
 struct Awm2VoiceZone {
+    Awm2VoiceZoneKind kind{Awm2VoiceZoneKind::Melodic};
+    std::uint8_t drumSetupIndex{0xff}; // 0/1 only for DrumSetup zones
     std::string id;
     std::uint8_t bankMsb{};
     std::uint8_t bankLsb{};
@@ -56,6 +63,8 @@ struct Awm2VoiceZone {
 struct Awm2VoicePlaybackPlan {
     std::string zoneId;
     std::string sampleId;
+    Awm2VoiceZoneKind kind{Awm2VoiceZoneKind::Melodic};
+    std::uint8_t drumSetupIndex{0xff};
 
     std::uint8_t channel{};
     std::uint8_t layerIndex{};
@@ -117,11 +126,27 @@ public:
         const Awm2SampleMap& samples,
         const Swp00WaveBusMap& busMap,
         bool allowHypothesis = false) const;
+    Awm2VoiceMapResult prepareDrumNote(
+        const LayerNoteRequest& request,
+        std::uint8_t drumSetupIndex,
+        std::uint8_t channel,
+        const Awm2SampleMap& samples,
+        const Swp00WaveBusMap& busMap,
+        bool allowHypothesis = false) const;
 
     const std::vector<Awm2VoiceZone>& zones() const noexcept { return zones_; }
     void clear() noexcept { zones_.clear(); }
 
 private:
+    Awm2VoiceMapResult prepareNote(
+        const LayerNoteRequest& request,
+        std::uint8_t channel,
+        const Awm2SampleMap& samples,
+        const Swp00WaveBusMap& busMap,
+        Awm2VoiceZoneKind kind,
+        std::uint8_t drumSetupIndex,
+        bool allowHypothesis) const;
+
     std::vector<Awm2VoiceZone> zones_;
 };
 
