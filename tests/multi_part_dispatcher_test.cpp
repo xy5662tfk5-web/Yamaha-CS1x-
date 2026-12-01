@@ -1489,6 +1489,50 @@ int main() {
     assertEnvelopeMode(channelScopedSoundOffSwp,
                        channelOneNote.layers[0].channel, 2);
 
+    // CC120 silences the current Mono voice immediately and must not
+    // resurrect a suspended lower key when the host later sends Note Off.
+    Swp00 monoSoundOffSwp;
+    Swp00VoiceDispatcher monoSoundOffDispatcher(
+        monoSoundOffSwp, voices, samples, bus);
+    MultiModeState monoSoundOffMulti;
+    clearElementReserves(monoSoundOffMulti);
+    assert(monoSoundOffMulti.applyXgParameterChange(
+        xgPart(0, 0x05, {0x00})).applied());
+    const auto monoSoundOffLower = monoSoundOffDispatcher.noteOnMultiPart(
+        monoSoundOffMulti, 0, 60, 100, true);
+    const auto monoSoundOffUpper = monoSoundOffDispatcher.noteOnMultiPart(
+        monoSoundOffMulti, 0, 64, 100, true);
+    assert(monoSoundOffLower.layers[0].channel ==
+           monoSoundOffUpper.layers[0].channel);
+    const auto monoSoundOff = monoSoundOffDispatcher.allSoundsOffMultiPart(0);
+    assert(monoSoundOff.status == Swp00AllSoundOffStatus::Completed);
+    assert(monoSoundOff.silencedVoiceCount == 1);
+    assert(monoSoundOffDispatcher.heldNoteCount() == 2);
+    Swp00EnvelopeStatus monoAllOffEnvelope{};
+    assert(readSwp00VoiceEnvelopeStatus(
+        monoSoundOffSwp, monoSoundOffLower.layers[0].channel,
+        monoAllOffEnvelope));
+    assert(!monoAllOffEnvelope.active);
+
+    const auto monoSoundOffUpperNoteOff =
+        monoSoundOffDispatcher.noteOffMultiPart(0, 64, releaseSpeeds);
+    assert(monoSoundOffUpperNoteOff.releasedVoiceCount == 0);
+    assert(monoSoundOffUpperNoteOff.resumedMonophonicVoiceCount == 0);
+    assert(monoSoundOffDispatcher.heldNoteCount() == 1);
+    assert(readSwp00VoiceEnvelopeStatus(
+        monoSoundOffSwp, monoSoundOffLower.layers[0].channel,
+        monoAllOffEnvelope));
+    assert(!monoAllOffEnvelope.active);
+    const auto monoSoundOffLowerNoteOff =
+        monoSoundOffDispatcher.noteOffMultiPart(0, 60, releaseSpeeds);
+    assert(monoSoundOffLowerNoteOff.releasedVoiceCount == 0);
+    assert(monoSoundOffLowerNoteOff.resumedMonophonicVoiceCount == 0);
+    assert(monoSoundOffDispatcher.heldNoteCount() == 0);
+    assert(readSwp00VoiceEnvelopeStatus(
+        monoSoundOffSwp, monoSoundOffLower.layers[0].channel,
+        monoAllOffEnvelope));
+    assert(!monoAllOffEnvelope.active);
+
     // Invalid Part release values are rejected before any release write.
     releaseSpeeds[15] = 0x80;
     assert(dispatcher.noteOffMultiPart(0, 60, releaseSpeeds).status ==
