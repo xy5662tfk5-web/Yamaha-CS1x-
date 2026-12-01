@@ -16,6 +16,15 @@ cs1x::SysExMessage xgPart(std::uint8_t part, std::uint8_t offset,
     return message;
 }
 
+cs1x::SysExMessage xgEffect(std::uint8_t offset,
+                            std::initializer_list<std::uint8_t> data) {
+    cs1x::SysExMessage message;
+    message.bytes = {0xf0, 0x43, 0x10, 0x4c, 0x02, 0x01, offset};
+    message.bytes.insert(message.bytes.end(), data.begin(), data.end());
+    message.bytes.push_back(0xf7);
+    return message;
+}
+
 cs1x::SysExMessage xgBulk(
     std::uint8_t part,
     const std::array<std::uint8_t, cs1x::MultiPartState::rawSize>& data,
@@ -558,6 +567,129 @@ int main() {
     assert(multi.findPart(0)->extendedRaw()[0x41 - 0x30] == 0x40);
     assert(multi.findPart(9)->bankMsb() == 0x7f);
     assert(multi.findPart(9)->partModeRaw() == 0x01);
+
+    // XG EFFECT1 is global at 02 01 xx. Its defaults include known
+    // type/return/pan/routing fields, while algorithm-specific parameter
+    // defaults stay absent until supplied by an effect parameter change/dump.
+    MultiModeState effectState;
+    const auto& defaultEffects = effectState.effect1();
+    assert(defaultEffects.hasValue(0x00) && defaultEffects.value(0x00) == 0x01);
+    assert(defaultEffects.hasValue(0x01) && defaultEffects.value(0x01) == 0x00);
+    assert(defaultEffects.hasValue(0x0c) && defaultEffects.value(0x0c) == 0x60);
+    assert(defaultEffects.hasValue(0x0d) && defaultEffects.value(0x0d) == 0x40);
+    assert(!defaultEffects.hasValue(0x02)); // Reverb algorithm parameter default is type-dependent
+    assert(defaultEffects.hasValue(0x20) && defaultEffects.value(0x20) == 0x41);
+    assert(defaultEffects.hasValue(0x2e) && defaultEffects.value(0x2e) == 0x00);
+    assert(defaultEffects.hasValue(0x40) && defaultEffects.value(0x40) == 0x05);
+    assert(defaultEffects.hasValue(0x5b) && defaultEffects.value(0x5b) == 0x7f);
+
+    // Reverb: type is a two-byte parameter, followed by ten main parameters,
+    // return/pan, then a separate six-byte block for parameters 11..16.
+    assert(effectState.applyXgParameterChange(
+        xgEffect(0x00, {0x0d, 0x00})).applied());
+    const auto reverbParams = effectState.applyXgParameterChange(
+        xgEffect(0x02, {1,2,3,4,5,6,7,8,9,10,0x60,0x41}));
+    assert(reverbParams.applied() && reverbParams.bytesWritten == 12);
+    assert(effectState.effect1().value(0x02) == 1);
+    assert(effectState.effect1().value(0x0b) == 10);
+    assert(effectState.effect1().value(0x0c) == 0x60);
+    assert(effectState.effect1().value(0x0d) == 0x41);
+    assert(effectState.applyXgParameterChange(
+        xgEffect(0x10, {11,12,13,14,15,16})).applied());
+    assert(effectState.effect1().value(0x15) == 16);
+
+    // Chorus: ten main parameters, return, pan and Chorus->Reverb send;
+    // parameters 11..16 live in the separate 30..35 block.
+    assert(effectState.applyXgParameterChange(
+        xgEffect(0x20, {0x41,0x00})).applied());
+    assert(effectState.applyXgParameterChange(
+        xgEffect(0x22, {10,20,30,40,50,60,70,80,90,100,0x60,0x40,0x20})).applied());
+    assert(effectState.effect1().value(0x2a) == 90);
+    assert(effectState.effect1().value(0x2b) == 100);
+    assert(effectState.effect1().value(0x2c) == 0x60);
+    assert(effectState.effect1().value(0x2d) == 0x40);
+    assert(effectState.effect1().value(0x2e) == 0x20);
+    assert(effectState.applyXgParameterChange(
+        xgEffect(0x30, {0x11,0x12,0x13,0x14,0x15,0x16})).applied());
+    assert(effectState.effect1().value(0x35) == 0x16);
+
+    // Variation: type + ten 14-bit parameter pairs, then return, pan,
+    // sends, insertion/system connection, part assignment and control depths.
+    assert(effectState.applyXgParameterChange(
+        xgEffect(0x40, {0x05,0x00})).applied());
+    assert(effectState.applyXgParameterChange(
+        xgEffect(0x42, {
+            0x00,0x01, 0x00,0x02, 0x00,0x03, 0x00,0x04, 0x00,0x05,
+            0x00,0x06, 0x00,0x07, 0x00,0x08, 0x00,0x09, 0x00,0x0a
+        })).applied());
+    assert(effectState.effect1().value(0x42) == 0);
+    assert(effectState.effect1().value(0x43) == 1);
+    assert(effectState.effect1().value(0x54) == 0);
+    assert(effectState.effect1().value(0x55) == 0x0a);
+    assert(effectState.applyXgParameterChange(
+        xgEffect(0x56, {
+            0x60,0x40,0x10,0x20,0x01,0x03,
+            0x40,0x41,0x42,0x43,0x44
+        })).applied());
+    assert(effectState.effect1().value(0x56) == 0x60);
+    assert(effectState.effect1().value(0x57) == 0x40);
+    assert(effectState.effect1().value(0x58) == 0x10);
+    assert(effectState.effect1().value(0x59) == 0x20);
+    assert(effectState.effect1().value(0x5a) == 0x01);
+    assert(effectState.effect1().value(0x5b) == 0x03);
+    assert(effectState.effect1().value(0x60) == 0x44);
+    assert(effectState.applyXgParameterChange(
+        xgEffect(0x70, {0x21,0x22,0x23,0x24,0x25,0x26})).applied());
+    assert(effectState.effect1().value(0x75) == 0x26);
+
+    // Data List parameter sizes and reserved gaps are strict. Type/Variation
+    // MSB+LSB pairs cannot be written as a lone byte or starting at the LSB.
+    const auto beforeBadEffect = effectState.effect1().raw();
+    assert(effectState.applyXgParameterChange(
+        xgEffect(0x00, {0x01})).status == MultiPartUpdateStatus::InvalidLength);
+    assert(effectState.applyXgParameterChange(
+        xgEffect(0x01, {0x00})).status == MultiPartUpdateStatus::InvalidParameter);
+    assert(effectState.applyXgParameterChange(
+        xgEffect(0x43, {0x01})).status == MultiPartUpdateStatus::InvalidParameter);
+    assert(effectState.applyXgParameterChange(
+        xgEffect(0x0e, {0x00})).status == MultiPartUpdateStatus::InvalidParameter);
+    assert(effectState.applyXgParameterChange(
+        xgEffect(0x2f, {0x00})).status == MultiPartUpdateStatus::InvalidParameter);
+    assert(effectState.applyXgParameterChange(
+        xgEffect(0x61, {0x00})).status == MultiPartUpdateStatus::InvalidParameter);
+    assert(effectState.applyXgParameterChange(
+        xgEffect(0x75, {0x01,0x02})).status == MultiPartUpdateStatus::InvalidLength);
+    assert(effectState.applyXgParameterChange(
+        xgEffect(0x0d, {0x00})).status == MultiPartUpdateStatus::InvalidValue);
+    assert(effectState.applyXgParameterChange(
+        xgEffect(0x5a, {0x02})).status == MultiPartUpdateStatus::InvalidValue);
+    assert(effectState.applyXgParameterChange(
+        xgEffect(0x5b, {0x20})).status == MultiPartUpdateStatus::InvalidValue);
+    assert(effectState.applyXgParameterChange(
+        xgEffect(0x5c, {0x00})).status == MultiPartUpdateStatus::InvalidValue);
+    assert(effectState.applyXgParameterChange(
+        xgEffect(0x02, {0x80})).status == MultiPartUpdateStatus::InvalidValue);
+    assert(effectState.effect1().raw() == beforeBadEffect);
+
+    auto badEffectFamily = xgEffect(0x00, {0x01,0x00});
+    badEffectFamily.bytes[5] = 0x02; // EFFECT base must be 02 01, not 02 02
+    assert(effectState.applyXgParameterChange(badEffectFamily).status ==
+           MultiPartUpdateStatus::UnsupportedAddress);
+
+    // XG System On restores the documented global effect type/return/pan/
+    // routing defaults and makes type-dependent parameters unknown again.
+    SysExMessage effectSystemOn;
+    effectSystemOn.bytes = {0xf0,0x43,0x10,0x4c,0x00,0x00,0x7e,0x00,0xf7};
+    assert(effectState.applyXgParameterChange(
+        xgEffect(0x0c, {0x11})).applied());
+    assert(effectState.effect1().value(0x0c) == 0x11);
+    assert(effectState.applyXgParameterChange(effectSystemOn).applied());
+    assert(effectState.effect1().value(0x00) == 0x01);
+    assert(effectState.effect1().value(0x20) == 0x41);
+    assert(effectState.effect1().value(0x40) == 0x05);
+    assert(effectState.effect1().value(0x0c) == 0x60);
+    assert(!effectState.effect1().hasValue(0x02));
+    assert(!effectState.effect1().hasValue(0x70));
 
     std::cout << "CS1x XG Multi Part tests passed.\n";
     return 0;
