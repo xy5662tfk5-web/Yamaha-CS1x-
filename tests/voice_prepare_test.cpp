@@ -1,4 +1,5 @@
 #include "cs1x/awm2_voice_map.hpp"
+#include "cs1x/swp00.hpp"
 
 #include <cassert>
 #include <cstdint>
@@ -99,6 +100,23 @@ int main() {
     assert(prepared.plan.variationSend == 0x7f);
     assert(prepared.plan.detuneRaw[0] == 0x08);
     assert(prepared.plan.sampleRegisterWrites[2].value == 0x00);
+
+    // Apply only the eight sample-block writes. The helper validates the
+    // complete address sequence before writing and does not trigger Key On.
+    Swp00 swp;
+    const auto keyOnBefore = swp.read_register(0x0b);
+    assert(applySwp00SampleRegisterWrites(swp, prepared.plan, &error));
+    for (const auto& write : prepared.plan.sampleRegisterWrites)
+        assert(swp.read_register(write.address) == write.value);
+    assert(swp.read_register(0x0b) == keyOnBefore);
+
+    auto malformedPlan = prepared.plan;
+    malformedPlan.sampleRegisterWrites[3].address ^= 1;
+    assert(!applySwp00SampleRegisterWrites(swp, malformedPlan, &error));
+    assert(!error.empty());
+    // Atomic validation: an earlier register from the bad plan was not changed.
+    assert(swp.read_register(prepared.plan.sampleRegisterWrites[0].address) ==
+           prepared.plan.sampleRegisterWrites[0].value);
 
     auto wrongKey = request;
     wrongKey.outputNote = 90;
