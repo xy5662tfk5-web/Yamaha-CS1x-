@@ -37,7 +37,8 @@ bool validEvent(const Swp00ScheduledMidiEvent& event) noexcept {
         return event.note <= 127 && event.value <= 127;
     case Swp00MidiEventType::ControlChange:
         return event.controller <= 127 && event.value <= 127 &&
-               (event.controller != 64 || validReleaseSpeeds(event));
+               (event.controller != 64 || validReleaseSpeeds(event)) &&
+               (event.controller != 121 || event.value == 0);
     case Swp00MidiEventType::ProgramChange:
         return event.value <= 127;
     }
