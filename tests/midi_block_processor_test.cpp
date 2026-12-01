@@ -591,43 +591,43 @@ int main() {
 
     // Mono accepts 0..16; Poly accepts only data 00. Invalid commands do
     // not silence the current voice or change the Part's mode byte.
-    Swp00 invalidModeSwp;
-    Swp00VoiceDispatcher invalidModeDispatcher(
-        invalidModeSwp, voices, samples, bus);
-    Swp00MidiEventQueue invalidModeQueue;
-    MultiModeState invalidModeMulti;
-    assert(invalidModeMulti.applyXgParameterChange(
+    Swp00 invalidMonoPolySwp;
+    Swp00VoiceDispatcher invalidMonoPolyDispatcher(
+        invalidMonoPolySwp, voices, samples, bus);
+    Swp00MidiEventQueue invalidMonoPolyQueue;
+    MultiModeState invalidMonoPolyMulti;
+    assert(invalidMonoPolyMulti.applyXgParameterChange(
         xgPart(0, 0x01, {63})).applied());
-    assert(invalidModeMulti.applyXgParameterChange(
+    assert(invalidMonoPolyMulti.applyXgParameterChange(
         xgPart(0, 0x02, {0})).applied());
-    const auto invalidModeVoice = invalidModeDispatcher.noteOnMultiPart(
-        invalidModeMulti, 0, 61, 90, true);
-    assert(invalidModeVoice.status == Swp00NoteOnStatus::Started);
+    const auto invalidMonoPolyVoice = invalidMonoPolyDispatcher.noteOnMultiPart(
+        invalidMonoPolyMulti, 0, 61, 90, true);
+    assert(invalidMonoPolyVoice.status == Swp00NoteOnStatus::Started);
     for (std::size_t index = 0; index < 2; ++index) {
-        Swp00ScheduledMidiEvent invalidMode{};
-        invalidMode.type = Swp00MidiEventType::ControlChange;
-        invalidMode.absoluteFrame = index;
-        invalidMode.midiChannel = 0;
-        invalidMode.controller = index == 0 ? 126 : 127;
-        invalidMode.value = index == 0 ? 17 : 1;
-        invalidMode.releaseSpeedByPart = partRelease;
-        assert(invalidModeQueue.enqueue(invalidMode));
+        Swp00ScheduledMidiEvent invalidMonoPoly{};
+        invalidMonoPoly.type = Swp00MidiEventType::ControlChange;
+        invalidMonoPoly.absoluteFrame = index;
+        invalidMonoPoly.midiChannel = 0;
+        invalidMonoPoly.controller = index == 0 ? 126 : 127;
+        invalidMonoPoly.value = index == 0 ? 17 : 1;
+        invalidMonoPoly.releaseSpeedByPart = partRelease;
+        assert(invalidMonoPolyQueue.enqueue(invalidMonoPoly));
     }
-    std::array<float, 2> invalidModeLeft{};
-    std::array<float, 2> invalidModeRight{};
-    const auto invalidModeRendered = renderSwp00MultiPartMidiBlock(
-        invalidModeSwp, invalidModeDispatcher, invalidModeQueue,
-        invalidModeMulti, 0, invalidModeLeft.data(), invalidModeRight.data(),
+    std::array<float, 2> invalidMonoPolyLeft{};
+    std::array<float, 2> invalidMonoPolyRight{};
+    const auto invalidMonoPolyRendered = renderSwp00MultiPartMidiBlock(
+        invalidMonoPolySwp, invalidMonoPolyDispatcher, invalidMonoPolyQueue,
+        invalidMonoPolyMulti, 0, invalidMonoPolyLeft.data(), invalidMonoPolyRight.data(),
         2, true);
-    assert(invalidModeRendered.eventsProcessed == 2);
-    assert(invalidModeRendered.rejectedEvents == 2);
-    assert(invalidModeDispatcher.heldNoteCount() == 1);
-    assert(invalidModeMulti.findPart(0)->monoPolyRaw() == 0x01);
-    Swp00EnvelopeStatus invalidModeEnvelope{};
+    assert(invalidMonoPolyRendered.eventsProcessed == 2);
+    assert(invalidMonoPolyRendered.rejectedEvents == 2);
+    assert(invalidMonoPolyDispatcher.heldNoteCount() == 1);
+    assert(invalidMonoPolyMulti.findPart(0)->monoPolyRaw() == 0x01);
+    Swp00EnvelopeStatus invalidMonoPolyEnvelope{};
     assert(readSwp00VoiceEnvelopeStatus(
-        invalidModeSwp, invalidModeVoice.layers[0].channel, invalidModeEnvelope));
-    assert(invalidModeEnvelope.active);
-    assert(invalidModeDispatcher.noteOffMultiPart(
+        invalidMonoPolySwp, invalidMonoPolyVoice.layers[0].channel, invalidMonoPolyEnvelope));
+    assert(invalidMonoPolyEnvelope.active);
+    assert(invalidMonoPolyDispatcher.noteOffMultiPart(
         0, 61, partRelease).releasedVoiceCount == 1);
 
     // CS1x Channel Mode CC123/124/125 all release Multi Part notes,
