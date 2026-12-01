@@ -202,3 +202,12 @@ The current dispatcher does not yet implement Alternate Group voice choking, Key
 ## Channel Mode note-release messages
 
 The XG Multi sample-accurate MIDI block renderer maps CC123 (All Notes Off), CC124 (Omni Mode Off) and CC125 (Omni Mode On) to allNotesOffMultiPart() when their data byte is 00. This bypasses the ordinary Part Rcv Control Change switch, as required for Channel Mode messages. The common Multi release path preserves channel Sustain, Part Hold1 and Sostenuto deferral and retains envelope-active voices in the SWP00 owner table until their Release tails end. CC120 All Sound Off and CC126/127 Mono/Poly are not mapped here; they require separate immediate sound termination / mode-switch handling.
+
+
+## RPN/NRPN controller path
+
+The Multi MIDI block path routes CC6 (Data Entry MSB), CC96/97 (Data Increment/Decrement) through the Multi dispatcher so an RPN Pitch Bend Sensitivity change can immediately rewrite pitch registers for active held voices. CC100/101 select per-Part RPN; CC98/99 select per-Part NRPN. Dedicated XG Rcv RPN/Rcv NRPN Part switches gate their own message families. Null 7F/7F clears selection but leaves Part data unchanged.
+
+RPN 00/00 maps Data Entry 0..24 semitones to Part Bend Pitch Control raw 40h..58h at offset 23. CC96/97 step by one semitone, clamp to the documented range and ignore their data byte. RPN 00/01 and 00/02 are recognized but do not yet alter SWP00 pitch because their Master fine/coarse tuning scope has not been safely mapped to the Part's base-pitch lease.
+
+The documented CS1x NRPN MSB 01 entries write Part raw offsets for Vibrato Rate/Depth/Delay, Filter Cutoff/Resonance and EG Attack/Decay/Release. These values are state-backed but are not yet translated to native SWP00 voice-control registers; there is no claim of audible modulation/filter/envelope response until that conversion is verified. Unknown NRPN addresses are not written to arbitrary parameter offsets.
