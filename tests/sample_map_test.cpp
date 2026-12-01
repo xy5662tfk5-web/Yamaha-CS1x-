@@ -122,11 +122,23 @@ int main() {
     outsideAnchor.loopAnchorAddress = 0x001200;
     assert(samples.validate(outsideAnchor, verifiedBus).status == SampleMapStatus::InvalidAnchor);
 
+    auto unmappedRecord = record;
+    unmappedRecord.id = "unmapped-window";
+    assert(samples.validate(unmappedRecord, Swp00WaveBusMap{}).status ==
+           SampleMapStatus::Unmapped);
+
     auto unverifiedBusRecord = record;
     unverifiedBusRecord.id = "unverified-window";
     assert(samples.validate(unverifiedBusRecord, bus).status ==
            SampleMapStatus::EvidenceNotVerified);
     assert(samples.validate(unverifiedBusRecord, bus, true).valid());
+
+    auto hypothesisSample = record;
+    hypothesisSample.id = "hypothesis-sample";
+    hypothesisSample.evidence = WaveMapEvidence::Hypothesis;
+    assert(samples.validate(hypothesisSample, verifiedBus).status ==
+           SampleMapStatus::EvidenceNotVerified);
+    assert(samples.validate(hypothesisSample, verifiedBus, true).valid());
 
     std::cout << "SWP00 wave-bus map and AWM2 sample-map tests passed.\n";
     return 0;
