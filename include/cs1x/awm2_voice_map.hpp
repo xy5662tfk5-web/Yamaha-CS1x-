@@ -81,6 +81,8 @@ struct Awm2VoicePlaybackPlan {
     std::uint16_t rootPitchWord{};
     std::uint16_t pitchBaseRegisterWord{}; // transposition + fine tune + Detune, before live modulation
     std::int16_t pitchModulationCents{};
+    std::int32_t rpnFineTuneDelta{};
+    std::int16_t rpnCoarseTuneSemitones{};
     std::uint16_t pitchRegisterWord{};
 
     // Canonical source values used to build and validate sampleRegisterWrites.
