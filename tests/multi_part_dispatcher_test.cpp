@@ -985,8 +985,10 @@ int main() {
     assert(drum2Off.ignoredByDrumNoteOffVoiceCount == 0);
     assertEnvelopeMode(drumSwp, drum2Started.layers[0].channel, 2);
 
-    // A missing per-key Drum Setup record does not acquire invented defaults;
-    // the route returns no match, and invalid notes below 0D are rejected.
+    // An explicit per-key Rcv Note On=0 filters the key. Other absent
+    // Drum Setup values remain distinguishable from explicit zero.
+    assert(drumMulti.applyXgParameterChange(
+        xgDrumSetup(1, 62, 0x0a, {0x00})).applied());
     assert(drumMulti.routeDrumNoteOn(10, 62, 90).status ==
            XgDrumNoteRouteStatus::NoMatchingParts);
     assert(drumMulti.routeDrumNoteOn(10, 0x0c, 90).status ==
