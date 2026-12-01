@@ -117,6 +117,8 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
     for (const auto& request : requests) {
         Swp00LayerDispatchResult layerResult;
         layerResult.layerIndex = request.layerIndex;
+        layerResult.receivedVelocity = request.inputVelocity;
+        layerResult.appliedVelocity = request.inputVelocity;
 
         std::string error;
         const auto channel = findFirstInactiveSwp00Voice(swp_, &error);
@@ -167,6 +169,7 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
             continue;
         }
 
+        layerResult.voiceZoneId = prepared.plan.zoneId;
         if (!prepared.plan.swp00Controls) {
             layerResult.status = Swp00LayerDispatchStatus::MissingVoiceControlProfile;
             layerResult.message = "The selected AWM2 zone has no explicit SWP00 0x20..0x2F control-register profile";
@@ -250,7 +253,7 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         request.voiceNumber = static_cast<std::uint8_t>(part.programNumberOneBased);
         request.inputNote = part.inputNote;
         request.outputNote = part.outputNote;
-        request.inputVelocity = part.velocity; // velocity-sense curve is not yet reconstructed
+        request.inputVelocity = part.outputVelocity; // transformed before velocity-zone lookup
         request.pitchModulationCents = part.pitchModulationCents;
         request.volume = part.volume;
         request.panRaw = part.panRaw;
@@ -265,6 +268,8 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
 
         Swp00LayerDispatchResult layerResult;
         layerResult.layerIndex = part.partIndex;
+        layerResult.receivedVelocity = part.velocity;
+        layerResult.appliedVelocity = part.outputVelocity;
 
         std::string error;
         bool blockedByElementReserve = false;
@@ -315,6 +320,7 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
             continue;
         }
 
+        layerResult.voiceZoneId = prepared.plan.zoneId;
         if (!prepared.plan.swp00Controls) {
             layerResult.status = Swp00LayerDispatchStatus::MissingVoiceControlProfile;
             layerResult.message = "The selected AWM2 zone has no explicit SWP00 0x20..0x2F control-register profile";
