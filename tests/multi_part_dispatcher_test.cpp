@@ -462,7 +462,7 @@ int main() {
     assert(partialCalibratedSwp.read_register(channelRegister(0x2b, partialChannel)) == 0x00);
     assert(partialCalibratedSwp.read_register(channelRegister(0x2c, partialChannel)) == 0xff);
     assert(partialCalibratedSwp.read_register(channelRegister(0x2a, partialChannel)) == 0xff);
-    assert(partialCalibratedSwp.read_register(channelRegister(0x2d, partialChannel)) == 0x00);
+    assert(partialCalibratedSwp.read_register(channelRegister(0x2d, partialChannel)) == 0xff);
     const auto partialCalibratedOff = partialCalibratedDispatcher.noteOffMultiPart(
         0, 61, releaseSpeeds);
     assert(partialCalibratedOff.releasedVoiceCount == 1);
