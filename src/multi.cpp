@@ -246,6 +246,25 @@ bool MultiPartState::centeredOffset(std::uint8_t offset, int& value) const noexc
     return false;
 }
 
+std::uint8_t MultiPartState::applyVelocitySensitivity(
+    std::uint8_t receivedVelocity) const noexcept {
+    if (receivedVelocity == 0 || receivedVelocity > 127)
+        return 0;
+
+    const int depth = static_cast<int>(raw_[0x0c]);
+    const int offset = static_cast<int>(raw_[0x0d]);
+
+    // Yamaha XG's 1..127 velocity curve is linear in the depth parameter.
+    // Offset shifts the curve by two output-velocity units per setting step.
+    // Integer division is deliberately downward, matching the 7-bit datapath;
+    // the result is clipped to the MIDI velocity domain.
+    const int depthScaled =
+        ((static_cast<int>(receivedVelocity) - 1) * depth) / 64;
+    const int offsetShift = 2 * (offset - 64);
+    const int output = 1 + depthScaled + offsetShift;
+    return static_cast<std::uint8_t>(std::clamp(output, 1, 127));
+}
+
 MultiModeState::MultiModeState() noexcept {
     resetToDataListDefaults();
 }
@@ -668,6 +687,7 @@ MultiPartNoteRouteResult MultiModeState::routeNoteOn(
         request.inputNote = note;
         request.outputNote = static_cast<std::uint8_t>(shifted);
         request.velocity = velocity;
+        request.outputVelocity = part.applyVelocitySensitivity(velocity);
         request.pitchModulationCents = part.pitchModulationCentsForNote(note);
         request.bankMsb = part.bankMsb();
         request.bankLsb = part.bankLsb();
