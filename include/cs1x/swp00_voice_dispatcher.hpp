@@ -3,6 +3,7 @@
 #include "cs1x/awm2_voice_map.hpp"
 #include "cs1x/multi.hpp"
 #include "cs1x/swp00_mixer_calibration.hpp"
+#include "cs1x/swp00_meg_effect_calibration.hpp"
 
 #include <array>
 #include <cstddef>
@@ -244,6 +245,12 @@ public:
     // tables. A null pointer disables XG-to-SWP00 mixer translation.
     void setMultiPartMixerCalibration(
         const Swp00MultiPartMixerCalibration* calibration) noexcept;
+    // Applies a full verified native MEG image for the current global XG
+    // Effect1 snapshot. No matching profile means no SWP00 registers are changed.
+    bool applyMultiPartSystemEffect1(
+        const MultiModeState& multi,
+        const Swp00MegEffectCalibration& calibration,
+        std::string* error = nullptr);
     Swp00MultiPartMixerUpdateResult refreshMultiPartMixer(
         const MultiModeState& multi, std::uint8_t midiChannel);
 
