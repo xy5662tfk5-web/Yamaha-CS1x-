@@ -16,6 +16,13 @@ int roundedDivide32(int numerator) noexcept {
     return (numerator - 16) / 32;
 }
 
+std::uint8_t interpolate7(std::uint8_t first, std::uint8_t second,
+                          std::uint8_t position) noexcept {
+    const int weighted = static_cast<int>(first) * (127 - position) +
+                         static_cast<int>(second) * position;
+    return static_cast<std::uint8_t>((weighted + 63) / 127);
+}
+
 } // namespace
 
 Cs1xPanelBinding::Cs1xPanelBinding(
@@ -104,6 +111,40 @@ void Cs1xPanelBinding::setLayerValue(
     }
 }
 
+std::uint8_t Cs1xPanelBinding::layerFieldValue(
+    const PerformanceLayer& layer, std::uint8_t offset) noexcept {
+    switch (offset) {
+    case 4: return layer.noteShiftRaw;
+    case 7: return layer.volume;
+    case 8: return layer.velocitySensitivityDepth;
+    case 9: return layer.velocitySensitivityOffsetRaw;
+    case 10: return layer.panRaw;
+    case 13: return layer.chorusSend;
+    case 14: return layer.reverbSend;
+    case 17: return layer.filterCutoffRaw;
+    case 18: return layer.filterResonanceRaw;
+    case 19: return layer.ampEgAttackRaw;
+    case 20: return layer.ampEgDecayRaw;
+    case 21: return layer.ampEgReleaseRaw;
+    case 23: return layer.pitchEgInitialLevelRaw;
+    case 24: return layer.pitchEgAttackTimeRaw;
+    case 25: return layer.pitchEgReleaseTimeRaw;
+    case 26: return layer.pitchEgReleaseLevelRaw;
+    case 29: return layer.ampEgSustainLevelRaw;
+    case 30: return layer.lfoSpeedRaw;
+    case 32: return layer.lfoAmplitudeDepthRaw;
+    case 33: return layer.lfoPitchDepthRaw;
+    case 34: return layer.lfoFilterDepthRaw;
+    case 35: return layer.filterEgAttackRaw;
+    case 36: return layer.filterEgDecayRaw;
+    case 37: return layer.filterEgSustainRaw;
+    case 38: return layer.filterEgReleaseRaw;
+    case 39: return layer.pitchEgAttackLevelRaw;
+    case 40: return layer.pitchEgDecayTimeRaw;
+    default: return 0;
+    }
+}
+
 bool Cs1xPanelBinding::applyAssign2Value(
     PerformanceLayer& layer, std::uint8_t parameter, int delta) noexcept {
     std::uint8_t offset = 0xff;
@@ -148,9 +189,7 @@ bool Cs1xPanelBinding::applyAssign2Value(
         return false;
     }
 
-    const int current = offset == 4
-        ? static_cast<int>(layer.noteShiftRaw)
-        : static_cast<int>(layer.raw[offset]);
+    const int current = static_cast<int>(layerFieldValue(layer, offset));
     const auto next = offset == 4
         ? clampNoteShift(current + delta)
         : clamp7(current + delta);
@@ -270,7 +309,10 @@ void Cs1xPanelBinding::rebuildPerformance() noexcept {
 
     assign2Supported_ = true;
     const int knobDisplacement = centered(knobValues_[5]);
-    for (const auto& assignment : performance_.common.knob6Parameters) {
+    for (std::size_t assignmentIndex = 0;
+         assignmentIndex < performance_.common.knob6Parameters.size();
+         ++assignmentIndex) {
+        const auto& assignment = performance_.common.knob6Parameters[assignmentIndex];
         const std::uint8_t layerIndex = assignment[0];
         const std::uint8_t parameter = assignment[1];
         if (parameter == 0) continue;
@@ -278,8 +320,6 @@ void Cs1xPanelBinding::rebuildPerformance() noexcept {
             assign2Supported_ = false;
             continue;
         }
-        const auto assignmentIndex = static_cast<std::size_t>(
-            &assignment - performance_.common.knob6Parameters.data());
         const int sensitivity = std::clamp(
             centered(performance_.common.knob6Sensitivity[assignmentIndex]),
             -32, 32);
@@ -300,6 +340,8 @@ Cs1xPanelStatus Cs1xPanelBinding::setKnob(
 
     if (mode_ == Cs1xPanelMode::Utility)
         return Cs1xPanelStatus::UnsupportedMode;
+    if (mode_ == Cs1xPanelMode::Performance && sceneLocked_)
+        return Cs1xPanelStatus::SceneLocked;
 
     if (mode_ == Cs1xPanelMode::Multi) {
         std::uint8_t offset = 0xff;
@@ -346,6 +388,8 @@ Cs1xPanelStatus Cs1xPanelBinding::recallScene(std::uint8_t scene) noexcept {
     const auto& values = scene == 0 ? baseCommon_.scene1 : baseCommon_.scene2;
     knobValues_ = values;
     activeScene_ = scene;
+    sceneMorphValue_ = scene == 0 ? 0 : 127;
+    sceneLocked_ = true;
     rebuildPerformance();
     return (!assign1Supported_ || !assign2Supported_)
         ? Cs1xPanelStatus::UnsupportedAssignment
@@ -358,9 +402,32 @@ Cs1xPanelStatus Cs1xPanelBinding::storeScene(std::uint8_t scene) noexcept {
         return Cs1xPanelStatus::UnsupportedMode;
     if (scene == 0) baseCommon_.scene1 = knobValues_;
     else baseCommon_.scene2 = knobValues_;
-    activeScene_ = scene;
+    activeScene_ = 0xff;
+    sceneLocked_ = false;
     rebuildPerformance();
     return Cs1xPanelStatus::Applied;
+}
+
+Cs1xPanelStatus Cs1xPanelBinding::setSceneMorph(std::uint8_t value) noexcept {
+    if (mode_ != Cs1xPanelMode::Performance)
+        return Cs1xPanelStatus::UnsupportedMode;
+    sceneMorphValue_ = value;
+    sceneLocked_ = true;
+    activeScene_ = 0xfe; // Both Scene memories are blended by MW/Foot Controller.
+    for (std::size_t i = 0; i < knobValues_.size(); ++i)
+        knobValues_[i] = interpolate7(baseCommon_.scene1[i], baseCommon_.scene2[i], value);
+    rebuildPerformance();
+    return (!assign1Supported_ || !assign2Supported_)
+        ? Cs1xPanelStatus::UnsupportedAssignment
+        : Cs1xPanelStatus::Applied;
+}
+
+void Cs1xPanelBinding::clearSceneSelection() noexcept {
+    sceneLocked_ = false;
+    activeScene_ = 0xff;
+    sceneMorphValue_ = 0;
+    knobValues_ = baseCommon_.knobValues;
+    rebuildPerformance();
 }
 
 Cs1xPanelStatus Cs1xPanelBinding::setPerformanceLayerParameter(
@@ -385,11 +452,18 @@ Cs1xPanelStatus Cs1xPanelBinding::setPerformanceLayerParameter(
     if (offset == 34 && (value < 0x31 || value > 0x4f))
         return Cs1xPanelStatus::InvalidValue;
 
+    const auto& current = baseLayers_[layer];
+    if (offset == 11 && value > current.noteLimitHigh)
+        return Cs1xPanelStatus::InvalidValue;
+    if (offset == 12 && value < current.noteLimitLow)
+        return Cs1xPanelStatus::InvalidValue;
+    if (offset == 27 && value > current.velocityLimitHigh)
+        return Cs1xPanelStatus::InvalidValue;
+    if (offset == 28 && value < current.velocityLimitLow)
+        return Cs1xPanelStatus::InvalidValue;
+
     auto& target = baseLayers_[layer];
     setLayerValue(target, offset, value, true);
-    if (target.noteLimitLow > target.noteLimitHigh ||
-        target.velocityLimitLow > target.velocityLimitHigh)
-        return Cs1xPanelStatus::InvalidValue;
     rebuildPerformance();
     return Cs1xPanelStatus::Applied;
 }
@@ -430,6 +504,8 @@ Cs1xPanelSnapshot Cs1xPanelBinding::snapshot() const {
     result.selectedLayerVolume = performance_.layers[selectedLayer_].volume;
     result.assign1Supported = assign1Supported_;
     result.assign2Supported = assign2Supported_;
+    result.sceneLocked = sceneLocked_;
+    result.sceneMorphValue = sceneMorphValue_;
 
     for (const auto character : performance_.common.name) {
         if (character == 0 || character == ' ') break;
