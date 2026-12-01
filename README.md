@@ -122,3 +122,7 @@ The repository includes a [TD01 layer-parameter distribution snapshot](docs/TD01
 
 
 Latest CI: [46568433664](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46568433664) — 8 CTest tests, 15 Python tests (11 ROM comparison + 4 layer summarizer), 262 Performance decode operations, and 1,048 raw layer-payload rows summarized into the inspection artifact.
+
+## Full Performance collection audit
+
+The extracted editor library contains 995 .syx / .sx candidates. The current audit reports 894 checksum-valid files (878 individual Performances plus 16 banks), 74 checksum-unverified but structurally decoded Performances, and 27 rejected files classified by missing SysEx framing, packet length/count mismatch, slot-address mismatch or incomplete common-only content. See docs/PERFORMANCE_COLLECTION_AUDIT.md. The verified and unverified reports are stored separately; original files are never repaired or rewritten.
