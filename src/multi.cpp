@@ -855,6 +855,7 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
         bool matchedChannel = false;
         bool matchedReceiveSwitch = false;
         bool anyReceiveSwitch = false;
+        bool selectedParameterReceiveEnabled = false;
         bool unsupportedSelectedParameter = false;
         bool activeParameterSelection = false;
 
@@ -908,6 +909,7 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
 
             if (selectedRpn && part.receivesRpn()) {
                 matchedReceiveSwitch = true;
+                selectedParameterReceiveEnabled = true;
                 if (live.rpnMsb == 0x00 && live.rpnLsb == 0x00) {
                     // CS1x RPN 00/00: Pitch Bend Sensitivity, 0..24
                     // semitones. The Part Data List's Bend Pitch Control
@@ -955,6 +957,7 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
 
             if (selectedNrpn && part.receivesNrpn()) {
                 matchedReceiveSwitch = true;
+                selectedParameterReceiveEnabled = true;
                 if (live.nrpnMsb != 0x01) {
                     unsupportedSelectedParameter = true;
                     continue;
@@ -995,6 +998,9 @@ MultiPartMidiUpdateResult MultiModeState::applyMidiControlChange(
 
         if (result.updatedPartCount != 0) {
             result.status = MultiPartMidiUpdateStatus::Applied;
+        } else if (activeParameterSelection &&
+                   !selectedParameterReceiveEnabled) {
+            result.status = MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch;
         } else if (unsupportedSelectedParameter) {
             result.status = MultiPartMidiUpdateStatus::UnsupportedController;
         } else if (matchedChannel && !activeParameterSelection &&
