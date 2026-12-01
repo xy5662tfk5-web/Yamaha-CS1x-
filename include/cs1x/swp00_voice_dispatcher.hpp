@@ -386,6 +386,10 @@ private:
         std::array<std::uint8_t, 16>& controlRegisters) const noexcept;
     std::size_t applyMultiPartMixerValues(
         const MultiPartState& part, std::uint8_t channel) noexcept;
+    std::size_t applyMultiPartMixerValues(
+        const MultiPartState& part, const XgDrumSetupState& drumSetups,
+        std::uint8_t setupIndex, std::uint8_t note,
+        std::uint8_t channel) noexcept;
 
 };
 
