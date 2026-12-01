@@ -85,6 +85,10 @@ public:
     std::uint8_t noteLimitHigh() const noexcept { return raw_[0x10]; }
     std::uint8_t velocityLimitLow() const noexcept { return extendedRaw_[0x6d - extendedOffset]; }
     std::uint8_t velocityLimitHigh() const noexcept { return extendedRaw_[0x6e - extendedOffset]; }
+    // XG velocity curve: depth scales the 1..127 input; offset shifts the
+    // curve by two velocity units per parameter step. The result is clamped
+    // to the MIDI Note On range and is applied after raw Velocity Limit tests.
+    std::uint8_t applyVelocitySensitivity(std::uint8_t receivedVelocity) const noexcept;
     bool receivesPitchBend() const noexcept { return extendedRaw_[0x30 - extendedOffset] != 0; }
     bool receivesChannelAftertouch() const noexcept { return extendedRaw_[0x31 - extendedOffset] != 0; }
     bool receivesNoteMessages() const noexcept { return extendedRaw_[0x35 - extendedOffset] != 0; }
@@ -125,7 +129,8 @@ struct MultiPartNoteRequest {
     std::uint8_t midiChannel{};
     std::uint8_t inputNote{};
     std::uint8_t outputNote{};
-    std::uint8_t velocity{};
+    std::uint8_t velocity{}; // received MIDI velocity before Part sensitivity
+    std::uint8_t outputVelocity{}; // XG Part depth/offset result used by voice-zone selection
     std::int16_t pitchModulationCents{};
     std::uint8_t bankMsb{};
     std::uint8_t bankLsb{};
