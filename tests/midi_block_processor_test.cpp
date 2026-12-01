@@ -228,6 +228,15 @@ int main() {
     partVolume.value = 90;
     assert(multiQueue.enqueue(partVolume));
 
+    Swp00ScheduledMidiEvent holdDown{};
+    holdDown.type = Swp00MidiEventType::ControlChange;
+    holdDown.absoluteFrame = 7;
+    holdDown.midiChannel = 0;
+    holdDown.controller = 64;
+    holdDown.value = 127;
+    holdDown.releaseSpeedByPart = partRelease;
+    assert(multiQueue.enqueue(holdDown));
+
     Swp00ScheduledMidiEvent multiOn{};
     multiOn.type = Swp00MidiEventType::NoteOn;
     multiOn.absoluteFrame = 8;
@@ -268,6 +277,15 @@ int main() {
     multiOff.releaseSpeedByPart = partRelease;
     assert(multiQueue.enqueue(multiOff));
 
+    Swp00ScheduledMidiEvent holdUp{};
+    holdUp.type = Swp00MidiEventType::ControlChange;
+    holdUp.absoluteFrame = 26;
+    holdUp.midiChannel = 0;
+    holdUp.controller = 64;
+    holdUp.value = 0;
+    holdUp.releaseSpeedByPart = partRelease;
+    assert(multiQueue.enqueue(holdUp));
+
     std::array<float, 32> multiLeft{};
     std::array<float, 32> multiRight{};
     const auto multiRendered = renderSwp00MultiPartMidiBlock(
@@ -275,7 +293,7 @@ int main() {
         multiLeft.data(), multiRight.data(), multiLeft.size(), true);
     assert(multiRendered.status == Swp00MidiBlockStatus::Rendered);
     assert(multiRendered.outputFrames == 32);
-    assert(multiRendered.eventsProcessed == 8);
+    assert(multiRendered.eventsProcessed == 10);
     assert(multiRendered.lateEvents == 0);
     assert(multiRendered.rejectedEvents == 0);
     assert(multiQueue.empty());
@@ -283,6 +301,7 @@ int main() {
     assert(multi.findPart(0)->bankMsb() == 63);
     assert(multi.findPart(0)->programNumberOneBased() == 2);
     assert(multi.findPart(0)->volume() == 90);
+    assert(multi.findPart(0)->liveControllers().hold1 == 0);
 
     const auto basePitch = transposeSwp00PitchWord(0x0f00, 0, 0);
     assert(basePitch);
