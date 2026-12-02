@@ -140,11 +140,24 @@ int main() {
         performance, 0, 60, 100, true);
     assert(capacityFirst.status == Swp00NoteOnStatus::Started);
     assert(capacityFirst.startedVoiceCount == 3);
+    const auto activeCapacityVoices = [&]() {
+        std::size_t active = 0;
+        for (std::uint8_t channel = 0; channel < 32; ++channel) {
+            Swp00EnvelopeStatus envelope{};
+            std::string error;
+            assert(readSwp00VoiceEnvelopeStatus(
+                capacitySwp, channel, envelope, &error));
+            if (envelope.active) ++active;
+        }
+        return active;
+    };
+    assert(activeCapacityVoices() == 3);
     const auto capacityRejected = capacityDispatcher.noteOn(
         performance, 0, 61, 100, true);
     assert(capacityRejected.status == Swp00NoteOnStatus::CapacityExceeded);
     assert(capacityRejected.startedVoiceCount == 0);
     assert(capacityDispatcher.heldNoteCount() == 1);
+    assert(activeCapacityVoices() == 3); // No extra Key On/register allocation.
     const std::array<std::uint8_t, 4> capacityRelease{{0, 0, 0, 0}};
     assert(capacityDispatcher.noteOff(0, 60, capacityRelease).releasedVoiceCount == 3);
     const auto capacityRecovered = capacityDispatcher.noteOn(
