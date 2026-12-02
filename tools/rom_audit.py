@@ -33,6 +33,7 @@ CS1X_WAVE_ROM_PROFILES = {
 # candidate for the same Yamaha XR709A00 / MX23C3210MC-12 physical part.
 # A match is not proof that the file is an original CS1x board dump.
 MU10_XR709A00_REFERENCE_CRC32 = "4261C0BC"
+MU10_XR709A00_REFERENCE_SHA1 = "5286B933976F9E3A9CA82523B8D591B616CF9479"
 
 
 def main() -> int:
@@ -107,15 +108,21 @@ def main() -> int:
         ok &= crc_ok
 
     if args.compare_mu10_wave1_candidate:
-        match = crc == MU10_XR709A00_REFERENCE_CRC32
+        crc_match = crc == MU10_XR709A00_REFERENCE_CRC32
+        sha1_match = sha1 == MU10_XR709A00_REFERENCE_SHA1
         print(
-            "MAME MU10 XR709A00 candidate comparison: "
-            f"{'CRC MATCH' if match else 'CRC DIFFERENT'} "
-            f"(reference CRC32 {MU10_XR709A00_REFERENCE_CRC32})"
+            "MAME MU10 XR709A00 candidate CRC32: "
+            f"{'MATCH' if crc_match else 'DIFFERENT'} "
+            f"(reference {MU10_XR709A00_REFERENCE_CRC32})"
         )
         print(
-            "A CRC match only links this file to that MU10 reference candidate; "
-            "it does not prove provenance from a physical CS1x."
+            "MAME MU10 XR709A00 candidate SHA1: "
+            f"{'MATCH' if sha1_match else 'DIFFERENT'} "
+            f"(reference {MU10_XR709A00_REFERENCE_SHA1})"
+        )
+        print(
+            "Matching both fingerprints links this file to the MU10 XR709A00 "
+            "reference candidate; it does not prove provenance from a physical CS1x."
         )
 
     if args.cs1x_chip is not None:

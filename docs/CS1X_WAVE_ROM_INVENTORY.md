@@ -69,7 +69,7 @@ Source: https://github.com/mamedev/mame/blob/master/src/devices/sound/swp00.cpp#
 
 ## Next reverse-engineering step
 
-Once verified ROM dumps are available, record CRC32/SHA-1/SHA-256 for each physical chip. Compare the CS1x 4 MiB Wave ROM 1 against the MAME MU10 xr709a0.ic11 image (the exact Yamaha part-number match XR709A00, CRC32 4261c0bc, SHA-1 5286b933976f9e3a9ca82523b8d591b616cf9479). The MU50 two-chip region is a secondary cross-check. Only after a physical CS1x dump matches should this candidate be treated as a verified Wave ROM 1 image; then recover the additional 512 KiB Wave ROM 2 placement and the AWM2 sample directory. Only after that should the two byte spaces be mapped into the SWP00's 24-bit read interface.
+Once verified ROM dumps are available, record CRC32/SHA-1/SHA-256 for each physical chip. Compare the CS1x 4 MiB Wave ROM 1 against the MAME MU10 xr709a0.ic11 image (the exact Yamaha part-number match XR709A00, CRC32 4261c0bc, SHA-1 5286b933976f9e3a9ca82523b8d591b616cf9479). MU50 is useful as a cross-model reference for SWP00 sample/voice descriptor semantics, but its two Wave ROMs are 16-Mbit (2-MiB) devices and are not direct size/part candidates for the CS1x 512-KiB Wave ROM 2. Only after a physical CS1x dump matches should this candidate be treated as a verified Wave ROM 1 image; then recover the additional 512 KiB Wave ROM 2 placement and the AWM2 sample directory. Only after that should the two byte spaces be mapped into the SWP00's 24-bit read interface.
 
 
 ## User-supplied physical ROM audit
@@ -87,3 +87,18 @@ The profiles enforce only the service-manual physical capacities and report the 
 - Wave ROM 2 / XS291A00 / MSM534021B: exactly 524,288 bytes.
 
 The command prints CRC32, SHA-1 and SHA-256. The optional MU10 comparison reports whether the Wave ROM 1 CRC matches the MAME MU10 reference candidate CRC32 `4261C0BC`; a match is not proof that the image came from a physical CS1x. Size and hashes alone cannot establish ROM authenticity or the board's chip-select/address mapping. The audit never modifies, patches, combines or redistributes ROM images.
+
+
+## MU10/MU50 cross-model source notes
+
+The open-source TaleTN/MUTable parsers provide inspectable Yamaha XG voice/sample-table references, but they are not recovered CS1x firmware maps.
+
+- MU10 xr709a0.ic11: Wave ROM 1, 32 Mbit / 4 MiB; SHA-1 5286b933976f9e3a9ca82523b8d591b616cf9479. The physical marking matches the CS1x Wave ROM 1 chip type.
+- MU10 xs289a0.ic07: program firmware ROM (4 Mbit / 512 KiB), not a waveform ROM and not the CS1x Wave ROM 2 XS291A00.
+- MU50 xq057c0.ic18 and xq058c0.ic19: two 16-Mbit / 2-MiB Wave ROMs, not direct candidates for the CS1x 512-KiB second Wave ROM.
+
+MUTable's MU10 parser reads a 512-KiB program image and describes 743 normal-voice records (10-byte header plus one or two 80-byte elements), 1,141 16-byte sample descriptors and a 247-entry Wave-ID-to-sample-offset map. The sample descriptor contains attenuation, coarse/fine pitch, attack/loop lengths, a 24-bit sample/loop address, format/loop control and note limits. MU10's 12-bit PCM, 8-bit PCM and DPCM field interpretations can guide cross-model parser tests, but these offsets, counts and transfer semantics remain MU10-only until independently confirmed against CS1x firmware.
+
+References:
+- https://github.com/TaleTN/MUTable/blob/main/mu10.cpp
+- https://github.com/TaleTN/MUTable/blob/main/mu50.cpp

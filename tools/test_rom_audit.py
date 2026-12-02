@@ -52,7 +52,7 @@ class RomAuditTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("CS1x physical ROM size check: FAIL", result.stdout)
 
-    def test_mu10_crc_is_reported_as_candidate_not_authenticity_proof(self) -> None:
+    def test_mu10_crc_and_sha1_are_reported_as_candidate_not_authenticity_proof(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             image = pathlib.Path(directory) / "wave1.bin"
             image.write_bytes(bytes([0x11]) * 0x400000)
@@ -60,7 +60,11 @@ class RomAuditTests(unittest.TestCase):
                 image, "--cs1x-chip", "wave1", "--compare-mu10-wave1-candidate"
             )
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
-        self.assertIn("MAME MU10 XR709A00 candidate comparison: CRC DIFFERENT", result.stdout)
+        self.assertIn("MAME MU10 XR709A00 candidate CRC32: DIFFERENT", result.stdout)
+        self.assertIn("MAME MU10 XR709A00 candidate SHA1: DIFFERENT", result.stdout)
+        self.assertIn(
+            "reference 5286B933976F9E3A9CA82523B8D591B616CF9479", result.stdout
+        )
         self.assertIn("does not prove provenance from a physical CS1x", result.stdout)
 
     def test_mu10_candidate_option_requires_wave1_profile(self) -> None:
