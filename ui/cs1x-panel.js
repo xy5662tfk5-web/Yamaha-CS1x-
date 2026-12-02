@@ -9,6 +9,28 @@
   const knobIds = ["master_volume", "attack", "release", "assign1",
                    "cutoff", "resonance", "assign2", "pitch", "modulation"];
 
+  function updateIndicator(control, value) {
+    const indicator = document.getElementById("panel-indicator-" + control);
+    if (!indicator) return;
+
+    if (control === "pitch" || control === "modulation") {
+      const top = control === "pitch" ? 399 : 389;
+      const bottom = control === "pitch" ? 447 : 445;
+      const position = Math.max(0, Math.min(1, value / controlMaximum(control)));
+      const y = bottom - position * (bottom - top);
+      indicator.setAttribute("y1", String(y));
+      indicator.setAttribute("y2", String(y));
+      return;
+    }
+
+    const target = controls.get(control);
+    if (!target) return;
+    const cx = Number(target.getAttribute("cx"));
+    const cy = Number(target.getAttribute("cy"));
+    const rotation = ((value - 64) / 64) * 135;
+    indicator.setAttribute("transform", "rotate(" + rotation + " " + cx + " " + cy + ")");
+  }
+
   function postMessage(message, eventName) {
     window.dispatchEvent(new CustomEvent(eventName, { detail: message }));
     if (window.cs1xNativeBridge &&
@@ -22,8 +44,10 @@
   }
 
   function emit(control, value) {
+    const bounded = clamp(value);
+    updateIndicator(control, bounded);
     postMessage(
-      { type: "cs1x-panel-control", control, value: clamp(value) },
+      { type: "cs1x-panel-control", control, value: bounded },
       "cs1x-panel-control"
     );
   }
@@ -172,6 +196,7 @@
     const send = (value) => {
       const bounded = normalizeControlValue(control, value);
       target.setAttribute("aria-valuenow", String(bounded));
+      updateIndicator(control, bounded);
       const message = {
         type: "cs1x-panel-controller",
         control,
@@ -227,9 +252,11 @@
     if (!state || state.type !== "cs1x-panel-state" || !state.values) return;
     for (const [control, rawValue] of Object.entries(state.values)) {
       const target = controls.get(control);
-      if (target) target.setAttribute(
-        "aria-valuenow", String(normalizeControlValue(control, rawValue))
-      );
+      if (target) {
+        const normalized = normalizeControlValue(control, rawValue);
+        target.setAttribute("aria-valuenow", String(normalized));
+        updateIndicator(control, normalized);
+      }
     }
   });
 
@@ -237,7 +264,9 @@
     setValue(control, value) {
       const target = controls.get(control);
       if (!target || !knobIds.includes(control)) return false;
-      target.setAttribute("aria-valuenow", String(normalizeControlValue(control, value)));
+      const normalized = normalizeControlValue(control, value);
+      target.setAttribute("aria-valuenow", String(normalized));
+      updateIndicator(control, normalized);
       return true;
     },
     emit,
