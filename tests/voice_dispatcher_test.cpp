@@ -207,7 +207,7 @@ int main() {
            "synthetic SWP00 register fixture only; not measured CS1x data");
 
     Awm2VoiceZone tooLongZone;
-    tooLongZone.id.assign(256, 'z');
+    tooLongZone.id.assign(97, 'z');
     tooLongZone.bankMsb = 63;
     tooLongZone.bankLsb = 0;
     tooLongZone.programNumber = 5;
