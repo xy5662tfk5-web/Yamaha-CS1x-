@@ -310,3 +310,28 @@ LFO depth, filter LFO depth and filter cutoff control, but no production
 SWP00 transfer calibration for those live destinations is installed. The
 Performance block therefore continues to reject these events rather than
 pretending that visual wheel movement produces a verified audible result.
+
+
+## Performance Modulation Wheel: hardware register boundary
+
+The CS1x Common controller block exposes three independent Modulation Wheel
+destinations: MW Filter Control at Common offset `0x50`, MW LFO Pitch
+Modulation Depth at `0x51`, and MW LFO Filter Modulation Depth at `0x52`.
+The Owner's Manual describes the wheel as scaling LFO pitch depth, LFO filter
+depth, and filter cutoff; the MIDI Data List gives the raw ranges and defaults.
+
+The SWP00 side is now identified independently from its MAME device model:
+per-channel register `0x23` is LAMOD (low five bits amplitude depth, upper
+three bits pitch depth), `0x24` is LFO disable/shape/speed, and `0x25` is
+FMOD. The filter target is configured through the LPF information registers
+`0x20/0x21`. This establishes the hardware destinations, but not the
+CS1x-firmware transfer functions between each 7-bit/offset Common parameter
+and those SWP00 fields. In particular, the 3-bit pitch-depth field and 11-bit
+filter target cannot be populated by simply copying the 7-bit CS1x values.
+
+Performance CC1 is therefore still deliberately rejected by the sound path.
+The next required evidence is a CS1x hardware register trace or a firmware
+mapping that captures the effective SWP00 values at multiple Modulation Wheel
+positions and Common PMOD/FMOD/CUTOFF settings. Once available, the curves
+can be installed through a DumpVerified calibration rather than guessing
+linear scaling. The Multi-mode CC1 path is separate and unchanged.
