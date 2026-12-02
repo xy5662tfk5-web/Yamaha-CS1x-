@@ -287,6 +287,10 @@ public:
     // captures/firmware tables. Null disables the per-voice overlay.
     void setPerformanceControlCalibration(
         const Swp00PerformanceControlCalibration* calibration) noexcept;
+    // Reapply configured curves to currently held Performance voices after
+    // panel edits; only changed calibrated control bytes are rewritten.
+    Swp00PerformanceControlUpdateResult refreshHeldPerformanceControls(
+        const DecodedPerformance& performance) noexcept;
     // Portamento times are frame-based only when a DumpVerified transfer
     // curve is installed. Without calibration, notes start at their target pitch.
     void setPortamentoCalibration(
