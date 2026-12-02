@@ -1690,7 +1690,7 @@ Swp00NoteOffResult Swp00VoiceDispatcher::noteOffInternal(
 
     if (held->voices.empty()) {
         recycleAndEraseHeldNote(held);
-        result.status = Swp00NoteOffStatus::Released
+        result.status = Swp00NoteOffStatus::Released;
     } else {
         result.status = Swp00NoteOffStatus::DeferredBySustain;
     }
