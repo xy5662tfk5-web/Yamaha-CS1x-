@@ -94,6 +94,8 @@ int main() {
     assert(requests[0].controlOffsets.filterCutoff == 63);
     assert(requests[0].controlOffsets.filterResonance == -64);
     assert(requests[0].rawLayerParameterBytes[19] == 0x40);
+    assert(requests[0].effectiveLayerParameterBytes[19] == 96);
+    assert(requests[0].effectiveLayerParameterBytes[21] == 32);
     assert(requests[1].volume == 127);
 
     assert(panel.storeScene(0) == Cs1xPanelStatus::Applied);
