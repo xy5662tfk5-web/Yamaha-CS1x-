@@ -24,6 +24,7 @@ jobs:
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
           -DCS1X_BUILD_TESTS=ON
           -DCS1X_BUILD_AU=ON
+          -DCS1X_BUILD_STANDALONE=ON
           -DCMAKE_OSX_ARCHITECTURES=x86_64
           -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
       - name: Build core, tests, Audio Unit and Cocoa editor
@@ -39,6 +40,15 @@ jobs:
           test -s build/CS1x.component/Contents/Resources/CS1xAUView.bundle/Contents/Resources/cs1x-front-panel.svg
           grep -q 'viewBox="24.16 176.65 1035.2 358.9"' build/CS1x.component/Contents/Resources/CS1xAUView.bundle/Contents/Resources/cs1x-front-panel.svg
           test -f build/CS1x.component/Contents/Resources/AudioUnitSDK-Apache-2.0.txt
+          APP="build/Yamaha CS1x Standalone.app"
+          test -d "$APP"
+          test -f "$APP/Contents/MacOS/Yamaha CS1x Standalone"
+          test -f "$APP/Contents/Info.plist"
+          test -f "$APP/Contents/Resources/cs1x-plugin-editor.html"
+          test -s "$APP/Contents/Resources/cs1x-front-panel.svg"
+          grep -q 'viewBox="24.16 176.65 1035.2 358.9"' "$APP/Contents/Resources/cs1x-front-panel.svg"
+          /usr/bin/lipo -archs "$APP/Contents/MacOS/Yamaha CS1x Standalone" | grep -q x86_64
+          /usr/bin/plutil -lint "$APP/Contents/Info.plist"
           /usr/bin/lipo -archs build/CS1x.component/Contents/MacOS/CS1xAU | grep -q x86_64
           /usr/bin/lipo -archs build/CS1x.component/Contents/Resources/CS1xAUView.bundle/Contents/MacOS/CS1xAUView | grep -q x86_64
           /usr/bin/plutil -lint build/CS1x.component/Contents/Info.plist
@@ -47,14 +57,24 @@ jobs:
         run: |
           /usr/bin/codesign --force --deep --sign - build/CS1x.component
           /usr/bin/codesign --verify --deep --strict build/CS1x.component
+          /usr/bin/codesign --force --deep --sign - "build/Yamaha CS1x Standalone.app"
+          /usr/bin/codesign --verify --deep --strict "build/Yamaha CS1x Standalone.app"
       - name: Package installable Audio Unit
         run: |
           cd build
           /usr/bin/ditto -c -k --keepParent CS1x.component CS1x-AU-macos-intel.zip
+          /usr/bin/ditto -c -k --keepParent "Yamaha CS1x Standalone.app" CS1x-Standalone-macos-intel.zip
       - name: Upload Intel Audio Unit bundle
         uses: actions/upload-artifact@v4
         with:
           name: CS1x-AU-macos-intel
           path: build/CS1x-AU-macos-intel.zip
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload Intel standalone application
+        uses: actions/upload-artifact@v4
+        with:
+          name: CS1x-Standalone-macos-intel
+          path: build/CS1x-Standalone-macos-intel.zip
           if-no-files-found: error
           retention-days: 30
