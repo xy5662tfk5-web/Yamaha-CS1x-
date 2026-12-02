@@ -1329,6 +1329,23 @@ int main() {
     assert(resetMulti.findPart(0)->panRaw() == resetPan);
     assert(resetMulti.findPart(0)->raw()[0x23] == resetBendDepth);
 
+    // Multi Part Note On supports a caller-owned result just like
+    // Performance mode, allowing the host/block renderer to reuse layer slots.
+    Swp00NoteOnResult reusableMultiNoteOn;
+    Swp00LayerDispatchResult multiStringSeed{};
+    multiStringSeed.voiceZoneId.assign(144, 'p');
+    assert(reusableMultiNoteOn.layers.push_back(multiStringSeed));
+    const auto multiStringCapacity =
+        reusableMultiNoteOn.layers[0].voiceZoneId.capacity();
+    dispatcher.noteOnMultiPartInto(
+        multi, 0, 68, 100, reusableMultiNoteOn, true);
+    assert(reusableMultiNoteOn.status == Swp00NoteOnStatus::Started);
+    assert(reusableMultiNoteOn.layers.size() == 1);
+    assert(reusableMultiNoteOn.layers[0].voiceZoneId.capacity() >= multiStringCapacity);
+    const auto reusableMultiOff = dispatcher.noteOffMultiPart(
+        0, 68, releaseSpeeds);
+    assert(reusableMultiOff.status == Swp00NoteOffStatus::Released);
+
     // The MIDI adapter maps Note On velocity zero to the Multi Part Note Off path.
     const auto adapterStart = dispatcher.dispatchMidiNoteOnMultiPart(
         multi, 0, 69, 100, releaseSpeeds, true);
@@ -1548,9 +1565,17 @@ int main() {
         xgDrumSetup(1, 61, 0x0a, {0x01})).applied());
     assert(drumMulti.applyXgParameterChange(
         xgDrumSetup(1, 61, 0x09, {0x01})).applied());
-    const auto drum2Started = drumDispatcher.noteOnDrumSetup(
-        drumMulti, 10, 61, 90, true);
+    Swp00NoteOnResult reusableDrumNoteOn;
+    Swp00LayerDispatchResult drumStringSeed{};
+    drumStringSeed.voiceZoneId.assign(144, 'd');
+    assert(reusableDrumNoteOn.layers.push_back(drumStringSeed));
+    const auto drumStringCapacity =
+        reusableDrumNoteOn.layers[0].voiceZoneId.capacity();
+    drumDispatcher.noteOnDrumSetupInto(
+        drumMulti, 10, 61, 90, reusableDrumNoteOn, true);
+    const auto& drum2Started = reusableDrumNoteOn;
     assert(drum2Started.status == Swp00NoteOnStatus::Started);
+    assert(drum2Started.layers[0].voiceZoneId.capacity() >= drumStringCapacity);
     assert(drum2Started.layers[0].drumSetupIndex == 1);
     assert(drum2Started.layers[0].voiceZoneId ==
            "drum-setup-1-127-0-1-k61-61");
