@@ -299,10 +299,15 @@ bool applySwp00PitchRegisterWrite(
         expectedBase = offsetSwp00PitchWordByDetuneTenthsHz(
             *basePitch, plan.outputNote, plan.fineTuneCents, plan.detuneTenthsHz);
     }
+    const auto combinedModulationCents = static_cast<std::int16_t>(
+        std::clamp(
+            static_cast<int>(plan.pitchModulationCents) +
+                static_cast<int>(plan.pitchBendCents),
+            -7200, 7200));
     const auto expected = expectedBase
         ? transposeSwp00PitchWordWithRpnTuning(
               *expectedBase, plan.rpnCoarseTuneSemitones,
-              plan.rpnFineTuneDelta, plan.pitchModulationCents)
+              plan.rpnFineTuneDelta, combinedModulationCents)
         : std::nullopt;
     if (!expectedBase || *expectedBase != plan.pitchBaseRegisterWord ||
         !expected || *expected != plan.pitchRegisterWord) {
@@ -372,10 +377,15 @@ bool applySwp00PlaybackRegisters(
         expectedBase = offsetSwp00PitchWordByDetuneTenthsHz(
             *basePitch, plan.outputNote, plan.fineTuneCents, plan.detuneTenthsHz);
     }
+    const auto combinedModulationCents = static_cast<std::int16_t>(
+        std::clamp(
+            static_cast<int>(plan.pitchModulationCents) +
+                static_cast<int>(plan.pitchBendCents),
+            -7200, 7200));
     const auto expected = expectedBase
         ? transposeSwp00PitchWordWithRpnTuning(
               *expectedBase, plan.rpnCoarseTuneSemitones,
-              plan.rpnFineTuneDelta, plan.pitchModulationCents)
+              plan.rpnFineTuneDelta, combinedModulationCents)
         : std::nullopt;
     if (!expectedBase || *expectedBase != plan.pitchBaseRegisterWord ||
         !expected || *expected != plan.pitchRegisterWord) {
