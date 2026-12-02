@@ -2478,4 +2478,54 @@ Swp00SustainResult Swp00VoiceDispatcher::setSustainPedal(
     return result;
 }
 
+Swp00SustainRealtimeResult Swp00VoiceDispatcher::setSustainPedalRealtime(
+    std::uint8_t midiChannel, std::uint8_t value) {
+    Swp00SustainRealtimeResult result;
+    result.midiChannel = midiChannel;
+    if (midiChannel > 15) {
+        result.status = Swp00SustainStatus::InvalidMidiChannel;
+        return result;
+    }
+
+    const bool down = value >= 64;
+    result.pedalDown = down;
+    if (sustainPedalDown_[midiChannel] == down) {
+        result.status = Swp00SustainStatus::Unchanged;
+        return result;
+    }
+
+    sustainPedalDown_[midiChannel] = down;
+    result.status = Swp00SustainStatus::Updated;
+    if (down)
+        return result;
+
+    std::size_t i = 0;
+    while (i < heldNotes_.size()) {
+        auto held = heldNotes_.begin() + static_cast<std::ptrdiff_t>(i);
+        if (held->midiChannel != midiChannel || !held->pendingRelease) {
+            ++i;
+            continue;
+        }
+
+        if (held->multiPart) {
+            const auto released = releasePendingMultiPartVoices(held);
+            result.releasedVoiceCount += released.releasedVoiceCount;
+            if (released.status == Swp00NoteOffStatus::Released) {
+                ++result.releasedNoteGroups;
+                // The held group was erased; keep the current index.
+            } else {
+                ++i;
+            }
+        } else {
+            const auto speeds = held->releaseSpeedByOwner;
+            Swp00NoteOffResult releaseScratch;
+            releaseHeldNoteInto(held, speeds, releaseScratch);
+            result.releasedVoiceCount += releaseScratch.releasedVoiceCount;
+            ++result.releasedNoteGroups;
+            // The Performance held group was erased.
+        }
+    }
+    return result;
+}
+
 } // namespace cs1x
