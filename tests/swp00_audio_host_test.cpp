@@ -131,7 +131,8 @@ int main() {
     assert(host.prepare(2, 4));
     assert(host.isPrepared());
 
-    assert(host.enqueueMidi(0x90, 60, 100) == Swp00HostInputStatus::Accepted);
+    assert(host.enqueueMidiAtFrameOffset(0x90, 60, 100, 8) ==
+           Swp00HostInputStatus::Accepted);
     std::array<float, 32 * 2> output{};
     const auto on = host.renderInterleaved(output.data(), 32);
     assert(on.status == Swp00MidiBlockStatus::Rendered);
@@ -140,24 +141,28 @@ int main() {
     assert(on.rejectedEvents == 0);
     assert(host.renderedFrameCount() == 32);
 
+    // The timestamped Note On begins exactly at frame 8. The prior samples
+    // remain silent and the first segment is rendered before SWP00 Key On.
+    for (std::size_t i = 0; i < 8; ++i) {
+        assert(std::abs(output[i * 2]) < 0.000001f);
+        assert(std::abs(output[i * 2 + 1]) < 0.000001f);
+    }
     bool leftAudible = false;
     bool rightAudible = false;
-    for (std::size_t i = 0; i < 32; ++i) {
+    for (std::size_t i = 8; i < 32; ++i) {
         leftAudible = leftAudible || std::abs(output[i * 2]) > 0.00001f;
         rightAudible = rightAudible || std::abs(output[i * 2 + 1]) > 0.00001f;
     }
     assert(leftAudible && rightAudible);
 
-    assert(host.enqueueMidi(0x80, 60, 0) == Swp00HostInputStatus::Accepted);
+    assert(host.enqueueMidiAtFrameOffset(0x80, 60, 0, 16) ==
+           Swp00HostInputStatus::Accepted);
     const auto off = host.renderInterleaved(output.data(), 32);
     assert(off.status == Swp00MidiBlockStatus::Rendered);
     assert(off.outputFrames == 32);
     assert(off.eventsProcessed == 1);
     assert(off.rejectedEvents == 0);
-    const auto frameCountAfterNoteOff = host.renderedFrameCount();
-    std::cerr << "host frame cursor after Note Off block: "
-              << frameCountAfterNoteOff << " (expected 64)\\n";
-    assert(frameCountAfterNoteOff == 64);
+    assert(host.renderedFrameCount() == 64);
 
     // Host buffer sizes larger than the fixed scratch chunk are rendered as
     // independent SWP00 blocks without callback-time allocation.

@@ -17,7 +17,8 @@ namespace cs1x {
 enum class Swp00HostInputStatus : std::uint8_t {
     Accepted,
     InvalidMessage,
-    QueueFull
+    QueueFull,
+    FrameRangeOverflow
 };
 
 // Shared host adapter for macOS AU and Standalone. All sample synthesis stays
@@ -70,6 +71,15 @@ public:
         std::uint8_t data1,
         std::uint8_t data2) noexcept;
 
+    // AU event callbacks provide a sample offset relative to the next render
+    // block. Preserve that offset when enqueueing so Note On/Off and MIDI
+    // controllers are applied at the same sample boundary inside SWP00.
+    Swp00HostInputStatus enqueueMidiAtFrameOffset(
+        std::uint8_t status,
+        std::uint8_t data1,
+        std::uint8_t data2,
+        std::uint32_t frameOffset) noexcept;
+
     // Panel actions use the same audio-frame timeline as external MIDI.
     Swp00HostInputStatus enqueuePanelControl(
         const char* control, std::uint8_t value) noexcept;
@@ -85,7 +95,9 @@ public:
         std::size_t frameCount) noexcept;
 
 private:
-    bool enqueueEvent(const Swp00ScheduledMidiEvent& event) noexcept;
+    Swp00HostInputStatus enqueueEvent(
+        const Swp00ScheduledMidiEvent& event,
+        std::uint32_t frameOffset = 0) noexcept;
 
     Swp00& swp_;
     Swp00VoiceDispatcher& dispatcher_;

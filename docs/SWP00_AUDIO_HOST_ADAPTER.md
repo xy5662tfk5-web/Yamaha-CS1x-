@@ -24,3 +24,7 @@ The adapter requires a configured SWP00 wave ROM address space, an explicit non-
 The unit test deliberately constructs a synthetic PCM sample, hypothetical bus window and hypothetical voice profile. It proves that host MIDI enters the existing dispatcher, SWP00 renders through the shared adapter and the stereo output is interleaved correctly. The test fixture is not a Yamaha ROM dump and is never installed by production code.
 
 The existing renderer has a partial real-time allocation audit. Prepared Note On/Off paths are covered by zero-allocation tests, but every controller/error branch and the entire callback call graph have not yet been certified for hard real-time use. Do not describe this milestone as final production RT certification.
+
+## Sample-accurate host event offsets
+
+The adapter exposes both `enqueueMidi()` for an event at the next safe block boundary and `enqueueMidiAtFrameOffset()` for a host event with a frame offset relative to that next block. AUv2 `HandleNoteOn/HandleNoteOff` callbacks provide `startFrame`; those callbacks must use the offset API so events remain sample-accurate when the host schedules multiple notes/controllers in one render block. The queue retains insertion order for events sharing the same absolute frame. Frame-offset addition is checked for 64-bit overflow and returns `FrameRangeOverflow` rather than wrapping.
