@@ -230,6 +230,11 @@ void Swp00VoiceDispatcher::setPerformanceControlCalibration(
     performanceControlCalibration_ = calibration;
 }
 
+void Swp00VoiceDispatcher::setMultiPartControlCalibration(
+    const Swp00MultiPartControlCalibration* calibration) noexcept {
+    multiPartControlCalibration_ = calibration;
+}
+
 Swp00PerformanceControlUpdateResult
 Swp00VoiceDispatcher::refreshHeldPerformanceControls(
     const DecodedPerformance& performance) noexcept {
@@ -270,6 +275,85 @@ Swp00VoiceDispatcher::refreshHeldPerformanceControls(
 
                 const auto target =
                     performanceControlCalibration_->targetRegister(parameter);
+                if (target >= plan.swp00Controls->registers.size() ||
+                    previous[target] == plan.swp00Controls->registers[target])
+                    continue;
+
+                swp_.write_register(
+                    channelRegister(static_cast<std::uint8_t>(0x20U + target),
+                                    lease.channel),
+                    plan.swp00Controls->registers[target]);
+                ++result.updatedRegisterCount;
+                voiceChanged = true;
+            }
+            if (voiceChanged)
+                ++result.updatedVoiceCount;
+        }
+    }
+    return result;
+}
+
+Swp00PerformanceControlUpdateResult
+Swp00VoiceDispatcher::refreshHeldMultiPartToneControls(
+    const MultiModeState& multi, std::uint8_t midiChannel) noexcept {
+    Swp00PerformanceControlUpdateResult result;
+    if (midiChannel > 15 || !multiPartControlCalibration_)
+        return result;
+
+    const auto updatePlan = [&](Awm2VoicePlaybackPlan& plan,
+                                const MultiPartState& part) {
+        if (!plan.swp00Controls)
+            return;
+        plan.rawLayerParameterBytes = part.raw();
+        plan.effectiveMultiPartParameterBytes = part.raw();
+        multiPartControlCalibration_->apply(
+            plan.effectiveMultiPartParameterBytes,
+            plan.swp00Controls->registers);
+    };
+
+    for (auto& held : heldNotes_) {
+        if (!held.multiPart || held.midiChannel != midiChannel)
+            continue;
+
+        // Keep the destination image in sync for Mono/Same-Note fallback.
+        // These snapshots are not currently sounding, so do not write them.
+        for (auto& snapshot : held.monoPartVoices) {
+            const auto* part = multi.findPart(snapshot.partIndex);
+            if (!part)
+                continue;
+            updatePlan(snapshot.plan, *part);
+            snapshot.lease.multiPartPlaybackPlan = snapshot.plan;
+            snapshot.lease.hasMultiPartPlaybackPlan =
+                snapshot.plan.swp00Controls.has_value();
+        }
+
+        for (auto& lease : held.voices) {
+            if (!lease.hasMultiPartPlaybackPlan)
+                continue;
+            const auto* part = multi.findPart(lease.layerIndex);
+            if (!part)
+                continue;
+
+            Swp00EnvelopeStatus envelope{};
+            std::string error;
+            if (!readSwp00VoiceEnvelopeStatus(
+                    swp_, lease.channel, envelope, &error) || !envelope.active)
+                continue;
+
+            auto& plan = lease.multiPartPlaybackPlan;
+            if (!plan.swp00Controls)
+                continue;
+            const auto previous = plan.swp00Controls->registers;
+            updatePlan(plan, *part);
+
+            bool voiceChanged = false;
+            for (std::uint8_t parameter = 0;
+                 parameter < Swp00MultiPartControlCalibration::parameterCount;
+                 ++parameter) {
+                if (!multiPartControlCalibration_->hasCurve(parameter))
+                    continue;
+                const auto target =
+                    multiPartControlCalibration_->targetRegister(parameter);
                 if (target >= plan.swp00Controls->registers.size() ||
                     previous[target] == plan.swp00Controls->registers[target])
                     continue;
@@ -655,6 +739,12 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
         }
         layerResult.calibratedMixerRegisterCount = static_cast<std::uint8_t>(
             applyMultiPartMixerValues(mixerRequest, prepared.plan.swp00Controls->registers));
+        if (multiPartControlCalibration_) {
+            layerResult.calibratedMultiPartControlRegisterCount =
+                static_cast<std::uint8_t>(multiPartControlCalibration_->apply(
+                    prepared.plan.effectiveMultiPartParameterBytes,
+                    prepared.plan.swp00Controls->registers));
+        }
 
         if (!applySwp00CompletePlaybackAndKeyOn(
                 swp_, prepared.plan, allowHypothesis, &error)) {
@@ -667,15 +757,22 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
         voiceOwners_[channel] = {
             VoiceOwnerKind::MultiPart, drum.partIndex, midiChannel
         };
-        held.voices.push_back({
-            drum.partIndex, channel, prepared.plan.pitchBaseRegisterWord,
-            part->receivesHold1(),
-            part->receivesHold1() && part->liveControllers().hold1 >= 64,
-            false, false, 0,
-            true, drum.receivesNoteOff(), drum.setupIndex,
-            drum.keyAssignEnabled(),
-            drum.parameterPresent[0x03] ? drum.parameterOverrides[0x03] : 0
-        });
+        VoiceLease drumLease;
+        drumLease.layerIndex = drum.partIndex;
+        drumLease.channel = channel;
+        drumLease.pitchBaseRegisterWord = prepared.plan.pitchBaseRegisterWord;
+        drumLease.receivesHold1 = part->receivesHold1();
+        drumLease.hold1Down =
+            part->receivesHold1() && part->liveControllers().hold1 >= 64;
+        drumLease.drumSetupVoice = true;
+        drumLease.receivesDrumNoteOff = drum.receivesNoteOff();
+        drumLease.drumSetupIndex = drum.setupIndex;
+        drumLease.keyAssignEnabled = drum.keyAssignEnabled();
+        drumLease.alternateGroup =
+            drum.parameterPresent[0x03] ? drum.parameterOverrides[0x03] : 0;
+        drumLease.multiPartPlaybackPlan = prepared.plan;
+        drumLease.hasMultiPartPlaybackPlan = true;
+        held.voices.push_back(std::move(drumLease));
         layerResult.status = Swp00LayerDispatchStatus::Started;
         layerResult.channel = channel;
         result.layers.push_back(std::move(layerResult));
@@ -887,6 +984,12 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
 
         layerResult.calibratedMixerRegisterCount = static_cast<std::uint8_t>(
             applyMultiPartMixerValues(part, prepared.plan.swp00Controls->registers));
+        if (multiPartControlCalibration_) {
+            layerResult.calibratedMultiPartControlRegisterCount =
+                static_cast<std::uint8_t>(multiPartControlCalibration_->apply(
+                    prepared.plan.effectiveMultiPartParameterBytes,
+                    prepared.plan.swp00Controls->registers));
+        }
 
         const auto targetPitchWord = prepared.plan.pitchRegisterWord;
         std::uint16_t portamentoStartPitchWord = 0;
@@ -1015,6 +1118,8 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         lease.monophonicPartVoice = monoPart;
         lease.sameNoteSingleVoice = sameNoteSingleVoice;
         lease.portamento = portamentoRamp;
+        lease.multiPartPlaybackPlan = prepared.plan;
+        lease.hasMultiPartPlaybackPlan = true;
         held.voices.push_back(lease);
         // The fallback image represents the destination note, not the
         // transient source pitch used to begin its Portamento ramp.
