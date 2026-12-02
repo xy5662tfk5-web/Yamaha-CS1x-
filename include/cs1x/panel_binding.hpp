@@ -117,6 +117,12 @@ public:
                              std::uint16_t value14) const noexcept;
     bool queuePanelModulation(Swp00MidiEventQueue& queue, std::uint64_t frame,
                               std::uint8_t value) const noexcept;
+    // Queue UI edits for application by the audio-thread block renderer.
+    // The producer must be the sole SPSC writer when using the ingress queue.
+    bool queuePanelControl(Swp00MidiEventQueue& queue, std::uint64_t frame,
+                           std::string_view control, std::uint8_t value) const noexcept;
+    bool queuePanelControl(Swp00MidiEventSpscQueue& queue, std::uint64_t frame,
+                           std::string_view control, std::uint8_t value) const noexcept;
     bool queuePanelNote(Swp00MidiEventSpscQueue& queue, std::uint64_t frame,
                         std::uint8_t note, bool pressed, std::uint8_t velocity,
                         const std::array<std::uint8_t, 4>& releaseSpeedByLayer,
