@@ -150,3 +150,97 @@ if(CS1X_BUILD_TESTS)
         endforeach()
     endif()
 endif()
+
+
+option(CS1X_BUILD_AU "Build the macOS AUv2 development instrument and Cocoa editor" OFF)
+if(CS1X_BUILD_AU)
+    if(NOT APPLE)
+        message(FATAL_ERROR "CS1X_BUILD_AU requires macOS and Apple audio frameworks")
+    endif()
+    enable_language(OBJCXX)
+    set(CMAKE_OBJCXX_STANDARD 17)
+    set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
+    set(CMAKE_OBJCXX_EXTENSIONS OFF)
+    include(FetchContent)
+    if(POLICY CMP0169)
+        cmake_policy(SET CMP0169 OLD)
+    endif()
+    FetchContent_Declare(apple_audio_unit_sdk
+        GIT_REPOSITORY https://github.com/apple/AudioUnitSDK.git
+        GIT_TAG bd98b31feff57a15989fcfab4cd86dc63382b1ac
+        GIT_SHALLOW FALSE
+    )
+    FetchContent_GetProperties(apple_audio_unit_sdk)
+    if(NOT apple_audio_unit_sdk_POPULATED)
+        FetchContent_Populate(apple_audio_unit_sdk)
+    endif()
+    set(CS1X_AUDIO_UNIT_SDK_DIR "${apple_audio_unit_sdk_SOURCE_DIR}")
+    add_library(cs1x_audio_unit_sdk STATIC
+        "${CS1X_AUDIO_UNIT_SDK_DIR}/src/AudioUnitSDK/AUBase.cpp"
+        "${CS1X_AUDIO_UNIT_SDK_DIR}/src/AudioUnitSDK/AUBuffer.cpp"
+        "${CS1X_AUDIO_UNIT_SDK_DIR}/src/AudioUnitSDK/AUBufferAllocator.cpp"
+        "${CS1X_AUDIO_UNIT_SDK_DIR}/src/AudioUnitSDK/AUEffectBase.cpp"
+        "${CS1X_AUDIO_UNIT_SDK_DIR}/src/AudioUnitSDK/AUInputElement.cpp"
+        "${CS1X_AUDIO_UNIT_SDK_DIR}/src/AudioUnitSDK/AUMIDIBase.cpp"
+        "${CS1X_AUDIO_UNIT_SDK_DIR}/src/AudioUnitSDK/AUMIDIEffectBase.cpp"
+        "${CS1X_AUDIO_UNIT_SDK_DIR}/src/AudioUnitSDK/AUOutputElement.cpp"
+        "${CS1X_AUDIO_UNIT_SDK_DIR}/src/AudioUnitSDK/AUPlugInDispatch.cpp"
+        "${CS1X_AUDIO_UNIT_SDK_DIR}/src/AudioUnitSDK/AUScopeElement.cpp"
+        "${CS1X_AUDIO_UNIT_SDK_DIR}/src/AudioUnitSDK/ComponentBase.cpp"
+        "${CS1X_AUDIO_UNIT_SDK_DIR}/src/AudioUnitSDK/MusicDeviceBase.cpp"
+    )
+    target_include_directories(cs1x_audio_unit_sdk PUBLIC "${CS1X_AUDIO_UNIT_SDK_DIR}/include")
+    target_compile_features(cs1x_audio_unit_sdk PUBLIC cxx_std_23)
+    set_target_properties(cs1x_audio_unit_sdk PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    find_library(AUDIOTOOLBOX_FRAMEWORK AudioToolbox REQUIRED)
+    find_library(AUDIOUNIT_FRAMEWORK AudioUnit REQUIRED)
+    find_library(COREAUDIO_FRAMEWORK CoreAudio REQUIRED)
+    find_library(COREFOUNDATION_FRAMEWORK CoreFoundation REQUIRED)
+    find_library(APPKIT_FRAMEWORK AppKit REQUIRED)
+    find_library(WEBKIT_FRAMEWORK WebKit REQUIRED)
+    find_library(QUARTZCORE_FRAMEWORK QuartzCore REQUIRED)
+    target_link_libraries(cs1x_audio_unit_sdk PUBLIC
+        "${AUDIOTOOLBOX_FRAMEWORK}" "${AUDIOUNIT_FRAMEWORK}"
+        "${COREAUDIO_FRAMEWORK}" "${COREFOUNDATION_FRAMEWORK}")
+    set(CS1X_AU_COMPONENT_DIR "${CMAKE_BINARY_DIR}/CS1x.component")
+    set(CS1X_AU_VIEW_BUNDLE_DIR
+        "${CS1X_AU_COMPONENT_DIR}/Contents/Resources/CS1xAUView.bundle")
+    add_library(CS1xAUView MODULE plugin/CS1xAUView.mm)
+    set_target_properties(CS1xAUView PROPERTIES PREFIX "" SUFFIX ""
+        OUTPUT_NAME "CS1xAUView" OSX_ARCHITECTURES "${CMAKE_OSX_ARCHITECTURES}")
+    target_link_libraries(CS1xAUView PRIVATE
+        "${APPKIT_FRAMEWORK}" "${WEBKIT_FRAMEWORK}" "${QUARTZCORE_FRAMEWORK}"
+        "${AUDIOTOOLBOX_FRAMEWORK}" "${AUDIOUNIT_FRAMEWORK}")
+    add_custom_command(TARGET CS1xAUView POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E make_directory
+            "${CS1X_AU_VIEW_BUNDLE_DIR}/Contents/MacOS"
+            "${CS1X_AU_VIEW_BUNDLE_DIR}/Contents/Resources"
+        COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:CS1xAUView>"
+            "${CS1X_AU_VIEW_BUNDLE_DIR}/Contents/MacOS/CS1xAUView"
+        COMMAND "${CMAKE_COMMAND}" -E copy
+            "${CMAKE_CURRENT_SOURCE_DIR}/plugin/CS1xAUView-Info.plist"
+            "${CS1X_AU_VIEW_BUNDLE_DIR}/Contents/Info.plist"
+        COMMAND "${CMAKE_COMMAND}" -E copy
+            "${CMAKE_CURRENT_SOURCE_DIR}/ui/cs1x-plugin-editor.html"
+            "${CS1X_AU_VIEW_BUNDLE_DIR}/Contents/Resources/cs1x-plugin-editor.html"
+        COMMAND "${CMAKE_COMMAND}" -E copy
+            "${CMAKE_CURRENT_SOURCE_DIR}/ui/cs1x-hardware-panel.svg"
+            "${CS1X_AU_VIEW_BUNDLE_DIR}/Contents/Resources/cs1x-hardware-panel.svg"
+        VERBATIM)
+    add_library(CS1xAU MODULE plugin/CS1xAudioUnit.cpp)
+    set_target_properties(CS1xAU PROPERTIES PREFIX "" SUFFIX ""
+        OUTPUT_NAME "CS1xAU" OSX_ARCHITECTURES "${CMAKE_OSX_ARCHITECTURES}")
+    target_include_directories(CS1xAU PRIVATE "${CS1X_AUDIO_UNIT_SDK_DIR}/include")
+    target_compile_features(CS1xAU PRIVATE cxx_std_23)
+    target_link_libraries(CS1xAU PRIVATE cs1x_audio_unit_sdk)
+    add_dependencies(CS1xAU CS1xAUView)
+    add_custom_command(TARGET CS1xAU POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E make_directory
+            "${CS1X_AU_COMPONENT_DIR}/Contents/MacOS"
+        COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:CS1xAU>"
+            "${CS1X_AU_COMPONENT_DIR}/Contents/MacOS/CS1xAU"
+        COMMAND "${CMAKE_COMMAND}" -E copy
+            "${CMAKE_CURRENT_SOURCE_DIR}/plugin/CS1xAU-Info.plist"
+            "${CS1X_AU_COMPONENT_DIR}/Contents/Info.plist"
+        VERBATIM)
+endif()
