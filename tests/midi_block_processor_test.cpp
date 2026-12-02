@@ -1391,6 +1391,7 @@ int main() {
     realtimeSwp->write_register(0x200 + 0x01 * 2, 0x00);
     realtimeSwp->write_register(0x200 + 0x01 * 2 + 1, 0x80);
     Swp00VoiceDispatcher realtimeDispatcher(*realtimeSwp, voices, samples, bus);
+    assert(realtimeDispatcher.prepareRealtimeCapacity(4, 4));
     Swp00MidiEventSpscQueue producerIngress;
     Swp00MidiEventQueue audioTimeline;
 
@@ -1418,10 +1419,13 @@ int main() {
     Cs1xPanelBinding realtimePanel(realtimePerformance, realtimePanelMulti);
     std::array<float, 32> realtimeLeft{};
     std::array<float, 32> realtimeRight{};
+    trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
     const auto realtimeRendered = renderSwp00RealtimePanelMidiBlock(
         *realtimeSwp, realtimeDispatcher, producerIngress, audioTimeline,
         realtimePerformance, realtimePanel, 0, realtimeLeft.data(),
         realtimeRight.data(), realtimeLeft.size(), true);
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
     assert(realtimeRendered.status == Swp00MidiBlockStatus::Rendered);
     assert(realtimeRendered.ingressEventsTransferred == 2);
     assert(!realtimeRendered.ingressBackpressured);
@@ -1436,6 +1440,7 @@ int main() {
                 ? -realtimeLeft[frame] : realtimeLeft[frame]);
     assert(realtimePeak > 0.001f);
     assert(realtimeDispatcher.heldNoteCount() == 0);
+    assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
 
     // Timestamped panel edits are applied by the audio thread at the exact
     // event frame. Master Volume affects only samples after its boundary.
