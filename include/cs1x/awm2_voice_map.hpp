@@ -189,6 +189,8 @@ struct Swp00KeyOnCommand {
 std::optional<Swp00KeyOnCommand> swp00KeyOnCommand(std::uint8_t channel) noexcept;
 bool triggerSwp00VoiceKeyOn(
     Swp00& swp, std::uint8_t channel, std::string* error = nullptr);
+bool triggerSwp00VoiceKeyOn(
+    Swp00& swp, std::uint8_t channel, FixedString<255>* error);
 
 // SWP00 releases a voice through its per-channel envelope: write target 0xFF
 // to 0x29, then write 0x80 | releaseSpeed to 0x28. releaseSpeed is raw 7-bit.
@@ -203,15 +205,23 @@ struct Swp00EnvelopeStatus {
 bool readSwp00VoiceEnvelopeStatus(
     Swp00& swp, std::uint8_t channel, Swp00EnvelopeStatus& status,
     std::string* error = nullptr);
+bool readSwp00VoiceEnvelopeStatus(
+    Swp00& swp, std::uint8_t channel, Swp00EnvelopeStatus& status,
+    FixedString<255>* error);
 
 // Returns the first envelope-inactive channel in ascending order.
 // Returns nullopt when all 32 envelopes are active; no voice is stolen.
 std::optional<std::uint8_t> findFirstInactiveSwp00Voice(
     Swp00& swp, std::string* error = nullptr);
+std::optional<std::uint8_t> findFirstInactiveSwp00Voice(
+    Swp00& swp, FixedString<255>* error);
 
 bool triggerSwp00VoiceRelease(
     Swp00& swp, std::uint8_t channel, std::uint8_t releaseSpeed,
     std::string* error = nullptr);
+bool triggerSwp00VoiceRelease(
+    Swp00& swp, std::uint8_t channel, std::uint8_t releaseSpeed,
+    FixedString<255>* error);
 
 // Validate and program sample-stream + pitch registers, then issue Key On.
 // Envelope/filter/LFO/mixer programming remains a separate control path.
@@ -224,6 +234,9 @@ bool applySwp00VoiceControlRegisters(
 bool applySwp00CompletePlaybackAndKeyOn(
     Swp00& swp, const Awm2VoicePlaybackPlan& plan,
     bool allowHypothesis = false, std::string* error = nullptr);
+bool applySwp00CompletePlaybackAndKeyOn(
+    Swp00& swp, const Awm2VoicePlaybackPlan& plan,
+    bool allowHypothesis, FixedString<255>* error);
 
 std::string_view awm2VoiceMapStatusName(Awm2VoiceMapStatus status) noexcept;
 
