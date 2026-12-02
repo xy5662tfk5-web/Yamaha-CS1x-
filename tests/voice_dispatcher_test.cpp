@@ -708,14 +708,19 @@ int main() {
     assert(allocationAuditDispatcher.prepareRealtimeCapacity(4, 4));
     Swp00NoteOnResult allocationAuditNoteOn;
     Swp00NoteOffResult allocationAuditNoteOff;
+    auto allocationAuditPerformance = performance;
+    allocationAuditPerformance.common.pitchBendControl = 0x42;
     const std::array<std::uint8_t, 4> allocationAuditRelease{{0x20, 0x20, 0x20, 0}};
     trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
     trackHeapAllocations.store(true, std::memory_order_relaxed);
 
     allocationAuditDispatcher.noteOnInto(
-        performance, 0, 60, 100, allocationAuditNoteOn, true);
+        allocationAuditPerformance, 0, 60, 100, allocationAuditNoteOn, true);
     const bool allocationAuditFirstNoteStarted =
         allocationAuditNoteOn.status == Swp00NoteOnStatus::Started;
+    const auto allocationAuditBend =
+        allocationAuditDispatcher.dispatchPerformancePitchBend(
+            allocationAuditPerformance, 0, 0x7f, 0x7f);
     allocationAuditDispatcher.noteOffInto(
         0, 60, allocationAuditRelease, allocationAuditNoteOff);
     const bool allocationAuditFirstNoteReleased =
@@ -724,7 +729,7 @@ int main() {
     const auto allocationAuditSustainDown =
         allocationAuditDispatcher.setSustainPedalRealtime(0, 127);
     allocationAuditDispatcher.noteOnInto(
-        performance, 0, 61, 100, allocationAuditNoteOn, true);
+        allocationAuditPerformance, 0, 61, 100, allocationAuditNoteOn, true);
     allocationAuditDispatcher.noteOffInto(
         0, 61, allocationAuditRelease, allocationAuditNoteOff);
     const bool allocationAuditDeferred =
@@ -733,9 +738,9 @@ int main() {
         allocationAuditDispatcher.setSustainPedalRealtime(0, 0);
 
     allocationAuditDispatcher.noteOnInto(
-        performance, 0, 62, 100, allocationAuditNoteOn, true);
+        allocationAuditPerformance, 0, 62, 100, allocationAuditNoteOn, true);
     allocationAuditDispatcher.noteOnInto(
-        performance, 0, 63, 100, allocationAuditNoteOn, true);
+        allocationAuditPerformance, 0, 63, 100, allocationAuditNoteOn, true);
     const auto allocationAuditAllOff =
         allocationAuditDispatcher.allNotesOffRealtime(0, allocationAuditRelease);
 
@@ -743,6 +748,7 @@ int main() {
     const auto trackedAllocations =
         trackedHeapAllocationCount.load(std::memory_order_relaxed);
     assert(allocationAuditFirstNoteStarted && allocationAuditFirstNoteReleased);
+    assert(allocationAuditBend.accepted);
     assert(allocationAuditSustainDown.status == Swp00SustainStatus::Updated);
     assert(allocationAuditDeferred);
     assert(allocationAuditSustainUp.status == Swp00SustainStatus::Updated);
