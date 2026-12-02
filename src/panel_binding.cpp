@@ -602,6 +602,7 @@ void Cs1xPanelBinding::refreshPerformanceBase() noexcept {
 Cs1xPanelSnapshot Cs1xPanelBinding::snapshot() const {
     Cs1xPanelSnapshot result{};
     result.mode = mode_;
+    result.audioMode = audioMode_;
     result.midiChannel = midiChannel_;
     result.selectedLayer = selectedLayer_;
     result.selectedPart = selectedPart_;
