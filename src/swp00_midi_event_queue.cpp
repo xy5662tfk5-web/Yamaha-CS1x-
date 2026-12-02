@@ -17,6 +17,27 @@ bool validReleaseSpeeds(const Swp00ScheduledMidiEvent& event) noexcept {
     return true;
 }
 
+bool validPanelControl(const Swp00ScheduledMidiEvent& event) noexcept {
+    switch (event.panelControl) {
+    case Swp00PanelControl::Scene:
+    case Swp00PanelControl::Mode:
+        return event.value <= 2;
+    case Swp00PanelControl::Layer:
+        return event.value < 4;
+    case Swp00PanelControl::Part:
+        return event.value < 16;
+    case Swp00PanelControl::OutputVolume:
+    case Swp00PanelControl::Attack:
+    case Swp00PanelControl::Release:
+    case Swp00PanelControl::Assign1:
+    case Swp00PanelControl::Cutoff:
+    case Swp00PanelControl::Resonance:
+    case Swp00PanelControl::Assign2:
+        return event.value <= 127;
+    }
+    return false;
+}
+
 bool validEvent(const Swp00ScheduledMidiEvent& event) noexcept {
     if (event.midiChannel > 15)
         return false;
@@ -41,6 +62,8 @@ bool validEvent(const Swp00ScheduledMidiEvent& event) noexcept {
                (event.controller != 121 || event.value == 0);
     case Swp00MidiEventType::ProgramChange:
         return event.value <= 127;
+    case Swp00MidiEventType::PanelControl:
+        return validPanelControl(event);
     }
     return false;
 }
