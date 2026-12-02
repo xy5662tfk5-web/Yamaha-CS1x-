@@ -604,6 +604,18 @@ void Cs1xPanelBinding::applyOutputGain(
     }
 }
 
+bool Cs1xPanelBinding::queuePanelNote(
+    Swp00MidiEventQueue& queue, std::uint64_t frame,
+    std::uint8_t note, bool pressed, std::uint8_t velocity,
+    const std::array<std::uint8_t, 4>& releaseSpeedByLayer,
+    const std::array<std::uint8_t, 16>& releaseSpeedByPart) const noexcept {
+    if (pressed)
+        return queueNoteOn(queue, frame, note, velocity,
+                           releaseSpeedByLayer, releaseSpeedByPart);
+    return queueNoteOff(queue, frame, note,
+                        releaseSpeedByLayer, releaseSpeedByPart);
+}
+
 bool Cs1xPanelBinding::queueNoteOn(
     Swp00MidiEventQueue& queue, std::uint64_t frame,
     std::uint8_t note, std::uint8_t velocity,
