@@ -1,0 +1,26 @@
+# Shared SWP00 audio-host adapter
+
+## Purpose
+
+\`Cs1xSwp00AudioHost\` is the portable boundary between the macOS AU/Standalone output callbacks and the existing CS1x SWP00 MIDI/block-rendering core. Both wrappers can use the same event translation and stereo interleaving rather than maintaining separate host-side oscillators.
+
+The host adapter does not contain a substitute synthesizer. It calls \`renderSwp00RealtimePanelModeBlock()\`, which consumes the fixed-capacity SPSC MIDI/UI ingress queue, transfers events to the audio-thread timeline, splits SWP00 rendering at exact event-frame offsets, and applies the active panel's output gain.
+
+## Host API
+
+- Construct it around long-lived \`Swp00\`, \`Swp00VoiceDispatcher\`, \`DecodedPerformance\`, \`MultiModeState\`, and \`Cs1xPanelBinding\` objects.
+- Supply explicit release-speed arrays. No CS1x/XG envelope-to-SWP00 release conversion is invented by the adapter.
+- Call \`prepare(heldNoteGroups, voicesPerHeldGroup)\` before starting CoreAudio. This invokes the dispatcher's setup-time capacity reservation.
+- Feed MIDI 1.0 channel messages using \`enqueueMidi()\`. Supported in Performance: Note On/Off, Pitch Bend, Sustain (CC64), and All Notes Off (CC123). Multi additionally accepts Program Change, Channel/Key Aftertouch and generic Control Change, subject to the existing Multi dispatcher.
+- Feed panel actions using \`enqueuePanelControl()\` / \`enqueuePanelNote()\`; these share the same audio-frame timeline.
+- Call \`renderInterleaved(float*, frames)\` from the host render callback. It emits interleaved stereo float audio and splits host buffers into fixed 512-frame chunks.
+
+Multiple non-audio producers (for example, WebKit UI and CoreMIDI) are serialized before writing to the SPSC ingress queue. The audio consumer never acquires that producer lock.
+
+## Evidence and audio limitations
+
+The adapter requires a configured SWP00 wave ROM address space, an explicit non-overlapping CS1x wave-bus map, AWM2 sample records, AWM2 voice zones with calibrated root-pitch words, and per-zone SWP00 voice-control profiles before a note can start. Those objects already exist in the core, but the repository does not yet include verified CS1x ROM dumps, chip-select/address windows, complete sample/voice maps or release-speed calibration. Consequently this adapter is a tested host integration path, not a claim that factory CS1x presets now play.
+
+The unit test deliberately constructs a synthetic PCM sample, hypothetical bus window and hypothetical voice profile. It proves that host MIDI enters the existing dispatcher, SWP00 renders through the shared adapter and the stereo output is interleaved correctly. The test fixture is not a Yamaha ROM dump and is never installed by production code.
+
+The existing renderer has a partial real-time allocation audit. Prepared Note On/Off paths are covered by zero-allocation tests, but every controller/error branch and the entire callback call graph have not yet been certified for hard real-time use. Do not describe this milestone as final production RT certification.

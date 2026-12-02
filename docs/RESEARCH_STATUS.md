@@ -539,3 +539,14 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - No authentic CS1x Wave ROM 1/2 images are included; the MU10 same-part-number Wave ROM 1 remains a reference candidate, not a verified CS1x dump.
 - The physical CS1x SWP00 chip-select/bus mapping, complete sample map, authentic root-pitch records and Performance AEG/FEG/filter/LFO/effects conversion remain incomplete.
 - The full MIDI renderer is not yet callback-safe due remaining allocations. A fixed-capacity dispatch/result/plan path and allocation audit are required before a production plugin callback.
+
+
+### Shared SWP00 host adapter — 2026-12-03
+
+- Added \`Cs1xSwp00AudioHost\` as a portable host bridge around the existing \`Swp00\`, \`Swp00VoiceDispatcher\`, Performance/Multi models, panel binding and SPSC event ingress.
+- It translates supported MIDI 1.0 events into the existing frame-timestamped renderer, sends panel/key events through the same queue, and emits interleaved stereo float audio for CoreAudio/AU callbacks in fixed 512-frame chunks.
+- UI/CoreMIDI producer calls are serialized before the SPSC handoff; the audio consumer does not take the producer lock. Dispatcher capacity reservation is exposed as an explicit setup-time \`prepare()\` call.
+- Release-speed arrays are explicit constructor inputs. The adapter does not infer release curves from raw CS1x or XG envelope parameters.
+- Added a synthetic-only end-to-end host test. It verifies event ingress, Performance dispatch, SWP00 rendering and stereo interleaving. Its synthetic PCM, bus window, root-pitch word and register profile are test fixtures, not Yamaha ROM/voice data.
+- Important: this milestone adds the shared host boundary to \`cs1x_core\`; the current native AU and Standalone wrappers have not yet been replaced with this adapter because the verified ROM bus map, AWM2 sample/voice maps, per-zone control profiles and release-speed calibration are still absent. Their audible path remains the explicitly labelled Audition Tone.
+- Real-time status remains partial: prepared Note On/Off paths have zero-heap tests, but the complete callback graph is not yet certified for production hard-real-time use.

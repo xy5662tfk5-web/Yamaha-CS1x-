@@ -12,6 +12,7 @@ add_library(cs1x_core STATIC
     src/swp00_voice_dispatcher.cpp
     src/swp00_midi_event_queue.cpp
     src/swp00_midi_block_processor.cpp
+    src/swp00_audio_host.cpp
     src/swp00_pitch.cpp
     src/swp00_mixer_calibration.cpp
     src/swp00_performance_control_calibration.cpp
@@ -80,6 +81,10 @@ if(CS1X_BUILD_TESTS)
     target_link_libraries(cs1x_midi_block_processor_test PRIVATE cs1x_core)
     add_test(NAME cs1x_midi_block_processor_test COMMAND cs1x_midi_block_processor_test)
 
+    add_executable(cs1x_swp00_audio_host_test tests/swp00_audio_host_test.cpp)
+    target_link_libraries(cs1x_swp00_audio_host_test PRIVATE cs1x_core)
+    add_test(NAME cs1x_swp00_audio_host_test COMMAND cs1x_swp00_audio_host_test)
+
     find_package(Threads REQUIRED)
     add_executable(cs1x_midi_event_queue_test tests/midi_event_queue_test.cpp)
     target_link_libraries(cs1x_midi_event_queue_test PRIVATE cs1x_core Threads::Threads)
@@ -130,6 +135,7 @@ if(CS1X_BUILD_TESTS)
         cs1x_voice_prepare_test
         cs1x_voice_dispatcher_test
         cs1x_midi_block_processor_test
+        cs1x_swp00_audio_host_test
         cs1x_midi_event_queue_test
         cs1x_multi_part_test
         cs1x_multi_part_dispatcher_test
