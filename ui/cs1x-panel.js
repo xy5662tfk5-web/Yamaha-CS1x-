@@ -3,8 +3,11 @@
 
   const controls = new Map();
   const clamp = (value) => Math.max(0, Math.min(127, Math.round(value)));
+  const controlMaximum = (control) => control === "pitch" ? 16383 : 127;
+  const normalizeControlValue = (control, value) =>
+    Math.max(0, Math.min(controlMaximum(control), Math.round(value)));
   const knobIds = ["master_volume", "attack", "release", "assign1",
-                   "cutoff", "resonance", "assign2"];
+                   "cutoff", "resonance", "assign2", "pitch", "modulation"];
 
   function postMessage(message, eventName) {
     window.dispatchEvent(new CustomEvent(eventName, { detail: message }));
@@ -150,7 +153,8 @@
 
   function bindWheel(target) {
     const control = target.dataset.control;
-    const maximum = control === "pitch" ? 16383 : 127;
+    const maximum = controlMaximum(control);
+    controls.set(control, target);
 
     const valueAt = (event) => {
       const svg = target.ownerSVGElement;
@@ -166,7 +170,7 @@
     };
 
     const send = (value) => {
-      const bounded = Math.max(0, Math.min(maximum, Math.round(value)));
+      const bounded = normalizeControlValue(control, value);
       target.setAttribute("aria-valuenow", String(bounded));
       const message = {
         type: "cs1x-panel-controller",
@@ -223,7 +227,9 @@
     if (!state || state.type !== "cs1x-panel-state" || !state.values) return;
     for (const [control, rawValue] of Object.entries(state.values)) {
       const target = controls.get(control);
-      if (target) target.setAttribute("aria-valuenow", String(clamp(rawValue)));
+      if (target) target.setAttribute(
+        "aria-valuenow", String(normalizeControlValue(control, rawValue))
+      );
     }
   });
 
@@ -231,7 +237,7 @@
     setValue(control, value) {
       const target = controls.get(control);
       if (!target || !knobIds.includes(control)) return false;
-      target.setAttribute("aria-valuenow", String(clamp(value)));
+      target.setAttribute("aria-valuenow", String(normalizeControlValue(control, value)));
       return true;
     },
     emit,
