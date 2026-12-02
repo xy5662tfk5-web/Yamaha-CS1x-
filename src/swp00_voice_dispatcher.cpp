@@ -580,6 +580,7 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
         request.detuneTenthsHz = static_cast<std::int16_t>(
             decodeCs1xDetuneTenthsHz(request.detuneRaw));
         request.rawLayerParameterBytes = part->raw();
+        request.effectiveMultiPartParameterBytes = part->raw();
 
         // Drum Setup's per-key Level/Pan/FX values use the same calibrated
         // native mixer conversion as the corresponding Part values. An absent
@@ -769,6 +770,7 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         request.detuneRaw = part.detuneRaw;
         request.detuneTenthsHz = part.detuneTenthsHz;
         request.rawLayerParameterBytes = part.rawParameters;
+        request.effectiveMultiPartParameterBytes = part.rawParameters;
 
         Swp00LayerDispatchResult layerResult;
         layerResult.layerIndex = part.partIndex;
