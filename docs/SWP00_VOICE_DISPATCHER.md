@@ -80,9 +80,11 @@ marked `late`. The host can render from its current cursor to the event offset,
 dispatch the event, then continue rendering the remainder of the block.
 
 The queue itself does not render audio or dispatch SWP00 events. It is not
-internally synchronized and must be accessed serially by the host. The current
-voice dispatcher still uses dynamic result/held-note containers and is not yet
-certified real-time safe for direct use from an audio callback.
+internally synchronized and must be accessed serially by the host. For the
+prepared dispatcher path, call `prepareRealtimeCapacity()` before rendering:
+the reusable held-note pool and bounded per-note result storage remove heap
+allocations from the tested Note On/Off success paths. This is a scoped
+allocation result, not a certification of every controller/error branch.
 
 
 ## MIDI event block processor
@@ -98,14 +100,23 @@ renders 8 silent frames, 16 frames with the voice keyed, then 8 frames after
 Note Off/Release. The integration test checks that timing and confirms the
 SWP00 envelope is in Release after the second event.
 
-This block processor is a deterministic integration/reference path, not yet a
-real-time-safe AU/VST callback implementation: the dispatcher currently uses
-dynamic result and held-note containers. The SPSC ingress and audio timeline
-queues are fixed-capacity and allocation-free, and the audio-side event transfer
-uses peek/commit so timeline backpressure does not discard producer events.
-The complete dispatcher still needs a preallocated voice-state/result API and
-an audit of all voice preparation/string copies before callback safety can be
-claimed.
+This block processor has a prepared allocation-bounded success path,
+but is not yet certified as a production real-time-safe AU/VST callback.
+Call `prepareRealtimeCapacity()` before rendering. Note On/Off use caller-owned
+fixed result objects and prepared HeldNote slots; Sustain-up and All Notes Off
+use summary-only results rather than building per-note diagnostic vectors.
+Automated heap-counter tests currently verify zero allocations for prepared
+Performance and XG Multi sample-frame blocks, in addition to the dispatcher
+Note On/Off, Sustain, CC123 and Drum Setup lifecycles.
+
+The SPSC ingress and audio timeline queues are fixed-capacity and allocation-
+free; audio-side transfer uses peek/commit so timeline backpressure does not
+discard producer events. A separate end-to-end SPSC-to-Performance-render heap
+audit is being validated on both target CI platforms. These tests cover
+successful mapped-note scenarios only. Controller/refresh combinations,
+register-read/write failure paths, the full SWP00 core and every possible
+callback-reachable branch still need an allocation audit before production
+callback safety can be claimed.
 
 
 ## XG Multi Part Pitch Bend and Aftertouch
@@ -118,7 +129,14 @@ Each held Multi voice lease retains the canonical base SWP00 pitch word (after s
 
 Swp00MidiEventQueue additionally carries 14-bit Pitch Bend (valueLsb + value/MSB), Channel Aftertouch and Key Aftertouch events. renderSwp00MultiPartMidiBlock() consumes Note On/Off, Sustain, CC123, Bend and both Aftertouch types in timestamp order, rendering each audio segment up to the event's sample offset before applying it. Multi Note Off/All Notes Off use a 16-entry per-Part release-speed array. The original Performance block renderer deliberately rejects the Multi-only Bend/Aftertouch events; use the Multi renderer for XG Multi mode.
 
-The renderer/dispatcher remains a deterministic offline/reference integration, not a certified audio-callback implementation: held-note/result containers allocate dynamically and calls must be serialized against render/register access. Channel/Key Aftertouch Pitch Control is implemented here; their filter/amp/LFO destinations are not yet translated to SWP00 controls. Exact firmware scheduling and real CS1x output still require hardware captures/reference audio.
+The prepared Multi block path has a zero-heap-allocation test for a mapped
+Note On/Off block. The shared dispatcher also has zero-heap tests for prepared
+Multi Part and Drum Setup Note On/Off, Sustain-up and Multi All Notes Off
+success paths. These tests do not cover every controller-refresh/error branch;
+calls remain serialized against SWP00 register/render access. Channel/Key
+Aftertouch Pitch Control is implemented here; their filter/amp/LFO destinations
+are not yet translated to SWP00 controls. Exact firmware scheduling and real
+CS1x output still require hardware captures/reference audio.
 
 The Multi block event path also accepts timestamped CC0/CC32 Bank Select, Program Change, supported Part CCs and XG Hold1/CC64. Every Multi voice lease retains its Part index, Receive Hold1 flag, Hold1-down state, pending-release flag and captured release speed. On Note Off, the dispatcher releases Parts whose Hold1 is disabled or up, and keeps only the Part leases whose Hold1 is engaged. Pedal-up flushes eligible pending leases independently; a Part that still has Hold1 down remains pending. The Multi renderer maps its SustainPedal event to this XG Part-specific CC64 handler. The original Performance renderer still maps SustainPedal to the channel-global `setSustainPedal()` handler.
 
