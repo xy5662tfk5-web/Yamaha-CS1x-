@@ -205,6 +205,9 @@ void assertEnvelopeMode(Swp00& swp, std::uint8_t channel,
 
 int main() {
     using namespace cs1x;
+    std::cerr << "[mpd] enter main; noteOnResult="
+              << sizeof(Swp00NoteOnResult)
+              << " noteOffResult=" << sizeof(Swp00NoteOffResult) << std::endl;
 
     Awm2SampleMap samples;
     Swp00WaveBusMap bus;
@@ -276,6 +279,7 @@ int main() {
     assert(realtimeMultiAllOff.releasedVoiceCount == 2);
     assert(realtimeAllOffDispatcher.heldNoteCount() == 0);
 
+    std::cerr << "[mpd] basic Multi Note On/Off" << std::endl;
     // Mono Parts reuse their one active SWP00 channel for each new key.
     // A stale Note Off for a superseded key must not release the latest note.
     Swp00 monoSwp;
@@ -340,6 +344,7 @@ int main() {
         0, 64, releaseSpeeds).releasedVoiceCount == 1);
     assert(monoDispatcher.heldNoteCount() == 0);
 
+    std::cerr << "[mpd] Mono Sustain" << std::endl;
     // Sustain delays the current Mono key's transition. When the pedal
     // lifts, last-note priority restores the older still-held key rather
     // than releasing the shared SWP00 voice.
@@ -488,6 +493,7 @@ int main() {
         0, 60, releaseSpeeds).releasedVoiceCount == 1);
     assert(sameNoteDispatcher.heldNoteCount() == 0);
 
+    std::cerr << "[mpd] Pitch/Aftertouch" << std::endl;
     // Pitch Bend and Aftertouch update SWP00 pitch registers for voices that
     // are already sounding. The baseline is retained so repeated updates do
     // not accumulate rounding drift.
@@ -1082,6 +1088,7 @@ int main() {
         0, 61, releaseSpeeds);
     assert(partialCalibratedOff.releasedVoiceCount == 1);
 
+    std::cerr << "[mpd] two-Part ownership" << std::endl;
     // Part 2 is assigned to the same MIDI channel. Both parts allocate separate
     // voices and retain their own owner index/release speed.
     MultiModeState twoParts;
@@ -1376,6 +1383,7 @@ int main() {
     assert(reusableMultiNoteOff.status == Swp00NoteOffStatus::NoMatchingHeldNote);
     assert(reusableMultiNoteOff.layers.empty());
 
+    std::cerr << "[mpd] adapter Note On/Off" << std::endl;
     // The MIDI adapter maps Note On velocity zero to the Multi Part Note Off path.
     const auto adapterStart = dispatcher.dispatchMidiNoteOnMultiPart(
         multi, 0, 69, 100, releaseSpeeds, true);
@@ -1386,6 +1394,7 @@ int main() {
     assert(adapterOff.noteOff.status == Swp00NoteOffStatus::Released);
     assert(adapterOff.noteOff.releasedVoiceCount == 1);
 
+    std::cerr << "[mpd] Multi All Notes Off" << std::endl;
     // CC123 releases every non-pending Multi Part note group on this channel.
     const auto allOffA = dispatcher.noteOnMultiPart(multi, 0, 70, 100, true);
     const auto allOffB = dispatcher.noteOnMultiPart(multi, 0, 71, 100, true);
@@ -1397,6 +1406,7 @@ int main() {
     assert(allOff.releasedVoiceCount == 2);
     assert(dispatcher.heldNoteCount() == 0);
 
+    std::cerr << "[mpd] mixed Performance/Multi" << std::endl;
     // Performance and Multi Part share the 32-channel pool, but Note Off
     // and CC123 are mode-scoped so equal channel/note pairs stay independent.
     const auto singlePerformance = makeSingleLayerPerformance();
@@ -1416,6 +1426,7 @@ int main() {
     assert(multiOnlyOff.releasedVoiceCount == 1);
     assert(dispatcher.heldNoteCount() == 0);
 
+    std::cerr << "[mpd] Element Reserve" << std::endl;
     // Element Reserve protects other Parts' unfulfilled tone-generator
     // budgets. Default reservations total 30: Part 1 can use its two reserved
     // elements plus the two initially unreserved elements, but not Part 2's
@@ -1500,6 +1511,7 @@ int main() {
     assert(noIdleAfterFullPool.reserveBlockedPartCount == 0);
     assert(noIdleAfterFullPool.layers[0].status == Swp00LayerDispatchStatus::NoIdleVoice);
 
+    std::cerr << "[mpd] Drum Setup" << std::endl;
     // XG Drum1 (Part Mode 2) and Drum2 (Part Mode 3) notes enter the
     // same AWM2/SWP00 allocator via their per-key Drum Setup records.
     // The fixtures below are synthetic: they verify the routing contract,
@@ -1624,6 +1636,7 @@ int main() {
     assert(drumMulti.routeDrumNoteOn(10, 0x0c, 90).status ==
            XgDrumNoteRouteStatus::InvalidNote);
 
+    std::cerr << "[mpd] melodic + drum merge" << std::endl;
     // A single MIDI key on a shared channel can address both a melodic
     // Part and Drum1. Merge the two voice allocations into one held-note group
     // so a single Note Off releases every receiving Part exactly once.
@@ -1640,6 +1653,7 @@ int main() {
     assert(mixedDrumMulti.applyXgParameterChange(
         xgDrumSetup(0, 60, 0x0a, {0x01})).applied());
 
+    std::cerr << "[mpd] Drum scratch-slot" << std::endl;
     // One active-group slot plus one prepared scratch slot lets Drum Setup
     // merge into the active melodic group without allocating another group.
     assert(drumDispatcher.prepareRealtimeCapacity(1, 2));
@@ -1666,6 +1680,7 @@ int main() {
     assertEnvelopeMode(drumSwp, mixedMelodic.layers[0].channel, 2);
     assertEnvelopeMode(drumSwp, mixedDrum.layers[0].channel, 2);
 
+    std::cerr << "[mpd] channel-scoped All Sound Off" << std::endl;
     // All Sound Off is scoped by the MIDI input channel recorded when
     // each voice was allocated: two Parts on channel 0 are silenced, while a
     // third Part sounding on channel 1 is unaffected.
@@ -1721,6 +1736,7 @@ int main() {
     assertEnvelopeMode(channelScopedSoundOffSwp,
                        channelOneNote.layers[0].channel, 2);
 
+    std::cerr << "[mpd] Mono All Sound Off" << std::endl;
     // CC120 silences the current Mono voice immediately and must not
     // resurrect a suspended lower key when the host later sends Note Off.
     auto monoSoundOffSwp = std::make_unique<Swp00>();
