@@ -277,7 +277,8 @@ void Swp00VoiceDispatcher::noteOnInto(
         return;
     }
 
-    const auto requests = routePerformanceNoteOn(performance, note, velocity);
+    FixedCapacityVector<LayerNoteRequest, 4> requests;
+    routePerformanceNoteOnInto(performance, note, velocity, requests);
     if (requests.empty()) {
         result.status = Swp00NoteOnStatus::NoMatchingLayers;
         return;
