@@ -453,9 +453,9 @@ void assertSwp00RenderEffectsHaveNoHeapAllocations() {
     assert(dispatcher.prepareRealtimeCapacity(2, 4));
     const auto currentPerformance = performance();
     Swp00NoteOnResult noteOn;
-    assert(dispatcher.noteOnInto(
-        currentPerformance, 0, 60, 100, noteOn, true).status ==
-        Swp00NoteOnStatus::Started);
+    dispatcher.noteOnInto(
+        currentPerformance, 0, 60, 100, noteOn, true);
+    assert(noteOn.status == Swp00NoteOnStatus::Started);
 
     constexpr std::array<std::uint8_t, 4> megModes{{0x00, 0x40, 0x80, 0xc0}};
     std::array<float, 32> left{};
