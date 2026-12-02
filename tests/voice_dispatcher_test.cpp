@@ -135,6 +135,7 @@ int main() {
     assert(capacityDispatcher.preparedHeldNoteGroupCapacity() == 1);
     assert(capacityDispatcher.preparedVoicesPerGroupCapacity() == 3);
     assert(capacityDispatcher.availablePreparedHeldNoteSlots() == 2);
+    assert(capacityDispatcher.noteOn(performance, 0, 59, 100, true).layers.capacity() == 32);
     assert(!capacityDispatcher.prepareRealtimeCapacity(0, 3));
     assert(!capacityDispatcher.prepareRealtimeCapacity(1, 33));
     const auto capacityFirst = capacityDispatcher.noteOn(
