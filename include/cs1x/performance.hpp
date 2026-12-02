@@ -155,6 +155,9 @@ struct PerformanceLayer {
     int pitchEgAttackLevelOffset() const noexcept;
     int pitchEgDecayTimeOffset() const noexcept;
     PerformanceLayerControlOffsets controlOffsets() const noexcept;
+    // Original SysEx bytes remain in raw; this snapshot overlays typed fields
+    // so panel edits can be calibrated without losing source-byte provenance.
+    std::array<std::uint8_t, 0x29> effectiveParameterBytes() const noexcept;
 
     // Checks the restricted Data List ranges for LFO depth/wave/key-sync fields.
     bool lfoParametersInDocumentedRange() const noexcept;
@@ -193,6 +196,7 @@ struct LayerNoteRequest {
     std::int16_t detuneTenthsHz{}; // decoded offset in 0.1 Hz units; not yet converted to SWP00 pitch
     // Exact 41-byte Yamaha SysEx layer payload, including unknown controls.
     std::array<std::uint8_t, 0x29> rawLayerParameterBytes{};
+    std::array<std::uint8_t, 0x29> effectiveLayerParameterBytes{};
     PerformanceLayerControlOffsets controlOffsets{};
     // Effective Common block after panel-knob assignments; the raw layer bytes
     // above remain the exact source payload for provenance and later mapping.
