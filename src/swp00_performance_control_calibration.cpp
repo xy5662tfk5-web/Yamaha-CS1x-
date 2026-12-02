@@ -25,6 +25,14 @@ bool Swp00PerformanceControlCalibration::setCurve(
         if (error) *error = "CS1x-to-SWP00 Performance curves require dump/firmware-verified evidence";
         return false;
     }
+    // SWP00 register 0x28 uses bit 7 as the envelope-release trigger. It
+    // cannot be installed as a normal Key On control-profile value.
+    if (swp00ControlRegisterIndex == 8 &&
+        std::any_of(rawRegisterValues.begin(), rawRegisterValues.end(),
+                    [](std::uint8_t value) { return (value & 0x80U) != 0; })) {
+        if (error) *error = "SWP00 Decay Speed calibration cannot set the release-trigger bit";
+        return false;
+    }
     if (sourceNote.find_first_not_of(" \t\r\n") == std::string::npos) {
         if (error) *error = "Performance-control calibration requires a non-empty provenance note";
         return false;
