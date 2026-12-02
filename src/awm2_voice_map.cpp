@@ -36,11 +36,15 @@ Awm2VoiceMapStatus Awm2VoiceMap::addZone(const Awm2VoiceZone& zone,
         (zone.kind == Awm2VoiceZoneKind::DrumSetup && zone.drumSetupIndex < 2);
     if (!validZoneKind ||
         zone.id.empty() || zone.sampleId.empty() || zone.sourceNote.empty() ||
+        zone.id.size() > FixedString<255>::capacity() ||
+        zone.sampleId.size() > FixedString<255>::capacity() ||
         zone.programNumber < 1 || zone.programNumber > 128 ||
         zone.keyLow > zone.keyHigh || zone.velocityLow > zone.velocityHigh ||
         zone.rootKey > 127 || zone.rootPitchWord == 0 ||
         zone.bankMsb > 127 || zone.bankLsb > 127 ||
-        (zone.swp00Controls && zone.swp00Controls->sourceNote.empty())) {
+        (zone.swp00Controls &&
+         (zone.swp00Controls->sourceNote.empty() ||
+          zone.swp00Controls->sourceNote.overflowed()))) {
         return fail(error, Awm2VoiceMapStatus::InvalidZone,
                     "Voice zone has an invalid ID, source, selector, key/velocity range or missing root pitch word");
     }
