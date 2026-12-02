@@ -250,7 +250,11 @@ The dispatcher now receives note-addressed Drum NRPN updates into the per-key Dr
 
 ## Channel Mode note-release messages
 
-The XG Multi sample-accurate MIDI block renderer maps CC123 (All Notes Off), CC124 (Omni Mode Off) and CC125 (Omni Mode On) to allNotesOffMultiPart() when their data byte is 00. This bypasses the ordinary Part Rcv Control Change switch, as required for Channel Mode messages. The common Multi release path preserves channel Sustain, Part Hold1 and Sostenuto deferral and retains envelope-active voices in the SWP00 owner table until their Release tails end. CC120 All Sound Off and CC126/127 Mono/Poly are not mapped here; they require separate immediate sound termination / mode-switch handling.
+The legacy XG Multi sample-accurate MIDI block renderer maps CC123 (All Notes Off), CC124 (Omni Mode Off) and CC125 (Omni Mode On) to `allNotesOffMultiPart()` when their data byte is 00. The unified panel mode renderer sends the same three Channel Mode messages to both Performance and Multi state machines so notes held across a mode switch are not stranded. These messages bypass the ordinary Part Rcv Control Change switch; the common release path still preserves channel Sustain, Part Hold1 and Sostenuto deferral.
+
+The CS1x Data List describes CC124 and CC125 as performing the same function as All Notes Off; it does not specify that either message rewrites a Part's stored Receive Channel parameter. Part Receive Channel remains the separate Multi Part Data List byte at offset `04` (including its channel, Omni and Off values), and the unified renderer leaves that byte unchanged. This implementation follows the documented action rather than inventing a global Omni-routing override. See the [official Yamaha CS1x Data List](https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf), MIDI Data Format (Channel Mode messages) and MIDI Data Table (Multi Part Receive Channel).
+
+CC120 All Sound Off and CC126/127 Mono/Poly use separate immediate-termination paths. The unified panel renderer applies them to every voice owner on the MIDI channel; CC126/127 additionally update the receiving Multi Part Mono/Poly byte.
 
 
 ## RPN/NRPN controller path
