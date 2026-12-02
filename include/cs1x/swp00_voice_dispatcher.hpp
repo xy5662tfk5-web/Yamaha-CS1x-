@@ -5,6 +5,7 @@
 #include "cs1x/swp00_mixer_calibration.hpp"
 #include "cs1x/swp00_portamento_calibration.hpp"
 #include "cs1x/swp00_meg_effect_calibration.hpp"
+#include "cs1x/swp00_performance_control_calibration.hpp"
 
 #include <array>
 #include <cstddef>
@@ -31,6 +32,7 @@ struct Swp00LayerDispatchResult {
     std::uint8_t receivedVelocity{};
     std::uint8_t appliedVelocity{};
     std::uint8_t calibratedMixerRegisterCount{};
+    std::uint8_t calibratedPerformanceControlRegisterCount{};
     std::uint8_t drumSetupIndex{0xff};
     std::string voiceZoneId;
     std::string message;
@@ -384,6 +386,7 @@ private:
     const Awm2SampleMap& samples_;
     const Swp00WaveBusMap& busMap_;
     const Swp00MultiPartMixerCalibration* mixerCalibration_{};
+    const Swp00PerformanceControlCalibration* performanceControlCalibration_{};
     const Swp00PortamentoCalibration* portamentoCalibration_{};
     std::vector<HeldNote> heldNotes_;
     std::array<EnvelopeBaseline, 32> envelopeBaselines_{};
