@@ -113,6 +113,75 @@ int main() {
     addProgramZone(voices, 3);
     addProgramZone(voices, 4, false); // map exists, but no verified/raw DSP control profile
 
+    // Playback-plan IDs/provenance are owning fixed strings: assignment
+    // and copying do not allocate, while over-capacity values are rejected.
+    FixedString<8> boundedText;
+    assert(boundedText.assign("zone-1"));
+    assert(boundedText == "zone-1");
+    const FixedString<8> copiedBoundedText = boundedText;
+    assert(copiedBoundedText == std::string_view("zone-1"));
+    assert(!boundedText.assign("identifier-too-long"));
+    assert(boundedText.overflowed());
+    assert(boundedText.empty());
+
+    LayerNoteRequest firstLayerRequest{};
+    firstLayerRequest.layerIndex = 0;
+    firstLayerRequest.voiceBankMsb = 63;
+    firstLayerRequest.voiceBankLsb = 0;
+    firstLayerRequest.voiceNumberRaw = 0;
+    firstLayerRequest.voiceNumber = 1;
+    firstLayerRequest.inputNote = 60;
+    firstLayerRequest.outputNote = 60;
+    firstLayerRequest.inputVelocity = 100;
+    firstLayerRequest.detuneRaw = {{0x08, 0x00}};
+    firstLayerRequest.detuneTenthsHz = decodeCs1xDetuneTenthsHz(
+        firstLayerRequest.detuneRaw);
+    firstLayerRequest.volume = 0x64;
+    firstLayerRequest.panRaw = 0x40;
+    const auto fixedPlan = voices.prepareLayerNote(
+        firstLayerRequest, 0, samples, bus, true);
+    assert(fixedPlan.prepared());
+    assert(fixedPlan.plan.zoneId == "dispatcher-program-1");
+    assert(fixedPlan.plan.sampleId == "dispatcher-sample");
+    assert(fixedPlan.plan.swp00Controls.has_value());
+    assert(fixedPlan.plan.swp00Controls->sourceNote ==
+           "synthetic SWP00 register fixture only; not measured CS1x data");
+
+    Awm2VoiceZone tooLongZone;
+    tooLongZone.id.assign(256, 'z');
+    tooLongZone.bankMsb = 63;
+    tooLongZone.bankLsb = 0;
+    tooLongZone.programNumber = 5;
+    tooLongZone.keyLow = 0;
+    tooLongZone.keyHigh = 127;
+    tooLongZone.velocityLow = 1;
+    tooLongZone.velocityHigh = 127;
+    tooLongZone.rootKey = 60;
+    tooLongZone.rootPitchWord = 0x0f00;
+    tooLongZone.sampleId = "dispatcher-sample";
+    tooLongZone.sourceNote = "test fixture";
+    assert(voices.addZone(tooLongZone) == Awm2VoiceMapStatus::InvalidZone);
+
+    Awm2VoiceZone overflowControlZone;
+    overflowControlZone.id = "overflow-control-source";
+    overflowControlZone.bankMsb = 63;
+    overflowControlZone.bankLsb = 0;
+    overflowControlZone.programNumber = 6;
+    overflowControlZone.keyLow = 0;
+    overflowControlZone.keyHigh = 127;
+    overflowControlZone.velocityLow = 1;
+    overflowControlZone.velocityHigh = 127;
+    overflowControlZone.rootKey = 60;
+    overflowControlZone.rootPitchWord = 0x0f00;
+    overflowControlZone.sampleId = "dispatcher-sample";
+    overflowControlZone.sourceNote = "test fixture";
+    Awm2VoiceControlBlock overflowControls;
+    overflowControls.sourceNote.assign(std::string(300, 's'));
+    overflowControlZone.swp00Controls = overflowControls;
+    assert(overflowControlZone.swp00Controls->sourceNote.overflowed());
+    assert(voices.addZone(overflowControlZone) ==
+           Awm2VoiceMapStatus::InvalidZone);
+
     Swp00 swp;
     // Seed channel envelope defaults so the dispatcher must restore these
     // after a release write overwrites Decay Speed/Level.
