@@ -23,6 +23,8 @@ struct Swp00MidiBlockResult {
     std::size_t eventsProcessed{};
     std::size_t lateEvents{};
     std::size_t rejectedEvents{};
+    std::size_t ingressEventsTransferred{};
+    bool ingressBackpressured{};
 };
 
 // Deterministic block renderer for a prepared Performance and its scheduled
@@ -48,6 +50,35 @@ Swp00MidiBlockResult renderSwp00MultiPartMidiBlock(
     Swp00& swp,
     Swp00VoiceDispatcher& dispatcher,
     Swp00MidiEventQueue& queue,
+    MultiModeState& multi,
+    std::uint64_t blockStartFrame,
+    float* left,
+    float* right,
+    std::size_t blockFrames,
+    bool allowHypothesis = false);
+
+
+// Real-time ingress adapters: a non-audio producer writes to the SPSC queue;
+// the audio thread transfers events into its private frame-sorted timeline.
+// The SWP00 dispatcher is still not allocation-free, so these functions do not
+// yet certify the complete render callback as real-time safe.
+Swp00MidiBlockResult renderSwp00RealtimeMidiBlock(
+    Swp00& swp,
+    Swp00VoiceDispatcher& dispatcher,
+    Swp00MidiEventSpscQueue& ingress,
+    Swp00MidiEventQueue& audioTimeline,
+    const DecodedPerformance& performance,
+    std::uint64_t blockStartFrame,
+    float* left,
+    float* right,
+    std::size_t blockFrames,
+    bool allowHypothesis = false);
+
+Swp00MidiBlockResult renderSwp00RealtimeMultiPartMidiBlock(
+    Swp00& swp,
+    Swp00VoiceDispatcher& dispatcher,
+    Swp00MidiEventSpscQueue& ingress,
+    Swp00MidiEventQueue& audioTimeline,
     MultiModeState& multi,
     std::uint64_t blockStartFrame,
     float* left,
