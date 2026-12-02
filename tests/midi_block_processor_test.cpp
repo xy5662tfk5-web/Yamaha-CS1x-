@@ -633,7 +633,7 @@ void assertPanelModeSwitchRoutesWithinOneAudioBlock() {
 
     Swp00ScheduledMidiEvent toPerformance{};
     toPerformance.type = Swp00MidiEventType::PanelControl;
-    toPerformance.absoluteFrame = 24;
+    toPerformance.absoluteFrame = 28;
     toPerformance.panelControl = Swp00PanelControl::Mode;
     toPerformance.value = 0;
     assert(ingress.enqueue(toPerformance));
