@@ -433,8 +433,9 @@ private:
     const Swp00MultiPartControlCalibration* multiPartControlCalibration_{};
     const Swp00PortamentoCalibration* portamentoCalibration_{};
     std::vector<HeldNote> heldNotes_;
-    // Non-zero only after prepareRealtimeCapacity() has successfully
-    // reserved the outer group vector and every group's inner voice vectors.
+    // Non-zero only after setup-time reservation of heldNotes_' outer vector.
+    // Existing inner vectors are reserved then; newly-created groups still
+    // reserve their own inner vectors in the current dynamic dispatch path.
     std::size_t preparedHeldNoteGroups_{};
     std::size_t preparedVoicesPerGroup_{};
     std::array<EnvelopeBaseline, 32> envelopeBaselines_{};
