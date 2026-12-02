@@ -14,10 +14,13 @@ add_library(cs1x_core STATIC
     src/swp00_midi_block_processor.cpp
     src/swp00_pitch.cpp
     src/swp00_mixer_calibration.cpp
+    src/swp00_performance_control_calibration.cpp
+    src/swp00_multi_part_control_calibration.cpp
     src/swp00_portamento_calibration.cpp
     src/swp00_meg_effect_calibration.cpp
     src/sysex.cpp
     src/performance.cpp
+    src/panel_binding.cpp
     src/multi.cpp
     src/voice_map.cpp
     src/swp00.cpp
@@ -49,6 +52,10 @@ if(CS1X_BUILD_TESTS)
     target_link_libraries(cs1x_performance_test PRIVATE cs1x_core)
     add_test(NAME cs1x_performance_test COMMAND cs1x_performance_test)
 
+    add_executable(cs1x_panel_binding_test tests/panel_binding_test.cpp)
+    target_link_libraries(cs1x_panel_binding_test PRIVATE cs1x_core)
+    add_test(NAME cs1x_panel_binding_test COMMAND cs1x_panel_binding_test)
+
     add_executable(cs1x_voice_map_test tests/voice_map_test.cpp)
     target_link_libraries(cs1x_voice_map_test PRIVATE cs1x_core)
     add_test(NAME cs1x_voice_map_test COMMAND cs1x_voice_map_test)
@@ -73,8 +80,9 @@ if(CS1X_BUILD_TESTS)
     target_link_libraries(cs1x_midi_block_processor_test PRIVATE cs1x_core)
     add_test(NAME cs1x_midi_block_processor_test COMMAND cs1x_midi_block_processor_test)
 
+    find_package(Threads REQUIRED)
     add_executable(cs1x_midi_event_queue_test tests/midi_event_queue_test.cpp)
-    target_link_libraries(cs1x_midi_event_queue_test PRIVATE cs1x_core)
+    target_link_libraries(cs1x_midi_event_queue_test PRIVATE cs1x_core Threads::Threads)
     add_test(NAME cs1x_midi_event_queue_test COMMAND cs1x_midi_event_queue_test)
 
     add_executable(cs1x_multi_part_test tests/multi_part_test.cpp)
@@ -93,6 +101,14 @@ if(CS1X_BUILD_TESTS)
     target_link_libraries(cs1x_swp00_portamento_calibration_test PRIVATE cs1x_core)
     add_test(NAME cs1x_swp00_portamento_calibration_test COMMAND cs1x_swp00_portamento_calibration_test)
 
+    add_executable(cs1x_swp00_performance_control_calibration_test tests/swp00_performance_control_calibration_test.cpp)
+    target_link_libraries(cs1x_swp00_performance_control_calibration_test PRIVATE cs1x_core)
+    add_test(NAME cs1x_swp00_performance_control_calibration_test COMMAND cs1x_swp00_performance_control_calibration_test)
+
+    add_executable(cs1x_swp00_multi_part_control_calibration_test tests/swp00_multi_part_control_calibration_test.cpp)
+    target_link_libraries(cs1x_swp00_multi_part_control_calibration_test PRIVATE cs1x_core)
+    add_test(NAME cs1x_swp00_multi_part_control_calibration_test COMMAND cs1x_swp00_multi_part_control_calibration_test)
+
     add_executable(cs1x_swp00_mixer_calibration_test tests/swp00_mixer_calibration_test.cpp)
     target_link_libraries(cs1x_swp00_mixer_calibration_test PRIVATE cs1x_core)
     add_test(NAME cs1x_swp00_mixer_calibration_test COMMAND cs1x_swp00_mixer_calibration_test)
@@ -107,6 +123,7 @@ if(CS1X_BUILD_TESTS)
         cs1x_smoke_test
         cs1x_swp00_test
         cs1x_performance_test
+        cs1x_panel_binding_test
         cs1x_voice_map_test
         cs1x_wave_rom_set_test
         cs1x_sample_map_test
@@ -119,6 +136,8 @@ if(CS1X_BUILD_TESTS)
         cs1x_swp00_pitch_test
         cs1x_swp00_portamento_calibration_test
         cs1x_swp00_mixer_calibration_test
+        cs1x_swp00_performance_control_calibration_test
+        cs1x_swp00_multi_part_control_calibration_test
         cs1x_swp00_meg_effect_calibration_test
     )
     if(MSVC)

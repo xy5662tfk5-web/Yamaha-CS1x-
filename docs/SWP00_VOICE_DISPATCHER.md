@@ -17,7 +17,7 @@ Every matching layer gets a distinct free SWP00 channel. An unmapped layer is re
 
 ## Note Off
 
-noteOff(midiChannel, note, releaseSpeedByLayer) matches the oldest held note group for that MIDI channel and key (FIFO for repeated equal notes). It checks each group's channel envelope and issues the SWP00 release sequence only for channels still active. The MIDI-held group is removed; SWP00 retains the channel until its release envelope becomes inactive, at which point a later Note On can reuse it. Before reusing a released channel, the dispatcher restores the channel's pre-release Decay Speed and Decay Level bytes; SWP00's Key On path interprets a lingering Decay Speed bit 7 as immediate release. If a one-shot envelope becomes inactive before its physical MIDI Note Off, channel reassignment detaches that stale lease from the older held-note group. Its eventual Note Off then cannot release a newer sound on the same channel.
+noteOff(midiChannel, note, releaseSpeedByLayer) matches the oldest held Performance note group for that MIDI channel and key (FIFO for repeated equal notes); noteOffMultiPart() does the same within XG Multi groups. The unified panel mode renderer uses noteOffEitherModeInto(), which finds the oldest matching held key across both engines before selecting the matching release path. Thus duplicate pitches held across a Performance/Multi mode switch still release in original press order. It checks each group's channel envelope and issues the SWP00 release sequence only for channels still active. The MIDI-held group is removed; SWP00 retains the channel until its release envelope becomes inactive, at which point a later Note On can reuse it. Before reusing a released channel, the dispatcher restores the channel's pre-release Decay Speed and Decay Level bytes; SWP00's Key On path interprets a lingering Decay Speed bit 7 as immediate release. If a one-shot envelope becomes inactive before its physical MIDI Note Off, channel reassignment detaches that stale lease from the older held-note group. Its eventual Note Off then cannot release a newer sound on the same channel.
 
 releaseSpeedByLayer contains four 7-bit SWP00 release-speed bytes indexed by Performance layer 0..3. The dispatcher does not convert the raw CS1x AEG Release parameter into this byte. That conversion is not yet evidenced; the host must supply it or leave note release disabled until the mapping is recovered.
 
@@ -70,6 +70,8 @@ ordering stage for absolute audio-frame events. It validates MIDI channel,
 note, controller and per-layer release-speed ranges, sorts by absolute frame,
 and preserves insertion order for events at the same frame.
 
+The timeline queue now uses a circular head index: `popNextEventInBlock()` advances the head in O(1) instead of shifting up to 255 remaining records on every consumed event. Ordered insertion remains bounded by the fixed 256-event capacity and keeps absolute-frame order plus stable same-frame insertion order.
+
 The host asks for events in the half-open block interval
 `[blockStart, blockStart + blockFrames)`. Each popped event carries its exact
 `sampleOffset`; events at the block end remain queued for offset zero in the
@@ -78,9 +80,13 @@ marked `late`. The host can render from its current cursor to the event offset,
 dispatch the event, then continue rendering the remainder of the block.
 
 The queue itself does not render audio or dispatch SWP00 events. It is not
-internally synchronized and must be accessed serially by the host. The current
-voice dispatcher still uses dynamic result/held-note containers and is not yet
-certified real-time safe for direct use from an audio callback.
+internally synchronized and must be accessed serially by the host. For the
+prepared dispatcher path, call `prepareRealtimeCapacity()` before rendering.
+It builds reusable held-note slots and bounded per-note result storage;
+Performance routing fills a fixed four-entry array; playback-plan IDs,
+per-note diagnostics and AWM2/sample validation errors use bounded strings.
+The dispatcher preserves legacy `std::string*` APIs for setup/diagnostic
+callers but uses fixed error sinks on its event path.
 
 
 ## MIDI event block processor
@@ -96,11 +102,46 @@ renders 8 silent frames, 16 frames with the voice keyed, then 8 frames after
 Note Off/Release. The integration test checks that timing and confirms the
 SWP00 envelope is in Release after the second event.
 
-This block processor is a deterministic integration/reference path, not yet a
-real-time-safe AU/VST callback implementation: the dispatcher currently uses
-dynamic result and held-note containers. The queue itself is fixed-capacity and
-allocation-free, but the complete dispatcher still needs a preallocated voice
-state/result API before it can be certified callback-safe.
+This block processor has a prepared, allocation-bounded event path,
+but is not yet certified as a production real-time-safe AU/VST callback.
+Call `prepareRealtimeCapacity()` before rendering. Note On/Off use caller-owned
+fixed result objects and prepared HeldNote slots; Sustain-up and All Notes Off
+use summary-only results rather than building per-note diagnostic vectors.
+Automated heap-counter tests verify zero allocations for prepared Performance
+and XG Multi sample-frame blocks, including SPSC ingress-to-timeline transfer.
+
+The verified tests also cover live Performance Pitch Bend; Multi Part CC7/CC10,
+Pitch Bend and Channel/Key Aftertouch on held voices; XG Part Hold1 CC64 and
+Sostenuto CC66 down/up release; Drum Setup Note On/Off; timestamped panel
+Attack edits and Master Output Volume changes; bounded invalid SWP00/AWM2
+error paths; and exact-match/missing-profile MEG image application.
+
+A separate direct `Swp00::render()` heap audit keeps an AWM2 voice active and
+renders four consecutive 32-frame blocks with MEG Variation control modes
+`0x00`, `0x40`, `0x80` and `0xc0`. All four PCM/effects branches complete
+with zero calls to `operator new`. The SWP00 core renderer uses fixed
+per-voice state and fixed `std::array` Reverb/Chorus/Variation delay memories;
+waveform ROM vector storage is installed before rendering and read through
+the fixed ROM-cache pointer. A separate MEG profile test checks bounded
+no-match diagnostics and exact-match writes to the 64 offset and 192 constant
+register bytes without heap allocation. Its register image is a synthetic
+unit-test fixture only; no production MEG coefficient profile is installed
+from that fixture or claimed to match the CS1x hardware.
+
+The SPSC ingress and audio timeline queues are fixed-capacity and
+allocation-free; audio-side transfer uses peek/commit so timeline backpressure
+does not discard producer events. End-to-end Performance and Multi SPSC render
+tests transfer, dispatch and render two producer events in a prepared 32-frame
+block with zero heap allocations. Panel-aware SPSC tests also cover applying
+Master Output Volume after PCM rendering with zero allocations.
+
+The current branch CI passes 19/19 CTest on Linux and Intel macOS 12. These
+tests cover the specified prepared success and bounded-error paths, not every
+possible callback branch. Unaudited areas include certain effect/system-control
+APIs that retain `std::string*` diagnostic interfaces, rare register/core
+failure cases, external SWP00 access serialization, host callback scheduling
+and deadline behaviour. Production callback safety still requires a complete
+integration audit under the actual AU/VST host and device workload.
 
 
 ## XG Multi Part Pitch Bend and Aftertouch
@@ -113,7 +154,15 @@ Each held Multi voice lease retains the canonical base SWP00 pitch word (after s
 
 Swp00MidiEventQueue additionally carries 14-bit Pitch Bend (valueLsb + value/MSB), Channel Aftertouch and Key Aftertouch events. renderSwp00MultiPartMidiBlock() consumes Note On/Off, Sustain, CC123, Bend and both Aftertouch types in timestamp order, rendering each audio segment up to the event's sample offset before applying it. Multi Note Off/All Notes Off use a 16-entry per-Part release-speed array. The original Performance block renderer deliberately rejects the Multi-only Bend/Aftertouch events; use the Multi renderer for XG Multi mode.
 
-The renderer/dispatcher remains a deterministic offline/reference integration, not a certified audio-callback implementation: held-note/result containers allocate dynamically and calls must be serialized against render/register access. Channel/Key Aftertouch Pitch Control is implemented here; their filter/amp/LFO destinations are not yet translated to SWP00 controls. Exact firmware scheduling and real CS1x output still require hardware captures/reference audio.
+The prepared Multi block path has zero-heap-allocation tests for mapped
+Note On/Off blocks and SPSC ingress → audio timeline → 16-Part render. The
+shared dispatcher also has zero-heap tests for prepared Multi Part and Drum
+Setup Note On/Off, Sustain-up, XG Part Hold1 CC64, Sostenuto CC66,
+Multi All Notes Off, live Volume/Pan/Pitch Bend/Aftertouch updates, and invalid bounded-diagnostic cases. Calls remain
+serialized against SWP00 register/render access. Channel/Key Aftertouch Pitch
+Control is implemented here; their filter/amp/LFO destinations are not yet
+translated to SWP00 controls. Exact firmware scheduling and real CS1x output
+still require hardware captures/reference audio.
 
 The Multi block event path also accepts timestamped CC0/CC32 Bank Select, Program Change, supported Part CCs and XG Hold1/CC64. Every Multi voice lease retains its Part index, Receive Hold1 flag, Hold1-down state, pending-release flag and captured release speed. On Note Off, the dispatcher releases Parts whose Hold1 is disabled or up, and keeps only the Part leases whose Hold1 is engaged. Pedal-up flushes eligible pending leases independently; a Part that still has Hold1 down remains pending. The Multi renderer maps its SustainPedal event to this XG Part-specific CC64 handler. The original Performance renderer still maps SustainPedal to the channel-global `setSustainPedal()` handler.
 
@@ -201,7 +250,11 @@ The dispatcher now receives note-addressed Drum NRPN updates into the per-key Dr
 
 ## Channel Mode note-release messages
 
-The XG Multi sample-accurate MIDI block renderer maps CC123 (All Notes Off), CC124 (Omni Mode Off) and CC125 (Omni Mode On) to allNotesOffMultiPart() when their data byte is 00. This bypasses the ordinary Part Rcv Control Change switch, as required for Channel Mode messages. The common Multi release path preserves channel Sustain, Part Hold1 and Sostenuto deferral and retains envelope-active voices in the SWP00 owner table until their Release tails end. CC120 All Sound Off and CC126/127 Mono/Poly are not mapped here; they require separate immediate sound termination / mode-switch handling.
+The legacy XG Multi sample-accurate MIDI block renderer maps CC123 (All Notes Off), CC124 (Omni Mode Off) and CC125 (Omni Mode On) to `allNotesOffMultiPart()` when their data byte is 00. The unified panel mode renderer sends the same three Channel Mode messages to both Performance and Multi state machines so notes held across a mode switch are not stranded. These messages bypass the ordinary Part Rcv Control Change switch; the common release path still preserves channel Sustain, Part Hold1 and Sostenuto deferral. Unified CC121 Reset All Controllers additionally releases Performance channel Sustain, centers Performance Pitch Bend, clears Multi Part live-controller latches and flushes eligible pending Performance/Multi held-note groups.
+
+The CS1x Data List describes CC124 and CC125 as performing the same function as All Notes Off; it does not specify that either message rewrites a Part's stored Receive Channel parameter. Part Receive Channel remains the separate Multi Part Data List byte at offset `04` (including its channel, Omni and Off values), and the unified renderer leaves that byte unchanged. This implementation follows the documented action rather than inventing a global Omni-routing override. See the [official Yamaha CS1x Data List](https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf), MIDI Data Format (Channel Mode messages) and MIDI Data Table (Multi Part Receive Channel).
+
+CC120 All Sound Off and CC126/127 Mono/Poly use separate immediate-termination paths. The unified panel renderer applies them to every voice owner on the MIDI channel; CC126/127 additionally update the receiving Multi Part Mono/Poly byte.
 
 
 ## RPN/NRPN controller path
@@ -218,11 +271,11 @@ The current active-pitch path combines the zone/sample pitch base, CS1x Part Det
 
 ## Channel Mode CC120 All Sound Off
 
-CC120 is not sent through the normal Multi Note Off path. The dispatcher calls Swp00::silence_voice_immediately() for every currently active Multi voice owned by the requested MIDI input channel. The SWP00 envelope is moved straight to its terminal inactive state (level 0xFFF, mode DECAY_DONE), so the render loop skips the voice immediately rather than applying a GLO attenuation ramp or the configured Release envelope.
+CC120 is not sent through the normal Note Off path. The Multi-only dispatcher entry point allSoundsOffMultiPart() calls Swp00::silence_voice_immediately() for every active Multi voice owned by the requested MIDI input channel. The unified panel renderer uses the owner-agnostic allSoundsOff() entry point, which applies the same immediate termination to both Performance and Multi voice owners after a panel mode change. The SWP00 envelope is moved straight to its terminal inactive state (level 0xFFF, mode DECAY_DONE), so the render loop skips the voice immediately rather than applying a GLO attenuation ramp or the configured Release envelope.
 
 The MIDI HeldNote group and Part/channel pedal/controller state are retained: CC120 silences sound, not the host's remembered key/controller state. Voice ownership is cleared so the SWP00 element can be reused; the next Note On removes any stale lease for that channel before writing a new profile. A later Note Off for the pre-CC120 key therefore cannot release a new voice that reused the same channel. CC120 bypasses Rcv Control Change and requires data byte 00. CC123/124/125 remain separate Release-based operations that respect Hold1/Sostenuto/Sustain.
 
-CC126/127 are not currently aliased to CC120: Yamaha documents them as All Sounds Off plus a Mono/Poly mode change. Their mode state and mono note-priority/legato allocator are still open.
+The legacy Multi-only renderer does not alias CC126/127 to CC120; Yamaha documents them as All Sounds Off plus a Mono/Poly mode change. The unified panel renderer implements both CC126 (Mono Number 0..16) and CC127 (Poly data 00): it silences every voice owner on the MIDI channel, then updates the Mono/Poly byte on receiving Multi Parts.
 
 
 ## Channel Mode Mono/Poly (CC126/127)
@@ -260,3 +313,129 @@ If a Part switches from Poly to Mono while multiple voices are active, the next 
 The allocator reads Multi Part Data List offset 06. In Poly mode, 00 (Single) reuses the active Part channel for another Note On of the same MIDI key and leaves other pitches on independent channels. 01 (Multi) allocates independent SWP00 voices for duplicate keys. Each held key group retains its prepared AWM2/SWP00 snapshot, allowing deterministic Note Off counting: an older duplicate key's Note Off consumes its key group without releasing the shared Single-assigned sound; the remaining active duplicate is released by its own Note Off. Mono mode remains broader and reuses a Part channel across different pitches with last-note priority.
 
 CC120 All Sound Off silences current channel voices immediately, then clears suspended Mono/Single priority snapshots for that input MIDI channel. Held key groups are preserved only for MIDI Note Off accounting; they cannot restart a voice that was explicitly silenced by CC120.
+
+
+## Setup-time held-note storage reservation
+
+Before starting the audio callback, the host may call
+`prepareRealtimeCapacity(maxHeldNoteGroups, maxVoicesPerGroup)` on the
+control/setup thread. The supported bounds are 1..2048 active held-note groups
+and 1..32 voice leases/snapshots per group. The 2048-group ceiling is a
+conservative storage guard, not a limit on distinct MIDI keys: repeated Note
+Ons for the same channel/key are separate held groups and each consumes a
+slot.
+
+On success, the dispatcher reserves the active `heldNotes_` vector and builds
+a reusable pool of `HeldNote` slots. Every slot has both `voices` and
+`monoPartVoices` vector capacity prepared on the setup thread. Note On takes
+a slot from this pool; Note Off returns the slot after clearing its elements,
+which preserves the two vector backing buffers for reuse. The pool contains
+one extra scratch slot so Drum Setup events can merge into the last active
+group even when the configured active-group limit is reached. The public
+`availablePreparedHeldNoteSlots()` diagnostic includes that scratch slot.
+A Note On that exceeds the active group or per-group lease bound returns
+`CapacityExceeded` before any Key On write. Drum notes merged into an
+existing group are checked against the same per-group lease limit.
+
+This removes per-note allocation of the internal HeldNote `voices` and
+`monoPartVoices` vector buffers when the dispatcher was prepared and remains
+within its configured limits. The per-note `Swp00NoteOnResult.layers` and
+`Swp00NoteOffResult.layers` lists also now use `FixedCapacityVector<T, 16>`.
+Sixteen is the maximum number of XG Parts that can target a single key event
+(Performance has four layers); the result bound is not the 32-channel hardware
+voice-pool size. The backing arrays and fixed-size diagnostic strings are
+owned inline by each result object.
+The dispatcher exposes caller-owned per-note result APIs:
+`noteOnInto(..., result)` and `noteOffInto(..., result)` for Performance,
+`noteOnMultiPartInto(..., result)` and `noteOffMultiPartInto(..., result)`
+for XG Multi, and `noteOnDrumSetupInto(..., result)` for Drum Setup. The
+existing by-value methods remain compatibility wrappers. A host can retain
+one `Swp00NoteOnResult` per simultaneous result stream and one
+`Swp00NoteOffResult`, then pass them repeatedly; fixed layer-result slots
+remain alive and their string capacities can be reused.
+
+Both Performance and Multi block renderers now keep caller-owned scratch
+results for the duration of a block. Performance reuses one Note On and one
+Note Off result. Multi reuses separate melodic/Drum Setup Note On results plus
+one Note Off result, including velocity-zero Note On. This removes the
+per-event by-value result construction from the Note On/Off paths that the
+block renderers call.
+
+The playback-plan identifier path is now bounded:
+`Awm2VoicePlaybackPlan.zoneId` and per-note `voiceZoneId` use
+`FixedString<96>`; `sampleId` and
+`Awm2VoiceControlBlock.sourceNote` use `FixedString<255>`; per-layer
+dispatch/release diagnostic `message` fields use `FixedString<112>`
+(the longest current validation message is 103 bytes).
+These owning inline buffers copy with the plan/VoiceLease and fixed result
+slots without heap allocation. The smaller diagnostic bound keeps fixed
+per-note results compact enough for stack-based test/host call frames. `Awm2VoiceMap::addZone()` rejects zone IDs above 96 bytes, sample IDs above
+255 bytes and overflowed control-provenance strings; values are never
+silently truncated. The source `Awm2VoiceZone` and
+`Awm2SampleRecord` tables keep their full setup-time `std::string`
+identifiers.
+
+The Performance Note On dispatch path now routes through
+`routePerformanceNoteOnInto()`, which fills a four-slot fixed array instead
+of creating a temporary vector. The old vector-returning routing function
+remains a compatibility wrapper.
+
+The block renderers use summary-only
+`allNotesOffRealtime()`/`allNotesOffMultiPartRealtime()` and
+`setSustainPedalRealtime()` for CC123/CC64 event processing. These return
+counts/status without building the detailed `notes` or `releasedNotes`
+vectors retained by the legacy diagnostic APIs.
+
+The complete Note On/Off path is still not certified allocation-free or
+real-time safe. Legacy aggregate results such as `Swp00AllNotesOffResult`
+and `Swp00SustainResult` still retain their dynamic detail vectors, and
+some failure paths construct explanatory `std::string` messages. A complete
+allocation audit of all callback-reachable controller/refresh paths remains
+necessary before treating the renderer as production AU/VST callback-safe. Hosts that do not call
+`prepareRealtimeCapacity()` retain the existing dynamically growing
+held-note behavior.
+
+
+## Performance-mode Pitch Bend
+
+The Performance block renderer routes MIDI Pitch Bend through
+`dispatchPerformancePitchBend()`. The 14-bit wheel value is retained per
+input MIDI channel (centre 8192), and the active voice pitch registers are
+rewritten at the event's sample boundary. New notes inherit the current wheel
+position. The range comes from Common parameter `Bend Pitch Control` at
+address `60 00 53`: valid raw values are `0x28..0x58`, with `0x40` as
+zero and the documented default `0x42` as +2 semitones. The bend is composed
+with the playback plan's base pitch, RPN tuning and other stored pitch
+modulation rather than accumulating from the last output word.
+
+Performance Modulation Wheel (CC1), Channel Aftertouch, and Key Aftertouch
+remain unimplemented in the sound path. The CS1x Common block exposes MW pitch
+LFO depth, filter LFO depth and filter cutoff control, but no production
+SWP00 transfer calibration for those live destinations is installed. The
+Performance block therefore continues to reject these events rather than
+pretending that visual wheel movement produces a verified audible result.
+
+
+## Performance Modulation Wheel: hardware register boundary
+
+The CS1x Common controller block exposes three independent Modulation Wheel
+destinations: MW Filter Control at Common offset `0x50`, MW LFO Pitch
+Modulation Depth at `0x51`, and MW LFO Filter Modulation Depth at `0x52`.
+The Owner's Manual describes the wheel as scaling LFO pitch depth, LFO filter
+depth, and filter cutoff; the MIDI Data List gives the raw ranges and defaults.
+
+The SWP00 side is now identified independently from its MAME device model:
+per-channel register `0x23` is LAMOD (low five bits amplitude depth, upper
+three bits pitch depth), `0x24` is LFO disable/shape/speed, and `0x25` is
+FMOD. The filter target is configured through the LPF information registers
+`0x20/0x21`. This establishes the hardware destinations, but not the
+CS1x-firmware transfer functions between each 7-bit/offset Common parameter
+and those SWP00 fields. In particular, the 3-bit pitch-depth field and 11-bit
+filter target cannot be populated by simply copying the 7-bit CS1x values.
+
+Performance CC1 is therefore still deliberately rejected by the sound path.
+The next required evidence is a CS1x hardware register trace or a firmware
+mapping that captures the effective SWP00 values at multiple Modulation Wheel
+positions and Common PMOD/FMOD/CUTOFF settings. Once available, the curves
+can be installed through a DumpVerified calibration rather than guessing
+linear scaling. The Multi-mode CC1 path is separate and unchanged.

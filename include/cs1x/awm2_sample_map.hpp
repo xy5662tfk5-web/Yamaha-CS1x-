@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cs1x/swp00_wave_bus_map.hpp"
+#include "cs1x/fixed_string.hpp"
 
 #include <array>
 #include <cstddef>
@@ -58,7 +59,7 @@ struct Awm2SampleRecord {
 
 struct SampleMapValidation {
     SampleMapStatus status{SampleMapStatus::InvalidId};
-    std::string message;
+    FixedString<255> message;
 
     bool valid() const noexcept { return status == SampleMapStatus::Valid; }
 };
@@ -78,6 +79,13 @@ bool encodeSwp00SampleRegisterWrites(
     std::array<Swp00SampleRegisterWrite, 8>& writes,
     bool allowHypothesis = false,
     std::string* error = nullptr);
+bool encodeSwp00SampleRegisterWrites(
+    const Awm2SampleRecord& record,
+    std::uint8_t channel,
+    const Swp00WaveBusMap& busMap,
+    std::array<Swp00SampleRegisterWrite, 8>& writes,
+    bool allowHypothesis,
+    FixedString<255>* error);
 
 class Awm2SampleMap {
 public:

@@ -17,6 +17,27 @@ bool validReleaseSpeeds(const Swp00ScheduledMidiEvent& event) noexcept {
     return true;
 }
 
+bool validPanelControl(const Swp00ScheduledMidiEvent& event) noexcept {
+    switch (event.panelControl) {
+    case Swp00PanelControl::Scene:
+    case Swp00PanelControl::Mode:
+        return event.value <= 2;
+    case Swp00PanelControl::Layer:
+        return event.value < 4;
+    case Swp00PanelControl::Part:
+        return event.value < 16;
+    case Swp00PanelControl::OutputVolume:
+    case Swp00PanelControl::Attack:
+    case Swp00PanelControl::Release:
+    case Swp00PanelControl::Assign1:
+    case Swp00PanelControl::Cutoff:
+    case Swp00PanelControl::Resonance:
+    case Swp00PanelControl::Assign2:
+        return event.value <= 127;
+    }
+    return false;
+}
+
 bool validEvent(const Swp00ScheduledMidiEvent& event) noexcept {
     if (event.midiChannel > 15)
         return false;
@@ -41,6 +62,8 @@ bool validEvent(const Swp00ScheduledMidiEvent& event) noexcept {
                (event.controller != 121 || event.value == 0);
     case Swp00MidiEventType::ProgramChange:
         return event.value <= 127;
+    case Swp00MidiEventType::PanelControl:
+        return validPanelControl(event);
     }
     return false;
 }
@@ -67,11 +90,14 @@ bool Swp00MidiEventQueue::enqueue(
     queued.late = false;
 
     std::size_t insertAt = count_;
-    while (insertAt > 0 && eventLess(queued, events_[insertAt - 1])) {
-        events_[insertAt] = events_[insertAt - 1];
+    while (insertAt > 0 && eventLess(queued, events_[slot(insertAt - 1)]))
         --insertAt;
-    }
-    events_[insertAt] = queued;
+
+    // Keep the logical timeline sorted while allowing the consumer to pop in
+    // O(1): only insertion shifts entries; the head advances on each pop.
+    for (std::size_t i = count_; i > insertAt; --i)
+        events_[slot(i)] = events_[slot(i - 1)];
+    events_[slot(insertAt)] = queued;
     ++count_;
     return true;
 }
@@ -85,24 +111,79 @@ bool Swp00MidiEventQueue::popNextEventInBlock(
         return false;
 
     const auto blockEnd = blockStart + static_cast<std::uint64_t>(blockFrames);
-    if (events_[0].absoluteFrame >= blockEnd)
+    if (events_[head_].absoluteFrame >= blockEnd)
         return false;
 
-    event = events_[0];
+    event = events_[head_];
     event.late = event.absoluteFrame < blockStart;
     event.sampleOffset = event.late
         ? 0
         : static_cast<std::size_t>(event.absoluteFrame - blockStart);
 
-    for (std::size_t i = 1; i < count_; ++i)
-        events_[i - 1] = events_[i];
+    head_ = (head_ + 1) % kCapacity;
     --count_;
     return true;
 }
 
 void Swp00MidiEventQueue::clear() noexcept {
+    head_ = 0;
     count_ = 0;
     nextInsertionOrder_ = 0;
+}
+
+
+bool Swp00MidiEventSpscQueue::enqueue(
+    const Swp00ScheduledMidiEvent& event) noexcept {
+    if (!validEvent(event))
+        return false;
+
+    const auto write = writeIndex_.load(std::memory_order_relaxed);
+    const auto read = readIndex_.load(std::memory_order_acquire);
+    if (static_cast<std::uint32_t>(write - read) >= kCapacity)
+        return false;
+
+    auto queued = event;
+    queued.insertionOrder = write;
+    queued.sampleOffset = 0;
+    queued.late = false;
+    events_[write & kMask] = queued;
+    writeIndex_.store(write + 1U, std::memory_order_release);
+    return true;
+}
+
+bool Swp00MidiEventSpscQueue::peek(
+    Swp00ScheduledMidiEvent& event) const noexcept {
+    const auto read = readIndex_.load(std::memory_order_relaxed);
+    const auto write = writeIndex_.load(std::memory_order_acquire);
+    if (read == write)
+        return false;
+    event = events_[read & kMask];
+    return true;
+}
+
+bool Swp00MidiEventSpscQueue::discard() noexcept {
+    const auto read = readIndex_.load(std::memory_order_relaxed);
+    const auto write = writeIndex_.load(std::memory_order_acquire);
+    if (read == write)
+        return false;
+    readIndex_.store(read + 1U, std::memory_order_release);
+    return true;
+}
+
+bool Swp00MidiEventSpscQueue::dequeue(
+    Swp00ScheduledMidiEvent& event) noexcept {
+    if (!peek(event))
+        return false;
+    return discard();
+}
+
+std::size_t Swp00MidiEventSpscQueue::sizeApprox() const noexcept {
+    const auto write = writeIndex_.load(std::memory_order_acquire);
+    const auto read = readIndex_.load(std::memory_order_acquire);
+    const auto pending = static_cast<std::uint32_t>(write - read);
+    // Concurrent snapshots can straddle a consumer update. Clamp this
+    // diagnostic-only estimate rather than exposing unsigned underflow.
+    return pending > kCapacity ? kCapacity : pending;
 }
 
 } // namespace cs1x

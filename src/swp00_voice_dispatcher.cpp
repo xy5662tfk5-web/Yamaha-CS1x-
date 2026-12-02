@@ -8,6 +8,22 @@
 
 namespace cs1x {
 namespace {
+int performanceBendCents(
+    std::uint8_t rangeRaw, std::uint16_t wheelValue) noexcept {
+    if (rangeRaw < 0x28 || rangeRaw > 0x58 || wheelValue > 0x3fff)
+        return 0;
+    const int rangeSemitones = static_cast<int>(rangeRaw) - 0x40;
+    const int delta = static_cast<int>(wheelValue) - 8192;
+    if (delta == 0 || rangeSemitones == 0)
+        return 0;
+
+    const int denominator = delta < 0 ? 8192 : 8191;
+    const int numerator = delta * rangeSemitones * 100;
+    return numerator >= 0
+        ? (numerator + denominator / 2) / denominator
+        : (numerator - denominator / 2) / denominator;
+}
+
 std::uint16_t channelRegister(std::uint8_t reg, std::uint8_t channel) noexcept {
     return static_cast<std::uint16_t>(
         ((reg & 0x3eU) << 5U) | (reg & 1U) | ((channel & 0x1fU) << 1U));
@@ -19,11 +35,151 @@ Swp00VoiceDispatcher::Swp00VoiceDispatcher(
     const Awm2VoiceMap& voices,
     const Awm2SampleMap& samples,
     const Swp00WaveBusMap& busMap) noexcept
-    : swp_(swp), voices_(voices), samples_(samples), busMap_(busMap) {}
+    : swp_(swp), voices_(voices), samples_(samples), busMap_(busMap) {
+    performancePitchBend_.fill(8192);
+}
+
+bool Swp00VoiceDispatcher::prepareRealtimeCapacity(
+    std::size_t maxHeldNoteGroups,
+    std::size_t maxVoicesPerGroup) noexcept {
+    // Keep setup-time reservations finite; repeated Note Ons may create
+    // multiple held groups for the same MIDI channel/key pair.
+    // The shared SWP00 pool itself has only 32 physical voice channels.
+    if (maxHeldNoteGroups == 0 || maxHeldNoteGroups > 16U * 128U ||
+        maxVoicesPerGroup == 0 || maxVoicesPerGroup > 32U ||
+        heldNotes_.size() > maxHeldNoteGroups)
+        return false;
+
+    if (preparedHeldNoteGroups_ != 0 &&
+        (maxHeldNoteGroups < preparedHeldNoteGroups_ ||
+         maxVoicesPerGroup < preparedVoicesPerGroup_))
+        return false;
+
+    try {
+        heldNotes_.reserve(maxHeldNoteGroups);
+        freeHeldNoteSlots_.reserve(maxHeldNoteGroups + 1U);
+
+        for (auto& held : heldNotes_) {
+            if (held.voices.size() > maxVoicesPerGroup ||
+                held.monoPartVoices.size() > maxVoicesPerGroup)
+                return false;
+            held.voices.reserve(maxVoicesPerGroup);
+            held.monoPartVoices.reserve(maxVoicesPerGroup);
+        }
+
+        for (auto& slot : freeHeldNoteSlots_) {
+            slot.voices.reserve(maxVoicesPerGroup);
+            slot.monoPartVoices.reserve(maxVoicesPerGroup);
+        }
+
+        const auto availableSlots = maxHeldNoteGroups + 1U - heldNotes_.size();
+        while (freeHeldNoteSlots_.size() < availableSlots) {
+            HeldNote slot;
+            slot.voices.reserve(maxVoicesPerGroup);
+            slot.monoPartVoices.reserve(maxVoicesPerGroup);
+            freeHeldNoteSlots_.push_back(std::move(slot));
+        }
+    } catch (...) {
+        return false;
+    }
+
+    preparedHeldNoteGroups_ = maxHeldNoteGroups;
+    preparedVoicesPerGroup_ = maxVoicesPerGroup;
+    return freeHeldNoteSlots_.size() + heldNotes_.size() == preparedHeldNoteGroups_ + 1U;
+}
+
+bool Swp00VoiceDispatcher::canAddHeldNoteGroup(
+    std::size_t voiceCount) const noexcept {
+    if (!hasPreparedRealtimeCapacity())
+        return true;
+    return heldNotes_.size() < preparedHeldNoteGroups_ &&
+           !freeHeldNoteSlots_.empty() &&
+           voiceCount <= preparedVoicesPerGroup_;
+}
+
+bool Swp00VoiceDispatcher::canAppendToLastHeldNoteGroup(
+    std::size_t additionalVoiceCount) const noexcept {
+    if (!hasPreparedRealtimeCapacity())
+        return true;
+    if (heldNotes_.empty() ||
+        heldNotes_.back().voices.size() > preparedVoicesPerGroup_)
+        return false;
+    return additionalVoiceCount <=
+           preparedVoicesPerGroup_ - heldNotes_.back().voices.size();
+}
+
+void Swp00VoiceDispatcher::reserveHeldNoteStorage(
+    HeldNote& held, std::size_t minimumVoices) {
+    const auto target = hasPreparedRealtimeCapacity()
+        ? preparedVoicesPerGroup_ : minimumVoices;
+    held.voices.reserve(target);
+    held.monoPartVoices.reserve(target);
+}
+
+bool Swp00VoiceDispatcher::acquireHeldNoteStorage(
+    HeldNote& held, std::size_t minimumVoices) {
+    if (!hasPreparedRealtimeCapacity()) {
+        reserveHeldNoteStorage(held, minimumVoices);
+        return true;
+    }
+    if (freeHeldNoteSlots_.empty() ||
+        minimumVoices > preparedVoicesPerGroup_)
+        return false;
+
+    held = std::move(freeHeldNoteSlots_.back());
+    freeHeldNoteSlots_.pop_back();
+
+    // Clear only the elements; vector buffers stay attached to this slot.
+    held.voices.clear();
+    held.monoPartVoices.clear();
+    held.midiChannel = 0;
+    held.note = 0;
+    held.multiPart = false;
+    held.pendingRelease = false;
+    held.releaseSpeedByOwner.fill(0);
+    const bool capacityReady =
+        held.voices.capacity() >= preparedVoicesPerGroup_ &&
+        held.monoPartVoices.capacity() >= preparedVoicesPerGroup_;
+    if (!capacityReady)
+        recycleUnusedHeldNote(std::move(held));
+    return capacityReady;
+}
+
+void Swp00VoiceDispatcher::recycleUnusedHeldNote(HeldNote&& held) noexcept {
+    if (!hasPreparedRealtimeCapacity() ||
+        freeHeldNoteSlots_.size() >= preparedHeldNoteGroups_ + 1U)
+        return;
+    held.voices.clear();
+    held.monoPartVoices.clear();
+    held.midiChannel = 0;
+    held.note = 0;
+    held.multiPart = false;
+    held.pendingRelease = false;
+    held.releaseSpeedByOwner.fill(0);
+    freeHeldNoteSlots_.push_back(std::move(held));
+}
+
+void Swp00VoiceDispatcher::recycleAndEraseHeldNote(
+    std::vector<HeldNote>::iterator held) {
+    if (held == heldNotes_.end())
+        return;
+    if (hasPreparedRealtimeCapacity() &&
+        freeHeldNoteSlots_.size() < preparedHeldNoteGroups_ + 1U) {
+        held->voices.clear();
+        held->monoPartVoices.clear();
+        held->midiChannel = 0;
+        held->note = 0;
+        held->multiPart = false;
+        held->pendingRelease = false;
+        held->releaseSpeedByOwner.fill(0);
+        freeHeldNoteSlots_.push_back(std::move(*held));
+    }
+    heldNotes_.erase(held);
+}
 
 std::uint8_t Swp00VoiceDispatcher::findInactiveVoiceForMultiPart(
     const MultiModeState& multi, std::uint8_t requestedPart,
-    std::string& error, bool& blockedByElementReserve) {
+    FixedString<255>& error, bool& blockedByElementReserve) {
     blockedByElementReserve = false;
     if (requestedPart >= MultiModeState::partCount) {
         error = "Multi Part index is outside 0..15";
@@ -87,34 +243,59 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
     std::uint8_t velocity,
     bool allowHypothesis) {
     Swp00NoteOnResult result;
+    noteOnInto(performance, midiChannel, note, velocity, result, allowHypothesis);
+    return result;
+}
+
+void Swp00VoiceDispatcher::noteOnInto(
+    const DecodedPerformance& performance,
+    std::uint8_t midiChannel,
+    std::uint8_t note,
+    std::uint8_t velocity,
+    Swp00NoteOnResult& result,
+    bool allowHypothesis) {
+    result.status = Swp00NoteOnStatus::NoVoiceStarted;
     result.midiChannel = midiChannel;
     result.note = note;
     result.velocity = velocity;
+    result.startedVoiceCount = 0;
+    result.skippedUnsupportedParts = 0;
+    result.shiftedOutOfRangeParts = 0;
+    result.reserveBlockedPartCount = 0;
+    result.layers.clear();
 
     if (midiChannel > 15) {
         result.status = Swp00NoteOnStatus::InvalidMidiChannel;
-        return result;
+        return;
     }
     if (note > 127) {
         result.status = Swp00NoteOnStatus::InvalidNote;
-        return result;
+        return;
     }
     if (velocity == 0 || velocity > 127) {
         result.status = Swp00NoteOnStatus::InvalidVelocity;
-        return result;
+        return;
     }
 
-    const auto requests = routePerformanceNoteOn(performance, note, velocity);
+    FixedCapacityVector<LayerNoteRequest, 4> requests;
+    routePerformanceNoteOnInto(performance, note, velocity, requests);
     if (requests.empty()) {
         result.status = Swp00NoteOnStatus::NoMatchingLayers;
-        return result;
+        return;
+    }
+    if (!canAddHeldNoteGroup(requests.size())) {
+        result.status = Swp00NoteOnStatus::CapacityExceeded;
+        return;
     }
 
     HeldNote held;
+    if (!acquireHeldNoteStorage(held, requests.size())) {
+        result.status = Swp00NoteOnStatus::CapacityExceeded;
+        return;
+    }
     held.midiChannel = midiChannel;
     held.note = note;
     result.layers.reserve(requests.size());
-    held.voices.reserve(requests.size());
 
     for (const auto& request : requests) {
         Swp00LayerDispatchResult layerResult;
@@ -122,12 +303,12 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
         layerResult.receivedVelocity = request.inputVelocity;
         layerResult.appliedVelocity = request.inputVelocity;
 
-        std::string error;
+        FixedString<255> error;
         const auto channel = findFirstInactiveSwp00Voice(swp_, &error);
         if (!channel) {
             if (!error.empty()) {
                 layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
-                layerResult.message = std::move(error);
+                layerResult.message = error.view();
             } else {
                 layerResult.status = Swp00LayerDispatchStatus::NoIdleVoice;
                 layerResult.message = "All 32 SWP00 envelope channels are active";
@@ -166,12 +347,12 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
         layerResult.voiceMapStatus = prepared.status;
         if (!prepared.prepared()) {
             layerResult.status = Swp00LayerDispatchStatus::VoiceMapRejected;
-            layerResult.message = prepared.message;
+            layerResult.message = prepared.message.view();
             result.layers.push_back(std::move(layerResult));
             continue;
         }
 
-        layerResult.voiceZoneId = prepared.plan.zoneId;
+        layerResult.voiceZoneId = prepared.plan.zoneId.view();
         if (!prepared.plan.swp00Controls) {
             layerResult.status = Swp00LayerDispatchStatus::MissingVoiceControlProfile;
             layerResult.message = "The selected AWM2 zone has no explicit SWP00 0x20..0x2F control-register profile";
@@ -179,10 +360,40 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
             continue;
         }
 
+        auto playbackPlan = prepared.plan;
+        const auto bendCents = performanceBendCents(
+            performance.common.pitchBendControl,
+            performancePitchBend_[midiChannel]);
+        playbackPlan.pitchBendCents = static_cast<std::int16_t>(bendCents);
+        if (bendCents != 0) {
+            const auto pitchWord = transposeSwp00PitchWordWithRpnTuning(
+                playbackPlan.pitchBaseRegisterWord,
+                playbackPlan.rpnCoarseTuneSemitones,
+                playbackPlan.rpnFineTuneDelta,
+                static_cast<std::int16_t>(std::clamp(
+                    static_cast<int>(playbackPlan.pitchModulationCents) +
+                        static_cast<int>(playbackPlan.pitchBendCents),
+                    -7200, 7200)));
+            if (!pitchWord) {
+                layerResult.status = Swp00LayerDispatchStatus::VoiceMapRejected;
+                layerResult.message =
+                    "Performance Pitch Bend exceeds the SWP00 pitch range";
+                result.layers.push_back(std::move(layerResult));
+                continue;
+            }
+            playbackPlan.pitchRegisterWord = *pitchWord;
+        }
+        if (performanceControlCalibration_) {
+            layerResult.calibratedPerformanceControlRegisterCount =
+                static_cast<std::uint8_t>(performanceControlCalibration_->apply(
+                    playbackPlan.effectiveLayerParameterBytes,
+                    playbackPlan.swp00Controls->registers));
+        }
+
         if (!applySwp00CompletePlaybackAndKeyOn(
-                swp_, prepared.plan, allowHypothesis, &error)) {
+                swp_, playbackPlan, allowHypothesis, &error)) {
             layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
-            layerResult.message = std::move(error);
+            layerResult.message = error.view();
             result.layers.push_back(std::move(layerResult));
             continue;
         }
@@ -191,25 +402,234 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
         layerResult.channel = *channel;
         result.layers.push_back(std::move(layerResult));
         voiceOwners_[*channel] = {VoiceOwnerKind::Performance, 0xff};
-        held.voices.push_back({request.layerIndex, *channel});
+        VoiceLease lease;
+        lease.layerIndex = request.layerIndex;
+        lease.channel = *channel;
+        lease.pitchBaseRegisterWord = playbackPlan.pitchBaseRegisterWord;
+        lease.performancePlaybackPlan = playbackPlan;
+        lease.hasPerformancePlaybackPlan = true;
+        held.voices.push_back(std::move(lease));
         ++result.startedVoiceCount;
     }
 
     if (held.voices.empty()) {
+        recycleUnusedHeldNote(std::move(held));
         result.status = Swp00NoteOnStatus::NoVoiceStarted;
-        return result;
+        return;
     }
 
     heldNotes_.push_back(std::move(held));
     result.status = result.startedVoiceCount == requests.size()
         ? Swp00NoteOnStatus::Started
         : Swp00NoteOnStatus::PartiallyStarted;
+    return;
+}
+
+Swp00PerformancePitchUpdateResult
+Swp00VoiceDispatcher::dispatchPerformancePitchBend(
+    const DecodedPerformance& performance,
+    std::uint8_t midiChannel,
+    std::uint8_t lsb,
+    std::uint8_t msb) noexcept {
+    Swp00PerformancePitchUpdateResult result;
+    if (midiChannel > 15 || lsb > 127 || msb > 127 ||
+        performance.common.pitchBendControl < 0x28 ||
+        performance.common.pitchBendControl > 0x58)
+        return result;
+
+    const auto wheelValue = static_cast<std::uint16_t>(
+        (static_cast<std::uint16_t>(msb) << 7U) | lsb);
+    performancePitchBend_[midiChannel] = wheelValue;
+    result.bendCents = performanceBendCents(
+        performance.common.pitchBendControl, wheelValue);
+    result.accepted = true;
+
+    for (auto& held : heldNotes_) {
+        if (held.multiPart || held.midiChannel != midiChannel)
+            continue;
+        for (auto& lease : held.voices) {
+            if (!lease.hasPerformancePlaybackPlan ||
+                lease.channel >= 32 ||
+                lease.pitchBaseRegisterWord == 0)
+                continue;
+
+            auto& plan = lease.performancePlaybackPlan;
+            const int totalModulation = std::clamp(
+                static_cast<int>(plan.pitchModulationCents) +
+                    result.bendCents,
+                -7200, 7200);
+            const auto pitchWord = transposeSwp00PitchWordWithRpnTuning(
+                lease.pitchBaseRegisterWord,
+                plan.rpnCoarseTuneSemitones,
+                plan.rpnFineTuneDelta,
+                static_cast<std::int16_t>(totalModulation));
+            if (!pitchWord) {
+                ++result.failedVoiceCount;
+                continue;
+            }
+
+            swp_.write_register(channelRegister(0x34, lease.channel),
+                                static_cast<std::uint8_t>(*pitchWord >> 8U));
+            swp_.write_register(channelRegister(0x35, lease.channel),
+                                static_cast<std::uint8_t>(*pitchWord));
+            plan.pitchBendCents = static_cast<std::int16_t>(result.bendCents);
+            plan.pitchRegisterWord = *pitchWord;
+            ++result.updatedVoiceCount;
+        }
+    }
     return result;
 }
 
 void Swp00VoiceDispatcher::setMultiPartMixerCalibration(
     const Swp00MultiPartMixerCalibration* calibration) noexcept {
     mixerCalibration_ = calibration;
+}
+
+void Swp00VoiceDispatcher::setPerformanceControlCalibration(
+    const Swp00PerformanceControlCalibration* calibration) noexcept {
+    performanceControlCalibration_ = calibration;
+}
+
+void Swp00VoiceDispatcher::setMultiPartControlCalibration(
+    const Swp00MultiPartControlCalibration* calibration) noexcept {
+    multiPartControlCalibration_ = calibration;
+}
+
+Swp00PerformanceControlUpdateResult
+Swp00VoiceDispatcher::refreshHeldPerformanceControls(
+    const DecodedPerformance& performance) noexcept {
+    Swp00PerformanceControlUpdateResult result;
+    if (!performanceControlCalibration_)
+        return result;
+
+    for (auto& held : heldNotes_) {
+        if (held.multiPart)
+            continue;
+
+        for (auto& lease : held.voices) {
+            if (!lease.hasPerformancePlaybackPlan ||
+                lease.layerIndex >= performance.layers.size())
+                continue;
+
+            auto& plan = lease.performancePlaybackPlan;
+            if (!plan.swp00Controls)
+                continue;
+
+            const auto& layer = performance.layers[lease.layerIndex];
+            plan.rawLayerParameterBytes = layer.raw;
+            plan.effectiveLayerParameterBytes = layer.effectiveParameterBytes();
+            plan.controlOffsets = layer.controlOffsets();
+            plan.commonParameters = performance.common;
+
+            const auto previous = plan.swp00Controls->registers;
+            performanceControlCalibration_->apply(
+                plan.effectiveLayerParameterBytes,
+                plan.swp00Controls->registers);
+
+            bool voiceChanged = false;
+            for (std::uint8_t parameter = 0;
+                 parameter < Swp00PerformanceControlCalibration::parameterCount;
+                 ++parameter) {
+                if (!performanceControlCalibration_->hasCurve(parameter))
+                    continue;
+
+                const auto target =
+                    performanceControlCalibration_->targetRegister(parameter);
+                if (target >= plan.swp00Controls->registers.size() ||
+                    previous[target] == plan.swp00Controls->registers[target])
+                    continue;
+
+                swp_.write_register(
+                    channelRegister(static_cast<std::uint8_t>(0x20U + target),
+                                    lease.channel),
+                    plan.swp00Controls->registers[target]);
+                ++result.updatedRegisterCount;
+                voiceChanged = true;
+            }
+            if (voiceChanged)
+                ++result.updatedVoiceCount;
+        }
+    }
+    return result;
+}
+
+Swp00PerformanceControlUpdateResult
+Swp00VoiceDispatcher::refreshHeldMultiPartToneControls(
+    const MultiModeState& multi, std::uint8_t midiChannel) noexcept {
+    Swp00PerformanceControlUpdateResult result;
+    if (midiChannel > 15 || !multiPartControlCalibration_)
+        return result;
+
+    const auto updatePlan = [&](Awm2VoicePlaybackPlan& plan,
+                                const MultiPartState& part) {
+        if (!plan.swp00Controls)
+            return;
+        plan.rawLayerParameterBytes = part.raw();
+        plan.effectiveMultiPartParameterBytes = part.raw();
+        multiPartControlCalibration_->apply(
+            plan.effectiveMultiPartParameterBytes,
+            plan.swp00Controls->registers);
+    };
+
+    for (auto& held : heldNotes_) {
+        if (!held.multiPart || held.midiChannel != midiChannel)
+            continue;
+
+        // Keep the destination image in sync for Mono/Same-Note fallback.
+        // These snapshots are not currently sounding, so do not write them.
+        for (auto& snapshot : held.monoPartVoices) {
+            const auto* part = multi.findPart(snapshot.partIndex);
+            if (!part)
+                continue;
+            updatePlan(snapshot.plan, *part);
+            snapshot.lease.multiPartPlaybackPlan = snapshot.plan;
+            snapshot.lease.hasMultiPartPlaybackPlan =
+                snapshot.plan.swp00Controls.has_value();
+        }
+
+        for (auto& lease : held.voices) {
+            if (!lease.hasMultiPartPlaybackPlan)
+                continue;
+            const auto* part = multi.findPart(lease.layerIndex);
+            if (!part)
+                continue;
+
+            Swp00EnvelopeStatus envelope{};
+            FixedString<255> error;
+            if (!readSwp00VoiceEnvelopeStatus(
+                    swp_, lease.channel, envelope, &error) || !envelope.active)
+                continue;
+
+            auto& plan = lease.multiPartPlaybackPlan;
+            if (!plan.swp00Controls)
+                continue;
+            const auto previous = plan.swp00Controls->registers;
+            updatePlan(plan, *part);
+
+            bool voiceChanged = false;
+            for (std::uint8_t parameter = 0;
+                 parameter < Swp00MultiPartControlCalibration::parameterCount;
+                 ++parameter) {
+                if (!multiPartControlCalibration_->hasCurve(parameter))
+                    continue;
+                const auto target =
+                    multiPartControlCalibration_->targetRegister(parameter);
+                if (target >= plan.swp00Controls->registers.size() ||
+                    previous[target] == plan.swp00Controls->registers[target])
+                    continue;
+
+                swp_.write_register(
+                    channelRegister(static_cast<std::uint8_t>(0x20U + target),
+                                    lease.channel),
+                    plan.swp00Controls->registers[target]);
+                ++result.updatedRegisterCount;
+                voiceChanged = true;
+            }
+            if (voiceChanged)
+                ++result.updatedVoiceCount;
+        }
+    }
+    return result;
 }
 
 void Swp00VoiceDispatcher::setPortamentoCalibration(
@@ -265,6 +685,13 @@ bool Swp00VoiceDispatcher::applyMultiPartSystemEffect1(
     const MultiModeState& multi,
     const Swp00MegEffectCalibration& calibration,
     std::string* error) {
+    return calibration.apply(multi.effect1(), swp_, error);
+}
+
+bool Swp00VoiceDispatcher::applyMultiPartSystemEffect1(
+    const MultiModeState& multi,
+    const Swp00MegEffectCalibration& calibration,
+    FixedString<255>* error) {
     return calibration.apply(multi.effect1(), swp_, error);
 }
 
@@ -398,10 +825,10 @@ Swp00MultiPartMixerUpdateResult Swp00VoiceDispatcher::refreshMultiPartMixer(
             }
 
             Swp00EnvelopeStatus envelope{};
-            std::string error;
+            FixedString<255> error;
             if (!readSwp00VoiceEnvelopeStatus(swp_, lease.channel, envelope, &error)) {
                 ++result.failedVoiceCount;
-                result.message = std::move(error);
+                result.message = error.view();
                 continue;
             }
             if (!envelope.active)
@@ -429,35 +856,71 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
     bool allowHypothesis,
     bool mergeWithPreviousGroup) {
     Swp00NoteOnResult result;
+    noteOnDrumSetupInto(multi, midiChannel, note, velocity, result,
+                        allowHypothesis, mergeWithPreviousGroup);
+    return result;
+}
+
+void Swp00VoiceDispatcher::noteOnDrumSetupInto(
+    const MultiModeState& multi,
+    std::uint8_t midiChannel,
+    std::uint8_t note,
+    std::uint8_t velocity,
+    Swp00NoteOnResult& result,
+    bool allowHypothesis,
+    bool mergeWithPreviousGroup) {
+    result.status = Swp00NoteOnStatus::NoVoiceStarted;
     result.midiChannel = midiChannel;
     result.note = note;
     result.velocity = velocity;
+    result.startedVoiceCount = 0;
+    result.skippedUnsupportedParts = 0;
+    result.shiftedOutOfRangeParts = 0;
+    result.reserveBlockedPartCount = 0;
+    result.layers.clear();
+
 
     const auto routed = multi.routeDrumNoteOn(midiChannel, note, velocity);
     result.skippedUnsupportedParts = routed.skippedNonDrumParts;
     switch (routed.status) {
     case XgDrumNoteRouteStatus::InvalidMidiChannel:
         result.status = Swp00NoteOnStatus::InvalidMidiChannel;
-        return result;
+        return;
     case XgDrumNoteRouteStatus::InvalidNote:
         result.status = Swp00NoteOnStatus::InvalidNote;
-        return result;
+        return;
     case XgDrumNoteRouteStatus::InvalidVelocity:
         result.status = Swp00NoteOnStatus::InvalidVelocity;
-        return result;
+        return;
     case XgDrumNoteRouteStatus::NoMatchingParts:
         result.status = Swp00NoteOnStatus::NoMatchingLayers;
-        return result;
+        return;
     case XgDrumNoteRouteStatus::Routed:
         break;
     }
 
+    const bool mergeCandidate =
+        mergeWithPreviousGroup && !heldNotes_.empty() &&
+        heldNotes_.back().multiPart && !heldNotes_.back().pendingRelease &&
+        heldNotes_.back().midiChannel == midiChannel &&
+        heldNotes_.back().note == note;
+    const bool hasCapacity = mergeCandidate
+        ? canAppendToLastHeldNoteGroup(routed.requestCount)
+        : canAddHeldNoteGroup(routed.requestCount);
+    if (!hasCapacity) {
+        result.status = Swp00NoteOnStatus::CapacityExceeded;
+        return;
+    }
+
     HeldNote held;
+    if (!acquireHeldNoteStorage(held, routed.requestCount)) {
+        result.status = Swp00NoteOnStatus::CapacityExceeded;
+        return;
+    }
     held.midiChannel = midiChannel;
     held.note = note;
     held.multiPart = true;
     result.layers.reserve(routed.requestCount);
-    held.voices.reserve(routed.requestCount);
 
     for (std::size_t i = 0; i < routed.requestCount; ++i) {
         const auto& drum = routed.requests[i];
@@ -504,6 +967,7 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
         request.detuneTenthsHz = static_cast<std::int16_t>(
             decodeCs1xDetuneTenthsHz(request.detuneRaw));
         request.rawLayerParameterBytes = part->raw();
+        request.effectiveMultiPartParameterBytes = part->raw();
 
         // Drum Setup's per-key Level/Pan/FX values use the same calibrated
         // native mixer conversion as the corresponding Part values. An absent
@@ -522,14 +986,14 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
         layerResult.appliedVelocity = drum.outputVelocity;
         layerResult.drumSetupIndex = drum.setupIndex;
 
-        std::string error;
+        FixedString<255> error;
         bool blockedByElementReserve = false;
         const auto channel = findInactiveVoiceForMultiPart(
             multi, drum.partIndex, error, blockedByElementReserve);
         if (channel == 0xff) {
             if (!error.empty()) {
                 layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
-                layerResult.message = std::move(error);
+                layerResult.message = error.view();
             } else if (blockedByElementReserve) {
                 layerResult.status = Swp00LayerDispatchStatus::NoVoiceDueToElementReserve;
                 layerResult.message = "Idle SWP00 elements are protected by other Multi Parts' Element Reserve";
@@ -564,12 +1028,12 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
         layerResult.voiceMapStatus = prepared.status;
         if (!prepared.prepared()) {
             layerResult.status = Swp00LayerDispatchStatus::VoiceMapRejected;
-            layerResult.message = prepared.message;
+            layerResult.message = prepared.message.view();
             result.layers.push_back(std::move(layerResult));
             continue;
         }
 
-        layerResult.voiceZoneId = prepared.plan.zoneId;
+        layerResult.voiceZoneId = prepared.plan.zoneId.view();
         if (!prepared.plan.swp00Controls) {
             layerResult.status = Swp00LayerDispatchStatus::MissingVoiceControlProfile;
             layerResult.message = "The selected Drum Kit zone has no explicit SWP00 0x20..0x2F control-register profile";
@@ -578,11 +1042,17 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
         }
         layerResult.calibratedMixerRegisterCount = static_cast<std::uint8_t>(
             applyMultiPartMixerValues(mixerRequest, prepared.plan.swp00Controls->registers));
+        if (multiPartControlCalibration_) {
+            layerResult.calibratedMultiPartControlRegisterCount =
+                static_cast<std::uint8_t>(multiPartControlCalibration_->apply(
+                    prepared.plan.effectiveMultiPartParameterBytes,
+                    prepared.plan.swp00Controls->registers));
+        }
 
         if (!applySwp00CompletePlaybackAndKeyOn(
                 swp_, prepared.plan, allowHypothesis, &error)) {
             layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
-            layerResult.message = std::move(error);
+            layerResult.message = error.view();
             result.layers.push_back(std::move(layerResult));
             continue;
         }
@@ -590,15 +1060,22 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
         voiceOwners_[channel] = {
             VoiceOwnerKind::MultiPart, drum.partIndex, midiChannel
         };
-        held.voices.push_back({
-            drum.partIndex, channel, prepared.plan.pitchBaseRegisterWord,
-            part->receivesHold1(),
-            part->receivesHold1() && part->liveControllers().hold1 >= 64,
-            false, false, 0,
-            true, drum.receivesNoteOff(), drum.setupIndex,
-            drum.keyAssignEnabled(),
-            drum.parameterPresent[0x03] ? drum.parameterOverrides[0x03] : 0
-        });
+        VoiceLease drumLease;
+        drumLease.layerIndex = drum.partIndex;
+        drumLease.channel = channel;
+        drumLease.pitchBaseRegisterWord = prepared.plan.pitchBaseRegisterWord;
+        drumLease.receivesHold1 = part->receivesHold1();
+        drumLease.hold1Down =
+            part->receivesHold1() && part->liveControllers().hold1 >= 64;
+        drumLease.drumSetupVoice = true;
+        drumLease.receivesDrumNoteOff = drum.receivesNoteOff();
+        drumLease.drumSetupIndex = drum.setupIndex;
+        drumLease.keyAssignEnabled = drum.keyAssignEnabled();
+        drumLease.alternateGroup =
+            drum.parameterPresent[0x03] ? drum.parameterOverrides[0x03] : 0;
+        drumLease.multiPartPlaybackPlan = prepared.plan;
+        drumLease.hasMultiPartPlaybackPlan = true;
+        held.voices.push_back(std::move(drumLease));
         layerResult.status = Swp00LayerDispatchStatus::Started;
         layerResult.channel = channel;
         result.layers.push_back(std::move(layerResult));
@@ -606,8 +1083,9 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
     }
 
     if (held.voices.empty()) {
+        recycleUnusedHeldNote(std::move(held));
         result.status = Swp00NoteOnStatus::NoVoiceStarted;
-        return result;
+        return;
     }
 
     bool mergedWithMelodicGroup = false;
@@ -624,11 +1102,13 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
     }
     if (!mergedWithMelodicGroup)
         heldNotes_.push_back(std::move(held));
+    else
+        recycleUnusedHeldNote(std::move(held));
 
     result.status = result.startedVoiceCount == routed.requestCount
         ? Swp00NoteOnStatus::Started
         : Swp00NoteOnStatus::PartiallyStarted;
-    return result;
+    return;
 }
 
 Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
@@ -638,9 +1118,27 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
     std::uint8_t velocity,
     bool allowHypothesis) {
     Swp00NoteOnResult result;
+    noteOnMultiPartInto(multi, midiChannel, note, velocity, result, allowHypothesis);
+    return result;
+}
+
+void Swp00VoiceDispatcher::noteOnMultiPartInto(
+    const MultiModeState& multi,
+    std::uint8_t midiChannel,
+    std::uint8_t note,
+    std::uint8_t velocity,
+    Swp00NoteOnResult& result,
+    bool allowHypothesis) {
+    result.status = Swp00NoteOnStatus::NoVoiceStarted;
     result.midiChannel = midiChannel;
     result.note = note;
     result.velocity = velocity;
+    result.startedVoiceCount = 0;
+    result.skippedUnsupportedParts = 0;
+    result.shiftedOutOfRangeParts = 0;
+    result.reserveBlockedPartCount = 0;
+    result.layers.clear();
+
 
     const auto routed = multi.routeNoteOn(midiChannel, note, velocity);
     result.skippedUnsupportedParts = routed.unsupportedPartModeCount;
@@ -648,26 +1146,34 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
     switch (routed.status) {
     case MultiPartNoteRouteStatus::InvalidMidiChannel:
         result.status = Swp00NoteOnStatus::InvalidMidiChannel;
-        return result;
+        return;
     case MultiPartNoteRouteStatus::InvalidNote:
         result.status = Swp00NoteOnStatus::InvalidNote;
-        return result;
+        return;
     case MultiPartNoteRouteStatus::InvalidVelocity:
         result.status = Swp00NoteOnStatus::InvalidVelocity;
-        return result;
+        return;
     case MultiPartNoteRouteStatus::NoMatchingParts:
         result.status = Swp00NoteOnStatus::NoMatchingLayers;
-        return result;
+        return;
     case MultiPartNoteRouteStatus::Routed:
         break;
     }
 
+    if (!canAddHeldNoteGroup(routed.requestCount)) {
+        result.status = Swp00NoteOnStatus::CapacityExceeded;
+        return;
+    }
+
     HeldNote held;
+    if (!acquireHeldNoteStorage(held, routed.requestCount)) {
+        result.status = Swp00NoteOnStatus::CapacityExceeded;
+        return;
+    }
     held.midiChannel = midiChannel;
     held.note = note;
     held.multiPart = true;
     result.layers.reserve(routed.requestCount);
-    held.voices.reserve(routed.requestCount);
 
     for (std::size_t i = 0; i < routed.requestCount; ++i) {
         const auto& part = routed.requests[i];
@@ -693,13 +1199,14 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         request.detuneRaw = part.detuneRaw;
         request.detuneTenthsHz = part.detuneTenthsHz;
         request.rawLayerParameterBytes = part.rawParameters;
+        request.effectiveMultiPartParameterBytes = part.rawParameters;
 
         Swp00LayerDispatchResult layerResult;
         layerResult.layerIndex = part.partIndex;
         layerResult.receivedVelocity = part.velocity;
         layerResult.appliedVelocity = part.outputVelocity;
 
-        std::string error;
+        FixedString<255> error;
         bool blockedByElementReserve = false;
         const bool monoPart = part.rawParameters[0x05] == 0x00;
         const bool sameNoteSingleVoice = part.rawParameters[0x06] == 0x00;
@@ -769,7 +1276,7 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         if (channel == 0xff) {
             if (!error.empty()) {
                 layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
-                layerResult.message = std::move(error);
+                layerResult.message = error.view();
             } else if (blockedByElementReserve) {
                 layerResult.status = Swp00LayerDispatchStatus::NoVoiceDueToElementReserve;
                 layerResult.message = "Idle SWP00 elements are protected by other Multi Parts' Element Reserve";
@@ -794,12 +1301,12 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         layerResult.voiceMapStatus = prepared.status;
         if (!prepared.prepared()) {
             layerResult.status = Swp00LayerDispatchStatus::VoiceMapRejected;
-            layerResult.message = prepared.message;
+            layerResult.message = prepared.message.view();
             result.layers.push_back(std::move(layerResult));
             continue;
         }
 
-        layerResult.voiceZoneId = prepared.plan.zoneId;
+        layerResult.voiceZoneId = prepared.plan.zoneId.view();
         if (!prepared.plan.swp00Controls) {
             layerResult.status = Swp00LayerDispatchStatus::MissingVoiceControlProfile;
             layerResult.message = "The selected AWM2 zone has no explicit SWP00 0x20..0x2F control-register profile";
@@ -809,6 +1316,12 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
 
         layerResult.calibratedMixerRegisterCount = static_cast<std::uint8_t>(
             applyMultiPartMixerValues(part, prepared.plan.swp00Controls->registers));
+        if (multiPartControlCalibration_) {
+            layerResult.calibratedMultiPartControlRegisterCount =
+                static_cast<std::uint8_t>(multiPartControlCalibration_->apply(
+                    prepared.plan.effectiveMultiPartParameterBytes,
+                    prepared.plan.swp00Controls->registers));
+        }
 
         const auto targetPitchWord = prepared.plan.pitchRegisterWord;
         std::uint16_t portamentoStartPitchWord = 0;
@@ -860,7 +1373,7 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         if (!applySwp00CompletePlaybackAndKeyOn(
                 swp_, prepared.plan, allowHypothesis, &error)) {
             layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
-            layerResult.message = std::move(error);
+            layerResult.message = error.view();
             result.layers.push_back(std::move(layerResult));
             continue;
         }
@@ -885,7 +1398,7 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
              victimIndex < monoSupersededCount; ++victimIndex) {
             const auto victim = monoSupersededChannels[victimIndex];
             Swp00EnvelopeStatus envelope{};
-            std::string silenceError;
+            FixedString<255> silenceError;
             if (!readSwp00VoiceEnvelopeStatus(
                     swp_, victim, envelope, &silenceError)) {
                 layerResult.message =
@@ -937,6 +1450,8 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         lease.monophonicPartVoice = monoPart;
         lease.sameNoteSingleVoice = sameNoteSingleVoice;
         lease.portamento = portamentoRamp;
+        lease.multiPartPlaybackPlan = prepared.plan;
+        lease.hasMultiPartPlaybackPlan = true;
         held.voices.push_back(lease);
         // The fallback image represents the destination note, not the
         // transient source pitch used to begin its Portamento ramp.
@@ -949,15 +1464,16 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
     }
 
     if (held.voices.empty()) {
+        recycleUnusedHeldNote(std::move(held));
         result.status = Swp00NoteOnStatus::NoVoiceStarted;
-        return result;
+        return;
     }
 
     heldNotes_.push_back(std::move(held));
     result.status = result.startedVoiceCount == routed.requestCount
         ? Swp00NoteOnStatus::Started
         : Swp00NoteOnStatus::PartiallyStarted;
-    return result;
+    return;
 }
 
 Swp00LayerReleaseResult Swp00VoiceDispatcher::releaseHeldVoice(
@@ -967,10 +1483,10 @@ Swp00LayerReleaseResult Swp00VoiceDispatcher::releaseHeldVoice(
     layerResult.channel = lease.channel;
 
     Swp00EnvelopeStatus envelope{};
-    std::string error;
+    FixedString<255> error;
     if (!readSwp00VoiceEnvelopeStatus(swp_, lease.channel, envelope, &error)) {
         layerResult.status = Swp00LayerReleaseStatus::Failed;
-        layerResult.message = std::move(error);
+        layerResult.message = error.view();
         return layerResult;
     }
     if (!envelope.active) {
@@ -985,7 +1501,7 @@ Swp00LayerReleaseResult Swp00VoiceDispatcher::releaseHeldVoice(
     const auto priorDecayLevel = swp_.read_register(decayLevelAddress);
     if (!triggerSwp00VoiceRelease(swp_, lease.channel, releaseSpeed, &error)) {
         layerResult.status = Swp00LayerReleaseStatus::Failed;
-        layerResult.message = std::move(error);
+        layerResult.message = error.view();
         return layerResult;
     }
 
@@ -1000,8 +1516,23 @@ Swp00NoteOffResult Swp00VoiceDispatcher::releaseHeldNote(
     std::vector<HeldNote>::iterator held,
     const std::array<std::uint8_t, 16>& releaseSpeedByOwner) {
     Swp00NoteOffResult result;
+    releaseHeldNoteInto(held, releaseSpeedByOwner, result);
+    return result;
+}
+
+void Swp00VoiceDispatcher::releaseHeldNoteInto(
+    std::vector<HeldNote>::iterator held,
+    const std::array<std::uint8_t, 16>& releaseSpeedByOwner,
+    Swp00NoteOffResult& result) {
+    result.status = Swp00NoteOffStatus::NoMatchingHeldNote;
     result.midiChannel = held->midiChannel;
     result.note = held->note;
+    result.releasedVoiceCount = 0;
+    result.alreadyInactiveVoiceCount = 0;
+    result.ignoredByDrumNoteOffVoiceCount = 0;
+    result.deferredVoiceCount = 0;
+    result.resumedMonophonicVoiceCount = 0;
+    result.layers.clear();
 
     for (const auto& lease : held->voices) {
         const auto layerResult = releaseHeldVoice(
@@ -1017,11 +1548,10 @@ Swp00NoteOffResult Swp00VoiceDispatcher::releaseHeldNote(
 
     // Performance-mode release remains group-based. Multi Part partial release
     // uses releasePendingMultiPartVoices() so independently held Parts survive.
-    heldNotes_.erase(held);
+    recycleAndEraseHeldNote(held);
     result.status = result.deferredVoiceCount != 0
         ? Swp00NoteOffStatus::DeferredBySustain
         : Swp00NoteOffStatus::Released;
-    return result;
 }
 
 Swp00NoteOffResult Swp00VoiceDispatcher::releasePendingMultiPartVoices(
@@ -1066,7 +1596,7 @@ Swp00NoteOffResult Swp00VoiceDispatcher::releasePendingMultiPartVoices(
     }
 
     if (held->voices.empty()) {
-        heldNotes_.erase(held);
+        recycleAndEraseHeldNote(held);
         result.status = Swp00NoteOffStatus::Released;
     } else {
         held->pendingRelease = true;
@@ -1079,16 +1609,100 @@ Swp00NoteOffResult Swp00VoiceDispatcher::noteOff(
     std::uint8_t midiChannel,
     std::uint8_t note,
     const std::array<std::uint8_t, 4>& releaseSpeedByLayer) {
+    Swp00NoteOffResult result;
+    noteOffInto(midiChannel, note, releaseSpeedByLayer, result);
+    return result;
+}
+
+void Swp00VoiceDispatcher::noteOffInto(
+    std::uint8_t midiChannel,
+    std::uint8_t note,
+    const std::array<std::uint8_t, 4>& releaseSpeedByLayer,
+    Swp00NoteOffResult& result) {
+    result.status = Swp00NoteOffStatus::NoMatchingHeldNote;
+    result.midiChannel = midiChannel;
+    result.note = note;
+    result.releasedVoiceCount = 0;
+    result.alreadyInactiveVoiceCount = 0;
+    result.ignoredByDrumNoteOffVoiceCount = 0;
+    result.deferredVoiceCount = 0;
+    result.resumedMonophonicVoiceCount = 0;
+    result.layers.clear();
+
+    if (midiChannel > 15) {
+        result.status = Swp00NoteOffStatus::InvalidMidiChannel;
+        return;
+    }
+    if (note > 127) {
+        result.status = Swp00NoteOffStatus::NoMatchingHeldNote;
+        return;
+    }
+    if (std::any_of(releaseSpeedByLayer.begin(), releaseSpeedByLayer.end(),
+                    [](std::uint8_t speed) { return speed > 0x7f; })) {
+        result.status = Swp00NoteOffStatus::InvalidReleaseSpeed;
+        return;
+    }
+
+    const auto held = std::find_if(
+        heldNotes_.begin(), heldNotes_.end(),
+        [midiChannel, note](const HeldNote& candidate) {
+            return candidate.midiChannel == midiChannel &&
+                   candidate.note == note &&
+                   !candidate.multiPart &&
+                   !candidate.pendingRelease;
+        });
+    if (held == heldNotes_.end())
+        return;
+
     std::array<std::uint8_t, 16> expanded{};
     std::copy(releaseSpeedByLayer.begin(), releaseSpeedByLayer.end(), expanded.begin());
-    return noteOffInternal(midiChannel, note, false, expanded);
+    if (sustainPedalDown_[midiChannel]) {
+        held->pendingRelease = true;
+        held->releaseSpeedByOwner = expanded;
+        result.deferredVoiceCount = held->voices.size();
+        result.status = Swp00NoteOffStatus::DeferredBySustain;
+        return;
+    }
+    releaseHeldNoteInto(held, expanded, result);
+}
+
+void Swp00VoiceDispatcher::noteOffEitherModeInto(
+    std::uint8_t midiChannel,
+    std::uint8_t note,
+    const std::array<std::uint8_t, 4>& releaseSpeedByLayer,
+    const std::array<std::uint8_t, 16>& releaseSpeedByPart,
+    Swp00NoteOffResult& result) {
+    const auto oldest = std::find_if(
+        heldNotes_.begin(), heldNotes_.end(),
+        [midiChannel, note](const HeldNote& candidate) {
+            return candidate.midiChannel == midiChannel &&
+                   candidate.note == note &&
+                   !candidate.pendingRelease;
+        });
+
+    if (oldest == heldNotes_.end() || !oldest->multiPart) {
+        noteOffInto(midiChannel, note, releaseSpeedByLayer, result);
+        return;
+    }
+
+    noteOffMultiPartInto(midiChannel, note, releaseSpeedByPart, result);
 }
 
 Swp00NoteOffResult Swp00VoiceDispatcher::noteOffMultiPart(
     std::uint8_t midiChannel,
     std::uint8_t note,
     const std::array<std::uint8_t, 16>& releaseSpeedByPart) {
-    return noteOffInternal(midiChannel, note, true, releaseSpeedByPart);
+    Swp00NoteOffResult result;
+    noteOffMultiPartInto(midiChannel, note, releaseSpeedByPart, result);
+    return result;
+}
+
+void Swp00VoiceDispatcher::noteOffMultiPartInto(
+    std::uint8_t midiChannel,
+    std::uint8_t note,
+    const std::array<std::uint8_t, 16>& releaseSpeedByPart,
+    Swp00NoteOffResult& result) {
+    noteOffInternalInto(midiChannel, note, true, releaseSpeedByPart, result);
 }
 
 bool Swp00VoiceDispatcher::restoreMonophonicPartFallback(
@@ -1117,7 +1731,7 @@ bool Swp00VoiceDispatcher::restoreMonophonicPartFallback(
         if (snapshot == candidate->monoPartVoices.end())
             continue;
 
-        std::string error;
+        FixedString<255> error;
         if (!applySwp00CompletePlaybackAndKeyOn(
                 swp_, snapshot->plan, snapshot->allowHypothesis, &error))
             return false;
@@ -1145,21 +1759,38 @@ Swp00NoteOffResult Swp00VoiceDispatcher::noteOffInternal(
     bool multiPart,
     const std::array<std::uint8_t, 16>& releaseSpeedByOwner) {
     Swp00NoteOffResult result;
+    noteOffInternalInto(midiChannel, note, multiPart, releaseSpeedByOwner, result);
+    return result;
+}
+
+void Swp00VoiceDispatcher::noteOffInternalInto(
+    std::uint8_t midiChannel,
+    std::uint8_t note,
+    bool multiPart,
+    const std::array<std::uint8_t, 16>& releaseSpeedByOwner,
+    Swp00NoteOffResult& result) {
+    result.status = Swp00NoteOffStatus::NoMatchingHeldNote;
     result.midiChannel = midiChannel;
     result.note = note;
+    result.releasedVoiceCount = 0;
+    result.alreadyInactiveVoiceCount = 0;
+    result.ignoredByDrumNoteOffVoiceCount = 0;
+    result.deferredVoiceCount = 0;
+    result.resumedMonophonicVoiceCount = 0;
+    result.layers.clear();
 
     if (midiChannel > 15) {
         result.status = Swp00NoteOffStatus::InvalidMidiChannel;
-        return result;
+        return;
     }
     if (note > 127) {
         result.status = Swp00NoteOffStatus::NoMatchingHeldNote;
-        return result;
+        return;
     }
     if (std::any_of(releaseSpeedByOwner.begin(), releaseSpeedByOwner.end(),
                     [](std::uint8_t speed) { return speed > 0x7f; })) {
         result.status = Swp00NoteOffStatus::InvalidReleaseSpeed;
-        return result;
+        return;
     }
 
     const auto held = std::find_if(
@@ -1172,7 +1803,7 @@ Swp00NoteOffResult Swp00VoiceDispatcher::noteOffInternal(
         });
     if (held == heldNotes_.end()) {
         result.status = Swp00NoteOffStatus::NoMatchingHeldNote;
-        return result;
+        return;
     }
 
     if (!multiPart) {
@@ -1181,9 +1812,10 @@ Swp00NoteOffResult Swp00VoiceDispatcher::noteOffInternal(
             held->releaseSpeedByOwner = releaseSpeedByOwner;
             result.deferredVoiceCount = held->voices.size();
             result.status = Swp00NoteOffStatus::DeferredBySustain;
-            return result;
+            return;
         }
-        return releaseHeldNote(held, releaseSpeedByOwner);
+        releaseHeldNoteInto(held, releaseSpeedByOwner, result);
+        return;
     }
 
     // XG Hold 1 is per Part, not per MIDI channel. Release melodic Parts
@@ -1236,12 +1868,12 @@ Swp00NoteOffResult Swp00VoiceDispatcher::noteOffInternal(
     }
 
     if (held->voices.empty()) {
-        heldNotes_.erase(held);
+        recycleAndEraseHeldNote(held);
         result.status = Swp00NoteOffStatus::Released;
     } else {
         result.status = Swp00NoteOffStatus::DeferredBySustain;
     }
-    return result;
+    return;
 }
 
 
@@ -1330,10 +1962,10 @@ Swp00MultiPartPitchUpdateResult Swp00VoiceDispatcher::updateHeldMultiPartPitch(
             }
 
             Swp00EnvelopeStatus envelope{};
-            std::string error;
+            FixedString<255> error;
             if (!readSwp00VoiceEnvelopeStatus(swp_, lease.channel, envelope, &error)) {
                 ++result.failedVoiceCount;
-                result.message = std::move(error);
+                result.message = error.view();
                 continue;
             }
             if (!envelope.active)
@@ -1686,6 +2318,143 @@ Swp00AllNotesOffResult Swp00VoiceDispatcher::allNotesOffMultiPart(
     return result;
 }
 
+Swp00AllNotesOffRealtimeResult Swp00VoiceDispatcher::allNotesOffRealtime(
+    std::uint8_t midiChannel,
+    const std::array<std::uint8_t, 4>& releaseSpeedByLayer) {
+    Swp00AllNotesOffRealtimeResult result;
+    result.midiChannel = midiChannel;
+    if (midiChannel > 15) {
+        result.status = Swp00AllNotesOffStatus::InvalidMidiChannel;
+        return result;
+    }
+    if (std::any_of(releaseSpeedByLayer.begin(), releaseSpeedByLayer.end(),
+                    [](std::uint8_t speed) { return speed > 0x7f; })) {
+        result.status = Swp00AllNotesOffStatus::InvalidReleaseSpeed;
+        return result;
+    }
+
+    Swp00NoteOffResult noteOffScratch;
+    while (true) {
+        const auto held = std::find_if(
+            heldNotes_.begin(), heldNotes_.end(),
+            [midiChannel](const HeldNote& candidate) {
+                return candidate.midiChannel == midiChannel &&
+                       !candidate.multiPart && !candidate.pendingRelease;
+            });
+        if (held == heldNotes_.end())
+            break;
+
+        const auto note = held->note;
+        noteOffInto(midiChannel, note, releaseSpeedByLayer, noteOffScratch);
+        if (noteOffScratch.status != Swp00NoteOffStatus::Released &&
+            noteOffScratch.status != Swp00NoteOffStatus::DeferredBySustain)
+            break;
+        result.releasedVoiceCount += noteOffScratch.releasedVoiceCount;
+        ++result.noteGroupsReleased;
+    }
+    result.status = Swp00AllNotesOffStatus::Completed;
+    return result;
+}
+
+Swp00AllNotesOffRealtimeResult
+Swp00VoiceDispatcher::allNotesOffMultiPartRealtime(
+    std::uint8_t midiChannel,
+    const std::array<std::uint8_t, 16>& releaseSpeedByPart) {
+    Swp00AllNotesOffRealtimeResult result;
+    result.midiChannel = midiChannel;
+    if (midiChannel > 15) {
+        result.status = Swp00AllNotesOffStatus::InvalidMidiChannel;
+        return result;
+    }
+    if (std::any_of(releaseSpeedByPart.begin(), releaseSpeedByPart.end(),
+                    [](std::uint8_t speed) { return speed > 0x7f; })) {
+        result.status = Swp00AllNotesOffStatus::InvalidReleaseSpeed;
+        return result;
+    }
+
+    Swp00NoteOffResult noteOffScratch;
+    while (true) {
+        const auto held = std::find_if(
+            heldNotes_.begin(), heldNotes_.end(),
+            [midiChannel](const HeldNote& candidate) {
+                return candidate.midiChannel == midiChannel &&
+                       candidate.multiPart && !candidate.pendingRelease;
+            });
+        if (held == heldNotes_.end())
+            break;
+
+        const auto note = held->note;
+        noteOffMultiPartInto(
+            midiChannel, note, releaseSpeedByPart, noteOffScratch);
+        if (noteOffScratch.status != Swp00NoteOffStatus::Released &&
+            noteOffScratch.status != Swp00NoteOffStatus::DeferredBySustain)
+            break;
+        result.releasedVoiceCount += noteOffScratch.releasedVoiceCount;
+        ++result.noteGroupsReleased;
+    }
+    result.status = Swp00AllNotesOffStatus::Completed;
+    return result;
+}
+
+Swp00AllSoundOffResult Swp00VoiceDispatcher::allSoundsOff(
+    std::uint8_t midiChannel) {
+    Swp00AllSoundOffResult result;
+    result.midiChannel = midiChannel;
+    if (midiChannel > 15) {
+        result.status = Swp00AllSoundOffStatus::InvalidMidiChannel;
+        return result;
+    }
+
+    for (std::size_t index = 0; index < voiceOwners_.size(); ++index) {
+        auto& owner = voiceOwners_[index];
+        if (owner.kind == VoiceOwnerKind::None ||
+            owner.midiChannel != midiChannel)
+            continue;
+
+        Swp00EnvelopeStatus envelope{};
+        FixedString<255> error;
+        if (!readSwp00VoiceEnvelopeStatus(
+                swp_, static_cast<std::uint8_t>(index), envelope, &error)) {
+            result.status = Swp00AllSoundOffStatus::RegisterReadFailed;
+            result.message = error.view();
+            return result;
+        }
+
+        if (!envelope.active) {
+            owner = {};
+            ++result.alreadyInactiveVoiceCount;
+            continue;
+        }
+
+        // This is deliberately not Note Off. SWP00 enters its terminal
+        // envelope state immediately; no release ramp, sustain deferral or
+        // Sostenuto/Hold1 deferral is performed. The host HeldNote group and
+        // Part controller latches remain intact so later Note Off still
+        // consumes the original MIDI key state.
+        if (!swp_.silence_voice_immediately(static_cast<std::uint8_t>(index))) {
+            result.status = Swp00AllSoundOffStatus::RegisterWriteFailed;
+            result.message = "SWP00 rejected an immediate voice-silence request";
+            return result;
+        }
+
+        owner = {};
+        ++result.silencedVoiceCount;
+    }
+
+    // CC120 is an immediate sound stop, not a key-release event. Keep host
+    // held-key groups so later Note Offs are consumed normally, but discard
+    // suspended Mono fallback snapshots for this input channel: no older
+    // key may be re-keyed after All Sound Off.
+    for (auto& held : heldNotes_) {
+        if (held.multiPart && held.midiChannel == midiChannel)
+            held.monoPartVoices.clear();
+    }
+
+    result.status = Swp00AllSoundOffStatus::Completed;
+    return result;
+
+}
+
 Swp00AllSoundOffResult Swp00VoiceDispatcher::allSoundsOffMultiPart(
     std::uint8_t midiChannel) {
     Swp00AllSoundOffResult result;
@@ -1702,11 +2471,11 @@ Swp00AllSoundOffResult Swp00VoiceDispatcher::allSoundsOffMultiPart(
             continue;
 
         Swp00EnvelopeStatus envelope{};
-        std::string error;
+        FixedString<255> error;
         if (!readSwp00VoiceEnvelopeStatus(
                 swp_, static_cast<std::uint8_t>(index), envelope, &error)) {
             result.status = Swp00AllSoundOffStatus::RegisterReadFailed;
-            result.message = std::move(error);
+            result.message = error.view();
             return result;
         }
 
@@ -1792,6 +2561,56 @@ Swp00SustainResult Swp00VoiceDispatcher::setSustainPedal(
             result.releasedNotes.push_back(std::move(released));
             ++result.releasedNoteGroups;
             // Performance group was erased.
+        }
+    }
+    return result;
+}
+
+Swp00SustainRealtimeResult Swp00VoiceDispatcher::setSustainPedalRealtime(
+    std::uint8_t midiChannel, std::uint8_t value) {
+    Swp00SustainRealtimeResult result;
+    result.midiChannel = midiChannel;
+    if (midiChannel > 15) {
+        result.status = Swp00SustainStatus::InvalidMidiChannel;
+        return result;
+    }
+
+    const bool down = value >= 64;
+    result.pedalDown = down;
+    if (sustainPedalDown_[midiChannel] == down) {
+        result.status = Swp00SustainStatus::Unchanged;
+        return result;
+    }
+
+    sustainPedalDown_[midiChannel] = down;
+    result.status = Swp00SustainStatus::Updated;
+    if (down)
+        return result;
+
+    std::size_t i = 0;
+    while (i < heldNotes_.size()) {
+        auto held = heldNotes_.begin() + static_cast<std::ptrdiff_t>(i);
+        if (held->midiChannel != midiChannel || !held->pendingRelease) {
+            ++i;
+            continue;
+        }
+
+        if (held->multiPart) {
+            const auto released = releasePendingMultiPartVoices(held);
+            result.releasedVoiceCount += released.releasedVoiceCount;
+            if (released.status == Swp00NoteOffStatus::Released) {
+                ++result.releasedNoteGroups;
+                // The held group was erased; keep the current index.
+            } else {
+                ++i;
+            }
+        } else {
+            const auto speeds = held->releaseSpeedByOwner;
+            Swp00NoteOffResult releaseScratch;
+            releaseHeldNoteInto(held, speeds, releaseScratch);
+            result.releasedVoiceCount += releaseScratch.releasedVoiceCount;
+            ++result.releasedNoteGroups;
+            // The Performance held group was erased.
         }
     }
     return result;

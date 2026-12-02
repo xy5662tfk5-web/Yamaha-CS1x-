@@ -4,6 +4,8 @@
 #include <cassert>
 #include <cstdint>
 #include <iostream>
+#include <atomic>
+#include <thread>
 
 using namespace cs1x;
 
@@ -183,6 +185,139 @@ int main() {
     assert(queue.enqueue(noteOn));
     assert(queue.popNextEventInBlock(108, 16, event));
     assert(event.sampleOffset == 0);
+
+    // Exercise repeated ring wrap-around with full refill cycles. Dequeue is
+    // O(1) even when the logical timeline spans the end of the backing array.
+    queue.clear();
+    std::uint64_t expectedFrame = 0;
+    for (std::size_t i = 0; i < Swp00MidiEventQueue::kCapacity; ++i) {
+        Swp00ScheduledMidiEvent ordered{};
+        ordered.type = Swp00MidiEventType::NoteOn;
+        ordered.absoluteFrame = expectedFrame + i;
+        ordered.midiChannel = 0;
+        ordered.note = static_cast<std::uint8_t>(i % 128);
+        ordered.value = 100;
+        assert(queue.enqueue(ordered));
+    }
+    for (std::size_t cycle = 0; cycle < 12; ++cycle) {
+        const auto blockStart = expectedFrame;
+        for (std::size_t i = 0; i < 128; ++i) {
+            assert(queue.popNextEventInBlock(blockStart, 128, event));
+            assert(event.absoluteFrame == expectedFrame + i);
+            assert(event.sampleOffset == i);
+        }
+        expectedFrame += 128;
+        assert(queue.size() == 128);
+        for (std::size_t i = 0; i < 128; ++i) {
+            Swp00ScheduledMidiEvent ordered{};
+            ordered.type = Swp00MidiEventType::NoteOn;
+            ordered.absoluteFrame = expectedFrame + 128 + i;
+            ordered.midiChannel = 0;
+            ordered.note = static_cast<std::uint8_t>((cycle + i) % 128);
+            ordered.value = 100;
+            assert(queue.enqueue(ordered));
+        }
+        assert(queue.size() == Swp00MidiEventQueue::kCapacity);
+    }
+    const auto finalStart = expectedFrame;
+    for (std::size_t i = 0; i < 256; ++i) {
+        assert(queue.popNextEventInBlock(finalStart, 256, event));
+        assert(event.absoluteFrame == finalStart + i);
+    }
+    assert(queue.empty());
+
+    // Insertion remains frame-sorted after the head has wrapped, and equal
+    // frame events still preserve enqueue order.
+    Swp00ScheduledMidiEvent wrappedLate = noteOn;
+    wrappedLate.absoluteFrame = 9000;
+    assert(queue.enqueue(wrappedLate));
+    Swp00ScheduledMidiEvent wrappedEarly = sustain;
+    wrappedEarly.absoluteFrame = 8999;
+    assert(queue.enqueue(wrappedEarly));
+    assert(queue.popNextEventInBlock(8999, 2, event));
+    assert(event.type == Swp00MidiEventType::SustainPedal);
+    assert(queue.popNextEventInBlock(8999, 2, event));
+    assert(event.type == Swp00MidiEventType::NoteOn);
+
+    // SPSC ingress is a separate FIFO for a producer thread. Peek does not
+    // consume, backpressure is explicit, and repeated wrap preserves FIFO.
+    Swp00MidiEventSpscQueue ingress;
+    assert(ingress.emptyApprox());
+    Swp00ScheduledMidiEvent ingressEvent{};
+    ingressEvent.type = Swp00MidiEventType::NoteOn;
+    ingressEvent.midiChannel = 2;
+    ingressEvent.note = 48;
+    ingressEvent.value = 90;
+    for (std::size_t i = 0; i < Swp00MidiEventSpscQueue::kCapacity; ++i) {
+        ingressEvent.absoluteFrame = 500 + i;
+        ingressEvent.note = static_cast<std::uint8_t>(i % 128);
+        assert(ingress.enqueue(ingressEvent));
+    }
+    assert(ingress.sizeApprox() == Swp00MidiEventSpscQueue::kCapacity);
+    assert(!ingress.enqueue(ingressEvent)); // producer sees full ring
+    assert(ingress.peek(event));
+    assert(event.absoluteFrame == 500 && event.note == 0);
+    assert(ingress.sizeApprox() == Swp00MidiEventSpscQueue::kCapacity);
+
+    for (std::size_t i = 0; i < 128; ++i) {
+        assert(ingress.dequeue(event));
+        assert(event.absoluteFrame == 500 + i);
+        assert(event.note == i % 128);
+    }
+    for (std::size_t i = 0; i < 128; ++i) {
+        ingressEvent.absoluteFrame = 1000 + i;
+        ingressEvent.note = static_cast<std::uint8_t>((i + 17) % 128);
+        assert(ingress.enqueue(ingressEvent));
+    }
+    assert(ingress.sizeApprox() == Swp00MidiEventSpscQueue::kCapacity);
+    for (std::size_t i = 128; i < 256; ++i) {
+        assert(ingress.dequeue(event));
+        assert(event.absoluteFrame == 500 + i);
+        assert(event.note == i % 128);
+    }
+    for (std::size_t i = 0; i < 128; ++i) {
+        assert(ingress.dequeue(event));
+        assert(event.absoluteFrame == 1000 + i);
+        assert(event.note == (i + 17) % 128);
+    }
+    assert(ingress.emptyApprox());
+    assert(!ingress.dequeue(event));
+
+    // Exercise the actual producer/consumer memory-ordering contract.
+    Swp00MidiEventSpscQueue concurrentIngress;
+    std::atomic<bool> producerFinished{false};
+    constexpr std::uint64_t concurrentEventCount = 50000;
+    std::thread producer([&] {
+        Swp00ScheduledMidiEvent packet{};
+        packet.type = Swp00MidiEventType::NoteOn;
+        packet.midiChannel = 0;
+        packet.value = 90;
+        for (std::uint64_t i = 0; i < concurrentEventCount; ++i) {
+            packet.absoluteFrame = i;
+            packet.note = static_cast<std::uint8_t>(i % 128);
+            while (!concurrentIngress.enqueue(packet))
+                std::this_thread::yield();
+        }
+        producerFinished.store(true, std::memory_order_release);
+    });
+    std::thread consumer([&] {
+        Swp00ScheduledMidiEvent packet{};
+        std::uint64_t expected = 0;
+        while (expected < concurrentEventCount) {
+            if (!concurrentIngress.dequeue(packet)) {
+                std::this_thread::yield();
+                continue;
+            }
+            assert(packet.absoluteFrame == expected);
+            assert(packet.note == expected % 128);
+            assert(packet.value == 90);
+            ++expected;
+        }
+    });
+    producer.join();
+    consumer.join();
+    assert(producerFinished.load(std::memory_order_acquire));
+    assert(concurrentIngress.emptyApprox());
 
     std::cout << "SWP00 MIDI event queue tests passed.\n";
     return 0;

@@ -514,3 +514,28 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - Tests cover Poly Single same-note retrigger and FIFO Note Off consumption, Multi duplicate-key independent voices, and CC120 followed by both held Mono Note Offs without fallback resurrection.
 - Release CI: 15/15 CTest passed at commit 06e4acdfdabfca915001c7099b7c97282ea01f7e; workflow https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46737430995 .
 - Portamento Switch/Time/Control CC state is already parsed and retained; continuous pitch glide is still not implemented. It remains separate from Mono and Same Note voice assignment.
+
+
+## 2026-12-02 continuation: panel events, Performance Pitch Bend and Intel CI
+
+### Implemented on `feature/cs1x-panel-binding`
+
+- The panel UI can enqueue the seven knob values, Scene, Performance/Multi mode, and Layer/Part selection as timestamped `PanelControl` events through the same fixed-capacity SPSC ingress used by MIDI/key events. The audio-thread renderer applies them at their exact sample-frame boundary.
+- Master Output Volume is now applied per rendered segment. A change at event frame N affects only samples N and later, not the already-rendered prefix of the block.
+- Performance-mode Pitch Bend uses Common `Bend Pitch Control` (SysEx parameter address `60 00 53`). The 14-bit wheel value is tracked per input MIDI channel; active Performance voices are retuned at the event boundary, and later Note Ons inherit the current wheel position. The playback plan stores Pitch Bend separately from other live pitch modulation so the canonical pitch validator remains consistent.
+- Pitch Bend tests cover the default +2-semitone setting, signed ±24-semitone endpoints, negative-range direction inversion, invalid range rejection, live-note updates, recentering, and later Note Ons.
+- The dispatcher exposes `prepareRealtimeCapacity()` as a bounded setup-time guard. It can reserve the outer held-note vector and inner storage for groups already held when prepared. New groups and return/result/route/string objects can still allocate; this is not a complete allocation-free audio callback.
+- Core CI now includes a `macos-15-intel` job configured for `x86_64` and `CMAKE_OSX_DEPLOYMENT_TARGET=12.0`, in addition to Linux.
+
+### Modulation Wheel mapping — partially researched, not yet implemented in Performance
+
+- Yamaha's CS1x Common controller block defines MW Filter Control at offset `0x50`, MW LFO Pitch Modulation Depth at `0x51`, and MW LFO Filter Modulation Depth at `0x52`.
+- MAME's SWP00 register model identifies per-channel LPF information registers `0x20/0x21`, LFO `LAMOD` register `0x23` (amplitude depth in bits 0–4 and pitch depth in bits 5–7), LFO speed/shape/disable register `0x24`, and filter-modulation depth `FMOD` register `0x25`.
+- These facts identify the source parameters and hardware destinations, but not Yamaha's H8 firmware transfer functions between CS1x Common parameters/CC1 and the SWP00 register fields. Directly copying the 7-bit values or assuming linear scaling would be a guess. Performance CC1 therefore remains intentionally unsupported until a CS1x hardware register trace or firmware mapping supplies calibrated curves. Multi-mode CC1 behavior is unchanged.
+
+### Still blocking a usable AU/VST3 instrument with authentic CS1x sounds
+
+- The CMake project still builds the portable core and tools, not native AU/VST3/Standalone wrappers.
+- No authentic CS1x Wave ROM 1/2 images are included; the MU10 same-part-number Wave ROM 1 remains a reference candidate, not a verified CS1x dump.
+- The physical CS1x SWP00 chip-select/bus mapping, complete sample map, authentic root-pitch records and Performance AEG/FEG/filter/LFO/effects conversion remain incomplete.
+- The full MIDI renderer is not yet callback-safe due remaining allocations. A fixed-capacity dispatch/result/plan path and allocation audit are required before a production plugin callback.

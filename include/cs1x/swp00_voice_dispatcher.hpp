@@ -1,10 +1,14 @@
 #pragma once
 
 #include "cs1x/awm2_voice_map.hpp"
+#include "cs1x/fixed_capacity_vector.hpp"
+#include "cs1x/fixed_string.hpp"
 #include "cs1x/multi.hpp"
 #include "cs1x/swp00_mixer_calibration.hpp"
 #include "cs1x/swp00_portamento_calibration.hpp"
 #include "cs1x/swp00_meg_effect_calibration.hpp"
+#include "cs1x/swp00_performance_control_calibration.hpp"
+#include "cs1x/swp00_multi_part_control_calibration.hpp"
 
 #include <array>
 #include <cstddef>
@@ -31,9 +35,11 @@ struct Swp00LayerDispatchResult {
     std::uint8_t receivedVelocity{};
     std::uint8_t appliedVelocity{};
     std::uint8_t calibratedMixerRegisterCount{};
+    std::uint8_t calibratedPerformanceControlRegisterCount{};
+    std::uint8_t calibratedMultiPartControlRegisterCount{};
     std::uint8_t drumSetupIndex{0xff};
-    std::string voiceZoneId;
-    std::string message;
+    FixedString<96> voiceZoneId;
+    FixedString<112> message;
 };
 
 enum class Swp00NoteOnStatus : std::uint8_t {
@@ -43,7 +49,22 @@ enum class Swp00NoteOnStatus : std::uint8_t {
     NoVoiceStarted,
     InvalidMidiChannel,
     InvalidNote,
-    InvalidVelocity
+    InvalidVelocity,
+    CapacityExceeded
+};
+
+struct Swp00PerformanceControlUpdateResult {
+    std::size_t updatedVoiceCount{};
+    std::size_t updatedRegisterCount{};
+
+    bool updated() const noexcept { return updatedRegisterCount != 0; }
+};
+
+struct Swp00PerformancePitchUpdateResult {
+    bool accepted{};
+    int bendCents{};
+    std::size_t updatedVoiceCount{};
+    std::size_t failedVoiceCount{};
 };
 
 struct Swp00NoteOnResult {
@@ -55,7 +76,7 @@ struct Swp00NoteOnResult {
     std::size_t skippedUnsupportedParts{};
     std::size_t shiftedOutOfRangeParts{};
     std::size_t reserveBlockedPartCount{};
-    std::vector<Swp00LayerDispatchResult> layers;
+    FixedCapacityVector<Swp00LayerDispatchResult, 16> layers;
 };
 
 enum class Swp00LayerReleaseStatus : std::uint8_t {
@@ -68,7 +89,7 @@ struct Swp00LayerReleaseResult {
     std::uint8_t layerIndex{};
     std::uint8_t channel{};
     Swp00LayerReleaseStatus status{Swp00LayerReleaseStatus::Failed};
-    std::string message;
+    FixedString<112> message;
 };
 
 enum class Swp00NoteOffStatus : std::uint8_t {
@@ -88,7 +109,7 @@ struct Swp00NoteOffResult {
     std::size_t ignoredByDrumNoteOffVoiceCount{};
     std::size_t deferredVoiceCount{};
     std::size_t resumedMonophonicVoiceCount{};
-    std::vector<Swp00LayerReleaseResult> layers;
+    FixedCapacityVector<Swp00LayerReleaseResult, 16> layers;
 };
 
 
@@ -106,7 +127,7 @@ struct Swp00MultiPartControlChangeResult {
     std::size_t deferredVoiceCount{};
     std::size_t failedVoiceCount{};
     std::size_t updatedVoiceCount{};
-    std::string message;
+    FixedString<255> message;
 
     bool accepted() const noexcept {
         return midiState.status == MultiPartMidiUpdateStatus::Applied ||
@@ -120,7 +141,7 @@ struct Swp00MultiPartMixerUpdateResult {
     std::size_t updatedVoiceCount{};
     std::size_t updatedRegisterCount{};
     std::size_t failedVoiceCount{};
-    std::string message;
+    FixedString<255> message;
 
     bool updated() const noexcept { return updatedRegisterCount != 0; }
 };
@@ -129,7 +150,7 @@ struct Swp00MultiPartPitchUpdateResult {
     MultiPartMidiUpdateResult midiState{};
     std::size_t updatedVoiceCount{};
     std::size_t failedVoiceCount{};
-    std::string message;
+    FixedString<255> message;
 
     bool accepted() const noexcept {
         return midiState.status == MultiPartMidiUpdateStatus::Applied ||
@@ -152,6 +173,14 @@ struct Swp00SustainResult {
     std::vector<Swp00NoteOffResult> releasedNotes;
 };
 
+struct Swp00SustainRealtimeResult {
+    Swp00SustainStatus status{Swp00SustainStatus::Unchanged};
+    std::uint8_t midiChannel{};
+    bool pedalDown{};
+    std::size_t releasedNoteGroups{};
+    std::size_t releasedVoiceCount{};
+};
+
 enum class Swp00AllNotesOffStatus : std::uint8_t {
     Completed,
     InvalidMidiChannel,
@@ -166,6 +195,15 @@ struct Swp00AllNotesOffResult {
     std::vector<Swp00NoteOffResult> notes;
 };
 
+// Small summary variants for event processing. These intentionally omit the
+// per-group detail vector used by the diagnostic/legacy APIs.
+struct Swp00AllNotesOffRealtimeResult {
+    Swp00AllNotesOffStatus status{Swp00AllNotesOffStatus::Completed};
+    std::uint8_t midiChannel{};
+    std::size_t noteGroupsReleased{};
+    std::size_t releasedVoiceCount{};
+};
+
 enum class Swp00AllSoundOffStatus : std::uint8_t {
     Completed,
     InvalidMidiChannel,
@@ -178,7 +216,7 @@ struct Swp00AllSoundOffResult {
     std::uint8_t midiChannel{};
     std::size_t silencedVoiceCount{};
     std::size_t alreadyInactiveVoiceCount{};
-    std::string message;
+    FixedString<255> message;
 };
 
 // Connects both the four-layer Performance router and the 16-part XG Multi
@@ -210,6 +248,15 @@ public:
         std::uint8_t note,
         std::uint8_t velocity,
         bool allowHypothesis = false);
+    // Caller-owned result storage. Reuse the same result object across events;
+    // FixedCapacityVector::clear() retains its per-slot string capacities.
+    void noteOnInto(
+        const DecodedPerformance& performance,
+        std::uint8_t midiChannel,
+        std::uint8_t note,
+        std::uint8_t velocity,
+        Swp00NoteOnResult& result,
+        bool allowHypothesis = false);
 
     // Multi Mode adapter: routes each normal XG Part to the same 32-voice pool.
     // Part index is retained in layerIndex for diagnostics and release-speed lookup.
@@ -220,6 +267,14 @@ public:
         std::uint8_t velocity,
         bool allowHypothesis = false,
         bool mergeWithPreviousGroup = false);
+    void noteOnDrumSetupInto(
+        const MultiModeState& multi,
+        std::uint8_t midiChannel,
+        std::uint8_t note,
+        std::uint8_t velocity,
+        Swp00NoteOnResult& result,
+        bool allowHypothesis = false,
+        bool mergeWithPreviousGroup = false);
 
     Swp00NoteOnResult noteOnMultiPart(
         const MultiModeState& multi,
@@ -227,16 +282,43 @@ public:
         std::uint8_t note,
         std::uint8_t velocity,
         bool allowHypothesis = false);
+    void noteOnMultiPartInto(
+        const MultiModeState& multi,
+        std::uint8_t midiChannel,
+        std::uint8_t note,
+        std::uint8_t velocity,
+        Swp00NoteOnResult& result,
+        bool allowHypothesis = false);
 
     Swp00NoteOffResult noteOff(
         std::uint8_t midiChannel,
         std::uint8_t note,
         const std::array<std::uint8_t, 4>& releaseSpeedByLayer);
+    // Caller-owned Performance Note Off storage; reuse this object per host.
+    void noteOffInto(
+        std::uint8_t midiChannel,
+        std::uint8_t note,
+        const std::array<std::uint8_t, 4>& releaseSpeedByLayer,
+        Swp00NoteOffResult& result);
 
     Swp00NoteOffResult noteOffMultiPart(
         std::uint8_t midiChannel,
         std::uint8_t note,
         const std::array<std::uint8_t, 16>& releaseSpeedByPart);
+    void noteOffMultiPartInto(
+        std::uint8_t midiChannel,
+        std::uint8_t note,
+        const std::array<std::uint8_t, 16>& releaseSpeedByPart,
+        Swp00NoteOffResult& result);
+
+    // Cross-mode FIFO Note Off. The oldest matching held key wins regardless
+    // of whether it was started in Performance or XG Multi before a panel switch.
+    void noteOffEitherModeInto(
+        std::uint8_t midiChannel,
+        std::uint8_t note,
+        const std::array<std::uint8_t, 4>& releaseSpeedByLayer,
+        const std::array<std::uint8_t, 16>& releaseSpeedByPart,
+        Swp00NoteOffResult& result);
 
     // MIDI 1.0 note input adapter: velocity 0 is interpreted as Note Off.
     Swp00MidiNoteDispatchResult dispatchMidiNoteOn(
@@ -274,6 +356,23 @@ public:
     // tables. A null pointer disables XG-to-SWP00 mixer translation.
     void setMultiPartMixerCalibration(
         const Swp00MultiPartMixerCalibration* calibration) noexcept;
+    // Performance Layer transfer curves are accepted only from DumpVerified
+    // captures/firmware tables. Null disables the per-voice overlay.
+    void setPerformanceControlCalibration(
+        const Swp00PerformanceControlCalibration* calibration) noexcept;
+    void setMultiPartControlCalibration(
+        const Swp00MultiPartControlCalibration* calibration) noexcept;
+    // Apply the Common P Bend Control range to already-held Performance
+    // notes and retain the current wheel value for subsequent Note Ons.
+    Swp00PerformancePitchUpdateResult dispatchPerformancePitchBend(
+        const DecodedPerformance& performance, std::uint8_t midiChannel,
+        std::uint8_t lsb, std::uint8_t msb) noexcept;
+    // Reapply configured curves to currently held Performance voices after
+    // panel edits; only changed calibrated control bytes are rewritten.
+    Swp00PerformanceControlUpdateResult refreshHeldPerformanceControls(
+        const DecodedPerformance& performance) noexcept;
+    Swp00PerformanceControlUpdateResult refreshHeldMultiPartToneControls(
+        const MultiModeState& multi, std::uint8_t midiChannel) noexcept;
     // Portamento times are frame-based only when a DumpVerified transfer
     // curve is installed. Without calibration, notes start at their target pitch.
     void setPortamentoCalibration(
@@ -286,6 +385,10 @@ public:
         const MultiModeState& multi,
         const Swp00MegEffectCalibration& calibration,
         std::string* error = nullptr);
+    bool applyMultiPartSystemEffect1(
+        const MultiModeState& multi,
+        const Swp00MegEffectCalibration& calibration,
+        FixedString<255>* error);
     Swp00MultiPartMixerUpdateResult refreshMultiPartMixer(
         const MultiModeState& multi, std::uint8_t midiChannel);
 
@@ -300,20 +403,51 @@ public:
     Swp00AllNotesOffResult allNotesOff(
         std::uint8_t midiChannel,
         const std::array<std::uint8_t, 4>& releaseSpeedByLayer);
+    Swp00AllNotesOffRealtimeResult allNotesOffRealtime(
+        std::uint8_t midiChannel,
+        const std::array<std::uint8_t, 4>& releaseSpeedByLayer);
 
     Swp00AllNotesOffResult allNotesOffMultiPart(
+        std::uint8_t midiChannel,
+        const std::array<std::uint8_t, 16>& releaseSpeedByPart);
+    Swp00AllNotesOffRealtimeResult allNotesOffMultiPartRealtime(
         std::uint8_t midiChannel,
         const std::array<std::uint8_t, 16>& releaseSpeedByPart);
 
     // Immediate CC120 semantics: silence current Multi Part voices without
     // synthesizing Note Off, clearing held-note groups or resetting pedals.
+    Swp00AllSoundOffResult allSoundsOff(
+        std::uint8_t midiChannel);
     Swp00AllSoundOffResult allSoundsOffMultiPart(
         std::uint8_t midiChannel);
 
     // CC64 adapter: values >= 64 mean pedal down; values 0..63 mean pedal up.
     Swp00SustainResult setSustainPedal(std::uint8_t midiChannel, std::uint8_t value);
+    Swp00SustainRealtimeResult setSustainPedalRealtime(
+        std::uint8_t midiChannel, std::uint8_t value);
 
     std::size_t heldNoteCount() const noexcept { return heldNotes_.size(); }
+
+    // Call on the control/setup thread before starting the audio callback.
+    // This reserves the active-group vector and prepares reusable HeldNote
+    // slots (each with voice/snapshot vector capacity). One extra scratch slot
+    // supports Drum Setup groups merged into the last active group.
+    // Result vectors, playback plans and dynamic strings can still allocate.
+    bool prepareRealtimeCapacity(
+        std::size_t maxHeldNoteGroups,
+        std::size_t maxVoicesPerGroup) noexcept;
+    bool hasPreparedRealtimeCapacity() const noexcept {
+        return preparedHeldNoteGroups_ != 0;
+    }
+    std::size_t preparedHeldNoteGroupCapacity() const noexcept {
+        return preparedHeldNoteGroups_;
+    }
+    std::size_t preparedVoicesPerGroupCapacity() const noexcept {
+        return preparedVoicesPerGroup_;
+    }
+    std::size_t availablePreparedHeldNoteSlots() const noexcept {
+        return freeHeldNoteSlots_.size();
+    }
 
 private:
     enum class VoiceOwnerKind : std::uint8_t {
@@ -354,6 +488,10 @@ private:
         bool monophonicPartVoice{};
         bool sameNoteSingleVoice{};
         PortamentoRamp portamento{};
+        Awm2VoicePlaybackPlan performancePlaybackPlan{};
+        bool hasPerformancePlaybackPlan{};
+        Awm2VoicePlaybackPlan multiPartPlaybackPlan{};
+        bool hasMultiPartPlaybackPlan{};
     };
 
     struct MonoPartVoiceSnapshot {
@@ -384,23 +522,47 @@ private:
     const Awm2SampleMap& samples_;
     const Swp00WaveBusMap& busMap_;
     const Swp00MultiPartMixerCalibration* mixerCalibration_{};
+    const Swp00PerformanceControlCalibration* performanceControlCalibration_{};
+    const Swp00MultiPartControlCalibration* multiPartControlCalibration_{};
     const Swp00PortamentoCalibration* portamentoCalibration_{};
     std::vector<HeldNote> heldNotes_;
+    // Prepared inactive slots retain their inner vector buffers across Note
+    // On/Off cycles. Both outer vectors are reserved during setup.
+    std::vector<HeldNote> freeHeldNoteSlots_;
+    std::size_t preparedHeldNoteGroups_{};
+    std::size_t preparedVoicesPerGroup_{};
     std::array<EnvelopeBaseline, 32> envelopeBaselines_{};
     // Ownership remains until the SWP00 envelope becomes inactive, including
     // after MIDI Note Off, so Element Reserve counts voices in release tails.
     std::array<VoiceOwner, 32> voiceOwners_{};
     std::array<bool, 16> sustainPedalDown_{};
+    // MIDI Pitch Bend is shared per input channel in Performance mode.
+    std::array<std::uint16_t, 16> performancePitchBend_{};
+
+    bool canAddHeldNoteGroup(std::size_t voiceCount) const noexcept;
+    bool canAppendToLastHeldNoteGroup(std::size_t additionalVoiceCount) const noexcept;
+    void reserveHeldNoteStorage(HeldNote& held, std::size_t minimumVoices);
+    bool acquireHeldNoteStorage(HeldNote& held, std::size_t minimumVoices);
+    void recycleUnusedHeldNote(HeldNote&& held) noexcept;
+    void recycleAndEraseHeldNote(std::vector<HeldNote>::iterator held);
 
     std::uint8_t findInactiveVoiceForMultiPart(
         const MultiModeState& multi, std::uint8_t requestedPart,
-        std::string& error, bool& blockedByElementReserve);
+        FixedString<255>& error, bool& blockedByElementReserve);
     Swp00NoteOffResult noteOffInternal(
         std::uint8_t midiChannel, std::uint8_t note,
         bool multiPart, const std::array<std::uint8_t, 16>& releaseSpeedByOwner);
+    void noteOffInternalInto(
+        std::uint8_t midiChannel, std::uint8_t note, bool multiPart,
+        const std::array<std::uint8_t, 16>& releaseSpeedByOwner,
+        Swp00NoteOffResult& result);
     Swp00NoteOffResult releaseHeldNote(
         std::vector<HeldNote>::iterator held,
         const std::array<std::uint8_t, 16>& releaseSpeedByOwner);
+    void releaseHeldNoteInto(
+        std::vector<HeldNote>::iterator held,
+        const std::array<std::uint8_t, 16>& releaseSpeedByOwner,
+        Swp00NoteOffResult& result);
     Swp00LayerReleaseResult releaseHeldVoice(const VoiceLease& lease,
                                              std::uint8_t releaseSpeed);
     Swp00NoteOffResult releasePendingMultiPartVoices(

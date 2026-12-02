@@ -18,7 +18,19 @@ The signed Data List controls now also travel as a typed PerformanceLayerControl
 
 The signed Data List controls now also expose centered semantic offsets: AEG attack/decay/release/sustain, FEG attack/decay/sustain/release, PitchEG levels/times and LFO speed/depths. The neutral value is raw 0x40. LFO AMod, PMod and FMod depth ranges are checked separately against their documented -31..+31, -63..+63 and -15..+15 domains. These methods only decode the Yamaha parameter representation; they do not convert offsets into SWP00 register values.
 
-The original 0x29-byte layer payload is now copied verbatim into every `LayerNoteRequest`. It is preserved again in `Awm2VoicePlaybackPlan`, so all AEG/FEG/PitchEG/filter/LFO bytes and any future/unknown flags survive the complete Performance → note-routing → voice-preparation path. The `cs1x_inspect` CLI also prints grouped raw AEG, FEG, PitchEG, filter, LFO and detune values plus the complete 41-byte payload as hex for every layer. This is raw preservation/inspection only: it does not claim that the CS1x CPU's parameter-to-SWP00 conversion has been reconstructed.
+The original 0x29-byte layer payload is copied verbatim into every `LayerNoteRequest` and `Awm2VoicePlaybackPlan`. A separate `effectiveLayerParameterBytes` snapshot overlays the typed semantic fields on a copy of the original payload; panel edits therefore change this second block while raw source bytes remain unchanged. This covers all AEG/FEG/PitchEG/filter/LFO offsets and preserves the source block for provenance. The `cs1x_inspect` CLI also prints grouped raw AEG, FEG, PitchEG, filter, LFO and detune values plus the complete 41-byte payload as hex for every layer. This is raw preservation/inspection only: it does not claim that the CS1x CPU's parameter-to-SWP00 conversion has been reconstructed.
+
+## Evidence-gated Performance control transfer
+
+`Swp00PerformanceControlCalibration` accepts one 128-entry lookup table for a CS1x Layer parameter byte offset (0x00..0x28) and one SWP00 per-voice control-register index (0..15, corresponding to 0x20..0x2F). A table is accepted only with `WaveMapEvidence::DumpVerified` and a non-empty provenance note. Two CS1x parameters cannot target the same SWP00 control byte.
+
+The Performance voice dispatcher copies the selected voice-zone's existing 16-byte control profile, then overlays only configured calibration destinations using `effectiveLayerParameterBytes`. Unconfigured destinations are byte-for-byte unchanged. The per-layer dispatch result reports how many registers were overlaid. No production curve is installed by default: the included synthetic fixture proves the code path and guardrails only, not an actual Yamaha transfer function.
+
+## XG Multi Part tone control transfer
+
+XG Multi Part note requests now preserve the selected Part's effective 0x29-byte parameter block separately from the original Performance-layer data. `Swp00MultiPartControlCalibration` provides independent 128-entry transfer tables from XG Part parameter offsets 0x00..0x28 to SWP00 control bytes 0x20..0x2F. As with the Performance calibration, only DumpVerified tables with provenance are accepted, duplicate SWP00 destinations are rejected, and the 0x28 release-trigger bit is guarded.
+
+The dispatcher applies these tables before Key On for normal Multi Part and Drum Setup voices. It stores each active Multi Part playback plan and refreshes only changed calibrated tone-control registers after a panel Part edit. Mono fallback snapshots are updated as well. The current unit tests use synthetic tables to verify this path; they do not constitute authentic Yamaha transfer measurements, and no production XG Part tone curves are installed by default.
 
 ## Router behavior
 

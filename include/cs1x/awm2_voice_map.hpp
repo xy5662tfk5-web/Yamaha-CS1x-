@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cs1x/awm2_sample_map.hpp"
+#include "cs1x/fixed_string.hpp"
 #include "cs1x/swp00_pitch.hpp"
 #include "cs1x/performance.hpp"
 
@@ -29,7 +30,7 @@ enum class Awm2VoiceMapStatus : std::uint8_t {
 struct Awm2VoiceControlBlock {
     std::array<std::uint8_t, 16> registers{};
     WaveMapEvidence evidence{WaveMapEvidence::Hypothesis};
-    std::string sourceNote;
+    FixedString<255> sourceNote;
 };
 
 enum class Awm2VoiceZoneKind : std::uint8_t {
@@ -61,8 +62,8 @@ struct Awm2VoiceZone {
 };
 
 struct Awm2VoicePlaybackPlan {
-    std::string zoneId;
-    std::string sampleId;
+    FixedString<96> zoneId;
+    FixedString<255> sampleId;
     Awm2VoiceZoneKind kind{Awm2VoiceZoneKind::Melodic};
     std::uint8_t drumSetupIndex{0xff};
 
@@ -81,6 +82,7 @@ struct Awm2VoicePlaybackPlan {
     std::uint16_t rootPitchWord{};
     std::uint16_t pitchBaseRegisterWord{}; // transposition + fine tune + Detune, before live modulation
     std::int16_t pitchModulationCents{};
+    std::int16_t pitchBendCents{}; // current MIDI Pitch Bend contribution, composed with live modulation
     std::int32_t rpnFineTuneDelta{};
     std::int16_t rpnCoarseTuneSemitones{};
     std::uint16_t pitchRegisterWord{};
@@ -100,7 +102,10 @@ struct Awm2VoicePlaybackPlan {
     std::int16_t detuneTenthsHz{}; // 0.1 Hz units; requires sample-rate context for pitch conversion
     // Exact source bytes are retained for future CS1x-specific control mapping.
     std::array<std::uint8_t, 0x29> rawLayerParameterBytes{};
+    std::array<std::uint8_t, 0x29> effectiveLayerParameterBytes{};
+    std::array<std::uint8_t, 0x29> effectiveMultiPartParameterBytes{};
     PerformanceLayerControlOffsets controlOffsets{};
+    PerformanceCommon commonParameters{};
     std::optional<Awm2VoiceControlBlock> swp00Controls;
 
     // Sample-stream writes are prepared separately from the pitch pair.
@@ -111,7 +116,7 @@ struct Awm2VoicePlaybackPlan {
 
 struct Awm2VoiceMapResult {
     Awm2VoiceMapStatus status{Awm2VoiceMapStatus::InvalidRequest};
-    std::string message;
+    FixedString<255> message;
     Awm2VoicePlaybackPlan plan;
 
     bool prepared() const noexcept { return status == Awm2VoiceMapStatus::Prepared; }
@@ -184,6 +189,8 @@ struct Swp00KeyOnCommand {
 std::optional<Swp00KeyOnCommand> swp00KeyOnCommand(std::uint8_t channel) noexcept;
 bool triggerSwp00VoiceKeyOn(
     Swp00& swp, std::uint8_t channel, std::string* error = nullptr);
+bool triggerSwp00VoiceKeyOn(
+    Swp00& swp, std::uint8_t channel, FixedString<255>* error);
 
 // SWP00 releases a voice through its per-channel envelope: write target 0xFF
 // to 0x29, then write 0x80 | releaseSpeed to 0x28. releaseSpeed is raw 7-bit.
@@ -198,15 +205,23 @@ struct Swp00EnvelopeStatus {
 bool readSwp00VoiceEnvelopeStatus(
     Swp00& swp, std::uint8_t channel, Swp00EnvelopeStatus& status,
     std::string* error = nullptr);
+bool readSwp00VoiceEnvelopeStatus(
+    Swp00& swp, std::uint8_t channel, Swp00EnvelopeStatus& status,
+    FixedString<255>* error);
 
 // Returns the first envelope-inactive channel in ascending order.
 // Returns nullopt when all 32 envelopes are active; no voice is stolen.
 std::optional<std::uint8_t> findFirstInactiveSwp00Voice(
     Swp00& swp, std::string* error = nullptr);
+std::optional<std::uint8_t> findFirstInactiveSwp00Voice(
+    Swp00& swp, FixedString<255>* error);
 
 bool triggerSwp00VoiceRelease(
     Swp00& swp, std::uint8_t channel, std::uint8_t releaseSpeed,
     std::string* error = nullptr);
+bool triggerSwp00VoiceRelease(
+    Swp00& swp, std::uint8_t channel, std::uint8_t releaseSpeed,
+    FixedString<255>* error);
 
 // Validate and program sample-stream + pitch registers, then issue Key On.
 // Envelope/filter/LFO/mixer programming remains a separate control path.
@@ -219,6 +234,9 @@ bool applySwp00VoiceControlRegisters(
 bool applySwp00CompletePlaybackAndKeyOn(
     Swp00& swp, const Awm2VoicePlaybackPlan& plan,
     bool allowHypothesis = false, std::string* error = nullptr);
+bool applySwp00CompletePlaybackAndKeyOn(
+    Swp00& swp, const Awm2VoicePlaybackPlan& plan,
+    bool allowHypothesis, FixedString<255>* error);
 
 std::string_view awm2VoiceMapStatusName(Awm2VoiceMapStatus status) noexcept;
 

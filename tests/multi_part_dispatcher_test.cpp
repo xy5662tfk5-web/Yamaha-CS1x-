@@ -1,14 +1,75 @@
 #include "cs1x/swp00_voice_dispatcher.hpp"
+#include "cs1x/panel_binding.hpp"
 #include "cs1x/swp00.hpp"
 
 #include <array>
+#include <atomic>
 #include <cassert>
+#include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <iostream>
 #include <memory>
+#include <new>
 #include <string>
+#if defined(__unix__) || defined(__APPLE__)
+#include <sys/resource.h>
+#endif
 
 namespace {
+std::atomic<bool> trackHeapAllocations{false};
+std::atomic<std::size_t> trackedHeapAllocationCount{0};
+
+void noteHeapAllocation() noexcept {
+    if (trackHeapAllocations.load(std::memory_order_relaxed))
+        trackedHeapAllocationCount.fetch_add(1, std::memory_order_relaxed);
+}
+} // namespace
+
+void* operator new(std::size_t size) {
+    noteHeapAllocation();
+    if (void* memory = std::malloc(size == 0 ? 1 : size))
+        return memory;
+    throw std::bad_alloc();
+}
+
+void* operator new[](std::size_t size) {
+    noteHeapAllocation();
+    if (void* memory = std::malloc(size == 0 ? 1 : size))
+        return memory;
+    throw std::bad_alloc();
+}
+
+void operator delete(void* memory) noexcept { std::free(memory); }
+void operator delete[](void* memory) noexcept { std::free(memory); }
+void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+void operator delete[](void* memory, std::size_t) noexcept { std::free(memory); }
+
+void* operator new(std::size_t size, std::align_val_t alignment) {
+    noteHeapAllocation();
+    void* memory = nullptr;
+    if (posix_memalign(&memory, static_cast<std::size_t>(alignment),
+                       size == 0 ? 1 : size) == 0)
+        return memory;
+    throw std::bad_alloc();
+}
+
+void* operator new[](std::size_t size, std::align_val_t alignment) {
+    noteHeapAllocation();
+    void* memory = nullptr;
+    if (posix_memalign(&memory, static_cast<std::size_t>(alignment),
+                       size == 0 ? 1 : size) == 0)
+        return memory;
+    throw std::bad_alloc();
+}
+
+void operator delete(void* memory, std::align_val_t) noexcept { std::free(memory); }
+void operator delete[](void* memory, std::align_val_t) noexcept { std::free(memory); }
+void operator delete(void* memory, std::size_t, std::align_val_t) noexcept { std::free(memory); }
+void operator delete[](void* memory, std::size_t, std::align_val_t) noexcept { std::free(memory); }
+
+namespace {
+using namespace cs1x;
 using namespace cs1x;
 
 std::uint16_t channelRegister(std::uint8_t reg, std::uint8_t channel) {
@@ -202,7 +263,7 @@ void assertEnvelopeMode(Swp00& swp, std::uint8_t channel,
 }
 } // namespace
 
-int main() {
+static int runMultiPartDispatcherTestSuite() {
     using namespace cs1x;
 
     Awm2SampleMap samples;
@@ -258,6 +319,180 @@ int main() {
     assert(swp.read_register(channelRegister(0x28, 0)) == 0xd5);
     assertEnvelopeMode(swp, 0, 2);
     assert(dispatcher.heldNoteCount() == 0);
+
+    // Multi block rendering uses a summary-only CC123 path with no diagnostic
+    // vector of Note Off objects.
+    Swp00 realtimeAllOffSwp;
+    Swp00VoiceDispatcher realtimeAllOffDispatcher(
+        realtimeAllOffSwp, voices, samples, bus);
+    assert(realtimeAllOffDispatcher.noteOnMultiPart(
+        multi, 2, 61, 100, true).status == Swp00NoteOnStatus::Started);
+    assert(realtimeAllOffDispatcher.noteOnMultiPart(
+        multi, 2, 62, 100, true).status == Swp00NoteOnStatus::Started);
+    const auto realtimeMultiAllOff =
+        realtimeAllOffDispatcher.allNotesOffMultiPartRealtime(2, releaseSpeeds);
+    assert(realtimeMultiAllOff.status == Swp00AllNotesOffStatus::Completed);
+    assert(realtimeMultiAllOff.noteGroupsReleased == 2);
+    assert(realtimeMultiAllOff.releasedVoiceCount == 2);
+    assert(realtimeAllOffDispatcher.heldNoteCount() == 0);
+    // Allocation audit for the prepared XG Multi event path. All setup,
+    // maps, Part state and fixed result buffers exist before tracking starts.
+    Swp00 allocationAuditMultiSwp;
+    Swp00VoiceDispatcher allocationAuditMultiDispatcher(
+        allocationAuditMultiSwp, voices, samples, bus);
+    MultiModeState allocationAuditMulti;
+    clearElementReserves(allocationAuditMulti);
+    MultiModeState allocationAuditDrumMulti;
+    clearElementReserves(allocationAuditDrumMulti);
+    assert(allocationAuditDrumMulti.applyXgParameterChange(
+        xgPart(9, 0x04, {0x09})).applied());
+    assert(allocationAuditDrumMulti.applyXgParameterChange(
+        xgPart(9, 0x07, {0x02})).applied());
+    assert(allocationAuditDrumMulti.applyXgParameterChange(
+        xgPart(9, 0x01, {0x7f})).applied());
+    assert(allocationAuditDrumMulti.applyXgParameterChange(
+        xgPart(9, 0x02, {0x00})).applied());
+    assert(allocationAuditDrumMulti.applyXgParameterChange(
+        xgPart(9, 0x03, {0x00})).applied());
+    assert(allocationAuditDrumMulti.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x09, {0x01})).applied());
+    assert(allocationAuditDrumMulti.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x0a, {0x01})).applied());
+    assert(allocationAuditMultiDispatcher.prepareRealtimeCapacity(4, 16));
+    Swp00NoteOnResult allocationAuditMultiNoteOn;
+    Swp00NoteOnResult allocationAuditDrumNoteOn;
+    Swp00NoteOffResult allocationAuditMultiNoteOff;
+    const std::array<std::uint8_t, 16> allocationAuditMultiRelease{};
+    trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
+
+    allocationAuditMultiDispatcher.noteOnMultiPartInto(
+        allocationAuditMulti, 3, 70, 100, allocationAuditMultiNoteOn, true);
+    const bool allocationAuditMultiStarted =
+        allocationAuditMultiNoteOn.status == Swp00NoteOnStatus::Started;
+    const auto allocationAuditVolume =
+        allocationAuditMultiDispatcher.dispatchMultiPartControlChange(
+            allocationAuditMulti, 3, 7, 84, allocationAuditMultiRelease);
+    const auto allocationAuditPan =
+        allocationAuditMultiDispatcher.dispatchMultiPartControlChange(
+            allocationAuditMulti, 3, 10, 52, allocationAuditMultiRelease);
+    const auto allocationAuditBend =
+        allocationAuditMultiDispatcher.dispatchMultiPartPitchBend(
+            allocationAuditMulti, 3, 0x7f, 0x7f);
+    const auto allocationAuditChannelAftertouch =
+        allocationAuditMultiDispatcher.dispatchMultiPartChannelAftertouch(
+            allocationAuditMulti, 3, 72);
+    const auto allocationAuditKeyAftertouch =
+        allocationAuditMultiDispatcher.dispatchMultiPartKeyAftertouch(
+            allocationAuditMulti, 3, 70, 65);
+    allocationAuditMultiDispatcher.noteOffMultiPartInto(
+        3, 70, allocationAuditMultiRelease, allocationAuditMultiNoteOff);
+    const bool allocationAuditMultiReleased =
+        allocationAuditMultiNoteOff.status == Swp00NoteOffStatus::Released;
+
+    const auto allocationAuditMultiSustainDown =
+        allocationAuditMultiDispatcher.setSustainPedalRealtime(3, 127);
+    allocationAuditMultiDispatcher.noteOnMultiPartInto(
+        allocationAuditMulti, 3, 71, 100, allocationAuditMultiNoteOn, true);
+    allocationAuditMultiDispatcher.noteOffMultiPartInto(
+        3, 71, allocationAuditMultiRelease, allocationAuditMultiNoteOff);
+    const bool allocationAuditMultiDeferred =
+        allocationAuditMultiNoteOff.status == Swp00NoteOffStatus::DeferredBySustain;
+    const auto allocationAuditMultiSustainUp =
+        allocationAuditMultiDispatcher.setSustainPedalRealtime(3, 0);
+
+    allocationAuditMultiDispatcher.noteOnMultiPartInto(
+        allocationAuditMulti, 3, 72, 100, allocationAuditMultiNoteOn, true);
+    allocationAuditMultiDispatcher.noteOnMultiPartInto(
+        allocationAuditMulti, 3, 73, 100, allocationAuditMultiNoteOn, true);
+    const auto allocationAuditMultiAllOff =
+        allocationAuditMultiDispatcher.allNotesOffMultiPartRealtime(
+            3, allocationAuditMultiRelease);
+
+    allocationAuditMultiDispatcher.noteOnDrumSetupInto(
+        allocationAuditDrumMulti, 9, 60, 100,
+        allocationAuditDrumNoteOn, true);
+    const bool allocationAuditDrumStarted =
+        allocationAuditDrumNoteOn.status == Swp00NoteOnStatus::Started;
+    allocationAuditMultiDispatcher.noteOffMultiPartInto(
+        9, 60, allocationAuditMultiRelease, allocationAuditMultiNoteOff);
+    const bool allocationAuditDrumReleased =
+        allocationAuditMultiNoteOff.status == Swp00NoteOffStatus::Released;
+
+    const auto allocationAuditHoldDown =
+        allocationAuditMultiDispatcher.dispatchMultiPartControlChange(
+            allocationAuditMulti, 3, 64, 127, allocationAuditMultiRelease);
+    allocationAuditMultiDispatcher.noteOnMultiPartInto(
+        allocationAuditMulti, 3, 74, 100, allocationAuditMultiNoteOn, true);
+    allocationAuditMultiDispatcher.noteOffMultiPartInto(
+        3, 74, allocationAuditMultiRelease, allocationAuditMultiNoteOff);
+    const bool allocationAuditHoldDeferred =
+        allocationAuditMultiNoteOff.status == Swp00NoteOffStatus::DeferredBySustain;
+    const auto allocationAuditHoldUp =
+        allocationAuditMultiDispatcher.dispatchMultiPartControlChange(
+            allocationAuditMulti, 3, 64, 0, allocationAuditMultiRelease);
+
+    allocationAuditMultiDispatcher.noteOnMultiPartInto(
+        allocationAuditMulti, 3, 75, 100, allocationAuditMultiNoteOn, true);
+    const auto allocationAuditSostenutoDown =
+        allocationAuditMultiDispatcher.dispatchMultiPartControlChange(
+            allocationAuditMulti, 3, 66, 127, allocationAuditMultiRelease);
+    allocationAuditMultiDispatcher.noteOffMultiPartInto(
+        3, 75, allocationAuditMultiRelease, allocationAuditMultiNoteOff);
+    const bool allocationAuditSostenutoDeferred =
+        allocationAuditMultiNoteOff.status == Swp00NoteOffStatus::DeferredBySustain;
+    const auto allocationAuditSostenutoUp =
+        allocationAuditMultiDispatcher.dispatchMultiPartControlChange(
+            allocationAuditMulti, 3, 66, 0, allocationAuditMultiRelease);
+
+    allocationAuditMultiDispatcher.noteOnMultiPartInto(
+        allocationAuditMulti, 3, 76, 100, allocationAuditMultiNoteOn, true);
+    const auto allocationAuditResetHoldDown =
+        allocationAuditMultiDispatcher.dispatchMultiPartControlChange(
+            allocationAuditMulti, 3, 64, 127, allocationAuditMultiRelease);
+    allocationAuditMultiDispatcher.noteOffMultiPartInto(
+        3, 76, allocationAuditMultiRelease, allocationAuditMultiNoteOff);
+    const bool allocationAuditResetDeferred =
+        allocationAuditMultiNoteOff.status == Swp00NoteOffStatus::DeferredBySustain;
+    const auto allocationAuditAllControllersReset =
+        allocationAuditMultiDispatcher.dispatchMultiPartControlChange(
+            allocationAuditMulti, 3, 121, 0, allocationAuditMultiRelease);
+
+    Swp00MegEffectCalibration noVerifiedMegProfiles;
+    FixedString<255> allocationAuditMegError;
+    const bool allocationAuditMissingMegProfile =
+        allocationAuditMultiDispatcher.applyMultiPartSystemEffect1(
+            allocationAuditMulti, noVerifiedMegProfiles, &allocationAuditMegError);
+
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+    const auto trackedMultiAllocations =
+        trackedHeapAllocationCount.load(std::memory_order_relaxed);
+    assert(allocationAuditMultiStarted && allocationAuditMultiReleased);
+    assert(allocationAuditVolume.accepted());
+    assert(allocationAuditPan.accepted());
+    assert(allocationAuditBend.accepted());
+    assert(allocationAuditChannelAftertouch.accepted());
+    assert(allocationAuditKeyAftertouch.accepted());
+    assert(allocationAuditMultiSustainDown.status == Swp00SustainStatus::Updated);
+    assert(allocationAuditMultiDeferred);
+    assert(allocationAuditMultiSustainUp.status == Swp00SustainStatus::Updated);
+    assert(allocationAuditMultiSustainUp.releasedNoteGroups == 1);
+    assert(allocationAuditMultiAllOff.status == Swp00AllNotesOffStatus::Completed);
+    assert(allocationAuditMultiAllOff.noteGroupsReleased == 2);
+    assert(allocationAuditDrumStarted && allocationAuditDrumReleased);
+    assert(allocationAuditHoldDown.accepted() && allocationAuditHoldDeferred);
+    assert(allocationAuditHoldUp.accepted());
+    assert(allocationAuditHoldUp.releasedNoteGroups == 1);
+    assert(allocationAuditSostenutoDown.accepted() && allocationAuditSostenutoDeferred);
+    assert(allocationAuditSostenutoUp.accepted());
+    assert(allocationAuditSostenutoUp.releasedNoteGroups == 1);
+    assert(allocationAuditResetHoldDown.accepted() && allocationAuditResetDeferred);
+    assert(allocationAuditAllControllersReset.accepted());
+    assert(allocationAuditAllControllersReset.releasedNoteGroups == 1);
+    assert(!allocationAuditMissingMegProfile);
+    assert(!allocationAuditMegError.empty());
+    assert(allocationAuditMultiDispatcher.heldNoteCount() == 0);
+    assert(trackedMultiAllocations == 0);
 
     // Mono Parts reuse their one active SWP00 channel for each new key.
     // A stale Note Off for a superseded key must not release the latest note.
@@ -322,7 +557,6 @@ int main() {
     assert(monoDispatcher.noteOffMultiPart(
         0, 64, releaseSpeeds).releasedVoiceCount == 1);
     assert(monoDispatcher.heldNoteCount() == 0);
-
     // Sustain delays the current Mono key's transition. When the pedal
     // lifts, last-note priority restores the older still-held key rather
     // than releasing the shared SWP00 voice.
@@ -470,7 +704,6 @@ int main() {
     assert(sameNoteDispatcher.noteOffMultiPart(
         0, 60, releaseSpeeds).releasedVoiceCount == 1);
     assert(sameNoteDispatcher.heldNoteCount() == 0);
-
     // Pitch Bend and Aftertouch update SWP00 pitch registers for voices that
     // are already sounding. The baseline is retained so repeated updates do
     // not accumulate rounding drift.
@@ -801,13 +1034,33 @@ int main() {
     Swp00 calibratedSwp;
     Swp00VoiceDispatcher calibratedDispatcher(calibratedSwp, voices, samples, bus);
     calibratedDispatcher.setMultiPartMixerCalibration(&mixerCalibration);
+
+    // XG Part Tone Control curves are separate from the mixer transfer tables.
+    // These synthetic values prove that panel Part Attack reaches the active
+    // SWP00 voice through the evidence-gated path; they are not Yamaha curves.
+    Swp00MultiPartControlCalibration partToneCalibration;
+    std::array<std::uint8_t, 128> partAttackCurve{};
+    partAttackCurve.fill(0x44);
+    partAttackCurve[0x40] = 0x5a;
+    partAttackCurve[0x50] = 0x66;
+    assert(partToneCalibration.setCurve(
+        0x1a, 6, partAttackCurve, WaveMapEvidence::DumpVerified,
+        "synthetic unit-test Part Attack capture; not authentic CS1x data",
+        &mixerCalibrationError));
+    calibratedDispatcher.setMultiPartControlCalibration(&partToneCalibration);
+
     MultiModeState calibratedMulti;
     clearElementReserves(calibratedMulti);
+    const std::uint8_t initialPartAttack = 0x40;
+    assert(calibratedMulti.findPart(0)->applyParameterChange(
+        0x1a, &initialPartAttack, 1).applied());
     const auto calibratedNote = calibratedDispatcher.noteOnMultiPart(
         calibratedMulti, 0, 60, 100, true);
     assert(calibratedNote.status == Swp00NoteOnStatus::Started);
     assert(calibratedNote.layers[0].calibratedMixerRegisterCount == 6);
+    assert(calibratedNote.layers[0].calibratedMultiPartControlRegisterCount == 1);
     const auto calibratedChannel = calibratedNote.layers[0].channel;
+    assert(calibratedSwp.read_register(channelRegister(0x26, calibratedChannel)) == 0x5a);
     assert(calibratedSwp.read_register(channelRegister(0x2e, calibratedChannel)) ==
            volumeMap[100]);
     assert(calibratedSwp.read_register(channelRegister(0x2f, calibratedChannel)) ==
@@ -820,6 +1073,20 @@ int main() {
            reverbMap[40]);
     assert(calibratedSwp.read_register(channelRegister(0x2d, calibratedChannel)) ==
            variationMap[0]);
+
+    // Direct panel Part edits refresh already-held Multi voices through the
+    // configured DumpVerified mixer curves.
+    DecodedPerformance panelPerformance{};
+    Cs1xPanelBinding multiPanel(panelPerformance, calibratedMulti);
+    multiPanel.attachVoiceDispatcher(&calibratedDispatcher);
+    multiPanel.setMode(Cs1xPanelMode::Multi);
+    assert(multiPanel.selectPart(0));
+    assert(multiPanel.setMidiChannel(0));
+    assert(multiPanel.setKnob(Cs1xPanelKnob::Attack, 80) == Cs1xPanelStatus::Applied);
+    assert(calibratedSwp.read_register(channelRegister(0x26, calibratedChannel)) == 0x66);
+    assert(multiPanel.setMultiPartParameter(0x0b, 70).applied());
+    assert(calibratedSwp.read_register(channelRegister(0x2e, calibratedChannel)) ==
+           volumeMap[70]);
 
     // CC7/CC10 refresh active voices. SysEx Dry/FX send edits are applied by
     // an explicit mixer refresh using the same provenance-verified curves.
@@ -1030,7 +1297,6 @@ int main() {
     const auto partialCalibratedOff = partialCalibratedDispatcher.noteOffMultiPart(
         0, 61, releaseSpeeds);
     assert(partialCalibratedOff.releasedVoiceCount == 1);
-
     // Part 2 is assigned to the same MIDI channel. Both parts allocate separate
     // voices and retain their own owner index/release speed.
     MultiModeState twoParts;
@@ -1294,6 +1560,36 @@ int main() {
     assert(resetMulti.findPart(0)->panRaw() == resetPan);
     assert(resetMulti.findPart(0)->raw()[0x23] == resetBendDepth);
 
+    // Multi Part Note On supports a caller-owned result just like
+    // Performance mode, allowing the host/block renderer to reuse layer slots.
+    Swp00NoteOnResult reusableMultiNoteOn;
+    Swp00LayerDispatchResult multiStringSeed{};
+    multiStringSeed.voiceZoneId.assign(144, 'p');
+    assert(reusableMultiNoteOn.layers.push_back(multiStringSeed));
+    const auto multiStringCapacity =
+        reusableMultiNoteOn.layers[0].voiceZoneId.capacity();
+    dispatcher.noteOnMultiPartInto(
+        multi, 0, 68, 100, reusableMultiNoteOn, true);
+    assert(reusableMultiNoteOn.status == Swp00NoteOnStatus::Started);
+    assert(reusableMultiNoteOn.layers.size() == 1);
+    assert(reusableMultiNoteOn.layers[0].voiceZoneId.capacity() >= multiStringCapacity);
+    Swp00NoteOffResult reusableMultiNoteOff;
+    Swp00LayerReleaseResult multiReleaseStringSeed{};
+    multiReleaseStringSeed.message.assign(176, 'q');
+    assert(reusableMultiNoteOff.layers.push_back(multiReleaseStringSeed));
+    const auto multiReleaseStringCapacity =
+        reusableMultiNoteOff.layers[0].message.capacity();
+    dispatcher.noteOffMultiPartInto(
+        0, 68, releaseSpeeds, reusableMultiNoteOff);
+    assert(reusableMultiNoteOff.status == Swp00NoteOffStatus::Released);
+    assert(reusableMultiNoteOff.releasedVoiceCount == 1);
+    assert(reusableMultiNoteOff.layers.size() == 1);
+    assert(reusableMultiNoteOff.layers[0].message.capacity() >=
+           multiReleaseStringCapacity);
+    dispatcher.noteOffMultiPartInto(
+        0, 68, releaseSpeeds, reusableMultiNoteOff);
+    assert(reusableMultiNoteOff.status == Swp00NoteOffStatus::NoMatchingHeldNote);
+    assert(reusableMultiNoteOff.layers.empty());
     // The MIDI adapter maps Note On velocity zero to the Multi Part Note Off path.
     const auto adapterStart = dispatcher.dispatchMidiNoteOnMultiPart(
         multi, 0, 69, 100, releaseSpeeds, true);
@@ -1303,7 +1599,6 @@ int main() {
     assert(adapterOff.interpretedAsNoteOff);
     assert(adapterOff.noteOff.status == Swp00NoteOffStatus::Released);
     assert(adapterOff.noteOff.releasedVoiceCount == 1);
-
     // CC123 releases every non-pending Multi Part note group on this channel.
     const auto allOffA = dispatcher.noteOnMultiPart(multi, 0, 70, 100, true);
     const auto allOffB = dispatcher.noteOnMultiPart(multi, 0, 71, 100, true);
@@ -1314,7 +1609,6 @@ int main() {
     assert(allOff.noteGroupsReleased == 2);
     assert(allOff.releasedVoiceCount == 2);
     assert(dispatcher.heldNoteCount() == 0);
-
     // Performance and Multi Part share the 32-channel pool, but Note Off
     // and CC123 are mode-scoped so equal channel/note pairs stay independent.
     const auto singlePerformance = makeSingleLayerPerformance();
@@ -1333,7 +1627,6 @@ int main() {
     assert(multiOnlyOff.noteGroupsReleased == 1);
     assert(multiOnlyOff.releasedVoiceCount == 1);
     assert(dispatcher.heldNoteCount() == 0);
-
     // Element Reserve protects other Parts' unfulfilled tone-generator
     // budgets. Default reservations total 30: Part 1 can use its two reserved
     // elements plus the two initially unreserved elements, but not Part 2's
@@ -1417,7 +1710,6 @@ int main() {
     assert(noIdleAfterFullPool.status == Swp00NoteOnStatus::NoVoiceStarted);
     assert(noIdleAfterFullPool.reserveBlockedPartCount == 0);
     assert(noIdleAfterFullPool.layers[0].status == Swp00LayerDispatchStatus::NoIdleVoice);
-
     // XG Drum1 (Part Mode 2) and Drum2 (Part Mode 3) notes enter the
     // same AWM2/SWP00 allocator via their per-key Drum Setup records.
     // The fixtures below are synthetic: they verify the routing contract,
@@ -1513,9 +1805,17 @@ int main() {
         xgDrumSetup(1, 61, 0x0a, {0x01})).applied());
     assert(drumMulti.applyXgParameterChange(
         xgDrumSetup(1, 61, 0x09, {0x01})).applied());
-    const auto drum2Started = drumDispatcher.noteOnDrumSetup(
-        drumMulti, 10, 61, 90, true);
+    Swp00NoteOnResult reusableDrumNoteOn;
+    Swp00LayerDispatchResult drumStringSeed{};
+    drumStringSeed.voiceZoneId.assign(144, 'd');
+    assert(reusableDrumNoteOn.layers.push_back(drumStringSeed));
+    const auto drumStringCapacity =
+        reusableDrumNoteOn.layers[0].voiceZoneId.capacity();
+    drumDispatcher.noteOnDrumSetupInto(
+        drumMulti, 10, 61, 90, reusableDrumNoteOn, true);
+    const auto& drum2Started = reusableDrumNoteOn;
     assert(drum2Started.status == Swp00NoteOnStatus::Started);
+    assert(drum2Started.layers[0].voiceZoneId.capacity() >= drumStringCapacity);
     assert(drum2Started.layers[0].drumSetupIndex == 1);
     assert(drum2Started.layers[0].voiceZoneId ==
            "drum-setup-1-127-0-1-k61-61");
@@ -1533,7 +1833,6 @@ int main() {
            XgDrumNoteRouteStatus::NoMatchingParts);
     assert(drumMulti.routeDrumNoteOn(10, 0x0c, 90).status ==
            XgDrumNoteRouteStatus::InvalidNote);
-
     // A single MIDI key on a shared channel can address both a melodic
     // Part and Drum1. Merge the two voice allocations into one held-note group
     // so a single Note Off releases every receiving Part exactly once.
@@ -1549,16 +1848,21 @@ int main() {
         xgDrumSetup(0, 60, 0x09, {0x01})).applied());
     assert(mixedDrumMulti.applyXgParameterChange(
         xgDrumSetup(0, 60, 0x0a, {0x01})).applied());
-
+    // One active-group slot plus one prepared scratch slot lets Drum Setup
+    // merge into the active melodic group without allocating another group.
+    assert(drumDispatcher.prepareRealtimeCapacity(1, 2));
+    assert(drumDispatcher.availablePreparedHeldNoteSlots() == 2);
     const auto mixedMelodic = drumDispatcher.noteOnMultiPart(
         mixedDrumMulti, 9, 60, 100, true);
     assert(mixedMelodic.status == Swp00NoteOnStatus::Started);
     assert(drumDispatcher.heldNoteCount() == 1);
+    assert(drumDispatcher.availablePreparedHeldNoteSlots() == 1);
     const auto mixedDrum = drumDispatcher.noteOnDrumSetup(
         mixedDrumMulti, 9, 60, 100, true, true);
     assert(mixedDrum.status == Swp00NoteOnStatus::Started);
     assert(mixedDrum.layers[0].drumSetupIndex == 0);
     assert(drumDispatcher.heldNoteCount() == 1); // merged, not a second key group
+    assert(drumDispatcher.availablePreparedHeldNoteSlots() == 1); // scratch returned
 
     const auto mixedDrumOff = drumDispatcher.noteOffMultiPart(
         9, 60, releaseSpeeds);
@@ -1566,9 +1870,9 @@ int main() {
     assert(mixedDrumOff.releasedVoiceCount == 2);
     assert(mixedDrumOff.ignoredByDrumNoteOffVoiceCount == 0);
     assert(drumDispatcher.heldNoteCount() == 0);
+    assert(drumDispatcher.availablePreparedHeldNoteSlots() == 2);
     assertEnvelopeMode(drumSwp, mixedMelodic.layers[0].channel, 2);
     assertEnvelopeMode(drumSwp, mixedDrum.layers[0].channel, 2);
-
     // All Sound Off is scoped by the MIDI input channel recorded when
     // each voice was allocated: two Parts on channel 0 are silenced, while a
     // third Part sounding on channel 1 is unaffected.
@@ -1623,7 +1927,6 @@ int main() {
         1, 61, releaseSpeeds).releasedVoiceCount == 1);
     assertEnvelopeMode(channelScopedSoundOffSwp,
                        channelOneNote.layers[0].channel, 2);
-
     // CC120 silences the current Mono voice immediately and must not
     // resurrect a suspended lower key when the host later sends Note Off.
     auto monoSoundOffSwp = std::make_unique<Swp00>();
@@ -1683,4 +1986,26 @@ int main() {
 
     std::cout << "SWP00 Multi Part dispatcher tests passed.\n";
     return 0;
+}
+
+int main() {
+#if defined(__unix__) || defined(__APPLE__)
+    // This integration test intentionally exercises many independent maps,
+    // dispatchers and by-value compatibility results in one suite. Give its
+    // test-only frame a larger stack; production render callbacks do not use
+    // this entry point or this stack adjustment.
+    struct rlimit stackLimit {};
+    if (getrlimit(RLIMIT_STACK, &stackLimit) == 0) {
+        constexpr rlim_t requestedStack = 64U * 1024U * 1024U;
+        rlim_t targetStack = requestedStack;
+        if (stackLimit.rlim_max != RLIM_INFINITY &&
+            targetStack > stackLimit.rlim_max)
+            targetStack = stackLimit.rlim_max;
+        if (stackLimit.rlim_cur < targetStack) {
+            stackLimit.rlim_cur = targetStack;
+            (void)setrlimit(RLIMIT_STACK, &stackLimit);
+        }
+    }
+#endif
+    return runMultiPartDispatcherTestSuite();
 }

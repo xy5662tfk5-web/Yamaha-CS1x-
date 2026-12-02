@@ -111,14 +111,17 @@ std::string_view Swp00MegEffectCalibration::sourceNote(
     return {};
 }
 
-bool Swp00MegEffectCalibration::apply(
+namespace {
+template <typename ErrorString>
+bool applySwp00MegEffectImage(
+    const Swp00MegEffectCalibration& calibration,
     const XgEffect1State& effect1,
     Swp00& swp,
-    std::string* error) const {
+    ErrorString* error) {
     if (error)
         error->clear();
 
-    const auto* image = find(effect1);
+    const auto* image = calibration.find(effect1);
     if (!image) {
         if (error)
             *error = "No dump/firmware-verified MEG image matches the complete XG Effect1 state";
@@ -138,6 +141,21 @@ bool Swp00MegEffectCalibration::apply(
     // is installed. The image control byte is preserved verbatim from capture.
     swp.write_register(0x04, image->control);
     return true;
+}
+} // namespace
+
+bool Swp00MegEffectCalibration::apply(
+    const XgEffect1State& effect1,
+    Swp00& swp,
+    std::string* error) const {
+    return applySwp00MegEffectImage(*this, effect1, swp, error);
+}
+
+bool Swp00MegEffectCalibration::apply(
+    const XgEffect1State& effect1,
+    Swp00& swp,
+    FixedString<255>* error) const {
+    return applySwp00MegEffectImage(*this, effect1, swp, error);
 }
 
 } // namespace cs1x

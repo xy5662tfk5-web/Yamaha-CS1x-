@@ -2,6 +2,7 @@
 
 #include "cs1x/multi.hpp"
 #include "cs1x/swp00.hpp"
+#include "cs1x/fixed_string.hpp"
 #include "cs1x/swp00_wave_bus_map.hpp"
 
 #include <array>
@@ -55,6 +56,10 @@ public:
         const XgEffect1State& effect1,
         Swp00& swp,
         std::string* error = nullptr) const;
+    bool apply(
+        const XgEffect1State& effect1,
+        Swp00& swp,
+        FixedString<255>* error) const;
 
 private:
     struct Profile {

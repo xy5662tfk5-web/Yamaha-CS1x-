@@ -1,16 +1,89 @@
 #include "cs1x/swp00_voice_dispatcher.hpp"
 #include "cs1x/swp00.hpp"
+#include "cs1x/swp00_performance_control_calibration.hpp"
+#include "cs1x/panel_binding.hpp"
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cassert>
+#include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <iostream>
+#include <new>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace {
 using namespace cs1x;
+
+// Audio-path metadata/results must remain plain value types. This prevents
+// hidden owning-string destructors/copies from entering a prepared callback.
+static_assert(std::is_trivially_copyable<FixedString<255>>::value,
+              "FixedString must remain trivially copyable");
+static_assert(std::is_trivially_copyable<Awm2VoicePlaybackPlan>::value,
+              "Awm2VoicePlaybackPlan must not own dynamic resources");
+static_assert(std::is_trivially_copyable<Swp00NoteOnResult>::value,
+              "Note On result must remain a fixed value object");
+static_assert(std::is_trivially_copyable<Swp00NoteOffResult>::value,
+              "Note Off result must remain a fixed value object");
+
+std::atomic<bool> trackHeapAllocations{false};
+std::atomic<std::size_t> trackedHeapAllocationCount{0};
+
+void noteHeapAllocation() noexcept {
+    if (trackHeapAllocations.load(std::memory_order_relaxed))
+        trackedHeapAllocationCount.fetch_add(1, std::memory_order_relaxed);
+}
+} // namespace
+
+void* operator new(std::size_t size) {
+    noteHeapAllocation();
+    if (void* memory = std::malloc(size == 0 ? 1 : size))
+        return memory;
+    throw std::bad_alloc();
+}
+
+void* operator new[](std::size_t size) {
+    noteHeapAllocation();
+    if (void* memory = std::malloc(size == 0 ? 1 : size))
+        return memory;
+    throw std::bad_alloc();
+}
+
+void operator delete(void* memory) noexcept { std::free(memory); }
+void operator delete[](void* memory) noexcept { std::free(memory); }
+void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+void operator delete[](void* memory, std::size_t) noexcept { std::free(memory); }
+
+void* operator new(std::size_t size, std::align_val_t alignment) {
+    noteHeapAllocation();
+    void* memory = nullptr;
+    const auto alignedSize = size == 0 ? 1 : size;
+    if (posix_memalign(&memory, static_cast<std::size_t>(alignment),
+                       alignedSize) == 0)
+        return memory;
+    throw std::bad_alloc();
+}
+
+void* operator new[](std::size_t size, std::align_val_t alignment) {
+    noteHeapAllocation();
+    void* memory = nullptr;
+    const auto alignedSize = size == 0 ? 1 : size;
+    if (posix_memalign(&memory, static_cast<std::size_t>(alignment),
+                       alignedSize) == 0)
+        return memory;
+    throw std::bad_alloc();
+}
+
+void operator delete(void* memory, std::align_val_t) noexcept { std::free(memory); }
+void operator delete[](void* memory, std::align_val_t) noexcept { std::free(memory); }
+void operator delete(void* memory, std::size_t, std::align_val_t) noexcept { std::free(memory); }
+void operator delete[](void* memory, std::size_t, std::align_val_t) noexcept { std::free(memory); }
+
+namespace {
 
 void addSyntheticSample(Awm2SampleMap& samples, Swp00WaveBusMap& bus) {
     std::string error;
@@ -111,6 +184,75 @@ int main() {
     addProgramZone(voices, 3);
     addProgramZone(voices, 4, false); // map exists, but no verified/raw DSP control profile
 
+    // Playback-plan IDs/provenance are owning fixed strings: assignment
+    // and copying do not allocate, while over-capacity values are rejected.
+    FixedString<8> boundedText;
+    assert(boundedText.assign("zone-1"));
+    assert(boundedText == "zone-1");
+    const FixedString<8> copiedBoundedText = boundedText;
+    assert(copiedBoundedText == std::string_view("zone-1"));
+    assert(!boundedText.assign("identifier-too-long"));
+    assert(boundedText.overflowed());
+    assert(boundedText.empty());
+
+    LayerNoteRequest firstLayerRequest{};
+    firstLayerRequest.layerIndex = 0;
+    firstLayerRequest.voiceBankMsb = 63;
+    firstLayerRequest.voiceBankLsb = 0;
+    firstLayerRequest.voiceNumberRaw = 0;
+    firstLayerRequest.voiceNumber = 1;
+    firstLayerRequest.inputNote = 60;
+    firstLayerRequest.outputNote = 60;
+    firstLayerRequest.inputVelocity = 100;
+    firstLayerRequest.detuneRaw = {{0x08, 0x00}};
+    firstLayerRequest.detuneTenthsHz = decodeCs1xDetuneTenthsHz(
+        firstLayerRequest.detuneRaw);
+    firstLayerRequest.volume = 0x64;
+    firstLayerRequest.panRaw = 0x40;
+    const auto fixedPlan = voices.prepareLayerNote(
+        firstLayerRequest, 0, samples, bus, true);
+    assert(fixedPlan.prepared());
+    assert(fixedPlan.plan.zoneId == "dispatcher-program-1");
+    assert(fixedPlan.plan.sampleId == "dispatcher-sample");
+    assert(fixedPlan.plan.swp00Controls.has_value());
+    assert(fixedPlan.plan.swp00Controls->sourceNote ==
+           "synthetic SWP00 register fixture only; not measured CS1x data");
+
+    Awm2VoiceZone tooLongZone;
+    tooLongZone.id.assign(97, 'z');
+    tooLongZone.bankMsb = 63;
+    tooLongZone.bankLsb = 0;
+    tooLongZone.programNumber = 5;
+    tooLongZone.keyLow = 0;
+    tooLongZone.keyHigh = 127;
+    tooLongZone.velocityLow = 1;
+    tooLongZone.velocityHigh = 127;
+    tooLongZone.rootKey = 60;
+    tooLongZone.rootPitchWord = 0x0f00;
+    tooLongZone.sampleId = "dispatcher-sample";
+    tooLongZone.sourceNote = "test fixture";
+    assert(voices.addZone(tooLongZone) == Awm2VoiceMapStatus::InvalidZone);
+
+    Awm2VoiceZone overflowControlZone;
+    overflowControlZone.id = "overflow-control-source";
+    overflowControlZone.bankMsb = 63;
+    overflowControlZone.bankLsb = 0;
+    overflowControlZone.programNumber = 6;
+    overflowControlZone.keyLow = 0;
+    overflowControlZone.keyHigh = 127;
+    overflowControlZone.velocityLow = 1;
+    overflowControlZone.velocityHigh = 127;
+    overflowControlZone.rootKey = 60;
+    overflowControlZone.rootPitchWord = 0x0f00;
+    overflowControlZone.sampleId = "dispatcher-sample";
+    overflowControlZone.sourceNote = "test fixture";
+    Awm2VoiceControlBlock overflowControls;
+    overflowControls.sourceNote.assign(std::string(300, 's'));
+    overflowControlZone.swp00Controls = overflowControls;
+    assert(overflowControlZone.swp00Controls->sourceNote.overflowed());
+    assert(voices.addZone(overflowControlZone) ==
+           Awm2VoiceMapStatus::InvalidZone);
+
     Swp00 swp;
     // Seed channel envelope defaults so the dispatcher must restore these
     // after a release write overwrites Decay Speed/Level.
@@ -123,16 +265,178 @@ int main() {
     Swp00VoiceDispatcher dispatcher(swp, voices, samples, bus);
     const auto performance = makePerformance(3);
 
-    auto missingControlPerformance = makePerformance(1);
-    missingControlPerformance.layers[0].voiceNumberRaw = 3;
-    missingControlPerformance.layers[0].voiceNumber = 4;
+    FixedCapacityVector<LayerNoteRequest, 4> fixedLayerRequests;
+    routePerformanceNoteOnInto(performance, 60, 100, fixedLayerRequests);
+    assert(fixedLayerRequests.size() == 3);
+    assert(fixedLayerRequests[0].layerIndex == 0);
+    assert(fixedLayerRequests[2].layerIndex == 2);
+    routePerformanceNoteOnInto(performance, 60, 0, fixedLayerRequests);
+    assert(fixedLayerRequests.empty());
+
+    // Explicit setup-time reservation bounds internal held-note storage.
+    // The second note is rejected before it can key on or consume a voice.
+    Swp00 capacitySwp;
+    Swp00VoiceDispatcher capacityDispatcher(
+        capacitySwp, voices, samples, bus);
+    assert(capacityDispatcher.prepareRealtimeCapacity(1, 3));
+    assert(capacityDispatcher.hasPreparedRealtimeCapacity());
+    assert(capacityDispatcher.preparedHeldNoteGroupCapacity() == 1);
+    assert(capacityDispatcher.preparedVoicesPerGroupCapacity() == 3);
+    assert(capacityDispatcher.availablePreparedHeldNoteSlots() == 2);
+    const Swp00NoteOnResult fixedNoteOnResult{};
+    const Swp00NoteOffResult fixedNoteOffResult{};
+    assert(fixedNoteOnResult.layers.capacity() == 16);
+    assert(fixedNoteOffResult.layers.capacity() == 16);
+    assert(!capacityDispatcher.prepareRealtimeCapacity(0, 3));
+    assert(!capacityDispatcher.prepareRealtimeCapacity(1, 33));
+    const auto capacityFirst = capacityDispatcher.noteOn(
+        performance, 0, 60, 100, true);
+    assert(capacityFirst.status == Swp00NoteOnStatus::Started);
+    assert(capacityFirst.startedVoiceCount == 3);
+    assert(capacityDispatcher.availablePreparedHeldNoteSlots() == 1);
+    const auto activeCapacityVoices = [&]() {
+        std::size_t active = 0;
+        for (std::uint8_t channel = 0; channel < 32; ++channel) {
+            Swp00EnvelopeStatus envelope{};
+            std::string error;
+            assert(readSwp00VoiceEnvelopeStatus(
+                capacitySwp, channel, envelope, &error));
+            if (envelope.active) ++active;
+        }
+        return active;
+    };
+    assert(activeCapacityVoices() == 3);
+    const auto capacityRejected = capacityDispatcher.noteOn(
+        performance, 0, 61, 100, true);
+    assert(capacityRejected.status == Swp00NoteOnStatus::CapacityExceeded);
+    assert(capacityRejected.startedVoiceCount == 0);
+    assert(capacityDispatcher.heldNoteCount() == 1);
+    assert(activeCapacityVoices() == 3); // No extra Key On/register allocation.
+    const std::array<std::uint8_t, 4> capacityRelease{{0, 0, 0, 0}};
+    assert(capacityDispatcher.noteOff(0, 60, capacityRelease).releasedVoiceCount == 3);
+    assert(capacityDispatcher.availablePreparedHeldNoteSlots() == 2);
+    const auto capacityRecovered = capacityDispatcher.noteOn(
+        performance, 0, 61, 100, true);
+    assert(capacityRecovered.status == Swp00NoteOnStatus::Started);
+    assert(capacityRecovered.startedVoiceCount == 3);
+    assert(capacityDispatcher.availablePreparedHeldNoteSlots() == 1);
+    assert(capacityDispatcher.noteOff(0, 61, capacityRelease).releasedVoiceCount == 3);
+    assert(capacityDispatcher.availablePreparedHeldNoteSlots() == 2);
+
+    // Repeat the same Note On/Off sequence beyond the pool size. The free
+    // prepared slots and the caller-owned result array/string buffers are
+    // reused rather than rebuilding their backing storage for every note.
+    Swp00NoteOnResult reusableNoteOnResult;
+    std::size_t firstZoneStringCapacity = 0;
+    for (std::uint8_t cycle = 0; cycle < 8; ++cycle) {
+        capacityDispatcher.noteOnInto(
+            performance, 0, static_cast<std::uint8_t>(62 + cycle), 100,
+            reusableNoteOnResult, true);
+        assert(reusableNoteOnResult.status == Swp00NoteOnStatus::Started);
+        assert(reusableNoteOnResult.layers.size() == 3);
+        assert(capacityDispatcher.heldNoteCount() == 1);
+        assert(capacityDispatcher.availablePreparedHeldNoteSlots() == 1);
+        const auto currentStringCapacity =
+            reusableNoteOnResult.layers[0].voiceZoneId.capacity();
+        if (cycle == 0)
+            firstZoneStringCapacity = currentStringCapacity;
+        else
+            assert(currentStringCapacity >= firstZoneStringCapacity);
+        const auto releasedCapacity = capacityDispatcher.noteOff(
+            0, static_cast<std::uint8_t>(62 + cycle), capacityRelease);
+        assert(releasedCapacity.releasedVoiceCount == 3);
+        assert(capacityDispatcher.heldNoteCount() == 0);
+        assert(capacityDispatcher.availablePreparedHeldNoteSlots() == 2);
+    }
+
+    // Caller-owned Note Off storage survives repeated releases. Seed a
+    // long diagnostic string in slot 0; successful release writes back into
+    // that slot without discarding its existing capacity.
+    Swp00 noteOffReuseSwp;
+    Swp00VoiceDispatcher noteOffReuseDispatcher(
+        noteOffReuseSwp, voices, samples, bus);
+    assert(noteOffReuseDispatcher.prepareRealtimeCapacity(1, 3));
+    Swp00NoteOffResult reusableNoteOffResult;
+    Swp00LayerReleaseResult longReleaseResult{};
+    longReleaseResult.message.assign(96, 'r');
+    assert(reusableNoteOffResult.layers.push_back(longReleaseResult));
+    const auto releaseMessageCapacity =
+        reusableNoteOffResult.layers[0].message.capacity();
+    const auto reusableReleaseKey = static_cast<std::uint8_t>(90);
+    const auto reusableReleaseStarted = noteOffReuseDispatcher.noteOn(
+        performance, 0, reusableReleaseKey, 100, true);
+    assert(reusableReleaseStarted.status == Swp00NoteOnStatus::Started);
+    const std::array<std::uint8_t, 4> noteOffReuseRelease{{0, 0, 0, 0}};
+    noteOffReuseDispatcher.noteOffInto(
+        0, reusableReleaseKey, noteOffReuseRelease, reusableNoteOffResult);
+    assert(reusableNoteOffResult.status == Swp00NoteOffStatus::Released);
+    assert(reusableNoteOffResult.releasedVoiceCount == 3);
+    assert(reusableNoteOffResult.layers.size() == 3);
+    assert(reusableNoteOffResult.layers[0].message.capacity() >=
+           releaseMessageCapacity);
+    assert(noteOffReuseDispatcher.availablePreparedHeldNoteSlots() == 2);
+    // Reusing the same result for a missing key clears the former layer list.
+    noteOffReuseDispatcher.noteOffInto(
+        0, 91, noteOffReuseRelease, reusableNoteOffResult);
+    assert(reusableNoteOffResult.status == Swp00NoteOffStatus::NoMatchingHeldNote);
+    assert(reusableNoteOffResult.layers.empty());
+
+    auto heapAuditMissingControlPerformance = makePerformance(1);
+    heapAuditMissingControlPerformance.layers[0].voiceNumberRaw = 3;
+    heapAuditMissingControlPerformance.layers[0].voiceNumber = 4;
     const auto missingControl = dispatcher.noteOn(
-        missingControlPerformance, 1, 58, 100, true);
+        heapAuditMissingControlPerformance, 1, 58, 100, true);
     assert(missingControl.status == Swp00NoteOnStatus::NoVoiceStarted);
     assert(missingControl.layers.size() == 1);
     assert(missingControl.layers[0].status ==
            Swp00LayerDispatchStatus::MissingVoiceControlProfile);
     assert(dispatcher.heldNoteCount() == 0);
+
+    // Only an explicitly installed DumpVerified transfer curve may
+    // replace a baseline per-voice SWP00 control byte.
+    Swp00 calibratedSwp;
+    for (std::uint8_t channel = 0; channel < 32; ++channel) {
+        calibratedSwp.write_register(channelRegister(0x28, channel), 0x03);
+        calibratedSwp.write_register(channelRegister(0x29, channel), 0x10);
+    }
+    Swp00VoiceDispatcher calibratedDispatcher(calibratedSwp, voices, samples, bus);
+    Swp00PerformanceControlCalibration performanceCalibration;
+    std::array<std::uint8_t, 128> attackTransfer{};
+    attackTransfer.fill(0x44);
+    attackTransfer[0x40] = 0x5a;
+    attackTransfer[0x50] = 0x66;
+    std::string calibrationError;
+    assert(performanceCalibration.setCurve(
+        19, 6, attackTransfer, WaveMapEvidence::DumpVerified,
+        "synthetic fixture verifies routing only; not a measured Yamaha curve",
+        &calibrationError));
+    calibratedDispatcher.setPerformanceControlCalibration(&performanceCalibration);
+
+    auto calibratedPerformance = makePerformance(1);
+    calibratedPerformance.layers[0].ampEgAttackRaw = 0x40;
+    calibratedPerformance.layers[0].raw[19] = 0x40;
+    calibratedPerformance.common.knobValues.fill(0x40);
+    const auto calibratedStart = calibratedDispatcher.noteOn(
+        calibratedPerformance, 3, 60, 100, true);
+    assert(calibratedStart.status == Swp00NoteOnStatus::Started);
+    assert(calibratedStart.layers.size() == 1);
+    assert(calibratedStart.layers[0].calibratedPerformanceControlRegisterCount == 1);
+    assert(calibratedSwp.read_register(channelRegister(0x26, 0)) == 0x5a);
+
+    // The actual panel adapter pushes a Sound Control edit to a voice that
+    // is already held; no host-side manual refresh call is necessary.
+    MultiModeState calibratedMulti;
+    Cs1xPanelBinding calibratedPanel(calibratedPerformance, calibratedMulti);
+    calibratedPanel.attachVoiceDispatcher(&calibratedDispatcher);
+    assert(calibratedPanel.setKnob(Cs1xPanelKnob::Attack, 80) ==
+           Cs1xPanelStatus::Applied);
+    assert(calibratedSwp.read_register(channelRegister(0x26, 0)) == 0x66);
+    assert(calibratedPanel.setKnob(Cs1xPanelKnob::Attack, 80) ==
+           Cs1xPanelStatus::Applied);
+    assert(calibratedSwp.read_register(channelRegister(0x26, 0)) == 0x66);
+
+    const std::array<std::uint8_t, 4> calibratedRelease{{0x20, 0, 0, 0}};
+    assert(calibratedDispatcher.noteOff(3, 60, calibratedRelease).releasedVoiceCount == 1);
 
     // Three Performance layers allocate distinct SWP00 channels.
     const auto first = dispatcher.noteOn(performance, 2, 60, 100, true);
@@ -211,6 +515,42 @@ int main() {
     assert(dispatcher.heldNoteCount() == 0);
     assert(dispatcher.allNotesOff(16, releaseSecond).status ==
            Swp00AllNotesOffStatus::InvalidMidiChannel);
+
+    // The block-renderer summary path releases the same groups/voices without
+    // accumulating a vector of per-group diagnostic result objects.
+    Swp00 realtimeAllOffSwp;
+    Swp00VoiceDispatcher realtimeAllOffDispatcher(
+        realtimeAllOffSwp, voices, samples, bus);
+    assert(realtimeAllOffDispatcher.prepareRealtimeCapacity(2, 4));
+    assert(realtimeAllOffDispatcher.noteOn(
+        performance, 7, 60, 96, true).status == Swp00NoteOnStatus::Started);
+    assert(realtimeAllOffDispatcher.noteOn(
+        performance, 7, 61, 80, true).status == Swp00NoteOnStatus::Started);
+    const auto realtimeAllOff = realtimeAllOffDispatcher.allNotesOffRealtime(
+        7, releaseSecond);
+    assert(realtimeAllOff.status == Swp00AllNotesOffStatus::Completed);
+    assert(realtimeAllOff.noteGroupsReleased == 2);
+    assert(realtimeAllOff.releasedVoiceCount == 6);
+    assert(realtimeAllOffDispatcher.heldNoteCount() == 0);
+
+    Swp00 realtimeSustainSwp;
+    Swp00VoiceDispatcher realtimeSustainDispatcher(
+        realtimeSustainSwp, voices, samples, bus);
+    assert(realtimeSustainDispatcher.prepareRealtimeCapacity(1, 4));
+    assert(realtimeSustainDispatcher.setSustainPedalRealtime(
+        9, 127).status == Swp00SustainStatus::Updated);
+    assert(realtimeSustainDispatcher.noteOn(
+        performance, 9, 62, 96, true).status == Swp00NoteOnStatus::Started);
+    Swp00NoteOffResult realtimeSustainOff;
+    realtimeSustainDispatcher.noteOffInto(
+        9, 62, releaseSecond, realtimeSustainOff);
+    assert(realtimeSustainOff.status == Swp00NoteOffStatus::DeferredBySustain);
+    const auto realtimePedalUp =
+        realtimeSustainDispatcher.setSustainPedalRealtime(9, 0);
+    assert(realtimePedalUp.status == Swp00SustainStatus::Updated);
+    assert(realtimePedalUp.releasedNoteGroups == 1);
+    assert(realtimePedalUp.releasedVoiceCount == 3);
+    assert(realtimeSustainDispatcher.heldNoteCount() == 0);
 
     // CC123 while sustain is down removes key-down state but defers envelope
     // release until CC64 rises.
@@ -371,6 +711,132 @@ int main() {
     if (!audibleLeft || !audibleRight)
         std::cerr << "dispatcher PCM peaks: L=" << peakLeft << " R=" << peakRight << "\\n";
     assert(audibleLeft && audibleRight);
+
+    // Once all setup-time maps and held-note slots are prepared, successful
+    // dispatcher Note On/Off, Sustain-up and All Notes Off must not allocate.
+    Swp00 allocationAuditSwp;
+    Swp00VoiceDispatcher allocationAuditDispatcher(
+        allocationAuditSwp, voices, samples, bus);
+    assert(allocationAuditDispatcher.prepareRealtimeCapacity(4, 4));
+    Swp00NoteOnResult allocationAuditNoteOn;
+    Swp00NoteOffResult allocationAuditNoteOff;
+    auto allocationAuditPerformance = performance;
+    allocationAuditPerformance.common.pitchBendControl = 0x42;
+    const std::array<std::uint8_t, 4> allocationAuditRelease{{0x20, 0x20, 0x20, 0}};
+    trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
+
+    allocationAuditDispatcher.noteOnInto(
+        allocationAuditPerformance, 0, 60, 100, allocationAuditNoteOn, true);
+    const bool allocationAuditFirstNoteStarted =
+        allocationAuditNoteOn.status == Swp00NoteOnStatus::Started;
+    const auto allocationAuditBend =
+        allocationAuditDispatcher.dispatchPerformancePitchBend(
+            allocationAuditPerformance, 0, 0x7f, 0x7f);
+    allocationAuditDispatcher.noteOffInto(
+        0, 60, allocationAuditRelease, allocationAuditNoteOff);
+    const bool allocationAuditFirstNoteReleased =
+        allocationAuditNoteOff.status == Swp00NoteOffStatus::Released;
+
+    const auto allocationAuditSustainDown =
+        allocationAuditDispatcher.setSustainPedalRealtime(0, 127);
+    allocationAuditDispatcher.noteOnInto(
+        allocationAuditPerformance, 0, 61, 100, allocationAuditNoteOn, true);
+    allocationAuditDispatcher.noteOffInto(
+        0, 61, allocationAuditRelease, allocationAuditNoteOff);
+    const bool allocationAuditDeferred =
+        allocationAuditNoteOff.status == Swp00NoteOffStatus::DeferredBySustain;
+    const auto allocationAuditSustainUp =
+        allocationAuditDispatcher.setSustainPedalRealtime(0, 0);
+
+    allocationAuditDispatcher.noteOnInto(
+        allocationAuditPerformance, 0, 62, 100, allocationAuditNoteOn, true);
+    allocationAuditDispatcher.noteOnInto(
+        allocationAuditPerformance, 0, 63, 100, allocationAuditNoteOn, true);
+    const auto allocationAuditAllOff =
+        allocationAuditDispatcher.allNotesOffRealtime(0, allocationAuditRelease);
+
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+    const auto trackedAllocations =
+        trackedHeapAllocationCount.load(std::memory_order_relaxed);
+    assert(allocationAuditFirstNoteStarted && allocationAuditFirstNoteReleased);
+    assert(allocationAuditBend.accepted);
+    assert(allocationAuditSustainDown.status == Swp00SustainStatus::Updated);
+    assert(allocationAuditDeferred);
+    assert(allocationAuditSustainUp.status == Swp00SustainStatus::Updated);
+    assert(allocationAuditSustainUp.releasedNoteGroups == 1);
+    assert(allocationAuditAllOff.status == Swp00AllNotesOffStatus::Completed);
+    assert(allocationAuditAllOff.noteGroupsReleased == 2);
+    assert(allocationAuditDispatcher.heldNoteCount() == 0);
+    assert(trackedAllocations == 0);
+
+    // Invalid-input/error paths also report through bounded error sinks.
+    // These must not allocate even though they populate diagnostic text.
+    FixedString<255> boundedError;
+    Swp00EnvelopeStatus invalidEnvelope{};
+    Awm2VoicePlaybackPlan invalidPlaybackPlan{};
+    std::array<Swp00SampleRegisterWrite, 8> invalidSampleWrites{};
+    LayerNoteRequest invalidLayerRequest{};
+    trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
+    const bool invalidEnvelopeRead =
+        readSwp00VoiceEnvelopeStatus(
+            allocationAuditSwp, 32, invalidEnvelope, &boundedError);
+    const bool invalidKeyOn =
+        triggerSwp00VoiceKeyOn(allocationAuditSwp, 32, &boundedError);
+    const bool invalidRelease =
+        triggerSwp00VoiceRelease(allocationAuditSwp, 32, 0, &boundedError);
+    const bool invalidCompletePlayback =
+        applySwp00CompletePlaybackAndKeyOn(
+            allocationAuditSwp, invalidPlaybackPlan, true, &boundedError);
+    const bool invalidSampleEncode =
+        encodeSwp00SampleRegisterWrites(
+            samples.records()[0], 32, bus, invalidSampleWrites,
+            true, &boundedError);
+    const auto invalidLayerPlan = voices.prepareLayerNote(
+        invalidLayerRequest, 32, samples, bus, true);
+
+    auto heapAuditNoProfilePerformance = makePerformance(1);
+    heapAuditNoProfilePerformance.layers[0].voiceNumberRaw = 3;
+    heapAuditNoProfilePerformance.layers[0].voiceNumber = 4;
+    allocationAuditDispatcher.noteOnInto(
+        heapAuditNoProfilePerformance, 0, 64, 100, allocationAuditNoteOn, true);
+    const bool missingControlRejected =
+        allocationAuditNoteOn.status == Swp00NoteOnStatus::NoVoiceStarted &&
+        allocationAuditNoteOn.layers.size() == 1 &&
+        allocationAuditNoteOn.layers[0].status ==
+            Swp00LayerDispatchStatus::MissingVoiceControlProfile &&
+        !allocationAuditNoteOn.layers[0].message.empty();
+
+    auto heapAuditMissingZonePerformance = makePerformance(1);
+    heapAuditMissingZonePerformance.layers[0].voiceNumberRaw = 98;
+    heapAuditMissingZonePerformance.layers[0].voiceNumber = 99;
+    allocationAuditDispatcher.noteOnInto(
+        heapAuditMissingZonePerformance, 0, 65, 100, allocationAuditNoteOn, true);
+    const bool missingZoneRejected =
+        allocationAuditNoteOn.status == Swp00NoteOnStatus::NoVoiceStarted &&
+        allocationAuditNoteOn.layers.size() == 1 &&
+        allocationAuditNoteOn.layers[0].voiceMapStatus ==
+            Awm2VoiceMapStatus::NoMatchingZone &&
+        !allocationAuditNoteOn.layers[0].message.empty();
+
+    Awm2SampleMap invalidSampleMap;
+    Awm2SampleRecord invalidSampleRecord;
+    const auto invalidSampleValidation =
+        invalidSampleMap.validate(invalidSampleRecord, bus, true);
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+    const auto trackedErrorAllocations =
+        trackedHeapAllocationCount.load(std::memory_order_relaxed);
+    assert(!invalidEnvelopeRead && !boundedError.empty());
+    assert(!invalidKeyOn);
+    assert(!invalidRelease);
+    assert(!invalidCompletePlayback);
+    assert(!invalidSampleEncode);
+    assert(invalidLayerPlan.status == Awm2VoiceMapStatus::InvalidRequest);
+    assert(missingControlRejected);
+    assert(missingZoneRejected);
+    assert(invalidSampleValidation.status == SampleMapStatus::InvalidId);
+    assert(trackedErrorAllocations == 0);
 
     std::cout << "SWP00 Performance voice dispatcher tests passed.\n";
     return 0;
