@@ -154,7 +154,10 @@ int main() {
     assert(off.outputFrames == 32);
     assert(off.eventsProcessed == 1);
     assert(off.rejectedEvents == 0);
-    assert(host.renderedFrameCount() == 64);
+    const auto frameCountAfterNoteOff = host.renderedFrameCount();
+    std::cerr << "host frame cursor after Note Off block: "
+              << frameCountAfterNoteOff << " (expected 64)\\n";
+    assert(frameCountAfterNoteOff == 64);
 
     // Host buffer sizes larger than the fixed scratch chunk are rendered as
     // independent SWP00 blocks without callback-time allocation.
