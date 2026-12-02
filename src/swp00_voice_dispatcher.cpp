@@ -1470,8 +1470,23 @@ Swp00NoteOffResult Swp00VoiceDispatcher::releaseHeldNote(
     std::vector<HeldNote>::iterator held,
     const std::array<std::uint8_t, 16>& releaseSpeedByOwner) {
     Swp00NoteOffResult result;
+    releaseHeldNoteInto(held, releaseSpeedByOwner, result);
+    return result;
+}
+
+void Swp00VoiceDispatcher::releaseHeldNoteInto(
+    std::vector<HeldNote>::iterator held,
+    const std::array<std::uint8_t, 16>& releaseSpeedByOwner,
+    Swp00NoteOffResult& result) {
+    result.status = Swp00NoteOffStatus::NoMatchingHeldNote;
     result.midiChannel = held->midiChannel;
     result.note = held->note;
+    result.releasedVoiceCount = 0;
+    result.alreadyInactiveVoiceCount = 0;
+    result.ignoredByDrumNoteOffVoiceCount = 0;
+    result.deferredVoiceCount = 0;
+    result.resumedMonophonicVoiceCount = 0;
+    result.layers.clear();
 
     for (const auto& lease : held->voices) {
         const auto layerResult = releaseHeldVoice(
@@ -1491,7 +1506,6 @@ Swp00NoteOffResult Swp00VoiceDispatcher::releaseHeldNote(
     result.status = result.deferredVoiceCount != 0
         ? Swp00NoteOffStatus::DeferredBySustain
         : Swp00NoteOffStatus::Released;
-    return result;
 }
 
 Swp00NoteOffResult Swp00VoiceDispatcher::releasePendingMultiPartVoices(
@@ -1549,9 +1563,61 @@ Swp00NoteOffResult Swp00VoiceDispatcher::noteOff(
     std::uint8_t midiChannel,
     std::uint8_t note,
     const std::array<std::uint8_t, 4>& releaseSpeedByLayer) {
+    Swp00NoteOffResult result;
+    noteOffInto(midiChannel, note, releaseSpeedByLayer, result);
+    return result;
+}
+
+void Swp00VoiceDispatcher::noteOffInto(
+    std::uint8_t midiChannel,
+    std::uint8_t note,
+    const std::array<std::uint8_t, 4>& releaseSpeedByLayer,
+    Swp00NoteOffResult& result) {
+    result.status = Swp00NoteOffStatus::NoMatchingHeldNote;
+    result.midiChannel = midiChannel;
+    result.note = note;
+    result.releasedVoiceCount = 0;
+    result.alreadyInactiveVoiceCount = 0;
+    result.ignoredByDrumNoteOffVoiceCount = 0;
+    result.deferredVoiceCount = 0;
+    result.resumedMonophonicVoiceCount = 0;
+    result.layers.clear();
+
+    if (midiChannel > 15) {
+        result.status = Swp00NoteOffStatus::InvalidMidiChannel;
+        return;
+    }
+    if (note > 127) {
+        result.status = Swp00NoteOffStatus::NoMatchingHeldNote;
+        return;
+    }
+    if (std::any_of(releaseSpeedByLayer.begin(), releaseSpeedByLayer.end(),
+                    [](std::uint8_t speed) { return speed > 0x7f; })) {
+        result.status = Swp00NoteOffStatus::InvalidReleaseSpeed;
+        return;
+    }
+
+    const auto held = std::find_if(
+        heldNotes_.begin(), heldNotes_.end(),
+        [midiChannel, note](const HeldNote& candidate) {
+            return candidate.midiChannel == midiChannel &&
+                   candidate.note == note &&
+                   !candidate.multiPart &&
+                   !candidate.pendingRelease;
+        });
+    if (held == heldNotes_.end())
+        return;
+
     std::array<std::uint8_t, 16> expanded{};
     std::copy(releaseSpeedByLayer.begin(), releaseSpeedByLayer.end(), expanded.begin());
-    return noteOffInternal(midiChannel, note, false, expanded);
+    if (sustainPedalDown_[midiChannel]) {
+        held->pendingRelease = true;
+        held->releaseSpeedByOwner = expanded;
+        result.deferredVoiceCount = held->voices.size();
+        result.status = Swp00NoteOffStatus::DeferredBySustain;
+        return;
+    }
+    releaseHeldNoteInto(held, expanded, result);
 }
 
 Swp00NoteOffResult Swp00VoiceDispatcher::noteOffMultiPart(
