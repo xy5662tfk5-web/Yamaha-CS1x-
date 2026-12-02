@@ -1662,7 +1662,17 @@ Swp00NoteOffResult Swp00VoiceDispatcher::noteOffMultiPart(
     std::uint8_t midiChannel,
     std::uint8_t note,
     const std::array<std::uint8_t, 16>& releaseSpeedByPart) {
-    return noteOffInternal(midiChannel, note, true, releaseSpeedByPart);
+    Swp00NoteOffResult result;
+    noteOffMultiPartInto(midiChannel, note, releaseSpeedByPart, result);
+    return result;
+}
+
+void Swp00VoiceDispatcher::noteOffMultiPartInto(
+    std::uint8_t midiChannel,
+    std::uint8_t note,
+    const std::array<std::uint8_t, 16>& releaseSpeedByPart,
+    Swp00NoteOffResult& result) {
+    noteOffInternalInto(midiChannel, note, true, releaseSpeedByPart, result);
 }
 
 bool Swp00VoiceDispatcher::restoreMonophonicPartFallback(
@@ -1719,21 +1729,38 @@ Swp00NoteOffResult Swp00VoiceDispatcher::noteOffInternal(
     bool multiPart,
     const std::array<std::uint8_t, 16>& releaseSpeedByOwner) {
     Swp00NoteOffResult result;
+    noteOffInternalInto(midiChannel, note, multiPart, releaseSpeedByOwner, result);
+    return result;
+}
+
+void Swp00VoiceDispatcher::noteOffInternalInto(
+    std::uint8_t midiChannel,
+    std::uint8_t note,
+    bool multiPart,
+    const std::array<std::uint8_t, 16>& releaseSpeedByOwner,
+    Swp00NoteOffResult& result) {
+    result.status = Swp00NoteOffStatus::NoMatchingHeldNote;
     result.midiChannel = midiChannel;
     result.note = note;
+    result.releasedVoiceCount = 0;
+    result.alreadyInactiveVoiceCount = 0;
+    result.ignoredByDrumNoteOffVoiceCount = 0;
+    result.deferredVoiceCount = 0;
+    result.resumedMonophonicVoiceCount = 0;
+    result.layers.clear();
 
     if (midiChannel > 15) {
         result.status = Swp00NoteOffStatus::InvalidMidiChannel;
-        return result;
+        return;
     }
     if (note > 127) {
         result.status = Swp00NoteOffStatus::NoMatchingHeldNote;
-        return result;
+        return;
     }
     if (std::any_of(releaseSpeedByOwner.begin(), releaseSpeedByOwner.end(),
                     [](std::uint8_t speed) { return speed > 0x7f; })) {
         result.status = Swp00NoteOffStatus::InvalidReleaseSpeed;
-        return result;
+        return;
     }
 
     const auto held = std::find_if(
@@ -1746,7 +1773,7 @@ Swp00NoteOffResult Swp00VoiceDispatcher::noteOffInternal(
         });
     if (held == heldNotes_.end()) {
         result.status = Swp00NoteOffStatus::NoMatchingHeldNote;
-        return result;
+        return;
     }
 
     if (!multiPart) {
@@ -1755,9 +1782,10 @@ Swp00NoteOffResult Swp00VoiceDispatcher::noteOffInternal(
             held->releaseSpeedByOwner = releaseSpeedByOwner;
             result.deferredVoiceCount = held->voices.size();
             result.status = Swp00NoteOffStatus::DeferredBySustain;
-            return result;
+            return;
         }
-        return releaseHeldNote(held, releaseSpeedByOwner);
+        releaseHeldNoteInto(held, releaseSpeedByOwner, result);
+        return;
     }
 
     // XG Hold 1 is per Part, not per MIDI channel. Release melodic Parts
@@ -1815,7 +1843,7 @@ Swp00NoteOffResult Swp00VoiceDispatcher::noteOffInternal(
     } else {
         result.status = Swp00NoteOffStatus::DeferredBySustain;
     }
-    return result;
+    return;
 }
 
 
