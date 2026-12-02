@@ -214,8 +214,8 @@ int main() {
     assert(capacityDispatcher.availablePreparedHeldNoteSlots() == 2);
     const Swp00NoteOnResult fixedNoteOnResult{};
     const Swp00NoteOffResult fixedNoteOffResult{};
-    assert(fixedNoteOnResult.layers.capacity() == 32);
-    assert(fixedNoteOffResult.layers.capacity() == 32);
+    assert(fixedNoteOnResult.layers.capacity() == 16);
+    assert(fixedNoteOffResult.layers.capacity() == 16);
     assert(!capacityDispatcher.prepareRealtimeCapacity(0, 3));
     assert(!capacityDispatcher.prepareRealtimeCapacity(1, 33));
     const auto capacityFirst = capacityDispatcher.noteOn(
