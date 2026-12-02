@@ -21,6 +21,10 @@ namespace cs1x {
 // A user-owned, evidence-tagged runtime package. No ROM, bus window, sample,
 // voice zone, pitch word, SWP00 register profile or release curve is invented
 // by this loader. See docs/CS1X_RUNTIME_BUNDLE.md for the on-disk format.
+// Uses CS1X_RUNTIME_BUNDLE when set; otherwise points to the standard
+// per-user Application Support directory.
+std::string defaultCs1xRuntimeBundleDirectory();
+
 class Cs1xRuntimeSession {
 public:
     Cs1xRuntimeSession();

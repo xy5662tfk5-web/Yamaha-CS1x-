@@ -7,6 +7,7 @@
 #include <array>
 #include <cctype>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <exception>
 #include <fstream>
@@ -439,6 +440,19 @@ bool performanceHasVoiceZones(const DecodedPerformance& performance,
 }
 
 } // namespace
+
+std::string defaultCs1xRuntimeBundleDirectory() {
+    if (const char* overridePath = std::getenv("CS1X_RUNTIME_BUNDLE")) {
+        if (*overridePath != '\0') return overridePath;
+    }
+    if (const char* home = std::getenv("HOME")) {
+        if (*home != '\0') {
+            return (fs::path(home) / "Library" / "Application Support" /
+                    "Yamaha CS1x" / "RuntimeBundle").string();
+        }
+    }
+    return {};
+}
 
 Cs1xRuntimeSession::Cs1xRuntimeSession()
     : panel_(performance_, multi_),
