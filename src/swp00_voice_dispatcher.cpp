@@ -351,7 +351,7 @@ void Swp00VoiceDispatcher::noteOnInto(
             continue;
         }
 
-        layerResult.voiceZoneId = prepared.plan.zoneId;
+        layerResult.voiceZoneId = prepared.plan.zoneId.view();
         if (!prepared.plan.swp00Controls) {
             layerResult.status = Swp00LayerDispatchStatus::MissingVoiceControlProfile;
             layerResult.message = "The selected AWM2 zone has no explicit SWP00 0x20..0x2F control-register profile";
@@ -1025,7 +1025,7 @@ void Swp00VoiceDispatcher::noteOnDrumSetupInto(
             continue;
         }
 
-        layerResult.voiceZoneId = prepared.plan.zoneId;
+        layerResult.voiceZoneId = prepared.plan.zoneId.view();
         if (!prepared.plan.swp00Controls) {
             layerResult.status = Swp00LayerDispatchStatus::MissingVoiceControlProfile;
             layerResult.message = "The selected Drum Kit zone has no explicit SWP00 0x20..0x2F control-register profile";
@@ -1298,7 +1298,7 @@ void Swp00VoiceDispatcher::noteOnMultiPartInto(
             continue;
         }
 
-        layerResult.voiceZoneId = prepared.plan.zoneId;
+        layerResult.voiceZoneId = prepared.plan.zoneId.view();
         if (!prepared.plan.swp00Controls) {
             layerResult.status = Swp00LayerDispatchStatus::MissingVoiceControlProfile;
             layerResult.message = "The selected AWM2 zone has no explicit SWP00 0x20..0x2F control-register profile";
