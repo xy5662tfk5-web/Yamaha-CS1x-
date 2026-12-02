@@ -74,3 +74,24 @@ The new CTest target uses synthetic ROM bytes and explicitly hypothetical mappin
 - duplicate record rejection and evidence-aware map coverage.
 
 No Yamaha sample bytes or actual CS1x bus addresses are asserted by these tests. The end-to-end test demonstrates software wiring only, using an explicitly allowed hypothetical map and generated PCM bytes.
+
+### CS1x SWP00 hardware pinout cross-check — 2026-12-03
+
+The CS1x Service Manual's TC170C120SF SWP00 pin table is more specific than the earlier summary:
+
+- Wave-memory address outputs are MA0–MA23. The table lists MA0 at pin 59, MA1–MA6 at pins 60–65, MA7–MA12 at pins 67–72, MA13–MA18 at pins 74–79, and MA19–MA23 at pins 81–85.
+- Wave-memory data inputs are MD0–MD7: MD0 at pin 49 and MD1–MD7 at pins 51–57.
+- SWP00 pin 23 is CSN, described in the CPU-interface pin group as the SWP00 chip-select input. It must not be mistaken for either of the external Wave ROM chip-selects.
+
+The DM circuit-diagram page (manual page 52) OCR labels two Wave ROM blocks, IC20 and IC22, and a nearby Decoder IC9. The parts list (page 60) confirms the physical chip markings and capacities: XR709A00 / MX23C3210MC-12 (32 Mbit, Wave 1) and XS291A00 / MSM534021B (4 Mbit, Wave 2). The manual's logic inventory lists both SN74HC138NSR (3-to-8 decoder) and TC74HC139AF-TP1 (dual 2-to-4 decoder); the OCR does not reliably associate one of them with IC9, so that identification is not asserted.
+
+**What this establishes:** the existing 24-bit/8-bit SWP00 software bus model matches the documented pin widths, and the board has two distinct physical Wave ROM devices plus external decode logic.
+
+**What it does not establish:** MA-to-ROM address-line wiring, the exact IC9 device and input/output net names, chip-select polarity/conditions, any address-line swaps or mirroring, or the base address of either chip in SWP00's 24-bit view. Therefore no production WaveRomWindow has been added and no contiguous ROM concatenation is assumed.
+
+Next schematic-trace target: identify IC9 from the full-resolution DM sheet/board reference designators, then follow its select outputs and SWP00 MA upper bits to the chip-select/address pins of IC20 and IC22. Only after those nets are unambiguous can linear WaveRomWindow entries be marked SchematicVerified. If the wiring swaps or aliases address lines, extend the map abstraction before adding a production profile.
+
+Primary source: Yamaha CS1x Service Manual, LSI pin description (printed page 15), DM circuit diagram (printed page 52), and electrical parts list (printed page 60):
+- https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=15
+- https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=52
+- https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=60
