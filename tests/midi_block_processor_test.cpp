@@ -1019,6 +1019,36 @@ int main() {
     assert(centreBlock.rejectedEvents == 0);
     assert(readBendPitch(1) == *note64Base);
 
+    // Verify the full CS1x Pitch Bend endpoints, not only the +2 default.
+    bendPerformance.common.pitchBendControl = 0x58; // +24 semitones.
+    const auto fullUpExpected = transposeSwp00PitchWordWithRpnTuning(
+        *note64Base, 0, 0, 2400);
+    assert(fullUpExpected);
+    const auto fullUp = bendDispatcher.dispatchPerformancePitchBend(
+        bendPerformance, 0, 127, 127);
+    assert(fullUp.accepted);
+    assert(fullUp.bendCents == 2400);
+    assert(fullUp.updatedVoiceCount == 1);
+    assert(readBendPitch(1) == *fullUpExpected);
+
+    bendPerformance.common.pitchBendControl = 0x28; // -24 semitones.
+    const auto fullDownExpected = transposeSwp00PitchWordWithRpnTuning(
+        *note64Base, 0, 0, -2400);
+    assert(fullDownExpected);
+    const auto fullDown = bendDispatcher.dispatchPerformancePitchBend(
+        bendPerformance, 0, 0, 0);
+    assert(fullDown.accepted);
+    assert(fullDown.bendCents == -2400);
+    assert(fullDown.updatedVoiceCount == 1);
+    assert(readBendPitch(1) == *fullDownExpected);
+
+    // Invalid Common Bend Pitch Control values must not mutate wheel state.
+    bendPerformance.common.pitchBendControl = 0x59;
+    const auto invalidBendRange = bendDispatcher.dispatchPerformancePitchBend(
+        bendPerformance, 0, 127, 127);
+    assert(!invalidBendRange.accepted);
+    assert(readBendPitch(1) == *fullDownExpected);
+
     // Producer-to-audio SPSC ingress bridge. Events are transferred into the
     // audio-owned sorted timeline and still reach the exact SWP00 sample frames.
     auto realtimeSwp = std::make_unique<Swp00>();
