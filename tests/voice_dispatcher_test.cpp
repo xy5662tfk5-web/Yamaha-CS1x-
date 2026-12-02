@@ -134,14 +134,14 @@ int main() {
     assert(capacityDispatcher.hasPreparedRealtimeCapacity());
     assert(capacityDispatcher.preparedHeldNoteGroupCapacity() == 1);
     assert(capacityDispatcher.preparedVoicesPerGroupCapacity() == 3);
-    assert(capacityDispatcher.availablePreparedHeldNoteGroups() == 2);
+    assert(capacityDispatcher.availablePreparedHeldNoteSlots() == 2);
     assert(!capacityDispatcher.prepareRealtimeCapacity(0, 3));
     assert(!capacityDispatcher.prepareRealtimeCapacity(1, 33));
     const auto capacityFirst = capacityDispatcher.noteOn(
         performance, 0, 60, 100, true);
     assert(capacityFirst.status == Swp00NoteOnStatus::Started);
     assert(capacityFirst.startedVoiceCount == 3);
-    assert(capacityDispatcher.availablePreparedHeldNoteGroups() == 1);
+    assert(capacityDispatcher.availablePreparedHeldNoteSlots() == 1);
     const auto activeCapacityVoices = [&]() {
         std::size_t active = 0;
         for (std::uint8_t channel = 0; channel < 32; ++channel) {
@@ -162,14 +162,14 @@ int main() {
     assert(activeCapacityVoices() == 3); // No extra Key On/register allocation.
     const std::array<std::uint8_t, 4> capacityRelease{{0, 0, 0, 0}};
     assert(capacityDispatcher.noteOff(0, 60, capacityRelease).releasedVoiceCount == 3);
-    assert(capacityDispatcher.availablePreparedHeldNoteGroups() == 2);
+    assert(capacityDispatcher.availablePreparedHeldNoteSlots() == 2);
     const auto capacityRecovered = capacityDispatcher.noteOn(
         performance, 0, 61, 100, true);
     assert(capacityRecovered.status == Swp00NoteOnStatus::Started);
     assert(capacityRecovered.startedVoiceCount == 3);
-    assert(capacityDispatcher.availablePreparedHeldNoteGroups() == 1);
+    assert(capacityDispatcher.availablePreparedHeldNoteSlots() == 1);
     assert(capacityDispatcher.noteOff(0, 61, capacityRelease).releasedVoiceCount == 3);
-    assert(capacityDispatcher.availablePreparedHeldNoteGroups() == 2);
+    assert(capacityDispatcher.availablePreparedHeldNoteSlots() == 2);
 
     // Repeat the same Note On/Off sequence beyond the pool size. The free
     // prepared slots are recycled rather than allocating a new HeldNote
@@ -179,12 +179,12 @@ int main() {
             performance, 0, static_cast<std::uint8_t>(62 + cycle), 100, true);
         assert(reusedCapacity.status == Swp00NoteOnStatus::Started);
         assert(capacityDispatcher.heldNoteCount() == 1);
-        assert(capacityDispatcher.availablePreparedHeldNoteGroups() == 1);
+        assert(capacityDispatcher.availablePreparedHeldNoteSlots() == 1);
         const auto releasedCapacity = capacityDispatcher.noteOff(
             0, static_cast<std::uint8_t>(62 + cycle), capacityRelease);
         assert(releasedCapacity.releasedVoiceCount == 3);
         assert(capacityDispatcher.heldNoteCount() == 0);
-        assert(capacityDispatcher.availablePreparedHeldNoteGroups() == 2);
+        assert(capacityDispatcher.availablePreparedHeldNoteSlots() == 2);
     }
 
     auto missingControlPerformance = makePerformance(1);
