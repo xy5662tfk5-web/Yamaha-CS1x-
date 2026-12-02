@@ -249,12 +249,27 @@ public:
         std::uint8_t velocity,
         bool allowHypothesis = false,
         bool mergeWithPreviousGroup = false);
+    void noteOnDrumSetupInto(
+        const MultiModeState& multi,
+        std::uint8_t midiChannel,
+        std::uint8_t note,
+        std::uint8_t velocity,
+        Swp00NoteOnResult& result,
+        bool allowHypothesis = false,
+        bool mergeWithPreviousGroup = false);
 
     Swp00NoteOnResult noteOnMultiPart(
         const MultiModeState& multi,
         std::uint8_t midiChannel,
         std::uint8_t note,
         std::uint8_t velocity,
+        bool allowHypothesis = false);
+    void noteOnMultiPartInto(
+        const MultiModeState& multi,
+        std::uint8_t midiChannel,
+        std::uint8_t note,
+        std::uint8_t velocity,
+        Swp00NoteOnResult& result,
         bool allowHypothesis = false);
 
     Swp00NoteOffResult noteOff(
