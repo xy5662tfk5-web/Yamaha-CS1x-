@@ -15,6 +15,7 @@ add_library(cs1x_core STATIC
     src/swp00_pitch.cpp
     src/swp00_mixer_calibration.cpp
     src/swp00_performance_control_calibration.cpp
+    src/swp00_multi_part_control_calibration.cpp
     src/swp00_portamento_calibration.cpp
     src/swp00_meg_effect_calibration.cpp
     src/sysex.cpp
@@ -103,6 +104,10 @@ if(CS1X_BUILD_TESTS)
     target_link_libraries(cs1x_swp00_performance_control_calibration_test PRIVATE cs1x_core)
     add_test(NAME cs1x_swp00_performance_control_calibration_test COMMAND cs1x_swp00_performance_control_calibration_test)
 
+    add_executable(cs1x_swp00_multi_part_control_calibration_test tests/swp00_multi_part_control_calibration_test.cpp)
+    target_link_libraries(cs1x_swp00_multi_part_control_calibration_test PRIVATE cs1x_core)
+    add_test(NAME cs1x_swp00_multi_part_control_calibration_test COMMAND cs1x_swp00_multi_part_control_calibration_test)
+
     add_executable(cs1x_swp00_mixer_calibration_test tests/swp00_mixer_calibration_test.cpp)
     target_link_libraries(cs1x_swp00_mixer_calibration_test PRIVATE cs1x_core)
     add_test(NAME cs1x_swp00_mixer_calibration_test COMMAND cs1x_swp00_mixer_calibration_test)
@@ -131,6 +136,7 @@ if(CS1X_BUILD_TESTS)
         cs1x_swp00_portamento_calibration_test
         cs1x_swp00_mixer_calibration_test
         cs1x_swp00_performance_control_calibration_test
+        cs1x_swp00_multi_part_control_calibration_test
         cs1x_swp00_meg_effect_calibration_test
     )
     if(MSVC)
