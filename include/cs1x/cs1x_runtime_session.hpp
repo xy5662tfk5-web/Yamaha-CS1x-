@@ -53,15 +53,15 @@ public:
         std::uint8_t data2,
         std::uint32_t frameOffset) noexcept;
 
-    // Non-blocking variant for host callbacks that execute on the audio thread.
-    Swp00HostInputStatus enqueueMidiAtFrameOffsetNonBlocking(
-        std::uint8_t status,
-        std::uint8_t data1,
-        std::uint8_t data2,
-        std::uint32_t frameOffset) noexcept;
-
     Swp00HostInputStatus enqueuePanelControl(
         const char* control, std::uint8_t value) noexcept;
+
+    Swp00HostInputStatus enqueuePanelControlAtFrameOffset(
+        const char* control, std::uint8_t value,
+        std::uint32_t frameOffset) noexcept;
+    Swp00HostInputStatus enqueuePanelControlAtFrameOffsetNonBlocking(
+        const char* control, std::uint8_t value,
+        std::uint32_t frameOffset) noexcept;
 
     Swp00MidiBlockResult renderInterleaved(
         float* output,

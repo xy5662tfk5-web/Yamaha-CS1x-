@@ -237,6 +237,24 @@ int main() {
     assert(concurrentEventsProcessed == 32);
     assert(concurrentRejectedEvents == 0);
 
+    // AU parameter callbacks retain an exact in-buffer sample offset.
+    const auto frameBeforePanel = host.renderedFrameCount();
+    assert(host.enqueuePanelControlAtFrameOffset("attack", 72, 4) ==
+           Swp00HostInputStatus::Accepted);
+    const auto panelAttack = host.renderInterleaved(output.data(), 8);
+    assert(panelAttack.status == Swp00MidiBlockStatus::Rendered);
+    assert(panelAttack.eventsProcessed == 1);
+    assert(panelAttack.outputFrames == 8);
+    assert(host.renderedFrameCount() == frameBeforePanel + 8);
+
+    // Audio-thread parameter automation uses a non-blocking producer path.
+    assert(host.enqueuePanelControlAtFrameOffsetNonBlocking(
+        "cutoff", 88, 2) == Swp00HostInputStatus::Accepted);
+    const auto panelCutoff = host.renderInterleaved(output.data(), 4);
+    assert(panelCutoff.status == Swp00MidiBlockStatus::Rendered);
+    assert(panelCutoff.eventsProcessed == 1);
+    assert(panelCutoff.outputFrames == 4);
+
     // Panel controls share the exact same frame-sorted queue.
     assert(host.enqueuePanelControl("mode", 1) ==
            Swp00HostInputStatus::Accepted);

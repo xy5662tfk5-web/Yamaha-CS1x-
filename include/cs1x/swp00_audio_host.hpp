@@ -94,6 +94,13 @@ public:
     Swp00HostInputStatus enqueuePanelControl(
         const char* control, std::uint8_t value) noexcept;
 
+    Swp00HostInputStatus enqueuePanelControlAtFrameOffset(
+        const char* control, std::uint8_t value,
+        std::uint32_t frameOffset) noexcept;
+    Swp00HostInputStatus enqueuePanelControlAtFrameOffsetNonBlocking(
+        const char* control, std::uint8_t value,
+        std::uint32_t frameOffset) noexcept;
+
     Swp00HostInputStatus enqueuePanelNote(
         std::uint8_t note, bool pressed, std::uint8_t velocity) noexcept;
 
@@ -111,6 +118,9 @@ private:
         bool nonBlocking) noexcept;
     Swp00HostInputStatus enqueueMidiInternal(
         std::uint8_t status, std::uint8_t data1, std::uint8_t data2,
+        std::uint32_t frameOffset, bool nonBlocking) noexcept;
+    Swp00HostInputStatus enqueuePanelControlInternal(
+        const char* control, std::uint8_t value,
         std::uint32_t frameOffset, bool nonBlocking) noexcept;
 
     Swp00& swp_;

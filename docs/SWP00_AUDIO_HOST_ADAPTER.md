@@ -40,3 +40,6 @@ AU `HandleNoteOn`, `HandleNoteOff` and `HandleControlChange` use `enqueueMidiAtF
 When a verified runtime bundle is active, the AU wrapper forwards Note On/Off, Control Change, Pitch Wheel, Channel Pressure, Poly Pressure, Program Change, Reset All Controllers, All Notes Off and All Sound Off into the same timestamped host adapter. For event types with an Apple `startFrame` argument, that offset is retained. For callbacks whose SDK signature has no frame offset (Program Change and channel-mode convenience callbacks), the event is queued at the next safe block boundary.
 
 The host renderer remains the source of truth for Performance/Multi mode validation. Currently unsupported Performance-only mappings (including Aftertouch and Performance Program Change) are reported as rejected render events instead of mutating the inactive Multi state. Pitch Bend, Note On/Off, Sustain, All Notes Off and All Sound Off have active paths.
+
+
+Panel controls expose both blocking `enqueuePanelControlAtFrameOffset()` and non-blocking `enqueuePanelControlAtFrameOffsetNonBlocking()`. AU parameter callbacks use the non-blocking variant to retain their in-buffer frame offset without spinning on the host producer lock; WebKit/main-thread updates can use the blocking wrapper.

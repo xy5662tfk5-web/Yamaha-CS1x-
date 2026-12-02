@@ -144,14 +144,46 @@ Swp00HostInputStatus Cs1xSwp00AudioHost::enqueueMidiInternal(
 Swp00HostInputStatus Cs1xSwp00AudioHost::enqueuePanelControl(
     const char* control,
     std::uint8_t value) noexcept {
+    return enqueuePanelControlInternal(control, value, 0, false);
+}
+
+Swp00HostInputStatus Cs1xSwp00AudioHost::enqueuePanelControlAtFrameOffset(
+    const char* control,
+    std::uint8_t value,
+    std::uint32_t frameOffset) noexcept {
+    return enqueuePanelControlInternal(control, value, frameOffset, false);
+}
+
+Swp00HostInputStatus Cs1xSwp00AudioHost::enqueuePanelControlAtFrameOffsetNonBlocking(
+    const char* control,
+    std::uint8_t value,
+    std::uint32_t frameOffset) noexcept {
+    return enqueuePanelControlInternal(control, value, frameOffset, true);
+}
+
+Swp00HostInputStatus Cs1xSwp00AudioHost::enqueuePanelControlInternal(
+    const char* control,
+    std::uint8_t value,
+    std::uint32_t frameOffset,
+    bool nonBlocking) noexcept {
     if (control == nullptr || value > 127)
         return Swp00HostInputStatus::InvalidMessage;
 
-    while (producerLock_.test_and_set(std::memory_order_acquire)) {
+    if (nonBlocking) {
+        if (producerLock_.test_and_set(std::memory_order_acquire))
+            return Swp00HostInputStatus::ProducerBusy;
+    } else {
+        while (producerLock_.test_and_set(std::memory_order_acquire)) {
+        }
     }
+
     const auto frame = frameCursor_.load(std::memory_order_acquire);
+    if (frameOffset > std::numeric_limits<std::uint64_t>::max() - frame) {
+        producerLock_.clear(std::memory_order_release);
+        return Swp00HostInputStatus::FrameRangeOverflow;
+    }
     const bool accepted = panel_.queuePanelControl(
-        ingress_, frame, control, value);
+        ingress_, frame + frameOffset, control, value);
     producerLock_.clear(std::memory_order_release);
     return accepted ? Swp00HostInputStatus::Accepted
                     : Swp00HostInputStatus::QueueFull;
