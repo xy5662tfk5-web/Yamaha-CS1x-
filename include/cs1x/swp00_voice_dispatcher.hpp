@@ -287,6 +287,11 @@ public:
         std::uint8_t midiChannel,
         std::uint8_t note,
         const std::array<std::uint8_t, 16>& releaseSpeedByPart);
+    void noteOffMultiPartInto(
+        std::uint8_t midiChannel,
+        std::uint8_t note,
+        const std::array<std::uint8_t, 16>& releaseSpeedByPart,
+        Swp00NoteOffResult& result);
 
     // MIDI 1.0 note input adapter: velocity 0 is interpreted as Note Off.
     Swp00MidiNoteDispatchResult dispatchMidiNoteOn(
@@ -506,6 +511,10 @@ private:
     Swp00NoteOffResult noteOffInternal(
         std::uint8_t midiChannel, std::uint8_t note,
         bool multiPart, const std::array<std::uint8_t, 16>& releaseSpeedByOwner);
+    void noteOffInternalInto(
+        std::uint8_t midiChannel, std::uint8_t note, bool multiPart,
+        const std::array<std::uint8_t, 16>& releaseSpeedByOwner,
+        Swp00NoteOffResult& result);
     Swp00NoteOffResult releaseHeldNote(
         std::vector<HeldNote>::iterator held,
         const std::array<std::uint8_t, 16>& releaseSpeedByOwner);
