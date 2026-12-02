@@ -127,7 +127,7 @@ struct Swp00MultiPartControlChangeResult {
     std::size_t deferredVoiceCount{};
     std::size_t failedVoiceCount{};
     std::size_t updatedVoiceCount{};
-    std::string message;
+    FixedString<255> message;
 
     bool accepted() const noexcept {
         return midiState.status == MultiPartMidiUpdateStatus::Applied ||
@@ -141,7 +141,7 @@ struct Swp00MultiPartMixerUpdateResult {
     std::size_t updatedVoiceCount{};
     std::size_t updatedRegisterCount{};
     std::size_t failedVoiceCount{};
-    std::string message;
+    FixedString<255> message;
 
     bool updated() const noexcept { return updatedRegisterCount != 0; }
 };
@@ -150,7 +150,7 @@ struct Swp00MultiPartPitchUpdateResult {
     MultiPartMidiUpdateResult midiState{};
     std::size_t updatedVoiceCount{};
     std::size_t failedVoiceCount{};
-    std::string message;
+    FixedString<255> message;
 
     bool accepted() const noexcept {
         return midiState.status == MultiPartMidiUpdateStatus::Applied ||
@@ -173,6 +173,14 @@ struct Swp00SustainResult {
     std::vector<Swp00NoteOffResult> releasedNotes;
 };
 
+struct Swp00SustainRealtimeResult {
+    Swp00SustainStatus status{Swp00SustainStatus::Unchanged};
+    std::uint8_t midiChannel{};
+    bool pedalDown{};
+    std::size_t releasedNoteGroups{};
+    std::size_t releasedVoiceCount{};
+};
+
 enum class Swp00AllNotesOffStatus : std::uint8_t {
     Completed,
     InvalidMidiChannel,
@@ -187,6 +195,15 @@ struct Swp00AllNotesOffResult {
     std::vector<Swp00NoteOffResult> notes;
 };
 
+// Small summary variants for event processing. These intentionally omit the
+// per-group detail vector used by the diagnostic/legacy APIs.
+struct Swp00AllNotesOffRealtimeResult {
+    Swp00AllNotesOffStatus status{Swp00AllNotesOffStatus::Completed};
+    std::uint8_t midiChannel{};
+    std::size_t noteGroupsReleased{};
+    std::size_t releasedVoiceCount{};
+};
+
 enum class Swp00AllSoundOffStatus : std::uint8_t {
     Completed,
     InvalidMidiChannel,
@@ -199,7 +216,7 @@ struct Swp00AllSoundOffResult {
     std::uint8_t midiChannel{};
     std::size_t silencedVoiceCount{};
     std::size_t alreadyInactiveVoiceCount{};
-    std::string message;
+    FixedString<255> message;
 };
 
 // Connects both the four-layer Performance router and the 16-part XG Multi
@@ -373,8 +390,14 @@ public:
     Swp00AllNotesOffResult allNotesOff(
         std::uint8_t midiChannel,
         const std::array<std::uint8_t, 4>& releaseSpeedByLayer);
+    Swp00AllNotesOffRealtimeResult allNotesOffRealtime(
+        std::uint8_t midiChannel,
+        const std::array<std::uint8_t, 4>& releaseSpeedByLayer);
 
     Swp00AllNotesOffResult allNotesOffMultiPart(
+        std::uint8_t midiChannel,
+        const std::array<std::uint8_t, 16>& releaseSpeedByPart);
+    Swp00AllNotesOffRealtimeResult allNotesOffMultiPartRealtime(
         std::uint8_t midiChannel,
         const std::array<std::uint8_t, 16>& releaseSpeedByPart);
 
@@ -385,6 +408,8 @@ public:
 
     // CC64 adapter: values >= 64 mean pedal down; values 0..63 mean pedal up.
     Swp00SustainResult setSustainPedal(std::uint8_t midiChannel, std::uint8_t value);
+    Swp00SustainRealtimeResult setSustainPedalRealtime(
+        std::uint8_t midiChannel, std::uint8_t value);
 
     std::size_t heldNoteCount() const noexcept { return heldNotes_.size(); }
 
