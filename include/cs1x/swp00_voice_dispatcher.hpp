@@ -276,6 +276,10 @@ public:
     // tables. A null pointer disables XG-to-SWP00 mixer translation.
     void setMultiPartMixerCalibration(
         const Swp00MultiPartMixerCalibration* calibration) noexcept;
+    // Performance Layer transfer curves are accepted only from DumpVerified
+    // captures/firmware tables. Null disables the per-voice overlay.
+    void setPerformanceControlCalibration(
+        const Swp00PerformanceControlCalibration* calibration) noexcept;
     // Portamento times are frame-based only when a DumpVerified transfer
     // curve is installed. Without calibration, notes start at their target pitch.
     void setPortamentoCalibration(
