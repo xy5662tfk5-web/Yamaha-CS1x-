@@ -448,12 +448,14 @@ int main() {
     multiPanelBinding.attachVoiceDispatcher(&multiDispatcher);
     assert(multiPanelBinding.setKnob(Cs1xPanelKnob::OutputVolume, 80) ==
            Cs1xPanelStatus::Applied);
+    assert(multiPanelBinding.queuePanelControl(
+        multiQueue, 30, "attack", 88));
     const auto multiRendered = renderSwp00PanelMultiPartMidiBlock(
         multiSwp, multiDispatcher, multiQueue, multi, multiPanelBinding, 0,
         multiLeft.data(), multiRight.data(), multiLeft.size(), true);
     assert(multiRendered.status == Swp00MidiBlockStatus::Rendered);
     assert(multiRendered.outputFrames == 32);
-    assert(multiRendered.eventsProcessed == 20);
+    assert(multiRendered.eventsProcessed == 21);
     assert(multiRendered.lateEvents == 0);
     assert(multiRendered.rejectedEvents == 0);
     assert(multiQueue.empty());
@@ -461,6 +463,7 @@ int main() {
     assert(multi.findPart(0)->bankMsb() == 63);
     assert(multi.findPart(0)->programNumberOneBased() == 2);
     assert(multi.findPart(0)->volume() == 77);
+    assert(multi.findPart(0)->raw()[0x1a] == 88); // Queued Panel Attack.
     assert(multi.findPart(0)->panRaw() == 33);
     assert(multi.findPart(0)->raw()[0x13] == 45); // CC91 Reverb Depth
     assert(multi.findPart(0)->raw()[0x12] == 56); // CC93 Chorus Depth
