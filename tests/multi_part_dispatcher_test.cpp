@@ -3,17 +3,74 @@
 #include "cs1x/swp00.hpp"
 
 #include <array>
+#include <atomic>
+#include <cassert>
+#include <cstddef>
+#include <cstdio>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <memory>
+#include <new>
+#include <string>
 #if defined(__unix__) || defined(__APPLE__)
 #include <sys/resource.h>
 #endif
-#include <cassert>
-#include <cstdio>
-#include <cstdint>
-#include <iostream>
-#include <memory>
-#include <string>
 
 namespace {
+std::atomic<bool> trackHeapAllocations{false};
+std::atomic<std::size_t> trackedHeapAllocationCount{0};
+
+void noteHeapAllocation() noexcept {
+    if (trackHeapAllocations.load(std::memory_order_relaxed))
+        trackedHeapAllocationCount.fetch_add(1, std::memory_order_relaxed);
+}
+} // namespace
+
+void* operator new(std::size_t size) {
+    noteHeapAllocation();
+    if (void* memory = std::malloc(size == 0 ? 1 : size))
+        return memory;
+    throw std::bad_alloc();
+}
+
+void* operator new[](std::size_t size) {
+    noteHeapAllocation();
+    if (void* memory = std::malloc(size == 0 ? 1 : size))
+        return memory;
+    throw std::bad_alloc();
+}
+
+void operator delete(void* memory) noexcept { std::free(memory); }
+void operator delete[](void* memory) noexcept { std::free(memory); }
+void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+void operator delete[](void* memory, std::size_t) noexcept { std::free(memory); }
+
+void* operator new(std::size_t size, std::align_val_t alignment) {
+    noteHeapAllocation();
+    void* memory = nullptr;
+    if (posix_memalign(&memory, static_cast<std::size_t>(alignment),
+                       size == 0 ? 1 : size) == 0)
+        return memory;
+    throw std::bad_alloc();
+}
+
+void* operator new[](std::size_t size, std::align_val_t alignment) {
+    noteHeapAllocation();
+    void* memory = nullptr;
+    if (posix_memalign(&memory, static_cast<std::size_t>(alignment),
+                       size == 0 ? 1 : size) == 0)
+        return memory;
+    throw std::bad_alloc();
+}
+
+void operator delete(void* memory, std::align_val_t) noexcept { std::free(memory); }
+void operator delete[](void* memory, std::align_val_t) noexcept { std::free(memory); }
+void operator delete(void* memory, std::size_t, std::align_val_t) noexcept { std::free(memory); }
+void operator delete[](void* memory, std::size_t, std::align_val_t) noexcept { std::free(memory); }
+
+namespace {
+using namespace cs1x;
 using namespace cs1x;
 
 std::uint16_t channelRegister(std::uint8_t reg, std::uint8_t channel) {
