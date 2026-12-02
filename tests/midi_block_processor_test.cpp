@@ -397,6 +397,14 @@ void assertPreparedSpscMultiBlockHasNoHeapAllocations() {
     on.releaseSpeedByPart = release;
     assert(ingress.enqueue(on));
 
+    Swp00ScheduledMidiEvent holdDown{};
+    holdDown.type = Swp00MidiEventType::SustainPedal;
+    holdDown.absoluteFrame = 16;
+    holdDown.midiChannel = 0;
+    holdDown.value = 127;
+    holdDown.releaseSpeedByPart = release;
+    assert(ingress.enqueue(holdDown));
+
     Swp00ScheduledMidiEvent off{};
     off.type = Swp00MidiEventType::NoteOff;
     off.absoluteFrame = 24;
@@ -405,8 +413,51 @@ void assertPreparedSpscMultiBlockHasNoHeapAllocations() {
     off.releaseSpeedByPart = release;
     assert(ingress.enqueue(off));
 
-    std::array<float, 32> left{};
-    std::array<float, 32> right{};
+    Swp00ScheduledMidiEvent holdUp{};
+    holdUp.type = Swp00MidiEventType::SustainPedal;
+    holdUp.absoluteFrame = 32;
+    holdUp.midiChannel = 0;
+    holdUp.value = 0;
+    holdUp.releaseSpeedByPart = release;
+    assert(ingress.enqueue(holdUp));
+
+    Swp00ScheduledMidiEvent sostenutoNote{};
+    sostenutoNote.type = Swp00MidiEventType::NoteOn;
+    sostenutoNote.absoluteFrame = 40;
+    sostenutoNote.midiChannel = 0;
+    sostenutoNote.note = 61;
+    sostenutoNote.value = 100;
+    sostenutoNote.releaseSpeedByPart = release;
+    assert(ingress.enqueue(sostenutoNote));
+
+    Swp00ScheduledMidiEvent sostenutoDown{};
+    sostenutoDown.type = Swp00MidiEventType::ControlChange;
+    sostenutoDown.absoluteFrame = 44;
+    sostenutoDown.midiChannel = 0;
+    sostenutoDown.controller = 66;
+    sostenutoDown.value = 127;
+    sostenutoDown.releaseSpeedByPart = release;
+    assert(ingress.enqueue(sostenutoDown));
+
+    Swp00ScheduledMidiEvent sostenutoOff{};
+    sostenutoOff.type = Swp00MidiEventType::NoteOff;
+    sostenutoOff.absoluteFrame = 48;
+    sostenutoOff.midiChannel = 0;
+    sostenutoOff.note = 61;
+    sostenutoOff.releaseSpeedByPart = release;
+    assert(ingress.enqueue(sostenutoOff));
+
+    Swp00ScheduledMidiEvent sostenutoUp{};
+    sostenutoUp.type = Swp00MidiEventType::ControlChange;
+    sostenutoUp.absoluteFrame = 56;
+    sostenutoUp.midiChannel = 0;
+    sostenutoUp.controller = 66;
+    sostenutoUp.value = 0;
+    sostenutoUp.releaseSpeedByPart = release;
+    assert(ingress.enqueue(sostenutoUp));
+
+    std::array<float, 64> left{};
+    std::array<float, 64> right{};
     trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
     trackHeapAllocations.store(true, std::memory_order_relaxed);
     const auto rendered = renderSwp00RealtimeMultiPartMidiBlock(
@@ -415,8 +466,8 @@ void assertPreparedSpscMultiBlockHasNoHeapAllocations() {
     trackHeapAllocations.store(false, std::memory_order_relaxed);
 
     assert(rendered.status == Swp00MidiBlockStatus::Rendered);
-    assert(rendered.eventsProcessed == 2);
-    assert(rendered.ingressEventsTransferred == 2);
+    assert(rendered.eventsProcessed == 8);
+    assert(rendered.ingressEventsTransferred == 8);
     assert(!rendered.ingressBackpressured);
     assert(rendered.rejectedEvents == 0);
     assert(ingress.emptyApprox());
