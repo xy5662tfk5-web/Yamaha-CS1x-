@@ -311,25 +311,32 @@ one Note Off result, including velocity-zero Note On. This removes the
 per-event by-value result construction from the Note On/Off paths that the
 block renderers call.
 
-The playback-plan identifier path is now bounded as well:
-`Awm2VoicePlaybackPlan.zoneId`, `sampleId` and
-`Awm2VoiceControlBlock.sourceNote` use `FixedString<255>`. These owning
-inline buffers copy with the plan/VoiceLease without heap allocation.
-`Awm2VoiceMap::addZone()` rejects zone/sample IDs above 255 bytes and rejects
-overflowed control-provenance strings; values are never silently truncated.
-The source `Awm2VoiceZone` and `Awm2SampleRecord` tables keep their full
-setup-time `std::string` identifiers.
+The playback-plan identifier path is now bounded:
+`Awm2VoicePlaybackPlan.zoneId`, `sampleId`,
+`Awm2VoiceControlBlock.sourceNote`, per-note `voiceZoneId` and per-layer
+dispatch/release `message` fields use `FixedString<255>`. These owning
+inline buffers copy with the plan/VoiceLease and fixed result slots without
+heap allocation. `Awm2VoiceMap::addZone()` rejects zone/sample IDs above
+255 bytes and rejects overflowed control-provenance strings; values are
+never silently truncated. The source `Awm2VoiceZone` and
+`Awm2SampleRecord` tables keep their full setup-time `std::string`
+identifiers.
 
-Note On/Off is still not allocation-free or certified real-time safe.
-Diagnostic `voiceZoneId/message` fields and error messages remain
-`std::string` (caller-owned block scratch results can reuse their capacity),
-Performance route preparation still returns a dynamic vector, and other
+The Performance Note On dispatch path now routes through
+`routePerformanceNoteOnInto()`, which fills a four-slot fixed array instead
+of creating a temporary vector. The old vector-returning routing function
+remains a compatibility wrapper.
+
+The complete Note On/Off path is still not certified allocation-free or
+real-time safe. Performance route/result storage is bounded, but other
 aggregate results such as All Notes Off/Sustain still contain dynamic result
-lists. Some failure paths construct explanatory strings. The block renderer
-therefore remains a reference integration until routing/results use
-caller-owned bounded storage and a complete allocation audit is in place.
-Hosts that do not call `prepareRealtimeCapacity()` retain the existing
-dynamically growing held-note behavior.
+lists; Multi controller refresh/reporting paths still have dynamic result
+containers; and some failure paths construct explanatory `std::string`
+messages. The block renderer therefore remains a reference integration until
+all callback-reachable paths use caller-owned bounded storage and a complete
+allocation audit is in place. Hosts that do not call
+`prepareRealtimeCapacity()` retain the existing dynamically growing
+held-note behavior.
 
 
 ## Performance-mode Pitch Bend
