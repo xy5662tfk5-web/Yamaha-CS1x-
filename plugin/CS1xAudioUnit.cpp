@@ -230,8 +230,8 @@ public:
         UInt8 channel, UInt8 controller, UInt8 value, UInt32 startFrame)
         AUSDK_RTSAFE override {
         if (runtimeSession_ && runtimeSession_->ready()) {
-            const auto queued = runtimeSession_->enqueueMidiAtFrameOffsetNonBlocking(
-                static_cast<std::uint8_t>(0xb0U | channel), controller, value, startFrame);
+            const auto queued = QueueRuntimeMidi(
+                channel, 0xb0, controller, value, startFrame);
             return queued == cs1x::Swp00HostInputStatus::Accepted
                 ? noErr : kAudioUnitErr_InvalidPropertyValue;
         }
@@ -247,6 +247,70 @@ public:
             }
         }
         return noErr;
+    }
+
+    OSStatus HandlePitchWheel(
+        UInt8 channel, UInt8 pitchLsb, UInt8 pitchMsb, UInt32 startFrame)
+        AUSDK_RTSAFE override {
+        if (!runtimeSession_ || !runtimeSession_->ready()) return noErr;
+        const auto queued = QueueRuntimeMidi(
+            channel, 0xe0, pitchLsb, pitchMsb, startFrame);
+        return queued == cs1x::Swp00HostInputStatus::Accepted
+            ? noErr : kAudioUnitErr_InvalidPropertyValue;
+    }
+
+    OSStatus HandleChannelPressure(
+        UInt8 channel, UInt8 value, UInt32 startFrame)
+        AUSDK_RTSAFE override {
+        if (!runtimeSession_ || !runtimeSession_->ready()) return noErr;
+        const auto queued = QueueRuntimeMidi(
+            channel, 0xd0, value, 0, startFrame);
+        return queued == cs1x::Swp00HostInputStatus::Accepted
+            ? noErr : kAudioUnitErr_InvalidPropertyValue;
+    }
+
+    OSStatus HandlePolyPressure(
+        UInt8 channel, UInt8 note, UInt8 value, UInt32 startFrame)
+        AUSDK_RTSAFE override {
+        if (!runtimeSession_ || !runtimeSession_->ready()) return noErr;
+        const auto queued = QueueRuntimeMidi(
+            channel, 0xa0, note, value, startFrame);
+        return queued == cs1x::Swp00HostInputStatus::Accepted
+            ? noErr : kAudioUnitErr_InvalidPropertyValue;
+    }
+
+    OSStatus HandleProgramChange(UInt8 channel, UInt8 value)
+        AUSDK_RTSAFE override {
+        if (!runtimeSession_ || !runtimeSession_->ready()) return noErr;
+        const auto queued = QueueRuntimeMidi(
+            channel, 0xc0, value, 0, 0);
+        return queued == cs1x::Swp00HostInputStatus::Accepted
+            ? noErr : kAudioUnitErr_InvalidPropertyValue;
+    }
+
+    OSStatus HandleResetAllControllers(UInt8 channel)
+        AUSDK_RTSAFE override {
+        if (!runtimeSession_ || !runtimeSession_->ready()) return noErr;
+        const auto queued = QueueRuntimeMidi(
+            channel, 0xb0, 121, 0, 0);
+        return queued == cs1x::Swp00HostInputStatus::Accepted
+            ? noErr : kAudioUnitErr_InvalidPropertyValue;
+    }
+
+    OSStatus HandleAllNotesOff(UInt8 channel) AUSDK_RTSAFE override {
+        if (!runtimeSession_ || !runtimeSession_->ready()) return noErr;
+        const auto queued = QueueRuntimeMidi(
+            channel, 0xb0, 123, 0, 0);
+        return queued == cs1x::Swp00HostInputStatus::Accepted
+            ? noErr : kAudioUnitErr_InvalidPropertyValue;
+    }
+
+    OSStatus HandleAllSoundOff(UInt8 channel) AUSDK_RTSAFE override {
+        if (!runtimeSession_ || !runtimeSession_->ready()) return noErr;
+        const auto queued = QueueRuntimeMidi(
+            channel, 0xb0, 120, 0, 0);
+        return queued == cs1x::Swp00HostInputStatus::Accepted
+            ? noErr : kAudioUnitErr_InvalidPropertyValue;
     }
 
     OSStatus Render(
@@ -340,6 +404,16 @@ public:
     }
 
 private:
+    cs1x::Swp00HostInputStatus QueueRuntimeMidi(
+        UInt8 channel, UInt8 command, UInt8 data1, UInt8 data2,
+        UInt32 frameOffset) noexcept {
+        if (!runtimeSession_ || !runtimeSession_->ready())
+            return cs1x::Swp00HostInputStatus::InvalidMessage;
+        return runtimeSession_->enqueueMidiAtFrameOffsetNonBlocking(
+            static_cast<std::uint8_t>(command | (channel & 0x0fU)),
+            data1, data2, frameOffset);
+    }
+
     OSStatus RenderRuntime(
         AudioUnitRenderActionFlags& actionFlags,
         UInt32 frameCount) AUSDK_RTSAFE {

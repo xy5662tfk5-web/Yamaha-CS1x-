@@ -33,3 +33,10 @@ The adapter exposes both `enqueueMidi()` for an event at the next safe block bou
 ## Non-blocking AU event ingress
 
 AU `HandleNoteOn`, `HandleNoteOff` and `HandleControlChange` use `enqueueMidiAtFrameOffsetNonBlocking()`. That entry point never spins while waiting for the non-audio producer gate: if another UI/CoreMIDI producer is currently inserting an event, it returns `ProducerBusy` immediately so the AU event callback cannot stall behind a mutex-like wait. The regular `enqueueMidi()` / `enqueueMidiAtFrameOffset()` entry points retain serialized producer behavior for non-real-time clients. A busy AU insertion is surfaced to the Audio Unit host as an invalid-property error; a host retry or a later event can recover, but this contention path still needs stress testing under actual AU scheduling.
+
+
+## AUv2 MIDI callback coverage
+
+When a verified runtime bundle is active, the AU wrapper forwards Note On/Off, Control Change, Pitch Wheel, Channel Pressure, Poly Pressure, Program Change, Reset All Controllers, All Notes Off and All Sound Off into the same timestamped host adapter. For event types with an Apple `startFrame` argument, that offset is retained. For callbacks whose SDK signature has no frame offset (Program Change and channel-mode convenience callbacks), the event is queued at the next safe block boundary.
+
+The host renderer remains the source of truth for Performance/Multi mode validation. Currently unsupported Performance-only mappings (including Aftertouch and Performance Program Change) are reported as rejected render events instead of mutating the inactive Multi state. Pitch Bend, Note On/Off, Sustain, All Notes Off and All Sound Off have active paths.
