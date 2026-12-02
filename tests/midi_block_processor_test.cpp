@@ -605,7 +605,7 @@ void assertPanelModeSwitchRoutesWithinOneAudioBlock() {
 
     Swp00ScheduledMidiEvent performanceOff{};
     performanceOff.type = Swp00MidiEventType::NoteOff;
-    performanceOff.absoluteFrame = 16;
+    performanceOff.absoluteFrame = 20;
     performanceOff.midiChannel = 0;
     performanceOff.note = 60;
     performanceOff.releaseSpeedByLayer = layerRelease;
@@ -614,9 +614,9 @@ void assertPanelModeSwitchRoutesWithinOneAudioBlock() {
 
     Swp00ScheduledMidiEvent multiOn{};
     multiOn.type = Swp00MidiEventType::NoteOn;
-    multiOn.absoluteFrame = 20;
+    multiOn.absoluteFrame = 16;
     multiOn.midiChannel = 0;
-    multiOn.note = 61;
+    multiOn.note = 60;
     multiOn.value = 100;
     multiOn.releaseSpeedByLayer = layerRelease;
     multiOn.releaseSpeedByPart = partRelease;
@@ -624,30 +624,30 @@ void assertPanelModeSwitchRoutesWithinOneAudioBlock() {
 
     Swp00ScheduledMidiEvent toPerformance{};
     toPerformance.type = Swp00MidiEventType::PanelControl;
-    toPerformance.absoluteFrame = 28;
+    toPerformance.absoluteFrame = 24;
     toPerformance.panelControl = Swp00PanelControl::Mode;
     toPerformance.value = 0;
     assert(ingress.enqueue(toPerformance));
 
     Swp00ScheduledMidiEvent multiOff{};
     multiOff.type = Swp00MidiEventType::NoteOff;
-    multiOff.absoluteFrame = 32;
+    multiOff.absoluteFrame = 28;
     multiOff.midiChannel = 0;
-    multiOff.note = 61;
+    multiOff.note = 60;
     multiOff.releaseSpeedByLayer = layerRelease;
     multiOff.releaseSpeedByPart = partRelease;
     assert(ingress.enqueue(multiOff));
 
     Swp00ScheduledMidiEvent utilityMode{};
     utilityMode.type = Swp00MidiEventType::PanelControl;
-    utilityMode.absoluteFrame = 36;
+    utilityMode.absoluteFrame = 32;
     utilityMode.panelControl = Swp00PanelControl::Mode;
     utilityMode.value = 2;
     assert(ingress.enqueue(utilityMode));
 
     Swp00ScheduledMidiEvent utilityPageOn{};
     utilityPageOn.type = Swp00MidiEventType::NoteOn;
-    utilityPageOn.absoluteFrame = 40;
+    utilityPageOn.absoluteFrame = 36;
     utilityPageOn.midiChannel = 0;
     utilityPageOn.note = 62;
     utilityPageOn.value = 100;
@@ -657,7 +657,7 @@ void assertPanelModeSwitchRoutesWithinOneAudioBlock() {
 
     Swp00ScheduledMidiEvent performanceAllSoundOff{};
     performanceAllSoundOff.type = Swp00MidiEventType::ControlChange;
-    performanceAllSoundOff.absoluteFrame = 42;
+    performanceAllSoundOff.absoluteFrame = 38;
     performanceAllSoundOff.midiChannel = 0;
     performanceAllSoundOff.controller = 120;
     performanceAllSoundOff.value = 0;
@@ -667,7 +667,7 @@ void assertPanelModeSwitchRoutesWithinOneAudioBlock() {
 
     Swp00ScheduledMidiEvent utilityPageOff{};
     utilityPageOff.type = Swp00MidiEventType::NoteOff;
-    utilityPageOff.absoluteFrame = 44;
+    utilityPageOff.absoluteFrame = 40;
     utilityPageOff.midiChannel = 0;
     utilityPageOff.note = 62;
     utilityPageOff.releaseSpeedByLayer = layerRelease;
