@@ -116,7 +116,7 @@ struct Awm2VoicePlaybackPlan {
 
 struct Awm2VoiceMapResult {
     Awm2VoiceMapStatus status{Awm2VoiceMapStatus::InvalidRequest};
-    std::string message;
+    FixedString<255> message;
     Awm2VoicePlaybackPlan plan;
 
     bool prepared() const noexcept { return status == Awm2VoiceMapStatus::Prepared; }
