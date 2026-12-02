@@ -4,6 +4,8 @@
 #include <cassert>
 #include <cstdint>
 #include <iostream>
+#include <atomic>
+#include <thread>
 
 using namespace cs1x;
 
@@ -280,6 +282,42 @@ int main() {
     }
     assert(ingress.emptyApprox());
     assert(!ingress.dequeue(event));
+
+    // Exercise the actual producer/consumer memory-ordering contract.
+    Swp00MidiEventSpscQueue concurrentIngress;
+    std::atomic<bool> producerFinished{false};
+    constexpr std::uint64_t concurrentEventCount = 50000;
+    std::thread producer([&] {
+        Swp00ScheduledMidiEvent packet{};
+        packet.type = Swp00MidiEventType::NoteOn;
+        packet.midiChannel = 0;
+        packet.value = 90;
+        for (std::uint64_t i = 0; i < concurrentEventCount; ++i) {
+            packet.absoluteFrame = i;
+            packet.note = static_cast<std::uint8_t>(i % 128);
+            while (!concurrentIngress.enqueue(packet))
+                std::this_thread::yield();
+        }
+        producerFinished.store(true, std::memory_order_release);
+    });
+    std::thread consumer([&] {
+        Swp00ScheduledMidiEvent packet{};
+        std::uint64_t expected = 0;
+        while (expected < concurrentEventCount) {
+            if (!concurrentIngress.dequeue(packet)) {
+                std::this_thread::yield();
+                continue;
+            }
+            assert(packet.absoluteFrame == expected);
+            assert(packet.note == expected % 128);
+            assert(packet.value == 90);
+            ++expected;
+        }
+    });
+    producer.join();
+    consumer.join();
+    assert(producerFinished.load(std::memory_order_acquire));
+    assert(concurrentIngress.emptyApprox());
 
     std::cout << "SWP00 MIDI event queue tests passed.\n";
     return 0;
