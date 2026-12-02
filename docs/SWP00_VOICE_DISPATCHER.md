@@ -291,14 +291,19 @@ existing group are checked against the same per-group lease limit.
 
 This removes per-note allocation of the internal HeldNote `voices` and
 `monoPartVoices` vector buffers when the dispatcher was prepared and remains
-within its configured limits. It is **not** a guarantee that Note On/Off is
-allocation-free or real-time safe: by-value result objects still contain
-dynamic vectors and strings; route preparation and playback-plan IDs also
-copy dynamic strings; clearing/reusing lease elements still destroys their
-owned string objects. The block renderer therefore remains a reference
-integration until fixed-capacity result types, prebuilt/fixed-string playback
-plans and a complete allocation audit are in place. Hosts that do not call
-`prepareRealtimeCapacity()` retain the existing dynamically growing behavior.
+within its configured limits. The per-note `Swp00NoteOnResult.layers` and
+`Swp00NoteOffResult.layers` lists also now use `FixedCapacityVector<T, 32>`,
+matching the 32 physical SWP00 voice channels; their backing arrays are part
+of the result object and `clear()` retains nested string capacities for reuse.
+This does not yet make the by-value Note On/Off APIs allocation-free: result
+layer strings can still allocate on first assignment, route preparation and
+playback-plan IDs copy dynamic strings, and clearing/reusing lease elements
+destroys their owned string objects. Other aggregate results such as
+All Notes Off/Sustain still contain dynamic result lists. The block renderer
+therefore remains a reference integration until caller-owned reusable result
+objects, prebuilt/fixed-string playback plans and a complete allocation audit
+are in place. Hosts that do not call `prepareRealtimeCapacity()` retain the
+existing dynamically growing held-note behavior.
 
 
 ## Performance-mode Pitch Bend
