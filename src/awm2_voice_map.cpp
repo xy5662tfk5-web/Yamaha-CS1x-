@@ -158,7 +158,7 @@ Awm2VoiceMapResult Awm2VoiceMap::prepareNote(
         const auto status = validation.status == SampleMapStatus::EvidenceNotVerified
             ? Awm2VoiceMapStatus::EvidenceNotVerified
             : Awm2VoiceMapStatus::InvalidSample;
-        return result(status, validation.message);
+        return result(status, validation.message.view());
     }
 
     Awm2VoicePlaybackPlan plan;
