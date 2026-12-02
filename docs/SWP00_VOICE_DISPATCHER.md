@@ -70,6 +70,8 @@ ordering stage for absolute audio-frame events. It validates MIDI channel,
 note, controller and per-layer release-speed ranges, sorts by absolute frame,
 and preserves insertion order for events at the same frame.
 
+The timeline queue now uses a circular head index: `popNextEventInBlock()` advances the head in O(1) instead of shifting up to 255 remaining records on every consumed event. Ordered insertion remains bounded by the fixed 256-event capacity and keeps absolute-frame order plus stable same-frame insertion order.
+
 The host asks for events in the half-open block interval
 `[blockStart, blockStart + blockFrames)`. Each popped event carries its exact
 `sampleOffset`; events at the block end remain queued for offset zero in the
