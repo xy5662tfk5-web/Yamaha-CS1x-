@@ -23,4 +23,8 @@ The adapter does not invent Yamaha-to-SWP00 register curves. `Swp00PerformanceCo
 
 The SVG button protocol emits `scene` values 0, 1 and 2 (Scene 1, Scene 2 and live-knob mode), and `mode` values 0 and 1 (Performance/Multi). The native host may pass each event's `control` and `value` directly to `Cs1xPanelBinding::handleControl()`: this dispatches all seven knob names, the Scene cycle, mode changes and Layer/Part selection.
 
+The audio host can call `renderSwp00PanelMidiBlock()` or `renderSwp00PanelMultiPartMidiBlock()` instead of the lower-level renderers. These wrappers run the sample-accurate SWP00 MIDI block renderer, then apply the panel Master Output Volume to both float PCM output channels. The lower-level `renderSwp00MidiBlock()` / `renderSwp00MultiPartMidiBlock()` functions remain available when the host wants to own post-gain itself.
+
+The current dispatcher/block path still allocates vectors and is documented as an offline/reference integration path, not an allocation-free real-time AU/VST callback. A production plugin host must first move voice leases/results/event handling to bounded preallocated storage and verify callback safety.
+
 The adapter is a portable core layer, not an AU/VST3 editor or a platform WebView host. The Performance and Multi Part calibration classes are infrastructure only: no production CS1x Performance or XG Part AEG/FEG/filter/LFO transfer curves are installed yet. A synthetic unit-test table verifies routing, not Yamaha sound fidelity. The repository currently has no native plugin target. The small SVG/JS bridge defines the control protocol for that host without pretending the WebView is already connected to a compiled plugin.
