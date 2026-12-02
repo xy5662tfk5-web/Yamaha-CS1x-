@@ -539,6 +539,240 @@ Swp00MidiBlockResult renderSwp00RealtimePanelMultiPartMidiBlock(
     return rendered;
 }
 
+Swp00MidiBlockResult renderSwp00RealtimePanelModeBlock(
+    Swp00& swp,
+    Swp00VoiceDispatcher& dispatcher,
+    Swp00MidiEventSpscQueue& ingress,
+    Swp00MidiEventQueue& audioTimeline,
+    const DecodedPerformance& performance,
+    MultiModeState& multi,
+    Cs1xPanelBinding& panel,
+    std::uint64_t blockStartFrame,
+    float* left,
+    float* right,
+    std::size_t blockFrames,
+    bool allowHypothesis) {
+    Swp00MidiBlockResult result;
+    if (!validRealtimeBlockArguments(blockStartFrame, left, right, blockFrames, result))
+        return result;
+
+    result.ingressEventsTransferred =
+        transferIngressEvents(ingress, audioTimeline, result.ingressBackpressured);
+
+    Swp00NoteOnResult performanceNoteOn;
+    Swp00NoteOnResult multiNoteOn;
+    Swp00NoteOnResult drumNoteOn;
+    Swp00NoteOffResult noteOff;
+    std::size_t renderCursor = 0;
+    Swp00ScheduledMidiEvent event{};
+
+    const auto renderSegment = [&](std::size_t offset, std::size_t frames) {
+        if (frames == 0)
+            return;
+        swp.render(left + offset, right + offset, frames);
+        panel.applyOutputGain(left + offset, right + offset, frames);
+    };
+
+    const auto noteOffEitherMode = [&](const Swp00ScheduledMidiEvent& current) {
+        if (panel.audioMode() == Cs1xPanelMode::Multi) {
+            dispatcher.noteOffMultiPartInto(
+                current.midiChannel, current.note, current.releaseSpeedByPart, noteOff);
+            if (noteOff.status == Swp00NoteOffStatus::NoMatchingHeldNote) {
+                dispatcher.noteOffInto(
+                    current.midiChannel, current.note, current.releaseSpeedByLayer, noteOff);
+            }
+        } else {
+            dispatcher.noteOffInto(
+                current.midiChannel, current.note, current.releaseSpeedByLayer, noteOff);
+            if (noteOff.status == Swp00NoteOffStatus::NoMatchingHeldNote) {
+                dispatcher.noteOffMultiPartInto(
+                    current.midiChannel, current.note, current.releaseSpeedByPart, noteOff);
+            }
+        }
+        return noteOff.status == Swp00NoteOffStatus::Released ||
+               noteOff.status == Swp00NoteOffStatus::DeferredBySustain;
+    };
+
+    while (audioTimeline.popNextEventInBlock(
+        blockStartFrame, blockFrames, event)) {
+        if (event.sampleOffset > renderCursor) {
+            renderSegment(renderCursor, event.sampleOffset - renderCursor);
+            renderCursor = event.sampleOffset;
+        }
+
+        ++result.eventsProcessed;
+        if (event.late)
+            ++result.lateEvents;
+
+        bool accepted = true;
+        switch (event.type) {
+        case Swp00MidiEventType::NoteOn: {
+            if (event.value == 0) {
+                accepted = noteOffEitherMode(event);
+                break;
+            }
+
+            if (panel.audioMode() == Cs1xPanelMode::Multi) {
+                const auto heldBefore = dispatcher.heldNoteCount();
+                dispatcher.noteOnMultiPartInto(
+                    multi, event.midiChannel, event.note, event.value,
+                    multiNoteOn, allowHypothesis);
+                const bool melodicGroupCreated =
+                    dispatcher.heldNoteCount() > heldBefore;
+                dispatcher.noteOnDrumSetupInto(
+                    multi, event.midiChannel, event.note, event.value,
+                    drumNoteOn, allowHypothesis, melodicGroupCreated);
+                const bool melodicStarted =
+                    multiNoteOn.status == Swp00NoteOnStatus::Started ||
+                    multiNoteOn.status == Swp00NoteOnStatus::PartiallyStarted;
+                const bool drumsStarted =
+                    drumNoteOn.status == Swp00NoteOnStatus::Started ||
+                    drumNoteOn.status == Swp00NoteOnStatus::PartiallyStarted;
+                accepted = melodicStarted || drumsStarted;
+            } else {
+                dispatcher.noteOnInto(
+                    performance, event.midiChannel, event.note, event.value,
+                    performanceNoteOn, allowHypothesis);
+                accepted =
+                    performanceNoteOn.status == Swp00NoteOnStatus::Started ||
+                    performanceNoteOn.status == Swp00NoteOnStatus::PartiallyStarted;
+            }
+            break;
+        }
+        case Swp00MidiEventType::NoteOff:
+            accepted = noteOffEitherMode(event);
+            break;
+
+        case Swp00MidiEventType::SustainPedal: {
+            // A mode switch can leave a deferred note in the previous engine.
+            // Apply CC64 to both state machines so pedal-up can release it.
+            const auto performanceSustain = dispatcher.setSustainPedalRealtime(
+                event.midiChannel, event.value);
+            const auto multiSustain = dispatcher.dispatchMultiPartControlChange(
+                multi, event.midiChannel, 64, event.value,
+                event.releaseSpeedByPart);
+            accepted =
+                performanceSustain.status != Swp00SustainStatus::InvalidMidiChannel &&
+                multiSustain.accepted();
+            break;
+        }
+
+        case Swp00MidiEventType::AllNotesOff: {
+            // CC123 must close notes that were started before a panel mode switch.
+            const auto performanceOff = dispatcher.allNotesOffRealtime(
+                event.midiChannel, event.releaseSpeedByLayer);
+            const auto multiOff = dispatcher.allNotesOffMultiPartRealtime(
+                event.midiChannel, event.releaseSpeedByPart);
+            accepted =
+                performanceOff.status == Swp00AllNotesOffStatus::Completed &&
+                multiOff.status == Swp00AllNotesOffStatus::Completed;
+            break;
+        }
+
+        case Swp00MidiEventType::PitchBend: {
+            // Keep both stored wheel states current so an engine entered later
+            // in this stream starts with the latest bend position.
+            const auto performanceBend = dispatcher.dispatchPerformancePitchBend(
+                performance, event.midiChannel, event.valueLsb, event.value);
+            const auto multiBend = dispatcher.dispatchMultiPartPitchBend(
+                multi, event.midiChannel, event.valueLsb, event.value);
+            accepted = performanceBend.accepted ||
+                multiBend.midiState.status == MultiPartMidiUpdateStatus::Applied ||
+                multiBend.midiState.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch;
+            break;
+        }
+
+        case Swp00MidiEventType::ChannelAftertouch: {
+            const auto update = dispatcher.dispatchMultiPartChannelAftertouch(
+                multi, event.midiChannel, event.value);
+            accepted =
+                update.midiState.status == MultiPartMidiUpdateStatus::Applied ||
+                update.midiState.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch;
+            break;
+        }
+
+        case Swp00MidiEventType::KeyAftertouch: {
+            const auto update = dispatcher.dispatchMultiPartKeyAftertouch(
+                multi, event.midiChannel, event.note, event.value);
+            accepted =
+                update.midiState.status == MultiPartMidiUpdateStatus::Applied ||
+                update.midiState.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch;
+            break;
+        }
+
+        case Swp00MidiEventType::ControlChange: {
+            if (event.controller == 120) {
+                // Current CC120 implementation is Part-owner scoped.
+                const auto allSoundOff =
+                    dispatcher.allSoundsOffMultiPart(event.midiChannel);
+                accepted =
+                    panel.audioMode() == Cs1xPanelMode::Multi &&
+                    event.value == 0 &&
+                    allSoundOff.status == Swp00AllSoundOffStatus::Completed;
+                break;
+            }
+
+            if (event.controller == 123 || event.controller == 124 ||
+                event.controller == 125) {
+                if (event.value != 0) {
+                    accepted = false;
+                } else {
+                    const auto performanceOff = dispatcher.allNotesOffRealtime(
+                        event.midiChannel, event.releaseSpeedByLayer);
+                    const auto multiOff = dispatcher.allNotesOffMultiPartRealtime(
+                        event.midiChannel, event.releaseSpeedByPart);
+                    accepted =
+                        performanceOff.status == Swp00AllNotesOffStatus::Completed &&
+                        multiOff.status == Swp00AllNotesOffStatus::Completed;
+                }
+                break;
+            }
+
+            if (event.controller == 6 || event.controller == 38 ||
+                event.controller == 7 || event.controller == 10 ||
+                event.controller == 64 || event.controller == 66 ||
+                event.controller == 91 || event.controller == 93 ||
+                event.controller == 94 || event.controller == 96 ||
+                event.controller == 97 || event.controller == 121) {
+                const auto update = dispatcher.dispatchMultiPartControlChange(
+                    multi, event.midiChannel, event.controller, event.value,
+                    event.releaseSpeedByPart);
+                accepted = update.accepted();
+            } else {
+                const auto update = multi.applyMidiControlChange(
+                    event.midiChannel, event.controller, event.value);
+                accepted =
+                    update.status == MultiPartMidiUpdateStatus::Applied ||
+                    update.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch;
+            }
+            break;
+        }
+
+        case Swp00MidiEventType::ProgramChange: {
+            const auto update = multi.applyMidiProgramChange(
+                event.midiChannel, event.value);
+            accepted =
+                update.status == MultiPartMidiUpdateStatus::Applied ||
+                update.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch;
+            break;
+        }
+
+        case Swp00MidiEventType::PanelControl:
+            accepted = applyQueuedPanelControl(panel, event);
+            break;
+        }
+
+        if (!accepted)
+            ++result.rejectedEvents;
+    }
+
+    if (renderCursor < blockFrames)
+        renderSegment(renderCursor, blockFrames - renderCursor);
+
+    result.outputFrames = blockFrames;
+    return result;
+}
+
 Swp00MidiBlockResult renderSwp00PanelMidiBlock(
     Swp00& swp,
     Swp00VoiceDispatcher& dispatcher,
