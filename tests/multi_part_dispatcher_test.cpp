@@ -419,6 +419,32 @@ static int runMultiPartDispatcherTestSuite() {
     const bool allocationAuditDrumReleased =
         allocationAuditMultiNoteOff.status == Swp00NoteOffStatus::Released;
 
+    const auto allocationAuditHoldDown =
+        allocationAuditMultiDispatcher.dispatchMultiPartControlChange(
+            allocationAuditMulti, 3, 64, 127, allocationAuditMultiRelease);
+    allocationAuditMultiDispatcher.noteOnMultiPartInto(
+        allocationAuditMulti, 3, 74, 100, allocationAuditMultiNoteOn, true);
+    allocationAuditMultiDispatcher.noteOffMultiPartInto(
+        3, 74, allocationAuditMultiRelease, allocationAuditMultiNoteOff);
+    const bool allocationAuditHoldDeferred =
+        allocationAuditMultiNoteOff.status == Swp00NoteOffStatus::DeferredBySustain;
+    const auto allocationAuditHoldUp =
+        allocationAuditMultiDispatcher.dispatchMultiPartControlChange(
+            allocationAuditMulti, 3, 64, 0, allocationAuditMultiRelease);
+
+    allocationAuditMultiDispatcher.noteOnMultiPartInto(
+        allocationAuditMulti, 3, 75, 100, allocationAuditMultiNoteOn, true);
+    const auto allocationAuditSostenutoDown =
+        allocationAuditMultiDispatcher.dispatchMultiPartControlChange(
+            allocationAuditMulti, 3, 66, 127, allocationAuditMultiRelease);
+    allocationAuditMultiDispatcher.noteOffMultiPartInto(
+        3, 75, allocationAuditMultiRelease, allocationAuditMultiNoteOff);
+    const bool allocationAuditSostenutoDeferred =
+        allocationAuditMultiNoteOff.status == Swp00NoteOffStatus::DeferredBySustain;
+    const auto allocationAuditSostenutoUp =
+        allocationAuditMultiDispatcher.dispatchMultiPartControlChange(
+            allocationAuditMulti, 3, 66, 0, allocationAuditMultiRelease);
+
     Swp00MegEffectCalibration noVerifiedMegProfiles;
     FixedString<255> allocationAuditMegError;
     const bool allocationAuditMissingMegProfile =
@@ -441,6 +467,12 @@ static int runMultiPartDispatcherTestSuite() {
     assert(allocationAuditMultiAllOff.status == Swp00AllNotesOffStatus::Completed);
     assert(allocationAuditMultiAllOff.noteGroupsReleased == 2);
     assert(allocationAuditDrumStarted && allocationAuditDrumReleased);
+    assert(allocationAuditHoldDown.accepted() && allocationAuditHoldDeferred);
+    assert(allocationAuditHoldUp.accepted());
+    assert(allocationAuditHoldUp.releasedNoteGroups == 1);
+    assert(allocationAuditSostenutoDown.accepted() && allocationAuditSostenutoDeferred);
+    assert(allocationAuditSostenutoUp.accepted());
+    assert(allocationAuditSostenutoUp.releasedNoteGroups == 1);
     assert(!allocationAuditMissingMegProfile);
     assert(!allocationAuditMegError.empty());
     assert(allocationAuditMultiDispatcher.heldNoteCount() == 0);
