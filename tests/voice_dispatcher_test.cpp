@@ -204,6 +204,10 @@ int main() {
     // Caller-owned Note Off storage survives repeated releases. Seed a
     // long diagnostic string in slot 0; successful release writes back into
     // that slot without discarding its existing capacity.
+    Swp00 noteOffReuseSwp;
+    Swp00VoiceDispatcher noteOffReuseDispatcher(
+        noteOffReuseSwp, voices, samples, bus);
+    assert(noteOffReuseDispatcher.prepareRealtimeCapacity(1, 3));
     Swp00NoteOffResult reusableNoteOffResult;
     Swp00LayerReleaseResult longReleaseResult{};
     longReleaseResult.message.assign(192, 'r');
@@ -211,20 +215,21 @@ int main() {
     const auto releaseMessageCapacity =
         reusableNoteOffResult.layers[0].message.capacity();
     const auto reusableReleaseKey = static_cast<std::uint8_t>(90);
-    const auto reusableReleaseStarted = capacityDispatcher.noteOn(
+    const auto reusableReleaseStarted = noteOffReuseDispatcher.noteOn(
         performance, 0, reusableReleaseKey, 100, true);
     assert(reusableReleaseStarted.status == Swp00NoteOnStatus::Started);
-    capacityDispatcher.noteOffInto(
-        0, reusableReleaseKey, capacityRelease, reusableNoteOffResult);
+    const std::array<std::uint8_t, 4> noteOffReuseRelease{{0, 0, 0, 0}};
+    noteOffReuseDispatcher.noteOffInto(
+        0, reusableReleaseKey, noteOffReuseRelease, reusableNoteOffResult);
     assert(reusableNoteOffResult.status == Swp00NoteOffStatus::Released);
     assert(reusableNoteOffResult.releasedVoiceCount == 3);
     assert(reusableNoteOffResult.layers.size() == 3);
     assert(reusableNoteOffResult.layers[0].message.capacity() >=
            releaseMessageCapacity);
-    assert(capacityDispatcher.availablePreparedHeldNoteSlots() == 2);
+    assert(noteOffReuseDispatcher.availablePreparedHeldNoteSlots() == 2);
     // Reusing the same result for a missing key clears the former layer list.
-    capacityDispatcher.noteOffInto(
-        0, 91, capacityRelease, reusableNoteOffResult);
+    noteOffReuseDispatcher.noteOffInto(
+        0, 91, noteOffReuseRelease, reusableNoteOffResult);
     assert(reusableNoteOffResult.status == Swp00NoteOffStatus::NoMatchingHeldNote);
     assert(reusableNoteOffResult.layers.empty());
 
