@@ -1456,10 +1456,13 @@ int main() {
         producerIngress, 56, 60, false, 0, release, partRelease));
     std::array<float, 32> panelAutomationLeft{};
     std::array<float, 32> panelAutomationRight{};
+    trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
     const auto panelAutomation = renderSwp00RealtimePanelMidiBlock(
         *realtimeSwp, realtimeDispatcher, producerIngress, audioTimeline,
         realtimePerformance, realtimePanel, 32, panelAutomationLeft.data(),
         panelAutomationRight.data(), panelAutomationLeft.size(), true);
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
     assert(panelAutomation.status == Swp00MidiBlockStatus::Rendered);
     assert(panelAutomation.ingressEventsTransferred == 4);
     assert(panelAutomation.eventsProcessed == 4);
@@ -1478,6 +1481,7 @@ int main() {
     assert(realtimeDispatcher.heldNoteCount() == 0);
     assert(producerIngress.emptyApprox());
     assert(audioTimeline.empty());
+    assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
 
     // If the audio timeline is full, the consumer leaves the next ingress
     // packet untouched for a later block instead of dropping it.
