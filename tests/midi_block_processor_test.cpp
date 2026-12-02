@@ -979,6 +979,43 @@ int main() {
     assert(realtimePeak > 0.001f);
     assert(realtimeDispatcher.heldNoteCount() == 0);
 
+    // Timestamped panel edits are applied by the audio thread at the exact
+    // event frame. Master Volume affects only samples after its boundary.
+    realtimePanel.attachVoiceDispatcher(&realtimeDispatcher);
+    assert(realtimePanel.masterVolume() == 127);
+    assert(realtimePanel.queuePanelNote(
+        producerIngress, 32, 60, true, 100, release, partRelease));
+    assert(realtimePanel.queuePanelControl(
+        producerIngress, 40, "attack", 80));
+    assert(realtimePanel.queuePanelControl(
+        producerIngress, 40, "master_volume", 0));
+    assert(realtimePanel.queuePanelNote(
+        producerIngress, 56, 60, false, 0, release, partRelease));
+    std::array<float, 32> panelAutomationLeft{};
+    std::array<float, 32> panelAutomationRight{};
+    const auto panelAutomation = renderSwp00RealtimePanelMidiBlock(
+        *realtimeSwp, realtimeDispatcher, producerIngress, audioTimeline,
+        realtimePerformance, realtimePanel, 32, panelAutomationLeft.data(),
+        panelAutomationRight.data(), panelAutomationLeft.size(), true);
+    assert(panelAutomation.status == Swp00MidiBlockStatus::Rendered);
+    assert(panelAutomation.ingressEventsTransferred == 4);
+    assert(panelAutomation.eventsProcessed == 4);
+    assert(panelAutomation.rejectedEvents == 0);
+    float firstSegmentPeak = 0.0f;
+    for (std::size_t frame = 0; frame < 8; ++frame)
+        firstSegmentPeak = std::max(firstSegmentPeak,
+            std::abs(panelAutomationLeft[frame]));
+    assert(firstSegmentPeak > 0.001f);
+    for (std::size_t frame = 8; frame < panelAutomationLeft.size(); ++frame) {
+        assert(panelAutomationLeft[frame] == 0.0f);
+        assert(panelAutomationRight[frame] == 0.0f);
+    }
+    assert(realtimePerformance.layers[0].ampEgAttackRaw == 80);
+    assert(realtimePanel.masterVolume() == 0);
+    assert(realtimeDispatcher.heldNoteCount() == 0);
+    assert(producerIngress.emptyApprox());
+    assert(audioTimeline.empty());
+
     // If the audio timeline is full, the consumer leaves the next ingress
     // packet untouched for a later block instead of dropping it.
     Swp00MidiEventSpscQueue backpressureIngress;
