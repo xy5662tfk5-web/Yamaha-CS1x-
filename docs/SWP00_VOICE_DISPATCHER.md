@@ -124,7 +124,9 @@ per-voice state and fixed `std::array` Reverb/Chorus/Variation delay memories;
 waveform ROM vector storage is installed before rendering and read through
 the fixed ROM-cache pointer. A separate MEG profile test checks bounded
 no-match diagnostics and exact-match writes to the 64 offset and 192 constant
-register bytes without heap allocation.
+register bytes without heap allocation. Its register image is a synthetic
+unit-test fixture only; no production MEG coefficient profile is installed
+from that fixture or claimed to match the CS1x hardware.
 
 The SPSC ingress and audio timeline queues are fixed-capacity and
 allocation-free; audio-side transfer uses peek/commit so timeline backpressure
