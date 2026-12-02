@@ -347,7 +347,7 @@ void Swp00VoiceDispatcher::noteOnInto(
         layerResult.voiceMapStatus = prepared.status;
         if (!prepared.prepared()) {
             layerResult.status = Swp00LayerDispatchStatus::VoiceMapRejected;
-            layerResult.message = prepared.message;
+            layerResult.message = prepared.message.view();
             result.layers.push_back(std::move(layerResult));
             continue;
         }
@@ -1021,7 +1021,7 @@ void Swp00VoiceDispatcher::noteOnDrumSetupInto(
         layerResult.voiceMapStatus = prepared.status;
         if (!prepared.prepared()) {
             layerResult.status = Swp00LayerDispatchStatus::VoiceMapRejected;
-            layerResult.message = prepared.message;
+            layerResult.message = prepared.message.view();
             result.layers.push_back(std::move(layerResult));
             continue;
         }
@@ -1294,7 +1294,7 @@ void Swp00VoiceDispatcher::noteOnMultiPartInto(
         layerResult.voiceMapStatus = prepared.status;
         if (!prepared.prepared()) {
             layerResult.status = Swp00LayerDispatchStatus::VoiceMapRejected;
-            layerResult.message = prepared.message;
+            layerResult.message = prepared.message.view();
             result.layers.push_back(std::move(layerResult));
             continue;
         }
