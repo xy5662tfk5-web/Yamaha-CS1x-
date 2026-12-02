@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cs1x/awm2_sample_map.hpp"
+#include "cs1x/fixed_string.hpp"
 #include "cs1x/swp00_pitch.hpp"
 #include "cs1x/performance.hpp"
 
@@ -29,7 +30,7 @@ enum class Awm2VoiceMapStatus : std::uint8_t {
 struct Awm2VoiceControlBlock {
     std::array<std::uint8_t, 16> registers{};
     WaveMapEvidence evidence{WaveMapEvidence::Hypothesis};
-    std::string sourceNote;
+    FixedString<255> sourceNote;
 };
 
 enum class Awm2VoiceZoneKind : std::uint8_t {
@@ -61,8 +62,8 @@ struct Awm2VoiceZone {
 };
 
 struct Awm2VoicePlaybackPlan {
-    std::string zoneId;
-    std::string sampleId;
+    FixedString<255> zoneId;
+    FixedString<255> sampleId;
     Awm2VoiceZoneKind kind{Awm2VoiceZoneKind::Melodic};
     std::uint8_t drumSetupIndex{0xff};
 
