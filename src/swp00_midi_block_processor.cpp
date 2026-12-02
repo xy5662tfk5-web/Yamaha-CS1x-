@@ -319,4 +319,45 @@ Swp00MidiBlockResult renderSwp00MultiPartMidiBlock(
     return result;
 }
 
+
+Swp00MidiBlockResult renderSwp00PanelMidiBlock(
+    Swp00& swp,
+    Swp00VoiceDispatcher& dispatcher,
+    Swp00MidiEventQueue& queue,
+    const DecodedPerformance& performance,
+    const Cs1xPanelBinding& panel,
+    std::uint64_t blockStartFrame,
+    float* left,
+    float* right,
+    std::size_t blockFrames,
+    bool allowHypothesis) {
+    auto result = renderSwp00MidiBlock(
+        swp, dispatcher, queue, performance, blockStartFrame,
+        left, right, blockFrames, allowHypothesis);
+    if (result.status == Swp00MidiBlockStatus::Rendered &&
+        result.outputFrames != 0)
+        panel.applyOutputGain(left, right, result.outputFrames);
+    return result;
+}
+
+Swp00MidiBlockResult renderSwp00PanelMultiPartMidiBlock(
+    Swp00& swp,
+    Swp00VoiceDispatcher& dispatcher,
+    Swp00MidiEventQueue& queue,
+    MultiModeState& multi,
+    const Cs1xPanelBinding& panel,
+    std::uint64_t blockStartFrame,
+    float* left,
+    float* right,
+    std::size_t blockFrames,
+    bool allowHypothesis) {
+    auto result = renderSwp00MultiPartMidiBlock(
+        swp, dispatcher, queue, multi, blockStartFrame,
+        left, right, blockFrames, allowHypothesis);
+    if (result.status == Swp00MidiBlockStatus::Rendered &&
+        result.outputFrames != 0)
+        panel.applyOutputGain(left, right, result.outputFrames);
+    return result;
+}
+
 } // namespace cs1x
