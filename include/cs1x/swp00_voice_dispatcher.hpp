@@ -230,6 +230,15 @@ public:
         std::uint8_t note,
         std::uint8_t velocity,
         bool allowHypothesis = false);
+    // Caller-owned result storage. Reuse the same result object across events;
+    // FixedCapacityVector::clear() retains its per-slot string capacities.
+    void noteOnInto(
+        const DecodedPerformance& performance,
+        std::uint8_t midiChannel,
+        std::uint8_t note,
+        std::uint8_t velocity,
+        Swp00NoteOnResult& result,
+        bool allowHypothesis = false);
 
     // Multi Mode adapter: routes each normal XG Part to the same 32-voice pool.
     // Part index is retained in layerIndex for diagnostics and release-speed lookup.
