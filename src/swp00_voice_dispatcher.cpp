@@ -261,6 +261,7 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
         const auto bendCents = performanceBendCents(
             performance.common.pitchBendControl,
             performancePitchBend_[midiChannel]);
+        playbackPlan.pitchBendCents = static_cast<std::int16_t>(bendCents);
         if (bendCents != 0) {
             const auto pitchWord = transposeSwp00PitchWordWithRpnTuning(
                 playbackPlan.pitchBaseRegisterWord,
@@ -268,7 +269,7 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
                 playbackPlan.rpnFineTuneDelta,
                 static_cast<std::int16_t>(std::clamp(
                     static_cast<int>(playbackPlan.pitchModulationCents) +
-                        bendCents,
+                        static_cast<int>(playbackPlan.pitchBendCents),
                     -7200, 7200)));
             if (!pitchWord) {
                 layerResult.status = Swp00LayerDispatchStatus::VoiceMapRejected;
@@ -348,10 +349,11 @@ Swp00VoiceDispatcher::dispatchPerformancePitchBend(
                 lease.pitchBaseRegisterWord == 0)
                 continue;
 
-            const auto& plan = lease.performancePlaybackPlan;
+            auto& plan = lease.performancePlaybackPlan;
+            plan.pitchBendCents = static_cast<std::int16_t>(result.bendCents);
             const int totalModulation = std::clamp(
                 static_cast<int>(plan.pitchModulationCents) +
-                    result.bendCents,
+                    static_cast<int>(plan.pitchBendCents),
                 -7200, 7200);
             const auto pitchWord = transposeSwp00PitchWordWithRpnTuning(
                 lease.pitchBaseRegisterWord,
