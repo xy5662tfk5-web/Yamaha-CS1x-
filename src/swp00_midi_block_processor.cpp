@@ -42,6 +42,7 @@ static Swp00MidiBlockResult renderSwp00MidiBlockImpl(
     bool allowHypothesis,
     Cs1xPanelBinding* panel) {
     Swp00MidiBlockResult result;
+    Swp00NoteOnResult noteOnScratch;
     if (blockFrames == 0)
         return result;
     if (left == nullptr || right == nullptr) {
@@ -76,15 +77,17 @@ static Swp00MidiBlockResult renderSwp00MidiBlockImpl(
         bool accepted = true;
         switch (event.type) {
         case Swp00MidiEventType::NoteOn: {
-            const auto dispatched = dispatcher.dispatchMidiNoteOn(
-                performance, event.midiChannel, event.note, event.value,
-                event.releaseSpeedByLayer, allowHypothesis);
-            if (dispatched.interpretedAsNoteOff) {
-                accepted = dispatched.noteOff.status == Swp00NoteOffStatus::Released ||
-                           dispatched.noteOff.status == Swp00NoteOffStatus::DeferredBySustain;
+            if (event.value == 0) {
+                const auto released = dispatcher.noteOff(
+                    event.midiChannel, event.note, event.releaseSpeedByLayer);
+                accepted = released.status == Swp00NoteOffStatus::Released ||
+                           released.status == Swp00NoteOffStatus::DeferredBySustain;
             } else {
-                accepted = dispatched.noteOn.status == Swp00NoteOnStatus::Started ||
-                           dispatched.noteOn.status == Swp00NoteOnStatus::PartiallyStarted;
+                dispatcher.noteOnInto(
+                    performance, event.midiChannel, event.note, event.value,
+                    noteOnScratch, allowHypothesis);
+                accepted = noteOnScratch.status == Swp00NoteOnStatus::Started ||
+                           noteOnScratch.status == Swp00NoteOnStatus::PartiallyStarted;
             }
             break;
         }
