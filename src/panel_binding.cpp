@@ -616,6 +616,21 @@ bool Cs1xPanelBinding::queuePanelNote(
                         releaseSpeedByLayer, releaseSpeedByPart);
 }
 
+bool Cs1xPanelBinding::queuePanelPitchBend(
+    Swp00MidiEventQueue& queue, std::uint64_t frame,
+    std::uint16_t value14) const noexcept {
+    if (value14 > 0x3fffU) return false;
+    const auto lsb = static_cast<std::uint8_t>(value14 & 0x7fU);
+    const auto msb = static_cast<std::uint8_t>((value14 >> 7U) & 0x7fU);
+    return queuePitchBend(queue, frame, lsb, msb);
+}
+
+bool Cs1xPanelBinding::queuePanelModulation(
+    Swp00MidiEventQueue& queue, std::uint64_t frame,
+    std::uint8_t value) const noexcept {
+    return queueControlChange(queue, frame, 1, value);
+}
+
 bool Cs1xPanelBinding::queueNoteOn(
     Swp00MidiEventQueue& queue, std::uint64_t frame,
     std::uint8_t note, std::uint8_t velocity,
