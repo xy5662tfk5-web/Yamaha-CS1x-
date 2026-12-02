@@ -19,10 +19,11 @@ bool rangesOverlap(std::uint8_t aLow, std::uint8_t aHigh,
     return aLow <= bHigh && bLow <= aHigh;
 }
 
-Awm2VoiceMapResult result(Awm2VoiceMapStatus status, std::string message) {
+Awm2VoiceMapResult result(
+    Awm2VoiceMapStatus status, std::string_view message) {
     Awm2VoiceMapResult out;
     out.status = status;
-    out.message = std::move(message);
+    out.message = message;
     return out;
 }
 
@@ -219,11 +220,11 @@ Awm2VoiceMapResult Awm2VoiceMap::prepareNote(
     plan.commonParameters = request.commonParameters;
     plan.swp00Controls = selected->swp00Controls;
 
-    std::string error;
+    FixedString<255> error;
     if (!encodeSwp00SampleRegisterWrites(*sample, channel, busMap,
                                          plan.sampleRegisterWrites,
                                          allowHypothesis, &error))
-        return result(Awm2VoiceMapStatus::InvalidSample, error);
+        return result(Awm2VoiceMapStatus::InvalidSample, error.view());
 
     Awm2VoiceMapResult out;
     out.status = Awm2VoiceMapStatus::Prepared;
