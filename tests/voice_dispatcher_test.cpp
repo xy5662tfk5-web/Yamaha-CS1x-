@@ -147,6 +147,7 @@ int main() {
     std::array<std::uint8_t, 128> attackTransfer{};
     attackTransfer.fill(0x44);
     attackTransfer[0x40] = 0x5a;
+    attackTransfer[0x50] = 0x66;
     std::string calibrationError;
     assert(performanceCalibration.setCurve(
         19, 6, attackTransfer, WaveMapEvidence::DumpVerified,
@@ -163,6 +164,18 @@ int main() {
     assert(calibratedStart.layers.size() == 1);
     assert(calibratedStart.layers[0].calibratedPerformanceControlRegisterCount == 1);
     assert(calibratedSwp.read_register(channelRegister(0x26, 0)) == 0x5a);
+
+    // A Sound Control edit is also pushed to a voice that is already held.
+    calibratedPerformance.layers[0].ampEgAttackRaw = 0x50;
+    const auto liveControlUpdate =
+        calibratedDispatcher.refreshHeldPerformanceControls(calibratedPerformance);
+    assert(liveControlUpdate.updatedVoiceCount == 1);
+    assert(liveControlUpdate.updatedRegisterCount == 1);
+    assert(calibratedSwp.read_register(channelRegister(0x26, 0)) == 0x66);
+    const auto unchangedControlUpdate =
+        calibratedDispatcher.refreshHeldPerformanceControls(calibratedPerformance);
+    assert(!unchangedControlUpdate.updated());
+
     const std::array<std::uint8_t, 4> calibratedRelease{{0x20, 0, 0, 0}};
     assert(calibratedDispatcher.noteOff(3, 60, calibratedRelease).releasedVoiceCount == 1);
 
