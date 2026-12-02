@@ -984,6 +984,11 @@ int main() {
     assert(readBendPitch(0) == *plusTwoSemitones);
 
     // The stored wheel position also affects a note started after the event.
+    const auto note64Base = transposeSwp00PitchWord(0x0f00, 4, 0);
+    assert(note64Base);
+    const auto note64Bent = transposeSwp00PitchWordWithRpnTuning(
+        *note64Base, 0, 0, 200);
+    assert(note64Bent);
     Swp00ScheduledMidiEvent bentNextNote = bendOn;
     bentNextNote.absoluteFrame = 32;
     bentNextNote.note = 64;
@@ -995,7 +1000,7 @@ int main() {
         bentNextLeft.data(), bentNextRight.data(), 1, true);
     assert(bentNextBlock.eventsProcessed == 1);
     assert(bentNextBlock.rejectedEvents == 0);
-    assert(readBendPitch(1) == *plusTwoSemitones);
+    assert(readBendPitch(1) == *note64Bent);
 
     // Returning the wheel to centre updates the currently held note only.
     Swp00ScheduledMidiEvent bendCentre{};
@@ -1012,7 +1017,7 @@ int main() {
         centreLeft.data(), centreRight.data(), 1, true);
     assert(centreBlock.eventsProcessed == 1);
     assert(centreBlock.rejectedEvents == 0);
-    assert(readBendPitch(1) == 0x0f00);
+    assert(readBendPitch(1) == *note64Base);
 
     // Producer-to-audio SPSC ingress bridge. Events are transferred into the
     // audio-owned sorted timeline and still reach the exact SWP00 sample frames.
