@@ -315,10 +315,12 @@ block renderers call.
 
 The playback-plan identifier path is now bounded:
 `Awm2VoicePlaybackPlan.zoneId`, `sampleId`,
-`Awm2VoiceControlBlock.sourceNote`, per-note `voiceZoneId` and per-layer
-dispatch/release `message` fields use `FixedString<255>`. These owning
-inline buffers copy with the plan/VoiceLease and fixed result slots without
-heap allocation. `Awm2VoiceMap::addZone()` rejects zone/sample IDs above
+`Awm2VoiceControlBlock.sourceNote` and per-note `voiceZoneId` use
+`FixedString<255>`; per-layer dispatch/release diagnostic `message` fields
+use `FixedString<112>` (the longest current validation message is 103 bytes).
+These owning inline buffers copy with the plan/VoiceLease and fixed result
+slots without heap allocation. The smaller diagnostic bound keeps fixed
+per-note results compact enough for stack-based test/host call frames. `Awm2VoiceMap::addZone()` rejects zone/sample IDs above
 255 bytes and rejects overflowed control-provenance strings; values are
 never silently truncated. The source `Awm2VoiceZone` and
 `Awm2SampleRecord` tables keep their full setup-time `std::string`
