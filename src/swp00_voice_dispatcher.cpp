@@ -1666,6 +1666,28 @@ void Swp00VoiceDispatcher::noteOffInto(
     releaseHeldNoteInto(held, expanded, result);
 }
 
+void Swp00VoiceDispatcher::noteOffEitherModeInto(
+    std::uint8_t midiChannel,
+    std::uint8_t note,
+    const std::array<std::uint8_t, 4>& releaseSpeedByLayer,
+    const std::array<std::uint8_t, 16>& releaseSpeedByPart,
+    Swp00NoteOffResult& result) {
+    const auto oldest = std::find_if(
+        heldNotes_.begin(), heldNotes_.end(),
+        [midiChannel, note](const HeldNote& candidate) {
+            return candidate.midiChannel == midiChannel &&
+                   candidate.note == note &&
+                   !candidate.pendingRelease;
+        });
+
+    if (oldest == heldNotes_.end() || !oldest->multiPart) {
+        noteOffInto(midiChannel, note, releaseSpeedByLayer, result);
+        return;
+    }
+
+    noteOffMultiPartInto(midiChannel, note, releaseSpeedByPart, result);
+}
+
 Swp00NoteOffResult Swp00VoiceDispatcher::noteOffMultiPart(
     std::uint8_t midiChannel,
     std::uint8_t note,
