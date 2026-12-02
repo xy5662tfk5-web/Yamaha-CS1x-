@@ -1156,6 +1156,96 @@ void assertUnifiedOmniChannelModeMessagesAreAllNotesOff() {
     assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
 }
 
+void assertModeAwareProgramChangeDoesNotMutateInactiveEngine() {
+    Awm2SampleMap samples;
+    Swp00WaveBusMap bus;
+    Awm2VoiceMap voices;
+    Swp00 swp;
+    Swp00VoiceDispatcher dispatcher(swp, voices, samples, bus);
+    assert(dispatcher.prepareRealtimeCapacity(2, 16));
+
+    auto currentPerformance = performance();
+    MultiModeState multi;
+    assert(multi.applyXgParameterChange(xgPart(0, 0x01, {63})).applied());
+    assert(multi.applyXgParameterChange(xgPart(0, 0x02, {0})).applied());
+    assert(multi.applyXgParameterChange(xgPart(0, 0x03, {0})).applied());
+    const auto originalBankMsb = multi.findPart(0)->bankMsb();
+    const auto originalBankLsb = multi.findPart(0)->bankLsb();
+    const auto originalProgram = multi.findPart(0)->programNumberRaw();
+
+    Cs1xPanelBinding panel(currentPerformance, multi);
+    Swp00MidiEventSpscQueue ingress;
+    Swp00MidiEventQueue timeline;
+
+    const auto enqueueControl = [&](std::uint64_t frame,
+                                    std::uint8_t controller,
+                                    std::uint8_t value) {
+        Swp00ScheduledMidiEvent event{};
+        event.type = Swp00MidiEventType::ControlChange;
+        event.absoluteFrame = frame;
+        event.midiChannel = 0;
+        event.controller = controller;
+        event.value = value;
+        return ingress.enqueue(event);
+    };
+    assert(enqueueControl(2, 0, 63));
+    assert(enqueueControl(4, 32, 64));
+    Swp00ScheduledMidiEvent performanceProgram{};
+    performanceProgram.type = Swp00MidiEventType::ProgramChange;
+    performanceProgram.absoluteFrame = 6;
+    performanceProgram.midiChannel = 0;
+    performanceProgram.value = 5;
+    assert(ingress.enqueue(performanceProgram));
+
+    std::array<float, 16> left{};
+    std::array<float, 16> right{};
+    trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
+    const auto performanceBlock = renderSwp00RealtimePanelModeBlock(
+        swp, dispatcher, ingress, timeline, currentPerformance, multi,
+        panel, 0, left.data(), right.data(), left.size(), true);
+    const bool hiddenMultiUnchanged =
+        multi.findPart(0)->bankMsb() == originalBankMsb &&
+        multi.findPart(0)->bankLsb() == originalBankLsb &&
+        multi.findPart(0)->programNumberRaw() == originalProgram;
+
+    Swp00ScheduledMidiEvent switchMulti{};
+    switchMulti.type = Swp00MidiEventType::PanelControl;
+    switchMulti.absoluteFrame = 16;
+    switchMulti.panelControl = Swp00PanelControl::Mode;
+    switchMulti.value = 1;
+    assert(ingress.enqueue(switchMulti));
+    assert(enqueueControl(18, 0, 0));
+    assert(enqueueControl(19, 32, 0));
+    Swp00ScheduledMidiEvent multiProgram{};
+    multiProgram.type = Swp00MidiEventType::ProgramChange;
+    multiProgram.absoluteFrame = 20;
+    multiProgram.midiChannel = 0;
+    multiProgram.value = 4;
+    assert(ingress.enqueue(multiProgram));
+
+    const auto multiBlock = renderSwp00RealtimePanelModeBlock(
+        swp, dispatcher, ingress, timeline, currentPerformance, multi,
+        panel, 16, left.data(), right.data(), left.size(), true);
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+
+    assert(performanceBlock.status == Swp00MidiBlockStatus::Rendered);
+    assert(performanceBlock.eventsProcessed == 3);
+    assert(performanceBlock.ingressEventsTransferred == 3);
+    assert(performanceBlock.rejectedEvents == 3);
+    assert(hiddenMultiUnchanged);
+    assert(multiBlock.status == Swp00MidiBlockStatus::Rendered);
+    assert(multiBlock.eventsProcessed == 4);
+    assert(multiBlock.ingressEventsTransferred == 4);
+    assert(multiBlock.rejectedEvents == 0);
+    assert(panel.audioMode() == Cs1xPanelMode::Multi);
+    assert(multi.findPart(0)->bankMsb() == 0);
+    assert(multi.findPart(0)->bankLsb() == 0);
+    assert(multi.findPart(0)->programNumberRaw() == 4);
+    assert(ingress.emptyApprox() && timeline.empty());
+    assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
+}
+
 void assertPreparedMegEffectApplyHasNoHeapAllocations() {
     MultiModeState multi;
     Swp00MegEffectCalibration calibration;
@@ -2336,6 +2426,7 @@ int main() {
     assertCrossModeNoteOffUsesGlobalFifo();
     assertUnifiedResetAllControllersClearsBothEngines();
     assertUnifiedOmniChannelModeMessagesAreAllNotesOff();
+    assertModeAwareProgramChangeDoesNotMutateInactiveEngine();
     assertPreparedMegEffectApplyHasNoHeapAllocations();
     assertSwp00RenderEffectsHaveNoHeapAllocations();
 
