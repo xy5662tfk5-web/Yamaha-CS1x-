@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cs1x/performance.hpp"
+#include "cs1x/panel_binding.hpp"
 #include "cs1x/swp00.hpp"
 #include "cs1x/swp00_midi_event_queue.hpp"
 #include "cs1x/swp00_voice_dispatcher.hpp"
@@ -48,6 +49,34 @@ Swp00MidiBlockResult renderSwp00MultiPartMidiBlock(
     Swp00VoiceDispatcher& dispatcher,
     Swp00MidiEventQueue& queue,
     MultiModeState& multi,
+    std::uint64_t blockStartFrame,
+    float* left,
+    float* right,
+    std::size_t blockFrames,
+    bool allowHypothesis = false);
+
+
+// Panel-aware wrappers apply Master Output Volume after the SWP00 float render.
+// The binding and the passed Performance/Multi state must refer to the same
+// live models. These retain the same non-real-time-safe dispatcher contract.
+Swp00MidiBlockResult renderSwp00PanelMidiBlock(
+    Swp00& swp,
+    Swp00VoiceDispatcher& dispatcher,
+    Swp00MidiEventQueue& queue,
+    const DecodedPerformance& performance,
+    const Cs1xPanelBinding& panel,
+    std::uint64_t blockStartFrame,
+    float* left,
+    float* right,
+    std::size_t blockFrames,
+    bool allowHypothesis = false);
+
+Swp00MidiBlockResult renderSwp00PanelMultiPartMidiBlock(
+    Swp00& swp,
+    Swp00VoiceDispatcher& dispatcher,
+    Swp00MidiEventQueue& queue,
+    MultiModeState& multi,
+    const Cs1xPanelBinding& panel,
     std::uint64_t blockStartFrame,
     float* left,
     float* right,
