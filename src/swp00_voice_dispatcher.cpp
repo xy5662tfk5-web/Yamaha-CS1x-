@@ -137,8 +137,12 @@ bool Swp00VoiceDispatcher::acquireHeldNoteStorage(
     held.multiPart = false;
     held.pendingRelease = false;
     held.releaseSpeedByOwner.fill(0);
-    return held.voices.capacity() >= preparedVoicesPerGroup_ &&
-           held.monoPartVoices.capacity() >= preparedVoicesPerGroup_;
+    const bool capacityReady =
+        held.voices.capacity() >= preparedVoicesPerGroup_ &&
+        held.monoPartVoices.capacity() >= preparedVoicesPerGroup_;
+    if (!capacityReady)
+        recycleUnusedHeldNote(std::move(held));
+    return capacityReady;
 }
 
 void Swp00VoiceDispatcher::recycleUnusedHeldNote(HeldNote&& held) noexcept {
@@ -1466,7 +1470,7 @@ Swp00NoteOffResult Swp00VoiceDispatcher::releaseHeldNote(
 
     // Performance-mode release remains group-based. Multi Part partial release
     // uses releasePendingMultiPartVoices() so independently held Parts survive.
-    heldNotes_.erase(held);
+    recycleAndEraseHeldNote(held);
     result.status = result.deferredVoiceCount != 0
         ? Swp00NoteOffStatus::DeferredBySustain
         : Swp00NoteOffStatus::Released;
@@ -1685,8 +1689,8 @@ Swp00NoteOffResult Swp00VoiceDispatcher::noteOffInternal(
     }
 
     if (held->voices.empty()) {
-        heldNotes_.erase(held);
-        result.status = Swp00NoteOffStatus::Released;
+        recycleAndEraseHeldNote(held);
+        result.status = Swp00NoteOffStatus::Released
     } else {
         result.status = Swp00NoteOffStatus::DeferredBySustain;
     }
