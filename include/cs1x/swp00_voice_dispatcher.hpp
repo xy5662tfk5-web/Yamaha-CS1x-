@@ -376,6 +376,10 @@ public:
         const MultiModeState& multi,
         const Swp00MegEffectCalibration& calibration,
         std::string* error = nullptr);
+    bool applyMultiPartSystemEffect1(
+        const MultiModeState& multi,
+        const Swp00MegEffectCalibration& calibration,
+        FixedString<255>* error);
     Swp00MultiPartMixerUpdateResult refreshMultiPartMixer(
         const MultiModeState& multi, std::uint8_t midiChannel);
 
