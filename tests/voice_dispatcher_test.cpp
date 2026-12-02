@@ -1,6 +1,7 @@
 #include "cs1x/swp00_voice_dispatcher.hpp"
 #include "cs1x/swp00.hpp"
 #include "cs1x/swp00_performance_control_calibration.hpp"
+#include "cs1x/panel_binding.hpp"
 
 #include <algorithm>
 #include <array>
@@ -158,6 +159,7 @@ int main() {
     auto calibratedPerformance = makePerformance(1);
     calibratedPerformance.layers[0].ampEgAttackRaw = 0x40;
     calibratedPerformance.layers[0].raw[19] = 0x40;
+    calibratedPerformance.common.knobValues.fill(0x40);
     const auto calibratedStart = calibratedDispatcher.noteOn(
         calibratedPerformance, 3, 60, 100, true);
     assert(calibratedStart.status == Swp00NoteOnStatus::Started);
@@ -165,16 +167,17 @@ int main() {
     assert(calibratedStart.layers[0].calibratedPerformanceControlRegisterCount == 1);
     assert(calibratedSwp.read_register(channelRegister(0x26, 0)) == 0x5a);
 
-    // A Sound Control edit is also pushed to a voice that is already held.
-    calibratedPerformance.layers[0].ampEgAttackRaw = 0x50;
-    const auto liveControlUpdate =
-        calibratedDispatcher.refreshHeldPerformanceControls(calibratedPerformance);
-    assert(liveControlUpdate.updatedVoiceCount == 1);
-    assert(liveControlUpdate.updatedRegisterCount == 1);
+    // The actual panel adapter pushes a Sound Control edit to a voice that
+    // is already held; no host-side manual refresh call is necessary.
+    MultiModeState calibratedMulti;
+    Cs1xPanelBinding calibratedPanel(calibratedPerformance, calibratedMulti);
+    calibratedPanel.attachVoiceDispatcher(&calibratedDispatcher);
+    assert(calibratedPanel.setKnob(Cs1xPanelKnob::Attack, 80) ==
+           Cs1xPanelStatus::Applied);
     assert(calibratedSwp.read_register(channelRegister(0x26, 0)) == 0x66);
-    const auto unchangedControlUpdate =
-        calibratedDispatcher.refreshHeldPerformanceControls(calibratedPerformance);
-    assert(!unchangedControlUpdate.updated());
+    assert(calibratedPanel.setKnob(Cs1xPanelKnob::Attack, 80) ==
+           Cs1xPanelStatus::Applied);
+    assert(calibratedSwp.read_register(channelRegister(0x26, 0)) == 0x66);
 
     const std::array<std::uint8_t, 4> calibratedRelease{{0x20, 0, 0, 0}};
     assert(calibratedDispatcher.noteOff(3, 60, calibratedRelease).releasedVoiceCount == 1);
