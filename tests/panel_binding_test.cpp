@@ -185,6 +185,30 @@ int main() {
     assert(event.sampleOffset == 48);
     assert(keybedQueue.empty());
 
+    // Panel events can be posted from the UI/MIDI producer through the SPSC
+    // ingress without touching the audio thread's sorted timeline.
+    Swp00MidiEventSpscQueue panelIngress;
+    assert(panel.queuePanelNote(
+        panelIngress, 512, 72, true, 100, layerRelease, partRelease));
+    assert(panel.queuePanelNote(
+        panelIngress, 528, 72, false, 0, layerRelease, partRelease));
+    assert(panel.queuePanelPitchBend(panelIngress, 544, 0x3fff));
+    assert(panel.queuePanelModulation(panelIngress, 560, 127));
+    assert(panelIngress.sizeApprox() == 4);
+    assert(panelIngress.dequeue(event));
+    assert(event.type == Swp00MidiEventType::NoteOn &&
+           event.note == 72 && event.midiChannel == 4);
+    assert(panelIngress.dequeue(event));
+    assert(event.type == Swp00MidiEventType::NoteOff &&
+           event.note == 72 && event.midiChannel == 4);
+    assert(panelIngress.dequeue(event));
+    assert(event.type == Swp00MidiEventType::PitchBend &&
+           event.valueLsb == 127 && event.value == 127);
+    assert(panelIngress.dequeue(event));
+    assert(event.type == Swp00MidiEventType::ControlChange &&
+           event.controller == 1 && event.value == 127);
+    assert(panelIngress.emptyApprox());
+
     Swp00MidiEventQueue wheelQueue;
     assert(panel.queuePanelPitchBend(wheelQueue, 320, 0));
     assert(panel.queuePanelPitchBend(wheelQueue, 336, 8192));
