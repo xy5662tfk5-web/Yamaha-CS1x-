@@ -199,7 +199,12 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
         layerResult.channel = *channel;
         result.layers.push_back(std::move(layerResult));
         voiceOwners_[*channel] = {VoiceOwnerKind::Performance, 0xff};
-        held.voices.push_back({request.layerIndex, *channel});
+        VoiceLease lease;
+        lease.layerIndex = request.layerIndex;
+        lease.channel = *channel;
+        lease.performancePlaybackPlan = playbackPlan;
+        lease.hasPerformancePlaybackPlan = true;
+        held.voices.push_back(std::move(lease));
         ++result.startedVoiceCount;
     }
 
@@ -223,6 +228,64 @@ void Swp00VoiceDispatcher::setMultiPartMixerCalibration(
 void Swp00VoiceDispatcher::setPerformanceControlCalibration(
     const Swp00PerformanceControlCalibration* calibration) noexcept {
     performanceControlCalibration_ = calibration;
+}
+
+Swp00PerformanceControlUpdateResult
+Swp00VoiceDispatcher::refreshHeldPerformanceControls(
+    const DecodedPerformance& performance) noexcept {
+    Swp00PerformanceControlUpdateResult result;
+    if (!performanceControlCalibration_)
+        return result;
+
+    for (auto& held : heldNotes_) {
+        if (held.multiPart)
+            continue;
+
+        for (auto& lease : held.voices) {
+            if (!lease.hasPerformancePlaybackPlan ||
+                lease.layerIndex >= performance.layers.size())
+                continue;
+
+            auto& plan = lease.performancePlaybackPlan;
+            if (!plan.swp00Controls)
+                continue;
+
+            const auto& layer = performance.layers[lease.layerIndex];
+            plan.rawLayerParameterBytes = layer.raw;
+            plan.effectiveLayerParameterBytes = layer.effectiveParameterBytes();
+            plan.controlOffsets = layer.controlOffsets();
+            plan.commonParameters = performance.common;
+
+            const auto previous = plan.swp00Controls->registers;
+            performanceControlCalibration_->apply(
+                plan.effectiveLayerParameterBytes,
+                plan.swp00Controls->registers);
+
+            bool voiceChanged = false;
+            for (std::uint8_t parameter = 0;
+                 parameter < Swp00PerformanceControlCalibration::parameterCount;
+                 ++parameter) {
+                if (!performanceControlCalibration_->hasCurve(parameter))
+                    continue;
+
+                const auto target =
+                    performanceControlCalibration_->targetRegister(parameter);
+                if (target >= plan.swp00Controls->registers.size() ||
+                    previous[target] == plan.swp00Controls->registers[target])
+                    continue;
+
+                swp_.write_register(
+                    channelRegister(static_cast<std::uint8_t>(0x20U + target),
+                                    lease.channel),
+                    plan.swp00Controls->registers[target]);
+                ++result.updatedRegisterCount;
+                voiceChanged = true;
+            }
+            if (voiceChanged)
+                ++result.updatedVoiceCount;
+        }
+    }
+    return result;
 }
 
 void Swp00VoiceDispatcher::setPortamentoCalibration(
