@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cs1x/awm2_voice_map.hpp"
+#include "cs1x/fixed_capacity_vector.hpp"
 #include "cs1x/multi.hpp"
 #include "cs1x/swp00_mixer_calibration.hpp"
 #include "cs1x/swp00_portamento_calibration.hpp"
@@ -74,7 +75,7 @@ struct Swp00NoteOnResult {
     std::size_t skippedUnsupportedParts{};
     std::size_t shiftedOutOfRangeParts{};
     std::size_t reserveBlockedPartCount{};
-    std::vector<Swp00LayerDispatchResult> layers;
+    FixedCapacityVector<Swp00LayerDispatchResult, 32> layers;
 };
 
 enum class Swp00LayerReleaseStatus : std::uint8_t {
@@ -107,7 +108,7 @@ struct Swp00NoteOffResult {
     std::size_t ignoredByDrumNoteOffVoiceCount{};
     std::size_t deferredVoiceCount{};
     std::size_t resumedMonophonicVoiceCount{};
-    std::vector<Swp00LayerReleaseResult> layers;
+    FixedCapacityVector<Swp00LayerReleaseResult, 32> layers;
 };
 
 
