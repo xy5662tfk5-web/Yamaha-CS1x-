@@ -12,6 +12,8 @@
 
 namespace cs1x {
 
+class Swp00VoiceDispatcher;
+
 enum class Cs1xPanelMode : std::uint8_t {
     Performance,
     Multi,
@@ -71,6 +73,9 @@ public:
                      MultiModeState& multi) noexcept;
 
     Cs1xPanelMode mode() const noexcept { return mode_; }
+    // Attach once the voice dispatcher and verified calibration tables exist.
+    // The dispatcher must outlive this binding.
+    void attachVoiceDispatcher(Swp00VoiceDispatcher* dispatcher) noexcept;
     Cs1xPanelStatus handleControl(std::string_view control,
                                   std::uint8_t value) noexcept;
     void setMode(Cs1xPanelMode mode) noexcept { mode_ = mode; }
@@ -143,9 +148,11 @@ private:
                                   std::uint8_t value) noexcept;
 
     void rebuildPerformance() noexcept;
+    void refreshActivePerformanceVoices() noexcept;
 
     DecodedPerformance& performance_;
     MultiModeState& multi_;
+    Swp00VoiceDispatcher* voiceDispatcher_{};
     PerformanceCommon baseCommon_{};
     std::array<PerformanceLayer, 4> baseLayers_{};
     std::array<std::uint8_t, 6> knobValues_{};
