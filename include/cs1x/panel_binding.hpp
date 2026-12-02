@@ -117,6 +117,34 @@ public:
                              std::uint16_t value14) const noexcept;
     bool queuePanelModulation(Swp00MidiEventQueue& queue, std::uint64_t frame,
                               std::uint8_t value) const noexcept;
+    bool queuePanelNote(Swp00MidiEventSpscQueue& queue, std::uint64_t frame,
+                        std::uint8_t note, bool pressed, std::uint8_t velocity,
+                        const std::array<std::uint8_t, 4>& releaseSpeedByLayer,
+                        const std::array<std::uint8_t, 16>& releaseSpeedByPart) const noexcept;
+    bool queuePanelPitchBend(Swp00MidiEventSpscQueue& queue, std::uint64_t frame,
+                             std::uint16_t value14) const noexcept;
+    bool queuePanelModulation(Swp00MidiEventSpscQueue& queue, std::uint64_t frame,
+                              std::uint8_t value) const noexcept;
+    bool queueNoteOn(Swp00MidiEventSpscQueue& queue, std::uint64_t frame,
+                     std::uint8_t note, std::uint8_t velocity,
+                     const std::array<std::uint8_t, 4>& releaseSpeedByLayer,
+                     const std::array<std::uint8_t, 16>& releaseSpeedByPart) const noexcept;
+    bool queueNoteOff(Swp00MidiEventSpscQueue& queue, std::uint64_t frame,
+                      std::uint8_t note,
+                      const std::array<std::uint8_t, 4>& releaseSpeedByLayer,
+                      const std::array<std::uint8_t, 16>& releaseSpeedByPart) const noexcept;
+    bool queueControlChange(Swp00MidiEventSpscQueue& queue, std::uint64_t frame,
+                            std::uint8_t controller,
+                            std::uint8_t value) const noexcept;
+    bool queuePitchBend(Swp00MidiEventSpscQueue& queue, std::uint64_t frame,
+                        std::uint8_t lsb, std::uint8_t msb) const noexcept;
+    bool queueChannelAftertouch(Swp00MidiEventSpscQueue& queue, std::uint64_t frame,
+                                std::uint8_t pressure) const noexcept;
+    bool queueKeyAftertouch(Swp00MidiEventSpscQueue& queue, std::uint64_t frame,
+                            std::uint8_t note,
+                            std::uint8_t pressure) const noexcept;
+    bool queueProgramChange(Swp00MidiEventSpscQueue& queue, std::uint64_t frame,
+                            std::uint8_t program) const noexcept;
     bool queueNoteOn(Swp00MidiEventQueue& queue, std::uint64_t frame,
                      std::uint8_t note, std::uint8_t velocity,
                      const std::array<std::uint8_t, 4>& releaseSpeedByLayer,
@@ -154,6 +182,12 @@ private:
                                   std::array<PerformanceLayer, 4>& layers,
                                   std::uint8_t parameter,
                                   std::uint8_t value) noexcept;
+
+    template <typename Queue>
+    bool submitPanelEvent(Queue& queue, Swp00ScheduledMidiEvent event) const noexcept {
+        event.midiChannel = midiChannel_;
+        return queue.enqueue(event);
+    }
 
     void rebuildPerformance() noexcept;
     void refreshActivePerformanceVoices() noexcept;
