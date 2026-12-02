@@ -6,6 +6,7 @@
 #include "cs1x/swp00_portamento_calibration.hpp"
 #include "cs1x/swp00_meg_effect_calibration.hpp"
 #include "cs1x/swp00_performance_control_calibration.hpp"
+#include "cs1x/swp00_multi_part_control_calibration.hpp"
 
 #include <array>
 #include <cstddef>
@@ -33,6 +34,7 @@ struct Swp00LayerDispatchResult {
     std::uint8_t appliedVelocity{};
     std::uint8_t calibratedMixerRegisterCount{};
     std::uint8_t calibratedPerformanceControlRegisterCount{};
+    std::uint8_t calibratedMultiPartControlRegisterCount{};
     std::uint8_t drumSetupIndex{0xff};
     std::string voiceZoneId;
     std::string message;
@@ -287,10 +289,14 @@ public:
     // captures/firmware tables. Null disables the per-voice overlay.
     void setPerformanceControlCalibration(
         const Swp00PerformanceControlCalibration* calibration) noexcept;
+    void setMultiPartControlCalibration(
+        const Swp00MultiPartControlCalibration* calibration) noexcept;
     // Reapply configured curves to currently held Performance voices after
     // panel edits; only changed calibrated control bytes are rewritten.
     Swp00PerformanceControlUpdateResult refreshHeldPerformanceControls(
         const DecodedPerformance& performance) noexcept;
+    Swp00PerformanceControlUpdateResult refreshHeldMultiPartToneControls(
+        const MultiModeState& multi, std::uint8_t midiChannel) noexcept;
     // Portamento times are frame-based only when a DumpVerified transfer
     // curve is installed. Without calibration, notes start at their target pitch.
     void setPortamentoCalibration(
@@ -373,6 +379,8 @@ private:
         PortamentoRamp portamento{};
         Awm2VoicePlaybackPlan performancePlaybackPlan{};
         bool hasPerformancePlaybackPlan{};
+        Awm2VoicePlaybackPlan multiPartPlaybackPlan{};
+        bool hasMultiPartPlaybackPlan{};
     };
 
     struct MonoPartVoiceSnapshot {
@@ -404,6 +412,7 @@ private:
     const Swp00WaveBusMap& busMap_;
     const Swp00MultiPartMixerCalibration* mixerCalibration_{};
     const Swp00PerformanceControlCalibration* performanceControlCalibration_{};
+    const Swp00MultiPartControlCalibration* multiPartControlCalibration_{};
     const Swp00PortamentoCalibration* portamentoCalibration_{};
     std::vector<HeldNote> heldNotes_;
     std::array<EnvelopeBaseline, 32> envelopeBaselines_{};
