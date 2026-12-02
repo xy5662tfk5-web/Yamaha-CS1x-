@@ -32,6 +32,11 @@ int main() {
     assert(!calibration.setCurve(19, 6, attackCurve,
                                  WaveMapEvidence::DumpVerified,
                                  "   \t ", &error));
+    std::array<std::uint8_t, 128> invalidDecaySpeed{};
+    invalidDecaySpeed.fill(0x80);
+    assert(!calibration.setCurve(21, 8, invalidDecaySpeed,
+                                 WaveMapEvidence::DumpVerified,
+                                 "would set the Key On release-trigger bit", &error));
 
     assert(calibration.setCurve(19, 6, attackCurve,
                                 WaveMapEvidence::DumpVerified,
