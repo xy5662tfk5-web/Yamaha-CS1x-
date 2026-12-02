@@ -1,5 +1,7 @@
 #pragma once
 
+#include "cs1x/fixed_capacity_vector.hpp"
+
 #include "cs1x/sysex.hpp"
 
 #include <array>
@@ -219,5 +221,10 @@ std::vector<LayerNoteRequest> routePerformanceNoteOn(
     const DecodedPerformance& performance,
     std::uint8_t note,
     std::uint8_t velocity);
+void routePerformanceNoteOnInto(
+    const DecodedPerformance& performance,
+    std::uint8_t note,
+    std::uint8_t velocity,
+    FixedCapacityVector<LayerNoteRequest, 4>& requests);
 
 } // namespace cs1x
