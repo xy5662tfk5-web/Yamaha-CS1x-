@@ -48,6 +48,13 @@ enum class Swp00NoteOnStatus : std::uint8_t {
     InvalidVelocity
 };
 
+struct Swp00PerformanceControlUpdateResult {
+    std::size_t updatedVoiceCount{};
+    std::size_t updatedRegisterCount{};
+
+    bool updated() const noexcept { return updatedRegisterCount != 0; }
+};
+
 struct Swp00NoteOnResult {
     Swp00NoteOnStatus status{Swp00NoteOnStatus::NoVoiceStarted};
     std::uint8_t midiChannel{};
@@ -360,6 +367,8 @@ private:
         bool monophonicPartVoice{};
         bool sameNoteSingleVoice{};
         PortamentoRamp portamento{};
+        Awm2VoicePlaybackPlan performancePlaybackPlan{};
+        bool hasPerformancePlaybackPlan{};
     };
 
     struct MonoPartVoiceSnapshot {
