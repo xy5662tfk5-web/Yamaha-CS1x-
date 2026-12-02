@@ -2289,6 +2289,84 @@ Swp00AllNotesOffResult Swp00VoiceDispatcher::allNotesOffMultiPart(
     return result;
 }
 
+Swp00AllNotesOffRealtimeResult Swp00VoiceDispatcher::allNotesOffRealtime(
+    std::uint8_t midiChannel,
+    const std::array<std::uint8_t, 4>& releaseSpeedByLayer) {
+    Swp00AllNotesOffRealtimeResult result;
+    result.midiChannel = midiChannel;
+    if (midiChannel > 15) {
+        result.status = Swp00AllNotesOffStatus::InvalidMidiChannel;
+        return result;
+    }
+    if (std::any_of(releaseSpeedByLayer.begin(), releaseSpeedByLayer.end(),
+                    [](std::uint8_t speed) { return speed > 0x7f; })) {
+        result.status = Swp00AllNotesOffStatus::InvalidReleaseSpeed;
+        return result;
+    }
+
+    Swp00NoteOffResult noteOffScratch;
+    while (true) {
+        const auto held = std::find_if(
+            heldNotes_.begin(), heldNotes_.end(),
+            [midiChannel](const HeldNote& candidate) {
+                return candidate.midiChannel == midiChannel &&
+                       !candidate.multiPart && !candidate.pendingRelease;
+            });
+        if (held == heldNotes_.end())
+            break;
+
+        const auto note = held->note;
+        noteOffInto(midiChannel, note, releaseSpeedByLayer, noteOffScratch);
+        if (noteOffScratch.status != Swp00NoteOffStatus::Released &&
+            noteOffScratch.status != Swp00NoteOffStatus::DeferredBySustain)
+            break;
+        result.releasedVoiceCount += noteOffScratch.releasedVoiceCount;
+        ++result.noteGroupsReleased;
+    }
+    result.status = Swp00AllNotesOffStatus::Completed;
+    return result;
+}
+
+Swp00AllNotesOffRealtimeResult
+Swp00VoiceDispatcher::allNotesOffMultiPartRealtime(
+    std::uint8_t midiChannel,
+    const std::array<std::uint8_t, 16>& releaseSpeedByPart) {
+    Swp00AllNotesOffRealtimeResult result;
+    result.midiChannel = midiChannel;
+    if (midiChannel > 15) {
+        result.status = Swp00AllNotesOffStatus::InvalidMidiChannel;
+        return result;
+    }
+    if (std::any_of(releaseSpeedByPart.begin(), releaseSpeedByPart.end(),
+                    [](std::uint8_t speed) { return speed > 0x7f; })) {
+        result.status = Swp00AllNotesOffStatus::InvalidReleaseSpeed;
+        return result;
+    }
+
+    Swp00NoteOffResult noteOffScratch;
+    while (true) {
+        const auto held = std::find_if(
+            heldNotes_.begin(), heldNotes_.end(),
+            [midiChannel](const HeldNote& candidate) {
+                return candidate.midiChannel == midiChannel &&
+                       candidate.multiPart && !candidate.pendingRelease;
+            });
+        if (held == heldNotes_.end())
+            break;
+
+        const auto note = held->note;
+        noteOffMultiPartInto(
+            midiChannel, note, releaseSpeedByPart, noteOffScratch);
+        if (noteOffScratch.status != Swp00NoteOffStatus::Released &&
+            noteOffScratch.status != Swp00NoteOffStatus::DeferredBySustain)
+            break;
+        result.releasedVoiceCount += noteOffScratch.releasedVoiceCount;
+        ++result.noteGroupsReleased;
+    }
+    result.status = Swp00AllNotesOffStatus::Completed;
+    return result;
+}
+
 Swp00AllSoundOffResult Swp00VoiceDispatcher::allSoundsOffMultiPart(
     std::uint8_t midiChannel) {
     Swp00AllSoundOffResult result;
