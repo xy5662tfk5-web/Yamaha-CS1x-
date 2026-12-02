@@ -148,6 +148,55 @@
 
   document.querySelectorAll("[data-kind='key']").forEach(bindKey);
 
+  function bindWheel(target) {
+    const control = target.dataset.control;
+    const maximum = control === "pitch" ? 16383 : 127;
+
+    const valueAt = (event) => {
+      const svg = target.ownerSVGElement;
+      const point = svg.createSVGPoint();
+      point.x = event.clientX;
+      point.y = event.clientY;
+      const local = point.matrixTransform(svg.getScreenCTM().inverse());
+      const y = Number(target.getAttribute("y"));
+      const height = Number(target.getAttribute("height"));
+      const position = Math.max(0, Math.min(1, (local.y - y) / height));
+      const normalized = 1 - position;
+      return Math.round(normalized * maximum);
+    };
+
+    const send = (value) => {
+      const bounded = Math.max(0, Math.min(maximum, Math.round(value)));
+      target.setAttribute("aria-valuenow", String(bounded));
+      const message = {
+        type: "cs1x-panel-controller",
+        control,
+        value: bounded
+      };
+      postMessage(message, "cs1x-panel-controller");
+    };
+
+    target.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      target.focus({ preventScroll: true });
+      target.setPointerCapture(event.pointerId);
+      send(valueAt(event));
+    });
+    target.addEventListener("pointermove", (event) => {
+      if (!target.hasPointerCapture(event.pointerId)) return;
+      send(valueAt(event));
+    });
+    target.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+      event.preventDefault();
+      const current = Number(target.getAttribute("aria-valuenow") || 0);
+      const step = control === "pitch" ? 128 : 1;
+      send(current + (event.key === "ArrowUp" ? step : -step));
+    });
+  }
+
+  document.querySelectorAll("[data-kind='wheel']").forEach(bindWheel);
+
   let sceneCycle = -1;
   document.querySelectorAll("[data-kind='button']").forEach((target) => {
     target.addEventListener("click", () => {
