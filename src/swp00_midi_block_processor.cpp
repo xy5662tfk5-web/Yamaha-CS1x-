@@ -320,6 +320,99 @@ Swp00MidiBlockResult renderSwp00MultiPartMidiBlock(
 }
 
 
+namespace {
+
+std::size_t transferIngressEvents(
+    Swp00MidiEventSpscQueue& ingress,
+    Swp00MidiEventQueue& audioTimeline,
+    bool& backpressured) noexcept {
+    std::size_t transferred = 0;
+    Swp00ScheduledMidiEvent event{};
+    while (ingress.peek(event)) {
+        // Do not discard a producer event until the audio-owned timeline has
+        // accepted it. If full, leave it pending for the next callback.
+        if (!audioTimeline.enqueue(event)) {
+            backpressured = true;
+            break;
+        }
+        if (!ingress.discard())
+            break; // Only one consumer is permitted; protects misuse.
+        ++transferred;
+    }
+    return transferred;
+}
+
+bool validRealtimeBlockArguments(
+    std::uint64_t blockStartFrame, float* left, float* right,
+    std::size_t blockFrames, Swp00MidiBlockResult& result) noexcept {
+    if (blockFrames == 0)
+        return false;
+    if (left == nullptr || right == nullptr) {
+        result.status = Swp00MidiBlockStatus::InvalidBuffer;
+        return false;
+    }
+    if (blockFrames > std::numeric_limits<std::uint64_t>::max() - blockStartFrame) {
+        result.status = Swp00MidiBlockStatus::FrameRangeOverflow;
+        return false;
+    }
+    return true;
+}
+
+} // namespace
+
+Swp00MidiBlockResult renderSwp00RealtimeMidiBlock(
+    Swp00& swp,
+    Swp00VoiceDispatcher& dispatcher,
+    Swp00MidiEventSpscQueue& ingress,
+    Swp00MidiEventQueue& audioTimeline,
+    const DecodedPerformance& performance,
+    std::uint64_t blockStartFrame,
+    float* left,
+    float* right,
+    std::size_t blockFrames,
+    bool allowHypothesis) {
+    Swp00MidiBlockResult result;
+    if (!validRealtimeBlockArguments(
+            blockStartFrame, left, right, blockFrames, result))
+        return result;
+
+    result.ingressEventsTransferred =
+        transferIngressEvents(ingress, audioTimeline, result.ingressBackpressured);
+    auto rendered = renderSwp00MidiBlock(
+        swp, dispatcher, audioTimeline, performance, blockStartFrame,
+        left, right, blockFrames, allowHypothesis);
+    rendered.ingressEventsTransferred = result.ingressEventsTransferred;
+    rendered.ingressBackpressured = result.ingressBackpressured;
+    return rendered;
+}
+
+Swp00MidiBlockResult renderSwp00RealtimeMultiPartMidiBlock(
+    Swp00& swp,
+    Swp00VoiceDispatcher& dispatcher,
+    Swp00MidiEventSpscQueue& ingress,
+    Swp00MidiEventQueue& audioTimeline,
+    MultiModeState& multi,
+    std::uint64_t blockStartFrame,
+    float* left,
+    float* right,
+    std::size_t blockFrames,
+    bool allowHypothesis) {
+    Swp00MidiBlockResult result;
+    if (!validRealtimeBlockArguments(
+            blockStartFrame, left, right, blockFrames, result))
+        return result;
+
+    result.ingressEventsTransferred =
+        transferIngressEvents(ingress, audioTimeline, result.ingressBackpressured);
+    auto rendered = renderSwp00MultiPartMidiBlock(
+        swp, dispatcher, audioTimeline, multi, blockStartFrame,
+        left, right, blockFrames, allowHypothesis);
+    rendered.ingressEventsTransferred = result.ingressEventsTransferred;
+    rendered.ingressBackpressured = result.ingressBackpressured;
+    return rendered;
+}
+
+
 Swp00MidiBlockResult renderSwp00PanelMidiBlock(
     Swp00& swp,
     Swp00VoiceDispatcher& dispatcher,
