@@ -130,6 +130,14 @@ int main() {
     assert(panel.handleControl("layer", 1) == Cs1xPanelStatus::Applied);
     assert(panel.handleControl("part", 2) == Cs1xPanelStatus::Applied);
     assert(panel.handleControl("mode", 1) == Cs1xPanelStatus::Applied);
+    assert(panel.mode() == Cs1xPanelMode::Multi);
+    assert(panel.audioMode() == Cs1xPanelMode::Multi);
+
+    panel.setMode(Cs1xPanelMode::Utility);
+    assert(panel.mode() == Cs1xPanelMode::Utility);
+    assert(panel.audioMode() == Cs1xPanelMode::Multi);
+    assert(panel.snapshot().mode == Cs1xPanelMode::Utility);
+    assert(panel.snapshot().audioMode == Cs1xPanelMode::Multi);
 
     panel.setMode(Cs1xPanelMode::Multi);
     assert(panel.setKnob(Cs1xPanelKnob::Attack, 88) == Cs1xPanelStatus::Applied);
