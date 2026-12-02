@@ -276,7 +276,7 @@ static Swp00MidiBlockResult renderSwp00MultiPartMidiBlockImpl(
             break;
         }
         case Swp00MidiEventType::ChannelAftertouch: {
-            if (panel->audioMode() != Cs1xPanelMode::Multi) {
+            if (panel != nullptr && panel->audioMode() != Cs1xPanelMode::Multi) {
                 accepted = false;
                 break;
             }
@@ -287,7 +287,7 @@ static Swp00MidiBlockResult renderSwp00MultiPartMidiBlockImpl(
             break;
         }
         case Swp00MidiEventType::KeyAftertouch: {
-            if (panel->audioMode() != Cs1xPanelMode::Multi) {
+            if (panel != nullptr && panel->audioMode() != Cs1xPanelMode::Multi) {
                 accepted = false;
                 break;
             }
