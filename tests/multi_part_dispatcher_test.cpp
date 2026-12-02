@@ -7,6 +7,7 @@
 #include <sys/resource.h>
 #endif
 #include <cassert>
+#include <cstdio>
 #include <cstdint>
 #include <iostream>
 #include <memory>
@@ -208,6 +209,8 @@ void assertEnvelopeMode(Swp00& swp, std::uint8_t channel,
 
 static int runMultiPartDispatcherTestSuite() {
     using namespace cs1x;
+    std::fprintf(stderr, "[mpd] entered suite; result sizes %zu/%zu\\n",
+                 sizeof(Swp00NoteOnResult), sizeof(Swp00NoteOffResult));
 
     Awm2SampleMap samples;
     Swp00WaveBusMap bus;
@@ -1780,16 +1783,22 @@ int main() {
     // this entry point or this stack adjustment.
     struct rlimit stackLimit {};
     if (getrlimit(RLIMIT_STACK, &stackLimit) == 0) {
-        constexpr rlim_t requestedStack = 16U * 1024U * 1024U;
+        constexpr rlim_t requestedStack = 64U * 1024U * 1024U;
         rlim_t targetStack = requestedStack;
         if (stackLimit.rlim_max != RLIM_INFINITY &&
             targetStack > stackLimit.rlim_max)
             targetStack = stackLimit.rlim_max;
         if (stackLimit.rlim_cur < targetStack) {
             stackLimit.rlim_cur = targetStack;
-            (void)setrlimit(RLIMIT_STACK, &stackLimit);
+            const int limitResult = setrlimit(RLIMIT_STACK, &stackLimit);
+            std::fprintf(stderr, "[mpd] stack limit set result=%d target=%llu\\n",
+                         limitResult, static_cast<unsigned long long>(targetStack));
+        } else {
+            std::fprintf(stderr, "[mpd] existing stack limit=%llu\\n",
+                         static_cast<unsigned long long>(stackLimit.rlim_cur));
         }
     }
 #endif
+    std::fprintf(stderr, "[mpd] main calling test suite\\n");
     return runMultiPartDispatcherTestSuite();
 }
