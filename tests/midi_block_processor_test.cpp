@@ -999,18 +999,6 @@ int main() {
         *bendSwp, bendDispatcher, bendQueue, bendPerformance, 32,
         bentNextLeft.data(), bentNextRight.data(), 1, true);
     assert(bentNextBlock.eventsProcessed == 1);
-    if (bentNextBlock.rejectedEvents != 0) {
-        const auto diagnostic = bendDispatcher.noteOn(
-            bendPerformance, 0, 64, 100, true);
-        std::cerr << "Performance bent follow-up Note On: status="
-                  << static_cast<int>(diagnostic.status)
-                  << " started=" << diagnostic.startedVoiceCount;
-        for (const auto& layer : diagnostic.layers)
-            std::cerr << " layerStatus=" << static_cast<int>(layer.status)
-                      << " voiceMapStatus=" << static_cast<int>(layer.voiceMapStatus)
-                      << " message=" << layer.message;
-        std::cerr << std::endl;
-    }
     assert(bentNextBlock.rejectedEvents == 0);
     assert(readBendPitch(1) == *note64Bent);
 
