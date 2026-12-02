@@ -166,10 +166,10 @@ int main() {
 
     // The 61-key bed runs from C1 (MIDI 36) through C6 (MIDI 96).
     Swp00MidiEventQueue keybedQueue;
-    assert(panel.queueNoteOn(keybedQueue, 256, 36, 96, layerRelease, partRelease));
-    assert(panel.queueNoteOff(keybedQueue, 272, 36, layerRelease, partRelease));
-    assert(panel.queueNoteOn(keybedQueue, 288, 96, 96, layerRelease, partRelease));
-    assert(panel.queueNoteOff(keybedQueue, 304, 96, layerRelease, partRelease));
+    assert(panel.queuePanelNote(keybedQueue, 256, 36, true, 96, layerRelease, partRelease));
+    assert(panel.queuePanelNote(keybedQueue, 272, 36, false, 0, layerRelease, partRelease));
+    assert(panel.queuePanelNote(keybedQueue, 288, 96, true, 96, layerRelease, partRelease));
+    assert(panel.queuePanelNote(keybedQueue, 304, 96, false, 0, layerRelease, partRelease));
     assert(keybedQueue.size() == 4);
     assert(keybedQueue.popNextEventInBlock(256, 64, event));
     assert(event.type == Swp00MidiEventType::NoteOn && event.note == 36);
