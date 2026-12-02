@@ -424,6 +424,56 @@ void assertPreparedSpscMultiBlockHasNoHeapAllocations() {
     assert(dispatcher.heldNoteCount() == 0);
     assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
 }
+
+void assertSwp00RenderEffectsHaveNoHeapAllocations() {
+    Awm2SampleMap samples;
+    Swp00WaveBusMap bus;
+    addSample(samples, bus);
+    Awm2VoiceMap voices;
+    addZone(voices, 1);
+
+    std::vector<std::uint8_t> rom(256, 0xff);
+    for (std::size_t i = 0; i < 128; ++i) {
+        const std::int16_t sample = (i & 8U) ? 12000 : -12000;
+        const auto address = i * 2;
+        rom[address] = static_cast<std::uint8_t>(sample & 0xff);
+        rom[address + 1] = static_cast<std::uint8_t>(
+            (static_cast<std::uint16_t>(sample) >> 8) & 0xff);
+    }
+
+    Swp00 swp;
+    swp.set_wave_rom(std::move(rom));
+    // Seed the two global MEG output scaling coefficients used by the mixer.
+    swp.write_register(0x200 + 0xbe * 2, 0x00);
+    swp.write_register(0x200 + 0xbe * 2 + 1, 0x80);
+    swp.write_register(0x200 + 0x01 * 2, 0x00);
+    swp.write_register(0x200 + 0x01 * 2 + 1, 0x80);
+
+    Swp00VoiceDispatcher dispatcher(swp, voices, samples, bus);
+    assert(dispatcher.prepareRealtimeCapacity(2, 4));
+    const auto currentPerformance = performance();
+    Swp00NoteOnResult noteOn;
+    assert(dispatcher.noteOnInto(
+        currentPerformance, 0, 60, 100, noteOn, true).status ==
+        Swp00NoteOnStatus::Started);
+
+    constexpr std::array<std::uint8_t, 4> megModes{{0x00, 0x40, 0x80, 0xc0}};
+    std::array<float, 32> left{};
+    std::array<float, 32> right{};
+    trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
+    for (const auto mode : megModes) {
+        swp.write_register(0x04, mode);
+        swp.render(left.data(), right.data(), left.size());
+    }
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+    assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
+
+    Swp00NoteOffResult noteOff;
+    const std::array<std::uint8_t, 4> release{{0x35, 0, 0, 0}};
+    dispatcher.noteOffInto(0, 60, release, noteOff);
+    assert(noteOff.status == Swp00NoteOffStatus::Released);
+}
 } // namespace
 
 int main() {
@@ -1513,6 +1563,7 @@ int main() {
     assertPreparedMultiBlockHasNoHeapAllocations();
     assertPreparedSpscPerformanceBlockHasNoHeapAllocations();
     assertPreparedSpscMultiBlockHasNoHeapAllocations();
+    assertSwp00RenderEffectsHaveNoHeapAllocations();
 
     std::cout << "SWP00 MIDI block processor tests passed.\n";
     return 0;
