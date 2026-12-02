@@ -758,6 +758,47 @@ int main() {
     assert(allocationAuditDispatcher.heldNoteCount() == 0);
     assert(trackedAllocations == 0);
 
+    // Invalid-input/error paths also report through bounded error sinks.
+    // These must not allocate even though they populate diagnostic text.
+    FixedString<255> boundedError;
+    Swp00EnvelopeStatus invalidEnvelope{};
+    Awm2VoicePlaybackPlan invalidPlaybackPlan{};
+    std::array<Swp00SampleRegisterWrite, 8> invalidSampleWrites{};
+    LayerNoteRequest invalidLayerRequest{};
+    trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
+    const bool invalidEnvelopeRead =
+        readSwp00VoiceEnvelopeStatus(
+            allocationAuditSwp, 32, invalidEnvelope, &boundedError);
+    const bool invalidKeyOn =
+        triggerSwp00VoiceKeyOn(allocationAuditSwp, 32, &boundedError);
+    const bool invalidRelease =
+        triggerSwp00VoiceRelease(allocationAuditSwp, 32, 0, &boundedError);
+    const bool invalidCompletePlayback =
+        applySwp00CompletePlaybackAndKeyOn(
+            allocationAuditSwp, invalidPlaybackPlan, true, &boundedError);
+    const bool invalidSampleEncode =
+        encodeSwp00SampleRegisterWrites(
+            samples.records()[0], 32, bus, invalidSampleWrites,
+            true, &boundedError);
+    const auto invalidLayerPlan = voices.prepareLayerNote(
+        invalidLayerRequest, 32, samples, bus, true);
+    Awm2SampleMap invalidSampleMap;
+    Awm2SampleRecord invalidSampleRecord;
+    const auto invalidSampleValidation =
+        invalidSampleMap.validate(invalidSampleRecord, bus, true);
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+    const auto trackedErrorAllocations =
+        trackedHeapAllocationCount.load(std::memory_order_relaxed);
+    assert(!invalidEnvelopeRead && !boundedError.empty());
+    assert(!invalidKeyOn);
+    assert(!invalidRelease);
+    assert(!invalidCompletePlayback);
+    assert(!invalidSampleEncode);
+    assert(invalidLayerPlan.status == Awm2VoiceMapStatus::InvalidRequest);
+    assert(invalidSampleValidation.status == SampleMapStatus::InvalidId);
+    assert(trackedErrorAllocations == 0);
+
     std::cout << "SWP00 Performance voice dispatcher tests passed.\n";
     return 0;
 }
