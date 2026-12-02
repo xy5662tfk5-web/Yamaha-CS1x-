@@ -40,7 +40,10 @@ bool Cs1xSwp00AudioHost::enqueueEvent(
     const Swp00ScheduledMidiEvent& event) noexcept {
     while (producerLock_.test_and_set(std::memory_order_acquire)) {
     }
-    const bool accepted = ingress_.enqueue(event);
+    auto timestamped = event;
+    timestamped.absoluteFrame =
+        frameCursor_.load(std::memory_order_acquire);
+    const bool accepted = ingress_.enqueue(timestamped);
     producerLock_.clear(std::memory_order_release);
     return accepted;
 }
@@ -54,10 +57,7 @@ Swp00HostInputStatus Cs1xSwp00AudioHost::enqueueMidi(
 
     const auto command = static_cast<std::uint8_t>(status & 0xf0U);
     const auto channel = static_cast<std::uint8_t>(status & 0x0fU);
-    const auto audioMode = panel_.audioMode();
-
     Swp00ScheduledMidiEvent event{};
-    event.absoluteFrame = frameCursor_.load(std::memory_order_acquire);
     event.midiChannel = channel;
     event.releaseSpeedByLayer = releaseSpeedByLayer_;
     event.releaseSpeedByPart = releaseSpeedByPart_;
@@ -73,8 +73,6 @@ Swp00HostInputStatus Cs1xSwp00AudioHost::enqueueMidi(
         event.value = data2;
         break;
     case 0xa0:
-        if (audioMode != Cs1xPanelMode::Multi)
-            return Swp00HostInputStatus::UnsupportedByCurrentMode;
         event.type = Swp00MidiEventType::KeyAftertouch;
         event.note = data1;
         event.value = data2;
@@ -82,25 +80,15 @@ Swp00HostInputStatus Cs1xSwp00AudioHost::enqueueMidi(
     case 0xb0:
         event.controller = data1;
         event.value = data2;
-        if (data1 == 64 && audioMode == Cs1xPanelMode::Performance) {
-            event.type = Swp00MidiEventType::SustainPedal;
-        } else if (data1 == 123) {
-            event.type = Swp00MidiEventType::AllNotesOff;
-        } else if (audioMode == Cs1xPanelMode::Multi) {
-            event.type = Swp00MidiEventType::ControlChange;
-        } else {
-            return Swp00HostInputStatus::UnsupportedByCurrentMode;
-        }
+        event.type = data1 == 64
+            ? Swp00MidiEventType::SustainPedal
+            : Swp00MidiEventType::ControlChange;
         break;
     case 0xc0:
-        if (audioMode != Cs1xPanelMode::Multi)
-            return Swp00HostInputStatus::UnsupportedByCurrentMode;
         event.type = Swp00MidiEventType::ProgramChange;
         event.value = data1;
         break;
     case 0xd0:
-        if (audioMode != Cs1xPanelMode::Multi)
-            return Swp00HostInputStatus::UnsupportedByCurrentMode;
         event.type = Swp00MidiEventType::ChannelAftertouch;
         event.value = data1;
         break;
@@ -123,9 +111,9 @@ Swp00HostInputStatus Cs1xSwp00AudioHost::enqueuePanelControl(
     if (control == nullptr || value > 127)
         return Swp00HostInputStatus::InvalidMessage;
 
-    const auto frame = frameCursor_.load(std::memory_order_acquire);
     while (producerLock_.test_and_set(std::memory_order_acquire)) {
     }
+    const auto frame = frameCursor_.load(std::memory_order_acquire);
     const bool accepted = panel_.queuePanelControl(
         ingress_, frame, control, value);
     producerLock_.clear(std::memory_order_release);
@@ -140,9 +128,9 @@ Swp00HostInputStatus Cs1xSwp00AudioHost::enqueuePanelNote(
     if (note > 127 || velocity > 127)
         return Swp00HostInputStatus::InvalidMessage;
 
-    const auto frame = frameCursor_.load(std::memory_order_acquire);
     while (producerLock_.test_and_set(std::memory_order_acquire)) {
     }
+    const auto frame = frameCursor_.load(std::memory_order_acquire);
     const bool accepted = panel_.queuePanelNote(
         ingress_, frame, note, pressed, velocity,
         releaseSpeedByLayer_, releaseSpeedByPart_);
@@ -186,6 +174,12 @@ Swp00MidiBlockResult Cs1xSwp00AudioHost::renderInterleaved(
             return total;
         }
 
+        // Publish the next safe event boundary before entering the render
+        // callback. Producers which arrive during this block are timestamped
+        // at its end and consumed by the next block, never backdated into a
+        // block whose ingress transfer has already run.
+        frameCursor_.store(blockStart + chunk, std::memory_order_release);
+
         const auto result = renderSwp00RealtimePanelModeBlock(
             swp_, dispatcher_, ingress_, audioTimeline_,
             performance_, multi_, panel_, blockStart,
@@ -211,7 +205,6 @@ Swp00MidiBlockResult Cs1xSwp00AudioHost::renderInterleaved(
             total.ingressBackpressured || result.ingressBackpressured;
         rendered += chunk;
         total.outputFrames += chunk;
-        frameCursor_.store(blockStart + chunk, std::memory_order_release);
     }
 
     return total;

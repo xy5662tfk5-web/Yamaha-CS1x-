@@ -15,7 +15,7 @@ The host adapter does not contain a substitute synthesizer. It calls \`renderSwp
 - Feed panel actions using \`enqueuePanelControl()\` / \`enqueuePanelNote()\`; these share the same audio-frame timeline.
 - Call \`renderInterleaved(float*, frames)\` from the host render callback. It emits interleaved stereo float audio and splits host buffers into fixed 512-frame chunks.
 
-Multiple non-audio producers (for example, WebKit UI and CoreMIDI) are serialized before writing to the SPSC ingress queue. The audio consumer never acquires that producer lock.
+Multiple non-audio producers (for example, WebKit UI and CoreMIDI) are serialized before writing to the SPSC ingress queue. MIDI events are not filtered by the mutable panel mode on the producer thread: Performance/Multi routing is resolved by the block renderer at the event's sample-frame boundary. Performance-only rejection of Multi CC/Aftertouch paths happens in the renderer. The host publishes the next block boundary before rendering so events arriving mid-block are timestamped for the following block, rather than being backdated into a block whose ingress transfer has already run. The audio consumer never acquires the producer lock.
 
 ## Evidence and audio limitations
 

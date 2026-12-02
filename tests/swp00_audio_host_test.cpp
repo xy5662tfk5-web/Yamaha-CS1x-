@@ -163,10 +163,22 @@ int main() {
     assert(host.renderedFrameCount() ==
            64 + Cs1xSwp00AudioHost::maxRenderChunkFrames + 37);
 
-    // Events which the current Performance block processor does not map are
-    // rejected at ingress rather than counted later as silent/unhandled CCs.
+    // The producer does not read the mutable Performance/Multi mode.
+    // Timestamped rendering rejects a Multi-only CC while Performance is active.
     assert(host.enqueueMidi(0xb0, 1, 64) ==
-           Swp00HostInputStatus::UnsupportedByCurrentMode);
+           Swp00HostInputStatus::Accepted);
+    const auto unsupportedCc = host.renderInterleaved(output.data(), 1);
+    assert(unsupportedCc.status == Swp00MidiBlockStatus::Rendered);
+    assert(unsupportedCc.eventsProcessed == 1);
+    assert(unsupportedCc.rejectedEvents == 1);
+
+    assert(host.enqueueMidi(0xd0, 32, 0) ==
+           Swp00HostInputStatus::Accepted);
+    const auto unsupportedAftertouch =
+        host.renderInterleaved(output.data(), 1);
+    assert(unsupportedAftertouch.status == Swp00MidiBlockStatus::Rendered);
+    assert(unsupportedAftertouch.rejectedEvents == 1);
+
     assert(host.enqueueMidi(0x90, 60, 0x80) ==
            Swp00HostInputStatus::InvalidMessage);
 

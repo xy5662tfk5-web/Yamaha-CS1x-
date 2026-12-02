@@ -276,6 +276,10 @@ static Swp00MidiBlockResult renderSwp00MultiPartMidiBlockImpl(
             break;
         }
         case Swp00MidiEventType::ChannelAftertouch: {
+            if (panel.audioMode() != Cs1xPanelMode::Multi) {
+                accepted = false;
+                break;
+            }
             const auto update = dispatcher.dispatchMultiPartChannelAftertouch(
                 multi, event.midiChannel, event.value);
             accepted = update.midiState.status == MultiPartMidiUpdateStatus::Applied ||
@@ -283,6 +287,10 @@ static Swp00MidiBlockResult renderSwp00MultiPartMidiBlockImpl(
             break;
         }
         case Swp00MidiEventType::KeyAftertouch: {
+            if (panel.audioMode() != Cs1xPanelMode::Multi) {
+                accepted = false;
+                break;
+            }
             const auto update = dispatcher.dispatchMultiPartKeyAftertouch(
                 multi, event.midiChannel, event.note, event.value);
             accepted = update.midiState.status == MultiPartMidiUpdateStatus::Applied ||
