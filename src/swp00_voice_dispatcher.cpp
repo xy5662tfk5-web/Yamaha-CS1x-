@@ -24,7 +24,8 @@ Swp00VoiceDispatcher::Swp00VoiceDispatcher(
 bool Swp00VoiceDispatcher::prepareRealtimeCapacity(
     std::size_t maxHeldNoteGroups,
     std::size_t maxVoicesPerGroup) noexcept {
-    // One group per channel/key pair is the natural MIDI 1.0 upper bound.
+    // Keep setup-time reservations finite; repeated Note Ons may create
+    // multiple held groups for the same MIDI channel/key pair.
     // The shared SWP00 pool itself has only 32 physical voice channels.
     if (maxHeldNoteGroups == 0 || maxHeldNoteGroups > 16U * 128U ||
         maxVoicesPerGroup == 0 || maxVoicesPerGroup > 32U ||
