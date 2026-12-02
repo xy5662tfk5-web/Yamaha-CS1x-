@@ -67,11 +67,14 @@ bool Swp00MidiEventQueue::enqueue(
     queued.late = false;
 
     std::size_t insertAt = count_;
-    while (insertAt > 0 && eventLess(queued, events_[insertAt - 1])) {
-        events_[insertAt] = events_[insertAt - 1];
+    while (insertAt > 0 && eventLess(queued, events_[slot(insertAt - 1)]))
         --insertAt;
-    }
-    events_[insertAt] = queued;
+
+    // Keep the logical timeline sorted while allowing the consumer to pop in
+    // O(1): only insertion shifts entries; the head advances on each pop.
+    for (std::size_t i = count_; i > insertAt; --i)
+        events_[slot(i)] = events_[slot(i - 1)];
+    events_[slot(insertAt)] = queued;
     ++count_;
     return true;
 }
@@ -85,22 +88,22 @@ bool Swp00MidiEventQueue::popNextEventInBlock(
         return false;
 
     const auto blockEnd = blockStart + static_cast<std::uint64_t>(blockFrames);
-    if (events_[0].absoluteFrame >= blockEnd)
+    if (events_[head_].absoluteFrame >= blockEnd)
         return false;
 
-    event = events_[0];
+    event = events_[head_];
     event.late = event.absoluteFrame < blockStart;
     event.sampleOffset = event.late
         ? 0
         : static_cast<std::size_t>(event.absoluteFrame - blockStart);
 
-    for (std::size_t i = 1; i < count_; ++i)
-        events_[i - 1] = events_[i];
+    head_ = (head_ + 1) % kCapacity;
     --count_;
     return true;
 }
 
 void Swp00MidiEventQueue::clear() noexcept {
+    head_ = 0;
     count_ = 0;
     nextInsertionOrder_ = 0;
 }
