@@ -691,6 +691,17 @@ Swp00MidiBlockResult renderSwp00RealtimePanelModeBlock(
         }
 
         case Swp00MidiEventType::ControlChange: {
+            // In Performance mode Bank Select belongs to the Performance
+            // preset selector (MSB 63: Preset/User Performance), not to the
+            // dormant XG Multi Part state. No Performance bank resolver is
+            // installed yet, so report this path as unsupported rather than
+            // mutating hidden Multi Parts.
+            if ((event.controller == 0 || event.controller == 32) &&
+                panel.audioMode() != Cs1xPanelMode::Multi) {
+                accepted = false;
+                break;
+            }
+
             if (event.controller == 120) {
                 // CC120 is immediate for every voice owner. This includes a
                 // Performance note that remains held across a panel mode switch.
@@ -767,11 +778,18 @@ Swp00MidiBlockResult renderSwp00RealtimePanelModeBlock(
         }
 
         case Swp00MidiEventType::ProgramChange: {
-            const auto update = multi.applyMidiProgramChange(
-                event.midiChannel, event.value);
-            accepted =
-                update.status == MultiPartMidiUpdateStatus::Applied ||
-                update.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch;
+            if (panel.audioMode() != Cs1xPanelMode::Multi) {
+                // Program Change in Performance mode selects a Performance
+                // preset; that bank/program resolver is not present yet.
+                // Never apply it to the inactive Multi Part program table.
+                accepted = false;
+            } else {
+                const auto update = multi.applyMidiProgramChange(
+                    event.midiChannel, event.value);
+                accepted =
+                    update.status == MultiPartMidiUpdateStatus::Applied ||
+                    update.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch;
+            }
             break;
         }
 
