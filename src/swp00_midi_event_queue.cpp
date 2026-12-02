@@ -108,4 +108,56 @@ void Swp00MidiEventQueue::clear() noexcept {
     nextInsertionOrder_ = 0;
 }
 
+
+bool Swp00MidiEventSpscQueue::enqueue(
+    const Swp00ScheduledMidiEvent& event) noexcept {
+    if (!validEvent(event))
+        return false;
+
+    const auto write = writeIndex_.load(std::memory_order_relaxed);
+    const auto read = readIndex_.load(std::memory_order_acquire);
+    if (static_cast<std::uint32_t>(write - read) >= kCapacity)
+        return false;
+
+    auto queued = event;
+    queued.insertionOrder = write;
+    queued.sampleOffset = 0;
+    queued.late = false;
+    events_[write & kMask] = queued;
+    writeIndex_.store(write + 1U, std::memory_order_release);
+    return true;
+}
+
+bool Swp00MidiEventSpscQueue::peek(
+    Swp00ScheduledMidiEvent& event) const noexcept {
+    const auto read = readIndex_.load(std::memory_order_relaxed);
+    const auto write = writeIndex_.load(std::memory_order_acquire);
+    if (read == write)
+        return false;
+    event = events_[read & kMask];
+    return true;
+}
+
+bool Swp00MidiEventSpscQueue::discard() noexcept {
+    const auto read = readIndex_.load(std::memory_order_relaxed);
+    const auto write = writeIndex_.load(std::memory_order_acquire);
+    if (read == write)
+        return false;
+    readIndex_.store(read + 1U, std::memory_order_release);
+    return true;
+}
+
+bool Swp00MidiEventSpscQueue::dequeue(
+    Swp00ScheduledMidiEvent& event) noexcept {
+    if (!peek(event))
+        return false;
+    return discard();
+}
+
+std::size_t Swp00MidiEventSpscQueue::sizeApprox() const noexcept {
+    const auto write = writeIndex_.load(std::memory_order_acquire);
+    const auto read = readIndex_.load(std::memory_order_acquire);
+    return static_cast<std::uint32_t>(write - read);
+}
+
 } // namespace cs1x
