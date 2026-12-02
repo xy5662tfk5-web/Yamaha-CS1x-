@@ -655,6 +655,16 @@ void assertPanelModeSwitchRoutesWithinOneAudioBlock() {
     utilityPageOn.releaseSpeedByPart = partRelease;
     assert(ingress.enqueue(utilityPageOn));
 
+    Swp00ScheduledMidiEvent performanceAllSoundOff{};
+    performanceAllSoundOff.type = Swp00MidiEventType::ControlChange;
+    performanceAllSoundOff.absoluteFrame = 42;
+    performanceAllSoundOff.midiChannel = 0;
+    performanceAllSoundOff.controller = 120;
+    performanceAllSoundOff.value = 0;
+    performanceAllSoundOff.releaseSpeedByLayer = layerRelease;
+    performanceAllSoundOff.releaseSpeedByPart = partRelease;
+    assert(ingress.enqueue(performanceAllSoundOff));
+
     Swp00ScheduledMidiEvent utilityPageOff{};
     utilityPageOff.type = Swp00MidiEventType::NoteOff;
     utilityPageOff.absoluteFrame = 44;
@@ -674,8 +684,8 @@ void assertPanelModeSwitchRoutesWithinOneAudioBlock() {
     trackHeapAllocations.store(false, std::memory_order_relaxed);
 
     assert(rendered.status == Swp00MidiBlockStatus::Rendered);
-    assert(rendered.eventsProcessed == 9);
-    assert(rendered.ingressEventsTransferred == 9);
+    assert(rendered.eventsProcessed == 10);
+    assert(rendered.ingressEventsTransferred == 10);
     assert(!rendered.ingressBackpressured);
     assert(rendered.rejectedEvents == 0);
     assert(ingress.emptyApprox());
