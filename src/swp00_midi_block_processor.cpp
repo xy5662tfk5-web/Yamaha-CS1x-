@@ -724,6 +724,35 @@ Swp00MidiBlockResult renderSwp00RealtimePanelModeBlock(
                 break;
             }
 
+            if (event.controller == 121) {
+                if (event.value != 0) {
+                    accepted = false;
+                } else {
+                    // Reset both engines: the currently visible mode may not
+                    // own every held/pending note after timestamped mode changes.
+                    const auto performanceSustainReset =
+                        dispatcher.setSustainPedalRealtime(event.midiChannel, 0);
+                    const auto performancePitchReset =
+                        dispatcher.dispatchPerformancePitchBend(
+                            performance, event.midiChannel, 0, 64);
+                    const auto multiReset =
+                        dispatcher.dispatchMultiPartControlChange(
+                            multi, event.midiChannel, 121, 0,
+                            event.releaseSpeedByPart);
+                    accepted =
+                        performanceSustainReset.status !=
+                            Swp00SustainStatus::InvalidMidiChannel &&
+                        (multiReset.accepted() ||
+                         multiReset.midiState.status ==
+                            MultiPartMidiUpdateStatus::NoMatchingParts);
+                    // An out-of-range Performance Bend Sensitivity prevents
+                    // applying a pitch reset, but must not block controller
+                    // reset of Sustain/Part latches.
+                    (void)performancePitchReset;
+                }
+                break;
+            }
+
             if (event.controller == 123 || event.controller == 124 ||
                 event.controller == 125) {
                 if (event.value != 0) {
