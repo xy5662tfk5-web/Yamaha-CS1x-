@@ -376,9 +376,6 @@ void routePerformanceNoteOnInto(
         request.commonParameters = performance.common;
         requests.push_back(request);
     }
-    return requests;
-}
-
 }
 
 std::vector<LayerNoteRequest> routePerformanceNoteOn(
