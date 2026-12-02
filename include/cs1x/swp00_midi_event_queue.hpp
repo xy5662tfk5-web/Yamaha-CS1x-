@@ -2,6 +2,7 @@
 
 #include <array>
 #include <atomic>
+#include <type_traits>
 #include <cstddef>
 #include <cstdint>
 
@@ -70,7 +71,8 @@ private:
 
 
 // Single-producer/single-consumer ingress queue for a host MIDI/UI thread
-// feeding the audio thread. The consumer may peek, transfer into its private
+// feeding the audio thread. Exactly one producer and one consumer may access
+// the queue concurrently. The consumer may peek, transfer into its private
 // sample-sorted timeline, and only then discard the ingress slot.
 class Swp00MidiEventSpscQueue {
 public:
@@ -92,6 +94,8 @@ public:
 private:
     static_assert((kCapacity & (kCapacity - 1U)) == 0,
                   "SPSC queue capacity must be a power of two");
+    static_assert(std::is_trivially_copyable<Swp00ScheduledMidiEvent>::value,
+                  "SPSC payload must remain trivially copyable");
     static_assert(std::atomic<std::uint32_t>::is_always_lock_free,
                   "SPSC MIDI ingress requires lock-free 32-bit atomics");
 
