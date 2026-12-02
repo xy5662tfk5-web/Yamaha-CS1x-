@@ -26,6 +26,12 @@ The original 0x29-byte layer payload is copied verbatim into every `LayerNoteReq
 
 The Performance voice dispatcher copies the selected voice-zone's existing 16-byte control profile, then overlays only configured calibration destinations using `effectiveLayerParameterBytes`. Unconfigured destinations are byte-for-byte unchanged. The per-layer dispatch result reports how many registers were overlaid. No production curve is installed by default: the included synthetic fixture proves the code path and guardrails only, not an actual Yamaha transfer function.
 
+## XG Multi Part tone control transfer
+
+XG Multi Part note requests now preserve the selected Part's effective 0x29-byte parameter block separately from the original Performance-layer data. `Swp00MultiPartControlCalibration` provides independent 128-entry transfer tables from XG Part parameter offsets 0x00..0x28 to SWP00 control bytes 0x20..0x2F. As with the Performance calibration, only DumpVerified tables with provenance are accepted, duplicate SWP00 destinations are rejected, and the 0x28 release-trigger bit is guarded.
+
+The dispatcher applies these tables before Key On for normal Multi Part and Drum Setup voices. It stores each active Multi Part playback plan and refreshes only changed calibrated tone-control registers after a panel Part edit. Mono fallback snapshots are updated as well. The current unit tests use synthetic tables to verify this path; they do not constitute authentic Yamaha transfer measurements, and no production XG Part tone curves are installed by default.
+
 ## Router behavior
 
 `routePerformanceNoteOn()` returns one request per enabled layer whose note and velocity windows accept the incoming note-on. It applies the documented note shift and preserves the source bank/program and all currently known per-layer mix/velocity controls on the request.
