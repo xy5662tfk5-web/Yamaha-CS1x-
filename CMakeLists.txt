@@ -251,3 +251,60 @@ if(CS1X_BUILD_AU)
             "${CS1X_AU_COMPONENT_DIR}/Contents/Resources/AudioUnitSDK-Apache-2.0.txt"
         VERBATIM)
 endif()
+
+
+option(CS1X_BUILD_STANDALONE "Build the native macOS Standalone instrument app" OFF)
+if(CS1X_BUILD_STANDALONE)
+    if(NOT APPLE)
+        message(FATAL_ERROR "CS1X_BUILD_STANDALONE requires macOS and Apple frameworks")
+    endif()
+    if(NOT CMAKE_OBJCXX_COMPILER_LOADED)
+        enable_language(OBJCXX)
+    endif()
+    set(CMAKE_OBJCXX_STANDARD 17)
+    set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
+    set(CMAKE_OBJCXX_EXTENSIONS OFF)
+
+    find_library(STANDALONE_APPKIT_FRAMEWORK AppKit REQUIRED)
+    find_library(STANDALONE_WEBKIT_FRAMEWORK WebKit REQUIRED)
+    find_library(STANDALONE_AUDIOTOOLBOX_FRAMEWORK AudioToolbox REQUIRED)
+    find_library(STANDALONE_AUDIOUNIT_FRAMEWORK AudioUnit REQUIRED)
+    find_library(STANDALONE_COREAUDIO_FRAMEWORK CoreAudio REQUIRED)
+    find_library(STANDALONE_COREMIDI_FRAMEWORK CoreMIDI REQUIRED)
+    find_library(STANDALONE_COREFOUNDATION_FRAMEWORK CoreFoundation REQUIRED)
+
+    add_executable(CS1xStandalone MACOSX_BUNDLE plugin/CS1xStandalone.mm)
+    set_target_properties(CS1xStandalone PROPERTIES
+        OUTPUT_NAME "Yamaha CS1x Standalone"
+        OSX_ARCHITECTURES "${CMAKE_OSX_ARCHITECTURES}"
+        MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/plugin/CS1xStandalone-Info.plist"
+        MACOSX_BUNDLE_BUNDLE_NAME "Yamaha CS1x Standalone"
+    )
+    target_compile_features(CS1xStandalone PRIVATE cxx_std_17)
+    target_link_libraries(CS1xStandalone PRIVATE
+        "${STANDALONE_APPKIT_FRAMEWORK}"
+        "${STANDALONE_WEBKIT_FRAMEWORK}"
+        "${STANDALONE_AUDIOTOOLBOX_FRAMEWORK}"
+        "${STANDALONE_AUDIOUNIT_FRAMEWORK}"
+        "${STANDALONE_COREAUDIO_FRAMEWORK}"
+        "${STANDALONE_COREMIDI_FRAMEWORK}"
+        "${STANDALONE_COREFOUNDATION_FRAMEWORK}"
+    )
+
+    set(CS1X_STANDALONE_APP "${CMAKE_BINARY_DIR}/Yamaha CS1x Standalone.app")
+    set(CS1X_STANDALONE_RESOURCES "${CS1X_STANDALONE_APP}/Contents/Resources")
+    add_custom_command(TARGET CS1xStandalone POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${CS1X_STANDALONE_RESOURCES}"
+        COMMAND "${CMAKE_COMMAND}" -E copy
+            "${CMAKE_CURRENT_SOURCE_DIR}/ui/cs1x-plugin-editor.html"
+            "${CS1X_STANDALONE_RESOURCES}/cs1x-plugin-editor.html"
+        COMMAND "${CMAKE_COMMAND}" -E copy
+            "${CMAKE_CURRENT_SOURCE_DIR}/ui/cs1x-front-panel.svg.gz"
+            "${CS1X_STANDALONE_RESOURCES}/cs1x-front-panel.svg.gz"
+        COMMAND "${CMAKE_COMMAND}"
+            "-DINPUT=${CS1X_STANDALONE_RESOURCES}/cs1x-front-panel.svg.gz"
+            "-DOUTPUT=${CS1X_STANDALONE_RESOURCES}/cs1x-front-panel.svg"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/DecompressGzip.cmake"
+        VERBATIM
+    )
+endif()
