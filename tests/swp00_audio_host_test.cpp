@@ -149,8 +149,9 @@ int main() {
     assert(leftAudible && rightAudible);
 
     assert(host.enqueueMidi(0x80, 60, 0) == Swp00HostInputStatus::Accepted);
-    const auto off = host.renderInterleaved(output.data(), 64);
+    const auto off = host.renderInterleaved(output.data(), 32);
     assert(off.status == Swp00MidiBlockStatus::Rendered);
+    assert(off.outputFrames == 32);
     assert(off.eventsProcessed == 1);
     assert(off.rejectedEvents == 0);
     assert(host.renderedFrameCount() == 64);
