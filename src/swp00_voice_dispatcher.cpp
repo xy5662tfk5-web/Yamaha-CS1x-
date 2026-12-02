@@ -243,37 +243,54 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
     std::uint8_t velocity,
     bool allowHypothesis) {
     Swp00NoteOnResult result;
+    noteOnInto(performance, midiChannel, note, velocity, result, allowHypothesis);
+    return result;
+}
+
+void Swp00VoiceDispatcher::noteOnInto(
+    const DecodedPerformance& performance,
+    std::uint8_t midiChannel,
+    std::uint8_t note,
+    std::uint8_t velocity,
+    Swp00NoteOnResult& result,
+    bool allowHypothesis) {
+    result.status = Swp00NoteOnStatus::NoVoiceStarted;
     result.midiChannel = midiChannel;
     result.note = note;
     result.velocity = velocity;
+    result.startedVoiceCount = 0;
+    result.skippedUnsupportedParts = 0;
+    result.shiftedOutOfRangeParts = 0;
+    result.reserveBlockedPartCount = 0;
+    result.layers.clear();
 
     if (midiChannel > 15) {
         result.status = Swp00NoteOnStatus::InvalidMidiChannel;
-        return result;
+        return;
     }
     if (note > 127) {
         result.status = Swp00NoteOnStatus::InvalidNote;
-        return result;
+        return;
     }
     if (velocity == 0 || velocity > 127) {
         result.status = Swp00NoteOnStatus::InvalidVelocity;
-        return result;
+        return;
     }
 
     const auto requests = routePerformanceNoteOn(performance, note, velocity);
     if (requests.empty()) {
         result.status = Swp00NoteOnStatus::NoMatchingLayers;
-        return result;
+        return;
     }
     if (!canAddHeldNoteGroup(requests.size())) {
         result.status = Swp00NoteOnStatus::CapacityExceeded;
-        return result;
+        return;
     }
 
     HeldNote held;
     if (!acquireHeldNoteStorage(held, requests.size())) {
         result.status = Swp00NoteOnStatus::CapacityExceeded;
-        return result;
+        return;
     }
     held.midiChannel = midiChannel;
     held.note = note;
@@ -397,14 +414,14 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
     if (held.voices.empty()) {
         recycleUnusedHeldNote(std::move(held));
         result.status = Swp00NoteOnStatus::NoVoiceStarted;
-        return result;
+        return;
     }
 
     heldNotes_.push_back(std::move(held));
     result.status = result.startedVoiceCount == requests.size()
         ? Swp00NoteOnStatus::Started
         : Swp00NoteOnStatus::PartiallyStarted;
-    return result;
+    return;
 }
 
 Swp00PerformancePitchUpdateResult
