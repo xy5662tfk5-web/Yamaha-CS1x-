@@ -36,7 +36,7 @@ Awm2VoiceMapStatus Awm2VoiceMap::addZone(const Awm2VoiceZone& zone,
         (zone.kind == Awm2VoiceZoneKind::DrumSetup && zone.drumSetupIndex < 2);
     if (!validZoneKind ||
         zone.id.empty() || zone.sampleId.empty() || zone.sourceNote.empty() ||
-        zone.id.size() > FixedString<255>::capacity() ||
+        zone.id.size() > FixedString<96>::capacity() ||
         zone.sampleId.size() > FixedString<255>::capacity() ||
         zone.programNumber < 1 || zone.programNumber > 128 ||
         zone.keyLow > zone.keyHigh || zone.velocityLow > zone.velocityHigh ||
