@@ -47,7 +47,8 @@ enum class Swp00NoteOnStatus : std::uint8_t {
     NoVoiceStarted,
     InvalidMidiChannel,
     InvalidNote,
-    InvalidVelocity
+    InvalidVelocity,
+    CapacityExceeded
 };
 
 struct Swp00PerformanceControlUpdateResult {
@@ -338,6 +339,23 @@ public:
 
     std::size_t heldNoteCount() const noexcept { return heldNotes_.size(); }
 
+    // Call on the control/setup thread before starting the audio callback.
+    // This reserves the dispatcher's internal held-note vectors up front.
+    // It does not make result vectors, route preparation or string copies
+    // allocation-free; those require the fixed-result/prepared-plan API.
+    bool prepareRealtimeCapacity(
+        std::size_t maxHeldNoteGroups,
+        std::size_t maxVoicesPerGroup) noexcept;
+    bool hasPreparedRealtimeCapacity() const noexcept {
+        return preparedHeldNoteGroups_ != 0;
+    }
+    std::size_t preparedHeldNoteGroupCapacity() const noexcept {
+        return preparedHeldNoteGroups_;
+    }
+    std::size_t preparedVoicesPerGroupCapacity() const noexcept {
+        return preparedVoicesPerGroup_;
+    }
+
 private:
     enum class VoiceOwnerKind : std::uint8_t {
         None,
@@ -415,11 +433,19 @@ private:
     const Swp00MultiPartControlCalibration* multiPartControlCalibration_{};
     const Swp00PortamentoCalibration* portamentoCalibration_{};
     std::vector<HeldNote> heldNotes_;
+    // Non-zero only after prepareRealtimeCapacity() has successfully
+    // reserved the outer group vector and every group's inner voice vectors.
+    std::size_t preparedHeldNoteGroups_{};
+    std::size_t preparedVoicesPerGroup_{};
     std::array<EnvelopeBaseline, 32> envelopeBaselines_{};
     // Ownership remains until the SWP00 envelope becomes inactive, including
     // after MIDI Note Off, so Element Reserve counts voices in release tails.
     std::array<VoiceOwner, 32> voiceOwners_{};
     std::array<bool, 16> sustainPedalDown_{};
+
+    bool canAddHeldNoteGroup(std::size_t voiceCount) const noexcept;
+    bool canAppendToLastHeldNoteGroup(std::size_t additionalVoiceCount) const noexcept;
+    void reserveHeldNoteStorage(HeldNote& held, std::size_t minimumVoices);
 
     std::uint8_t findInactiveVoiceForMultiPart(
         const MultiModeState& multi, std::uint8_t requestedPart,
