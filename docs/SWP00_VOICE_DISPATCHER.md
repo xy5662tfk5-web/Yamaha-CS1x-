@@ -271,24 +271,33 @@ CC120 All Sound Off silences current channel voices immediately, then clears sus
 
 Before starting the audio callback, the host may call
 `prepareRealtimeCapacity(maxHeldNoteGroups, maxVoicesPerGroup)` on the
-control/setup thread. The supported bounds are 1..2048 held-note groups and
-1..32 voice leases per group. The 2048-group ceiling is a conservative storage
-guard, not a limit on distinct MIDI keys: repeated Note Ons for the same
-channel/key are separate held groups and each consumes a slot. On success,
-the outer held-note vector is reserved on the setup thread, and inner vectors
-of groups already held at setup time are also reserved. A later Note On still
-creates its local voice/snapshot vectors and reserves them in the dispatch
-path; this currently may allocate on the audio thread. A Note On that would
-exceed either configured bound returns `CapacityExceeded` before any Key On
-write. Drum notes merged into an existing group are checked against the same
-per-group lease limit.
+control/setup thread. The supported bounds are 1..2048 active held-note groups
+and 1..32 voice leases/snapshots per group. The 2048-group ceiling is a
+conservative storage guard, not a limit on distinct MIDI keys: repeated Note
+Ons for the same channel/key are separate held groups and each consumes a
+slot.
 
-This is a bounded-capacity guard and an outer-container allocation reduction,
-not a guarantee that Note On is allocation-free or real-time safe. The current by-value result objects still
-contain dynamic vectors and strings; route preparation and playback-plan IDs
-also copy dynamic strings. The block renderer therefore remains a reference
-integration until fixed-capacity result types, prebuilt playback plans and a
-complete allocation audit are in place. Hosts that do not call
+On success, the dispatcher reserves the active `heldNotes_` vector and builds
+a reusable pool of `HeldNote` slots. Every slot has both `voices` and
+`monoPartVoices` vector capacity prepared on the setup thread. Note On takes
+a slot from this pool; Note Off returns the slot after clearing its elements,
+which preserves the two vector backing buffers for reuse. The pool contains
+one extra scratch slot so Drum Setup events can merge into the last active
+group even when the configured active-group limit is reached. The public
+`availablePreparedHeldNoteSlots()` diagnostic includes that scratch slot.
+A Note On that exceeds the active group or per-group lease bound returns
+`CapacityExceeded` before any Key On write. Drum notes merged into an
+existing group are checked against the same per-group lease limit.
+
+This removes per-note allocation of the internal HeldNote `voices` and
+`monoPartVoices` vector buffers when the dispatcher was prepared and remains
+within its configured limits. It is **not** a guarantee that Note On/Off is
+allocation-free or real-time safe: by-value result objects still contain
+dynamic vectors and strings; route preparation and playback-plan IDs also
+copy dynamic strings; clearing/reusing lease elements still destroys their
+owned string objects. The block renderer therefore remains a reference
+integration until fixed-capacity result types, prebuilt/fixed-string playback
+plans and a complete allocation audit are in place. Hosts that do not call
 `prepareRealtimeCapacity()` retain the existing dynamically growing behavior.
 
 
