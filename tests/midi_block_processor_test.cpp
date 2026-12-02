@@ -809,6 +809,203 @@ void assertCrossModeNoteOffUsesGlobalFifo() {
     assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
 }
 
+void assertUnifiedResetAllControllersClearsBothEngines() {
+    Awm2SampleMap samples;
+    Swp00WaveBusMap bus;
+    addSample(samples, bus);
+    Awm2VoiceMap voices;
+    addZone(voices, 1);
+    addZone(voices, 2);
+
+    std::vector<std::uint8_t> rom(256, 0xff);
+    for (std::size_t i = 0; i < 128; ++i) {
+        const std::int16_t sample = (i & 8U) ? 12000 : -12000;
+        const auto address = i * 2;
+        rom[address] = static_cast<std::uint8_t>(sample & 0xff);
+        rom[address + 1] = static_cast<std::uint8_t>(
+            (static_cast<std::uint16_t>(sample) >> 8) & 0xff);
+    }
+
+    Swp00 swp;
+    swp.set_wave_rom(std::move(rom));
+    swp.write_register(0x200 + 0xbe * 2, 0x00);
+    swp.write_register(0x200 + 0xbe * 2 + 1, 0x80);
+    swp.write_register(0x200 + 0x01 * 2, 0x00);
+    swp.write_register(0x200 + 0x01 * 2 + 1, 0x80);
+
+    Swp00VoiceDispatcher dispatcher(swp, voices, samples, bus);
+    assert(dispatcher.prepareRealtimeCapacity(6, 16));
+    auto currentPerformance = performance();
+    currentPerformance.common.pitchBendControl = 0x42;
+    MultiModeState multi;
+    assert(multi.applyXgParameterChange(xgPart(0, 0x01, {63})).applied());
+    assert(multi.applyXgParameterChange(xgPart(0, 0x03, {1})).applied());
+
+    Cs1xPanelBinding panel(currentPerformance, multi);
+    Swp00MidiEventSpscQueue ingress;
+    Swp00MidiEventQueue audioTimeline;
+    const std::array<std::uint8_t, 4> layerRelease{{0x35, 0, 0, 0}};
+    const std::array<std::uint8_t, 16> partRelease{{
+        0x35, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    }};
+
+    Swp00ScheduledMidiEvent performanceOn{};
+    performanceOn.type = Swp00MidiEventType::NoteOn;
+    performanceOn.absoluteFrame = 4;
+    performanceOn.midiChannel = 0;
+    performanceOn.note = 60;
+    performanceOn.value = 100;
+    performanceOn.releaseSpeedByLayer = layerRelease;
+    performanceOn.releaseSpeedByPart = partRelease;
+    assert(ingress.enqueue(performanceOn));
+
+    Swp00ScheduledMidiEvent bend{};
+    bend.type = Swp00MidiEventType::PitchBend;
+    bend.absoluteFrame = 6;
+    bend.midiChannel = 0;
+    bend.valueLsb = 0x7f;
+    bend.value = 0x7f;
+    bend.releaseSpeedByLayer = layerRelease;
+    bend.releaseSpeedByPart = partRelease;
+    assert(ingress.enqueue(bend));
+
+    Swp00ScheduledMidiEvent sustainDown{};
+    sustainDown.type = Swp00MidiEventType::SustainPedal;
+    sustainDown.absoluteFrame = 8;
+    sustainDown.midiChannel = 0;
+    sustainDown.value = 127;
+    sustainDown.releaseSpeedByLayer = layerRelease;
+    sustainDown.releaseSpeedByPart = partRelease;
+    assert(ingress.enqueue(sustainDown));
+
+    Swp00ScheduledMidiEvent switchMulti{};
+    switchMulti.type = Swp00MidiEventType::PanelControl;
+    switchMulti.absoluteFrame = 12;
+    switchMulti.panelControl = Swp00PanelControl::Mode;
+    switchMulti.value = 1;
+    assert(ingress.enqueue(switchMulti));
+
+    Swp00ScheduledMidiEvent performanceOff{};
+    performanceOff.type = Swp00MidiEventType::NoteOff;
+    performanceOff.absoluteFrame = 14;
+    performanceOff.midiChannel = 0;
+    performanceOff.note = 60;
+    performanceOff.releaseSpeedByLayer = layerRelease;
+    performanceOff.releaseSpeedByPart = partRelease;
+    assert(ingress.enqueue(performanceOff));
+
+    Swp00ScheduledMidiEvent multiOn{};
+    multiOn.type = Swp00MidiEventType::NoteOn;
+    multiOn.absoluteFrame = 16;
+    multiOn.midiChannel = 0;
+    multiOn.note = 61;
+    multiOn.value = 100;
+    multiOn.releaseSpeedByLayer = layerRelease;
+    multiOn.releaseSpeedByPart = partRelease;
+    assert(ingress.enqueue(multiOn));
+
+    Swp00ScheduledMidiEvent multiOff{};
+    multiOff.type = Swp00MidiEventType::NoteOff;
+    multiOff.absoluteFrame = 18;
+    multiOff.midiChannel = 0;
+    multiOff.note = 61;
+    multiOff.releaseSpeedByLayer = layerRelease;
+    multiOff.releaseSpeedByPart = partRelease;
+    assert(ingress.enqueue(multiOff));
+
+    Swp00ScheduledMidiEvent reset{};
+    reset.type = Swp00MidiEventType::ControlChange;
+    reset.absoluteFrame = 20;
+    reset.midiChannel = 0;
+    reset.controller = 121;
+    reset.value = 0;
+    reset.releaseSpeedByLayer = layerRelease;
+    reset.releaseSpeedByPart = partRelease;
+    assert(ingress.enqueue(reset));
+
+    std::array<float, 24> left{};
+    std::array<float, 24> right{};
+    trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
+    const auto firstBlock = renderSwp00RealtimePanelModeBlock(
+        swp, dispatcher, ingress, audioTimeline, currentPerformance, multi,
+        panel, 0, left.data(), right.data(), left.size(), true);
+
+    const auto noHeldNotesAfterReset = dispatcher.heldNoteCount() == 0;
+    const auto partHoldReset =
+        multi.findPart(0)->liveControllers().hold1 == 0;
+    const auto multiSostenutoReset =
+        multi.findPart(0)->liveControllers().sostenuto == 0;
+
+    // A new Multi note after CC121 must not inherit the previous Hold1 latch.
+    Swp00ScheduledMidiEvent afterResetOn{};
+    afterResetOn.type = Swp00MidiEventType::NoteOn;
+    afterResetOn.absoluteFrame = 26;
+    afterResetOn.midiChannel = 0;
+    afterResetOn.note = 62;
+    afterResetOn.value = 100;
+    afterResetOn.releaseSpeedByLayer = layerRelease;
+    afterResetOn.releaseSpeedByPart = partRelease;
+    assert(ingress.enqueue(afterResetOn));
+
+    Swp00ScheduledMidiEvent afterResetOff{};
+    afterResetOff.type = Swp00MidiEventType::NoteOff;
+    afterResetOff.absoluteFrame = 28;
+    afterResetOff.midiChannel = 0;
+    afterResetOff.note = 62;
+    afterResetOff.releaseSpeedByLayer = layerRelease;
+    afterResetOff.releaseSpeedByPart = partRelease;
+    assert(ingress.enqueue(afterResetOff));
+
+    Swp00ScheduledMidiEvent switchPerformance{};
+    switchPerformance.type = Swp00MidiEventType::PanelControl;
+    switchPerformance.absoluteFrame = 30;
+    switchPerformance.panelControl = Swp00PanelControl::Mode;
+    switchPerformance.value = 0;
+    assert(ingress.enqueue(switchPerformance));
+
+    Swp00ScheduledMidiEvent performanceAfterResetOn{};
+    performanceAfterResetOn.type = Swp00MidiEventType::NoteOn;
+    performanceAfterResetOn.absoluteFrame = 32;
+    performanceAfterResetOn.midiChannel = 0;
+    performanceAfterResetOn.note = 63;
+    performanceAfterResetOn.value = 100;
+    performanceAfterResetOn.releaseSpeedByLayer = layerRelease;
+    performanceAfterResetOn.releaseSpeedByPart = partRelease;
+    assert(ingress.enqueue(performanceAfterResetOn));
+
+    Swp00ScheduledMidiEvent performanceAfterResetOff{};
+    performanceAfterResetOff.type = Swp00MidiEventType::NoteOff;
+    performanceAfterResetOff.absoluteFrame = 36;
+    performanceAfterResetOff.midiChannel = 0;
+    performanceAfterResetOff.note = 63;
+    performanceAfterResetOff.releaseSpeedByLayer = layerRelease;
+    performanceAfterResetOff.releaseSpeedByPart = partRelease;
+    assert(ingress.enqueue(performanceAfterResetOff));
+
+    std::array<float, 16> secondLeft{};
+    std::array<float, 16> secondRight{};
+    const auto secondBlock = renderSwp00RealtimePanelModeBlock(
+        swp, dispatcher, ingress, audioTimeline, currentPerformance, multi,
+        panel, 24, secondLeft.data(), secondRight.data(), secondLeft.size(), true);
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+
+    assert(firstBlock.status == Swp00MidiBlockStatus::Rendered);
+    assert(firstBlock.eventsProcessed == 8);
+    assert(firstBlock.ingressEventsTransferred == 8);
+    assert(firstBlock.rejectedEvents == 0);
+    assert(noHeldNotesAfterReset);
+    assert(partHoldReset && multiSostenutoReset);
+    assert(secondBlock.status == Swp00MidiBlockStatus::Rendered);
+    assert(secondBlock.eventsProcessed == 5);
+    assert(secondBlock.ingressEventsTransferred == 5);
+    assert(secondBlock.rejectedEvents == 0);
+    assert(ingress.emptyApprox() && audioTimeline.empty());
+    assert(dispatcher.heldNoteCount() == 0);
+    assert(panel.audioMode() == Cs1xPanelMode::Performance);
+    assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
+}
+
 void assertPreparedMegEffectApplyHasNoHeapAllocations() {
     MultiModeState multi;
     Swp00MegEffectCalibration calibration;
@@ -1987,6 +2184,7 @@ int main() {
     assertPreparedSpscMultiBlockHasNoHeapAllocations();
     assertPanelModeSwitchRoutesWithinOneAudioBlock();
     assertCrossModeNoteOffUsesGlobalFifo();
+    assertUnifiedResetAllControllersClearsBothEngines();
     assertPreparedMegEffectApplyHasNoHeapAllocations();
     assertSwp00RenderEffectsHaveNoHeapAllocations();
 
