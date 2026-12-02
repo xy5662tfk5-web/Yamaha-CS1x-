@@ -574,21 +574,9 @@ Swp00MidiBlockResult renderSwp00RealtimePanelModeBlock(
     };
 
     const auto noteOffEitherMode = [&](const Swp00ScheduledMidiEvent& current) {
-        if (panel.audioMode() == Cs1xPanelMode::Multi) {
-            dispatcher.noteOffMultiPartInto(
-                current.midiChannel, current.note, current.releaseSpeedByPart, noteOff);
-            if (noteOff.status == Swp00NoteOffStatus::NoMatchingHeldNote) {
-                dispatcher.noteOffInto(
-                    current.midiChannel, current.note, current.releaseSpeedByLayer, noteOff);
-            }
-        } else {
-            dispatcher.noteOffInto(
-                current.midiChannel, current.note, current.releaseSpeedByLayer, noteOff);
-            if (noteOff.status == Swp00NoteOffStatus::NoMatchingHeldNote) {
-                dispatcher.noteOffMultiPartInto(
-                    current.midiChannel, current.note, current.releaseSpeedByPart, noteOff);
-            }
-        }
+        dispatcher.noteOffEitherModeInto(
+            current.midiChannel, current.note,
+            current.releaseSpeedByLayer, current.releaseSpeedByPart, noteOff);
         return noteOff.status == Swp00NoteOffStatus::Released ||
                noteOff.status == Swp00NoteOffStatus::DeferredBySustain;
     };
