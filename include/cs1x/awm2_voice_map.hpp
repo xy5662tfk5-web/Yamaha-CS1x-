@@ -81,6 +81,7 @@ struct Awm2VoicePlaybackPlan {
     std::uint16_t rootPitchWord{};
     std::uint16_t pitchBaseRegisterWord{}; // transposition + fine tune + Detune, before live modulation
     std::int16_t pitchModulationCents{};
+    std::int16_t pitchBendCents{}; // current MIDI Pitch Bend contribution, composed with live modulation
     std::int32_t rpnFineTuneDelta{};
     std::int16_t rpnCoarseTuneSemitones{};
     std::uint16_t pitchRegisterWord{};
