@@ -397,6 +397,50 @@ void assertPreparedSpscMultiBlockHasNoHeapAllocations() {
     on.releaseSpeedByPart = release;
     assert(ingress.enqueue(on));
 
+    Swp00ScheduledMidiEvent pitchBend{};
+    pitchBend.type = Swp00MidiEventType::PitchBend;
+    pitchBend.absoluteFrame = 10;
+    pitchBend.midiChannel = 0;
+    pitchBend.valueLsb = 0x7f;
+    pitchBend.value = 0x7f;
+    pitchBend.releaseSpeedByPart = release;
+    assert(ingress.enqueue(pitchBend));
+
+    Swp00ScheduledMidiEvent channelAftertouch{};
+    channelAftertouch.type = Swp00MidiEventType::ChannelAftertouch;
+    channelAftertouch.absoluteFrame = 12;
+    channelAftertouch.midiChannel = 0;
+    channelAftertouch.value = 80;
+    channelAftertouch.releaseSpeedByPart = release;
+    assert(ingress.enqueue(channelAftertouch));
+
+    Swp00ScheduledMidiEvent keyAftertouch{};
+    keyAftertouch.type = Swp00MidiEventType::KeyAftertouch;
+    keyAftertouch.absoluteFrame = 13;
+    keyAftertouch.midiChannel = 0;
+    keyAftertouch.note = 60;
+    keyAftertouch.value = 72;
+    keyAftertouch.releaseSpeedByPart = release;
+    assert(ingress.enqueue(keyAftertouch));
+
+    Swp00ScheduledMidiEvent volumeChange{};
+    volumeChange.type = Swp00MidiEventType::ControlChange;
+    volumeChange.absoluteFrame = 14;
+    volumeChange.midiChannel = 0;
+    volumeChange.controller = 7;
+    volumeChange.value = 84;
+    volumeChange.releaseSpeedByPart = release;
+    assert(ingress.enqueue(volumeChange));
+
+    Swp00ScheduledMidiEvent panChange{};
+    panChange.type = Swp00MidiEventType::ControlChange;
+    panChange.absoluteFrame = 15;
+    panChange.midiChannel = 0;
+    panChange.controller = 10;
+    panChange.value = 52;
+    panChange.releaseSpeedByPart = release;
+    assert(ingress.enqueue(panChange));
+
     Swp00ScheduledMidiEvent holdDown{};
     holdDown.type = Swp00MidiEventType::SustainPedal;
     holdDown.absoluteFrame = 16;
@@ -492,8 +536,8 @@ void assertPreparedSpscMultiBlockHasNoHeapAllocations() {
     trackHeapAllocations.store(false, std::memory_order_relaxed);
 
     assert(rendered.status == Swp00MidiBlockStatus::Rendered);
-    assert(rendered.eventsProcessed == 11);
-    assert(rendered.ingressEventsTransferred == 11);
+    assert(rendered.eventsProcessed == 16);
+    assert(rendered.ingressEventsTransferred == 16);
     assert(!rendered.ingressBackpressured);
     assert(rendered.rejectedEvents == 0);
     assert(ingress.emptyApprox());
