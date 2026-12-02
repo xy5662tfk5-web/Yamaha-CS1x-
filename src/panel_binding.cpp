@@ -543,8 +543,10 @@ MultiPartUpdateResult Cs1xPanelBinding::setMultiPartParameter(
         return result;
     }
     auto result = part->applyParameterChange(offset, &value, 1);
-    if (result.applied() && voiceDispatcher_ && mode_ == Cs1xPanelMode::Multi)
+    if (result.applied() && voiceDispatcher_ && mode_ == Cs1xPanelMode::Multi) {
         (void)voiceDispatcher_->refreshMultiPartMixer(multi_, midiChannel_);
+        (void)voiceDispatcher_->refreshHeldMultiPartToneControls(multi_, midiChannel_);
+    }
     return result;
 }
 
