@@ -4,6 +4,7 @@
 #include <array>
 #include <cassert>
 #include <cstdint>
+#include <cmath>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -172,6 +173,54 @@ int main() {
         peakRight = std::max(peakRight, right[i] < 0.0f ? -right[i] : right[i]);
     }
     assert(peakLeft > 0.001f && peakRight > 0.001f);
+
+    // The panel-aware entry point applies the separate Master Output Volume
+    // after the same sample-accurate render, without changing Part/Layer data.
+    std::vector<std::uint8_t> panelRom(256, 0xff);
+    for (std::size_t i = 0; i < 128; ++i) {
+        const std::int16_t sample = (i & 8U) ? 12000 : -12000;
+        const auto address = i * 2;
+        panelRom[address] = static_cast<std::uint8_t>(sample & 0xff);
+        panelRom[address + 1] = static_cast<std::uint8_t>(
+            (static_cast<std::uint16_t>(sample) >> 8) & 0xff);
+    }
+    Swp00 panelSwp;
+    panelSwp.set_wave_rom(std::move(panelRom));
+    panelSwp.write_register(0x200 + 0xbe * 2, 0x00);
+    panelSwp.write_register(0x200 + 0xbe * 2 + 1, 0x80);
+    panelSwp.write_register(0x200 + 0x01 * 2, 0x00);
+    panelSwp.write_register(0x200 + 0x01 * 2 + 1, 0x80);
+
+    Swp00VoiceDispatcher panelDispatcher(panelSwp, voices, samples, bus);
+    Swp00MidiEventQueue panelQueue;
+    assert(panelQueue.enqueue(on));
+    assert(panelQueue.enqueue(off));
+    auto panelPerformance = performance();
+    MultiModeState panelMulti;
+    Cs1xPanelBinding panelBinding(panelPerformance, panelMulti);
+    panelBinding.attachVoiceDispatcher(&panelDispatcher);
+    assert(panelBinding.setKnob(Cs1xPanelKnob::OutputVolume, 63) ==
+           Cs1xPanelStatus::Applied);
+
+    std::array<float, 32> panelLeft{};
+    std::array<float, 32> panelRight{};
+    const auto panelRendered = renderSwp00PanelMidiBlock(
+        panelSwp, panelDispatcher, panelQueue, panelPerformance, panelBinding,
+        0, panelLeft.data(), panelRight.data(), panelLeft.size(), true);
+    assert(panelRendered.status == Swp00MidiBlockStatus::Rendered);
+    assert(panelRendered.eventsProcessed == 2);
+    assert(panelQueue.empty());
+    float panelPeakLeft = 0.0f;
+    float panelPeakRight = 0.0f;
+    for (std::size_t i = 8; i < 24; ++i) {
+        panelPeakLeft = std::max(panelPeakLeft,
+            panelLeft[i] < 0.0f ? -panelLeft[i] : panelLeft[i]);
+        panelPeakRight = std::max(panelPeakRight,
+            panelRight[i] < 0.0f ? -panelRight[i] : panelRight[i]);
+    }
+    const float expectedOutputGain = 63.0f / 127.0f;
+    assert(std::abs(panelPeakLeft - peakLeft * expectedOutputGain) < 0.00001f);
+    assert(std::abs(panelPeakRight - peakRight * expectedOutputGain) < 0.00001f);
 
     Swp00EnvelopeStatus envelope{};
     std::string error;
