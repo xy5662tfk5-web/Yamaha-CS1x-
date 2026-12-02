@@ -1,11 +1,13 @@
 #include "cs1x/swp00_audio_host.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <array>
 #include <cassert>
 #include <cmath>
 #include <cstdint>
 #include <iostream>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -140,7 +142,7 @@ int main() {
 
     bool leftAudible = false;
     bool rightAudible = false;
-    for (std::size_t i = 0; i < 64; ++i) {
+    for (std::size_t i = 0; i < 32; ++i) {
         leftAudible = leftAudible || std::abs(output[i * 2]) > 0.00001f;
         rightAudible = rightAudible || std::abs(output[i * 2 + 1]) > 0.00001f;
     }
@@ -181,6 +183,50 @@ int main() {
 
     assert(host.enqueueMidi(0x90, 60, 0x80) ==
            Swp00HostInputStatus::InvalidMessage);
+
+    // Stress the multi-producer serialization while the audio callback drains
+    // the single-consumer SPSC queue. One producer models the WebKit keyboard,
+    // the other a CoreMIDI input callback. Neither producer touches SWP00.
+    std::atomic<unsigned> producersFinished{0};
+    std::atomic<unsigned> acceptedConcurrentEvents{0};
+    std::atomic<unsigned> producerErrors{0};
+    const auto producer = [&](std::uint8_t note) {
+        for (unsigned i = 0; i < 8; ++i) {
+            const auto onStatus = host.enqueueMidi(0x90, note, 92);
+            if (onStatus == Swp00HostInputStatus::Accepted)
+                acceptedConcurrentEvents.fetch_add(1, std::memory_order_relaxed);
+            else
+                producerErrors.fetch_add(1, std::memory_order_relaxed);
+
+            const auto offStatus = host.enqueueMidi(0x80, note, 0);
+            if (offStatus == Swp00HostInputStatus::Accepted)
+                acceptedConcurrentEvents.fetch_add(1, std::memory_order_relaxed);
+            else
+                producerErrors.fetch_add(1, std::memory_order_relaxed);
+        }
+        producersFinished.fetch_add(1, std::memory_order_release);
+    };
+
+    std::thread webKitProducer(producer, 60);
+    std::thread coreMidiProducer(producer, 64);
+    std::size_t concurrentEventsProcessed = 0;
+    std::size_t concurrentRejectedEvents = 0;
+    unsigned drainBlocks = 0;
+    while (producersFinished.load(std::memory_order_acquire) != 2 ||
+           concurrentEventsProcessed <
+               acceptedConcurrentEvents.load(std::memory_order_relaxed)) {
+        const auto block = host.renderInterleaved(output.data(), 32);
+        assert(block.status == Swp00MidiBlockStatus::Rendered);
+        concurrentEventsProcessed += block.eventsProcessed;
+        concurrentRejectedEvents += block.rejectedEvents;
+        assert(++drainBlocks < 128);
+    }
+    webKitProducer.join();
+    coreMidiProducer.join();
+    assert(producerErrors.load(std::memory_order_relaxed) == 0);
+    assert(acceptedConcurrentEvents.load(std::memory_order_relaxed) == 32);
+    assert(concurrentEventsProcessed == 32);
+    assert(concurrentRejectedEvents == 0);
 
     // Panel controls share the exact same frame-sorted queue.
     assert(host.enqueuePanelControl("mode", 1) ==
