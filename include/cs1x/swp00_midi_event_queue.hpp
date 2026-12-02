@@ -17,7 +17,22 @@ enum class Swp00MidiEventType : std::uint8_t {
     ChannelAftertouch,
     KeyAftertouch,
     ControlChange,
-    ProgramChange
+    ProgramChange,
+    PanelControl
+};
+
+enum class Swp00PanelControl : std::uint8_t {
+    OutputVolume,
+    Attack,
+    Release,
+    Assign1,
+    Cutoff,
+    Resonance,
+    Assign2,
+    Scene,
+    Mode,
+    Layer,
+    Part
 };
 
 struct Swp00ScheduledMidiEvent {
@@ -31,6 +46,7 @@ struct Swp00ScheduledMidiEvent {
     std::uint8_t value{};
     std::uint8_t valueLsb{};
     std::uint8_t controller{};
+    Swp00PanelControl panelControl{Swp00PanelControl::OutputVolume};
     std::array<std::uint8_t, 4> releaseSpeedByLayer{};
     std::array<std::uint8_t, 16> releaseSpeedByPart{};
     std::size_t sampleOffset{};
