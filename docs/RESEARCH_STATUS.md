@@ -550,3 +550,12 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - Added a synthetic-only end-to-end host test. It verifies event ingress, Performance dispatch, SWP00 rendering and stereo interleaving. Its synthetic PCM, bus window, root-pitch word and register profile are test fixtures, not Yamaha ROM/voice data.
 - Important: this milestone adds the shared host boundary to \`cs1x_core\`; the current native AU and Standalone wrappers have not yet been replaced with this adapter because the verified ROM bus map, AWM2 sample/voice maps, per-zone control profiles and release-speed calibration are still absent. Their audible path remains the explicitly labelled Audition Tone.
 - Real-time status remains partial: prepared Note On/Off paths have zero-heap tests, but the complete callback graph is not yet certified for production hard-real-time use.
+
+
+### Audio-host event-boundary hardening — 2026-12-03
+
+- MIDI producers no longer read the mutable Performance/Multi panel mode. They enqueue the original MIDI event type and the audio-thread renderer selects the active route at the event's exact sample-frame boundary.
+- Multi-only Control Change and Channel/Key Aftertouch paths are rejected by the renderer while Performance mode is active. Universal channel-mode, Sustain and Pitch Bend paths retain their cross-mode behavior.
+- The host publishes the next safe block boundary before rendering. Events arriving while a callback chunk is rendering are stamped for the next chunk/callback, not retroactively inserted into a block whose ingress transfer has already completed.
+- The SPSC ingress remains single-consumer and lock-free on the audio side; non-audio producers are serialized before queue insertion.
+- Added regression assertions for Performance-mode CC and Channel Aftertouch rejection at render time.
