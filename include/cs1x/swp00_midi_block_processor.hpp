@@ -28,7 +28,8 @@ struct Swp00MidiBlockResult {
 };
 
 // Deterministic block renderer for a prepared Performance and its scheduled
-// MIDI events. It splits SWP00 rendering at each event's exact sample offset.
+// MIDI events. It splits SWP00 rendering at each event's exact sample offset
+// and applies the Common Pitch Bend range to existing/future voices.
 // The dispatcher currently allocates result/held-note containers, so this is
 // a correctness/offline integration path, not an audio-callback RT guarantee.
 Swp00MidiBlockResult renderSwp00MidiBlock(
