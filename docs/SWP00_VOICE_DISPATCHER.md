@@ -109,14 +109,16 @@ Automated heap-counter tests currently verify zero allocations for prepared
 Performance and XG Multi sample-frame blocks, in addition to the dispatcher
 Note On/Off, Sustain, CC123 and Drum Setup lifecycles.
 
-The SPSC ingress and audio timeline queues are fixed-capacity and allocation-
-free; audio-side transfer uses peek/commit so timeline backpressure does not
-discard producer events. A separate end-to-end SPSC-to-Performance-render heap
-audit is being validated on both target CI platforms. These tests cover
-successful mapped-note scenarios only. Controller/refresh combinations,
-register-read/write failure paths, the full SWP00 core and every possible
-callback-reachable branch still need an allocation audit before production
-callback safety can be claimed.
+The SPSC ingress and audio timeline queues are fixed-capacity and
+allocation-free; audio-side transfer uses peek/commit so timeline backpressure
+does not discard producer events. An end-to-end SPSC-to-Performance-render
+heap-counter test now verifies zero allocations while two producer events are
+transferred, dispatched and rendered in a prepared 32-frame block. The current
+branch CI passes this test on Linux and Intel macOS 12, alongside the prepared
+Performance and Multi block-render tests. These tests cover successful mapped-
+note scenarios only. Controller/refresh combinations, register-read/write
+failure paths, the full SWP00 core and every possible callback-reachable branch
+still need an allocation audit before production callback safety can be claimed.
 
 
 ## XG Multi Part Pitch Bend and Aftertouch
