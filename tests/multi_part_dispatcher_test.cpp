@@ -1342,9 +1342,23 @@ int main() {
     assert(reusableMultiNoteOn.status == Swp00NoteOnStatus::Started);
     assert(reusableMultiNoteOn.layers.size() == 1);
     assert(reusableMultiNoteOn.layers[0].voiceZoneId.capacity() >= multiStringCapacity);
-    const auto reusableMultiOff = dispatcher.noteOffMultiPart(
-        0, 68, releaseSpeeds);
-    assert(reusableMultiOff.status == Swp00NoteOffStatus::Released);
+    Swp00NoteOffResult reusableMultiNoteOff;
+    Swp00LayerReleaseResult multiReleaseStringSeed{};
+    multiReleaseStringSeed.message.assign(176, 'q');
+    assert(reusableMultiNoteOff.layers.push_back(multiReleaseStringSeed));
+    const auto multiReleaseStringCapacity =
+        reusableMultiNoteOff.layers[0].message.capacity();
+    dispatcher.noteOffMultiPartInto(
+        0, 68, releaseSpeeds, reusableMultiNoteOff);
+    assert(reusableMultiNoteOff.status == Swp00NoteOffStatus::Released);
+    assert(reusableMultiNoteOff.releasedVoiceCount == 1);
+    assert(reusableMultiNoteOff.layers.size() == 1);
+    assert(reusableMultiNoteOff.layers[0].message.capacity() >=
+           multiReleaseStringCapacity);
+    dispatcher.noteOffMultiPartInto(
+        0, 68, releaseSpeeds, reusableMultiNoteOff);
+    assert(reusableMultiNoteOff.status == Swp00NoteOffStatus::NoMatchingHeldNote);
+    assert(reusableMultiNoteOff.layers.empty());
 
     // The MIDI adapter maps Note On velocity zero to the Multi Part Note Off path.
     const auto adapterStart = dispatcher.dispatchMidiNoteOnMultiPart(
