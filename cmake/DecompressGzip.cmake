@@ -1,0 +1,13 @@
+if(NOT DEFINED INPUT OR NOT DEFINED OUTPUT)
+    message(FATAL_ERROR "INPUT and OUTPUT are required")
+endif()
+find_program(CS1X_GZIP_EXECUTABLE gzip REQUIRED)
+execute_process(
+    COMMAND "${CS1X_GZIP_EXECUTABLE}" -dc "${INPUT}"
+    OUTPUT_FILE "${OUTPUT}"
+    RESULT_VARIABLE CS1X_GZIP_RESULT
+    ERROR_VARIABLE CS1X_GZIP_ERROR
+)
+if(NOT CS1X_GZIP_RESULT EQUAL 0)
+    message(FATAL_ERROR "Unable to decompress the CS1x panel SVG: ${CS1X_GZIP_ERROR}")
+endif()

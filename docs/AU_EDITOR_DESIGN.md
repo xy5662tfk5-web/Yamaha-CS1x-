@@ -1,10 +1,12 @@
-# CS1x AU editor
+# CS1x AU editor — original panel artwork
 
-The editor uses a dark blue control-room layout around a vector front-panel recreation derived from the uploaded CS1x SVG project. The physical front-panel illustration is visual artwork; the new AU's live controls are the host parameter area and the 61-key audition keybed.
+The entire visible face is sourced from the uploaded SVG-project. The source SVG itself is retained; only its root viewBox is cropped to the 2048×710 framing from the supplied reference screenshot. There is no synthetic/redrawn faceplate, substitute font, replacement screen, added toolbar, parameter cards, or alternative keyboard.
 
-- **Performance / Multi / Utility** are editor pages. They currently change the editor view and do not claim to load original factory Performance or Multi patches.
-- **Audition Tone** exposes AU parameters: Master Level (0), Attack (1), Release (2) and Waveform (3: Sine/Saw/Square).
-- **61-key audition keybed** sends MIDI Note On/Off from C1 (MIDI 36) through C6 (MIDI 96).
-- **Engine Status** reports the present AU development boundary: MIDI and component path enabled; factory Wave ROM and SWP00 preset maps pending.
+Invisible hit zones are layered above the matching photographed/vector elements:
+- Master Volume, Attack, Release, Assign 1 Data, Cutoff, Resonance, Assign 2 and the upper-right assign selector send AU parameter changes.
+- The PITCH and MODULATION wheels send standard MIDI Pitch Bend and CC1.
+- The 61 visible keys send MIDI Note On/Off from C1 (MIDI 36) through C6 (MIDI 96).
 
-The panel illustration is shipped as \`ui/cs1x-hardware-panel.svg\`; the WebKit editor source is \`ui/cs1x-plugin-editor.html\`.
+The interactive surface is `ui/cs1x-plugin-editor.html`; the artwork resource is `ui/cs1x-front-panel.svg.gz`. The bundled SVG is decompressed from that source at build time.
+
+The AU's present audio source remains the separate Audition Tone oscillator. Exact panel artwork does not imply that factory CS1x sound generation has already been integrated.

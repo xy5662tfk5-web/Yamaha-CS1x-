@@ -40,7 +40,7 @@
     NSBundle *bundle = [NSBundle bundleForClass:[self class]];
     NSURL *htmlURL = [bundle URLForResource:@"cs1x-plugin-editor" withExtension:@"html"];
     if (htmlURL == nil)
-        return [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 1120, 820)];
+        return [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 1440, 499)];
 
     WKWebViewConfiguration *configuration = [[WKWebViewConfiguration alloc] init];
     WKUserContentController *controller = [[WKUserContentController alloc] init];
@@ -49,8 +49,8 @@
     [controller addScriptMessageHandler:handler name:@"cs1x"];
     configuration.userContentController = controller;
 
-    const CGFloat width = preferredSize.width > 0 ? preferredSize.width : 1160;
-    const CGFloat height = preferredSize.height > 0 ? preferredSize.height : 820;
+    const CGFloat width = preferredSize.width > 0 ? preferredSize.width : 1440;
+    const CGFloat height = width * 710.0 / 2048.0;
     WKWebView *webView = [[WKWebView alloc]
         initWithFrame:NSMakeRect(0, 0, width, height) configuration:configuration];
     webView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;

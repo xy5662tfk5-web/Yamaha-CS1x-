@@ -224,8 +224,12 @@ if(CS1X_BUILD_AU)
             "${CMAKE_CURRENT_SOURCE_DIR}/ui/cs1x-plugin-editor.html"
             "${CS1X_AU_VIEW_BUNDLE_DIR}/Contents/Resources/cs1x-plugin-editor.html"
         COMMAND "${CMAKE_COMMAND}" -E copy
-            "${CMAKE_CURRENT_SOURCE_DIR}/ui/cs1x-hardware-panel.svg"
-            "${CS1X_AU_VIEW_BUNDLE_DIR}/Contents/Resources/cs1x-hardware-panel.svg"
+            "${CMAKE_CURRENT_SOURCE_DIR}/ui/cs1x-front-panel.svg.gz"
+            "${CS1X_AU_VIEW_BUNDLE_DIR}/Contents/Resources/cs1x-front-panel.svg.gz"
+        COMMAND "${CMAKE_COMMAND}"
+            "-DINPUT=${CS1X_AU_VIEW_BUNDLE_DIR}/Contents/Resources/cs1x-front-panel.svg.gz"
+            "-DOUTPUT=${CS1X_AU_VIEW_BUNDLE_DIR}/Contents/Resources/cs1x-front-panel.svg"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/DecompressGzip.cmake"
         VERBATIM)
     add_library(CS1xAU MODULE plugin/CS1xAudioUnit.cpp)
     set_target_properties(CS1xAU PROPERTIES PREFIX "" SUFFIX ""

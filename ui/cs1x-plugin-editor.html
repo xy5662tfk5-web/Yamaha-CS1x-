@@ -1,87 +1,179 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Yamaha CS1x — Audio Unit</title>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Yamaha CS1x</title>
 <style>
-:root{color-scheme:dark;--bg:#0b1020;--panel:#111a2d;--panel2:#16233a;--line:#2b3a56;--ink:#ecf2ff;--muted:#91a0ba;--blue:#315fc5;--cyan:#7bd8e7;--gold:#e9b85b;--green:#75d6a1}
-*{box-sizing:border-box}html,body{margin:0;min-width:960px;background:radial-gradient(ellipse at 50% -10%,#1a2b4a 0,#0b1020 62%);color:var(--ink);font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-body{padding:18px}.app{max-width:1240px;margin:0 auto;border:1px solid #354662;border-radius:13px;overflow:hidden;background:linear-gradient(150deg,#121d32,#0d1425 58%);box-shadow:0 24px 80px #0008}
-.top{height:68px;display:flex;align-items:center;gap:18px;padding:0 24px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,#172946,#101a2d)}
-.logo{width:42px;height:42px;border-radius:10px;background:linear-gradient(145deg,#3e6fe0,#173b8d);display:grid;place-items:center;font-weight:900;font-size:15px;letter-spacing:-1px;box-shadow:inset 0 1px #ffffff55,0 4px 12px #0005}
-.brand{min-width:195px}.brand strong{font-size:17px;letter-spacing:2px}.brand small{display:block;color:#9aabc8;font-size:9px;letter-spacing:2px;margin-top:1px}
-.preset{flex:1;display:flex;align-items:center;gap:13px;min-width:240px}.preset .index{font:700 11px ui-monospace,monospace;color:var(--cyan);border:1px solid #47627e;padding:6px 8px;border-radius:5px}.preset strong{display:block;font-size:14px;letter-spacing:1.4px}.preset small{color:var(--muted);font-size:10px;letter-spacing:1.2px}
-.header-right{display:flex;align-items:center;gap:8px}.chip{border:1px solid #3c4f6c;border-radius:5px;padding:6px 9px;color:#a9bddc;font-size:9px;letter-spacing:1.1px}.chip.live{border-color:#2d7b63;color:#88e4b5;background:#123328}
-.tabs{height:48px;padding:0 24px;display:flex;align-items:center;gap:7px;border-bottom:1px solid var(--line);background:#0f192b}.tab{border:1px solid transparent;color:#a8b8d0;background:transparent;border-radius:5px;padding:8px 15px;font:700 10px inherit;letter-spacing:1.4px;cursor:pointer}.tab.active{background:#1b3768;color:#fff;border-color:#416fbe;box-shadow:inset 0 1px #ffffff20}.tabs .spacer{flex:1}.tabs .hint{font-size:10px;color:#8093b2;letter-spacing:1px}
-.hardware-wrap{padding:13px 18px 10px;background:linear-gradient(180deg,#0b1323,#111a2c);border-bottom:1px solid var(--line)}.hardware-frame{border:1px solid #536785;border-radius:7px;overflow:hidden;background:#a98b69;box-shadow:0 10px 25px #0006}.hardware-frame img{display:block;width:100%;height:auto;max-height:350px;object-fit:cover}
-.control-grid{display:grid;grid-template-columns:1.26fr .95fr .95fr;gap:12px;padding:13px 18px 14px}.card{background:linear-gradient(145deg,#17243a,#111b2e);border:1px solid #2d3d59;border-radius:8px;padding:12px 13px;min-width:0}.card-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.card-title strong{font-size:10px;letter-spacing:1.5px}.card-title span{font:10px ui-monospace,monospace;color:#89a2c5}
-.layers{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.layer{background:#0d172a;border:1px solid #2a3b57;border-radius:6px;padding:9px 8px;min-height:107px}.layer .n{font:700 9px ui-monospace,monospace;color:var(--cyan)}.layer b{display:block;margin-top:7px;font-size:10px;letter-spacing:.4px}.layer small{display:block;margin-top:3px;color:#8092b0;font-size:9px}.layer .meter{height:3px;background:#2a3850;margin-top:11px;border-radius:3px;overflow:hidden}.layer .meter i{display:block;height:100%;background:linear-gradient(90deg,#356bd5,#77d3e3);width:var(--w)}
-.params{display:grid;grid-template-columns:1fr 1fr;gap:9px 12px}.param label{display:flex;justify-content:space-between;color:#a8b8d0;font-size:9px;letter-spacing:1.1px;margin-bottom:5px}.param output{font:10px ui-monospace,monospace;color:var(--cyan)}input[type=range]{display:block;width:100%;accent-color:#6ec8da;height:14px;margin:0;background:transparent}select{width:100%;border:1px solid #3a4e6d;border-radius:5px;background:#0d1729;color:#e5edfc;padding:6px 8px;font:11px inherit}
-.engine{display:grid;grid-template-columns:1fr 1fr;gap:8px}.status{border-radius:5px;padding:8px 9px;background:#0e182a;border:1px solid #283956;min-height:51px}.status small{display:block;font-size:8px;letter-spacing:1.2px;color:#8295b2}.status b{display:block;font:700 10px ui-monospace,monospace;margin-top:4px;color:#dce8fa}.status.ok b{color:var(--green)}.status.warn b{color:var(--gold)}.note{font-size:9px;line-height:1.45;color:#8293ad;margin-top:9px}
-.keyboard-wrap{padding:10px 18px 16px;border-top:1px solid var(--line);background:#0d1627}.keyboard-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px}.keyboard-head strong{font-size:9px;letter-spacing:1.5px;color:#b6c5dc}.keyboard-head span{font:9px ui-monospace,monospace;color:#7e93b5}.keyboard{height:104px;position:relative;border:1px solid #53627b;border-radius:4px;overflow:hidden;background:#b9b6ae;touch-action:none;user-select:none}.white-keys{position:absolute;inset:0;display:flex}.key.white{height:100%;flex:1;position:relative;border:1px solid #999b9d;border-top:0;border-bottom:0;border-radius:0 0 3px 3px;background:linear-gradient(90deg,#f1f0e9,#fff 22%,#e4e4dd 100%);box-shadow:inset 0 -5px 5px #0001;cursor:pointer}.key.white:active,.key.white.down{background:linear-gradient(90deg,#bedbe4,#e7f8fb 40%,#b7d4df)}.black-keys{position:absolute;inset:0;pointer-events:none}.key.black{position:absolute;top:0;height:62%;width:1.8%;transform:translateX(-50%);border:1px solid #080b11;border-radius:0 0 4px 4px;background:linear-gradient(90deg,#07090e,#30394a 32%,#0a0e16 100%);box-shadow:0 4px 5px #0007;pointer-events:auto;cursor:pointer}.key.black:active,.key.black.down{background:linear-gradient(90deg,#153e57,#477f99 42%,#142c43)}
-.footer{display:flex;justify-content:space-between;padding:0 20px 12px;color:#647895;font:9px ui-monospace,monospace;letter-spacing:.4px}.footer strong{color:#9eb2ce;font-weight:600}
-@media(max-width:1080px){body{padding:8px}.control-grid{grid-template-columns:1fr 1fr}.layers-card{grid-column:1/-1}.hardware-frame img{max-height:300px}}
-</style></head>
-<body><div class="app">
-<header class="top"><div class="logo">CS</div><div class="brand"><strong>YAMAHA CS1x</strong><small>CONTROL SYNTHESIZER</small></div>
-<div class="preset"><span class="index">LAB</span><div><strong>CS1x ENGINE LAB</strong><small>PERFORMANCE EDITOR · MIDI AUDITION</small></div></div>
-<div class="header-right"><span class="chip">AUDIO UNIT v2</span><span class="chip">INTEL x86_64</span><span class="chip live">● MIDI READY</span></div></header>
-<nav class="tabs" aria-label="Panel mode"><button class="tab active" data-mode="PERFORMANCE">PERFORMANCE</button><button class="tab" data-mode="MULTI">MULTI</button><button class="tab" data-mode="UTILITY">UTILITY</button><span class="spacer"></span><span class="hint" id="modeHint">4-LAYER PERFORMANCE VIEW</span></nav>
-<section class="hardware-wrap"><div class="hardware-frame"><img src="cs1x-hardware-panel.svg" alt="Vector front-panel recreation based on the supplied Yamaha CS1x artwork"></div></section>
-<section class="control-grid">
-<div class="card layers-card"><div class="card-title"><strong id="layerTitle">PERFORMANCE LAYERS</strong><span id="layerCount">4 / 4</span></div><div class="layers">
-<div class="layer"><span class="n">LAYER 01</span><b>VOICE SLOT A</b><small>VOICE MAP REQUIRED</small><div class="meter"><i style="--w:0%"></i></div></div>
-<div class="layer"><span class="n">LAYER 02</span><b>VOICE SLOT B</b><small>VOICE MAP REQUIRED</small><div class="meter"><i style="--w:0%"></i></div></div>
-<div class="layer"><span class="n">LAYER 03</span><b>VOICE SLOT C</b><small>VOICE MAP REQUIRED</small><div class="meter"><i style="--w:0%"></i></div></div>
-<div class="layer"><span class="n">LAYER 04</span><b>VOICE SLOT D</b><small>VOICE MAP REQUIRED</small><div class="meter"><i style="--w:0%"></i></div></div>
-</div></div>
-<div class="card"><div class="card-title"><strong>AUDITION TONE</strong><span>DEVELOPMENT PATH</span></div><div class="params">
-<div class="param"><label for="volume">MASTER LEVEL <output id="volumeValue">96</output></label><input id="volume" type="range" min="0" max="127" value="96" data-param="0"></div>
-<div class="param"><label for="attack">ATTACK <output id="attackValue">12</output></label><input id="attack" type="range" min="0" max="127" value="12" data-param="1"></div>
-<div class="param"><label for="release">RELEASE <output id="releaseValue">48</output></label><input id="release" type="range" min="0" max="127" value="48" data-param="2"></div>
-<div class="param"><label for="wave">WAVEFORM</label><select id="wave" data-param="3"><option value="0">SINE</option><option value="1">SAW</option><option value="2">SQUARE</option></select></div>
-</div></div>
-<div class="card"><div class="card-title"><strong>ENGINE STATUS</strong><span>HOST REPORT</span></div><div class="engine">
-<div class="status ok"><small>AU COMPONENT</small><b>REGISTERABLE</b></div><div class="status ok"><small>MIDI INPUT</small><b>ENABLED</b></div>
-<div class="status warn"><small>CS1x WAVE ROM</small><b>NOT INSTALLED</b></div><div class="status warn"><small>SWP00 PRESET MAP</small><b>INTEGRATION PENDING</b></div>
-</div><div class="note">The current AU build uses a clearly-labelled audition oscillator to verify the plug-in, MIDI keyboard and host path. It is not presented as authentic CS1x factory audio. Original Wave ROM and verified voice/control maps are still required for the SWP00 instrument path.</div></div>
-</section>
-<section class="keyboard-wrap"><div class="keyboard-head"><strong>61-KEY AUDITION KEYBED</strong><span>C1 · MIDI 36 &nbsp;—&nbsp; C6 · MIDI 96</span></div><div class="keyboard" id="keyboard"><div class="white-keys" id="whiteKeys"></div><div class="black-keys" id="blackKeys"></div></div></section>
-<footer class="footer"><span><strong>CS1x AU LAB</strong> · CORE AUDIO / MUSIC DEVICE</span><span>MONTEREY 12+ · x86_64 · STEREO FLOAT</span></footer>
-</div>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#b99a74}
+body{-webkit-user-select:none;user-select:none}
+#stage{position:relative;width:100vw;height:100vh;aspect-ratio:2048/710;overflow:hidden;touch-action:none}
+#front-panel{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:fill;pointer-events:none}
+#overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.hit{position:absolute;display:block;margin:0;padding:0;border:0;border-radius:0;background:transparent;opacity:0;pointer-events:auto;outline:none;touch-action:none}
+.hit.knob{border-radius:50%;cursor:ns-resize}
+.hit.wheel{cursor:ns-resize}
+#keybed{position:absolute;inset:0;pointer-events:none}
+#white-keys,#black-keys{position:absolute;pointer-events:none}
+.key{position:absolute;display:block;margin:0;padding:0;border:0;background:transparent;opacity:0;pointer-events:auto;outline:none;touch-action:none}
+</style>
+</head>
+<body>
+<main id="stage" aria-label="Yamaha CS1x front panel">
+  <img id="front-panel" src="cs1x-front-panel.svg" alt="Yamaha CS1x front panel, cropped from the original supplied vector artwork">
+  <div id="overlay">
+    <!-- Transparent controls sit over the exact artwork; no visible panel is redrawn. -->
+    <button class="hit knob" data-param="0" aria-label="Master Volume" style="left:9.25%;top:16.6%;width:3.75%;height:11.5%"></button>
+    <button class="hit knob" data-param="1" aria-label="Attack" style="left:17.55%;top:16.2%;width:3.8%;height:11.5%"></button>
+    <button class="hit knob" data-param="2" aria-label="Release" style="left:22.05%;top:16.2%;width:3.8%;height:11.5%"></button>
+    <button class="hit knob" data-param="6" aria-label="Assign 1 Data" style="left:26.55%;top:16.2%;width:3.8%;height:11.5%"></button>
+    <button class="hit knob" data-param="4" aria-label="Filter Cutoff" style="left:17.7%;top:28.8%;width:3.8%;height:11.5%"></button>
+    <button class="hit knob" data-param="5" aria-label="Filter Resonance" style="left:22.05%;top:28.8%;width:3.8%;height:11.5%"></button>
+    <button class="hit knob" data-param="7" aria-label="Assign 2" style="left:26.55%;top:28.8%;width:3.8%;height:11.5%"></button>
+    <button class="hit knob" data-param="8" aria-label="Assign parameter selector" style="left:57.45%;top:18.3%;width:3.8%;height:10.5%"></button>
+    <button class="hit wheel" id="pitch-wheel" aria-label="Pitch wheel" style="left:6.1%;top:57.1%;width:2.85%;height:18.5%"></button>
+    <button class="hit wheel" id="mod-wheel" aria-label="Modulation wheel" style="left:10.05%;top:57.1%;width:2.9%;height:18.5%"></button>
+    <div id="keybed" aria-label="61-key keyboard">
+      <div id="white-keys"></div>
+      <div id="black-keys"></div>
+    </div>
+  </div>
+</main>
 <script>
 (() => {
-  const blackPitch = new Set([1,3,6,8,10]);
-  const whiteHost = document.getElementById('whiteKeys');
-  const blackHost = document.getElementById('blackKeys');
-  const whiteNotes = [];
-  for (let note=36; note<=96; note++) if (!blackPitch.has(note%12)) whiteNotes.push(note);
-  whiteNotes.forEach(note=>{
-    const key=document.createElement('button');key.className='key white';key.type='button';key.dataset.note=note;key.setAttribute('aria-label','MIDI '+note);whiteHost.appendChild(key);
-  });
-  for(let note=36;note<=96;note++) if(blackPitch.has(note%12)) {
-    const previousWhite=whiteNotes.filter(n=>n<note).length;
-    const key=document.createElement('button');key.className='key black';key.type='button';key.dataset.note=note;
-    key.style.left=(previousWhite/whiteNotes.length*100)+'%';key.setAttribute('aria-label','MIDI '+note);blackHost.appendChild(key);
+  const post = message => {
+    try { window.webkit?.messageHandlers?.cs1x?.postMessage(message); } catch (_) {}
+  };
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const keyboard = {x:285, y:342, width:1703, height:294, blackHeight:204};
+  const naturalPitchClasses = new Set([0,2,4,5,7,9,11]);
+  const notes = [];
+  for (let note=36; note<=96; note++) {
+    if (naturalPitchClasses.has(note % 12)) notes.push(note);
   }
-  const post=(message)=>{try{window.webkit?.messageHandlers?.cs1x?.postMessage(message);}catch(_){}};
-  const held=new Set();
-  function noteOn(key){const n=Number(key.dataset.note);if(held.has(n))return;held.add(n);key.classList.add('down');post({kind:'midi',status:0x90,note:n,velocity:100});}
-  function noteOff(key){const n=Number(key.dataset.note);if(!held.has(n))return;held.delete(n);key.classList.remove('down');post({kind:'midi',status:0x80,note:n,velocity:0});}
-  document.querySelectorAll('.key').forEach(key=>{
-    key.addEventListener('pointerdown',e=>{e.preventDefault();key.setPointerCapture?.(e.pointerId);noteOn(key);});
-    key.addEventListener('pointerup',()=>noteOff(key));key.addEventListener('pointercancel',()=>noteOff(key));key.addEventListener('lostpointercapture',()=>noteOff(key));
+  const naturalWidth = keyboard.width / notes.length;
+  const pct = (value, total) => (value / total * 100).toFixed(6) + '%';
+  const whiteHost = document.getElementById('white-keys');
+  const blackHost = document.getElementById('black-keys');
+
+  for (const host of [whiteHost, blackHost]) {
+    host.style.left = pct(keyboard.x, 2048);
+    host.style.top = pct(keyboard.y, 710);
+    host.style.width = pct(keyboard.width, 2048);
+  }
+  whiteHost.style.height = pct(keyboard.height, 710);
+  blackHost.style.height = pct(keyboard.blackHeight, 710);
+
+  const held = new Set();
+  function sendNoteOn(key) {
+    const note = Number(key.dataset.note);
+    if (held.has(note)) return;
+    held.add(note);
+    post({kind:'midi',status:0x90,note,velocity:100});
+  }
+  function sendNoteOff(key) {
+    const note = Number(key.dataset.note);
+    if (!held.has(note)) return;
+    held.delete(note);
+    post({kind:'midi',status:0x80,note,velocity:0});
+  }
+  function bindKey(key) {
+    key.addEventListener('pointerdown',event=>{
+      event.preventDefault();
+      key.setPointerCapture?.(event.pointerId);
+      sendNoteOn(key);
+    });
+    key.addEventListener('pointerup',()=>sendNoteOff(key));
+    key.addEventListener('pointercancel',()=>sendNoteOff(key));
+    key.addEventListener('lostpointercapture',()=>sendNoteOff(key));
+  }
+
+  notes.forEach((note,index)=>{
+    const key=document.createElement('button');
+    key.type='button';
+    key.className='key';
+    key.dataset.note=String(note);
+    key.setAttribute('aria-label','MIDI note '+note);
+    key.style.left=pct(index*naturalWidth,keyboard.width);
+    key.style.top='0';
+    key.style.width=pct(naturalWidth,keyboard.width);
+    key.style.height='100%';
+    whiteHost.appendChild(key);
+    bindKey(key);
   });
-  document.querySelectorAll('[data-param]').forEach(el=>{
-    const update=()=>{const id=Number(el.dataset.param),value=Number(el.value);const out=document.getElementById(el.id+'Value');if(out)out.textContent=String(value);post({kind:'parameter',id:id,value:value});};
-    el.addEventListener('input',update);el.addEventListener('change',update);
+
+  for(let note=36;note<=96;note++){
+    if(naturalPitchClasses.has(note%12)) continue;
+    const precedingNaturals=notes.filter(value=>value<note).length;
+    const center=precedingNaturals*naturalWidth;
+    const key=document.createElement('button');
+    key.type='button';
+    key.className='key';
+    key.dataset.note=String(note);
+    key.setAttribute('aria-label','MIDI note '+note);
+    key.style.left=pct(center-16.5,keyboard.width);
+    key.style.top='0';
+    key.style.width=pct(33,keyboard.width);
+    key.style.height='100%';
+    blackHost.appendChild(key);
+    bindKey(key);
+  }
+
+  const values = new Map([[0,96],[1,12],[2,48],[4,64],[5,0],[6,64],[7,64],[8,0]]);
+  document.querySelectorAll('[data-param]').forEach(control=>{
+    let dragging=false;
+    const update=event=>{
+      const id=Number(control.dataset.param);
+      const rect=control.getBoundingClientRect();
+      const value=Math.round(127-clamp((event.clientY-rect.top)/rect.height,0,1)*127);
+      if(values.get(id)===value) return;
+      values.set(id,value);
+      post({kind:'parameter',id,value});
+    };
+    control.addEventListener('pointerdown',event=>{
+      event.preventDefault();
+      dragging=true;
+      control.setPointerCapture?.(event.pointerId);
+      update(event);
+    });
+    control.addEventListener('pointermove',event=>{if(dragging)update(event);});
+    const stop=()=>{dragging=false;};
+    control.addEventListener('pointerup',stop);
+    control.addEventListener('pointercancel',stop);
+    control.addEventListener('lostpointercapture',stop);
   });
-  document.querySelectorAll('[data-mode]').forEach(tab=>tab.addEventListener('click',()=>{
-    document.querySelectorAll('[data-mode]').forEach(t=>t.classList.toggle('active',t===tab));
-    const mode=tab.dataset.mode;
-    document.getElementById('modeHint').textContent=mode==='PERFORMANCE'?'4-LAYER PERFORMANCE VIEW':mode==='MULTI'?'16-PART MULTI VIEW':'UTILITY / SYSTEM VIEW';
-    document.getElementById('layerTitle').textContent=mode==='MULTI'?'MULTI PART MONITOR':mode==='UTILITY'?'SYSTEM / MIDI MONITOR':'PERFORMANCE LAYERS';
-    document.getElementById('layerCount').textContent=mode==='MULTI'?'1–4 / 16':mode==='UTILITY'?'SYSTEM':'4 / 4';
-    post({kind:'mode',value:mode});
-  }));
+
+  function bindWheel(element,kind){
+    let dragging=false;
+    const update=event=>{
+      const rect=element.getBoundingClientRect();
+      const value=Math.round((1-clamp((event.clientY-rect.top)/rect.height,0,1))*127);
+      if(kind==='pitch'){
+        const bend=Math.round(value/127*16383);
+        post({kind:'midi',status:0xE0,note:bend&0x7F,velocity:(bend>>7)&0x7F});
+      }else{
+        post({kind:'midi',status:0xB0,note:1,velocity:value});
+      }
+    };
+    element.addEventListener('pointerdown',event=>{
+      event.preventDefault();dragging=true;
+      element.setPointerCapture?.(event.pointerId);update(event);
+    });
+    element.addEventListener('pointermove',event=>{if(dragging)update(event);});
+    const stop=()=>{dragging=false;};
+    element.addEventListener('pointerup',stop);
+    element.addEventListener('pointercancel',stop);
+    element.addEventListener('lostpointercapture',stop);
+  }
+  bindWheel(document.getElementById('pitch-wheel'),'pitch');
+  bindWheel(document.getElementById('mod-wheel'),'mod');
+
+  window.addEventListener('blur',()=>{
+    for(const note of held) post({kind:'midi',status:0x80,note,velocity:0});
+    held.clear();
+  });
 })();
-</script></body></html>
+</script>
+</body>
+</html>
