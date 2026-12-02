@@ -727,4 +727,122 @@ bool Cs1xPanelBinding::queueProgramChange(
     return queue.enqueue(event);
 }
 
+
+bool Cs1xPanelBinding::queuePanelNote(
+    Swp00MidiEventSpscQueue& queue, std::uint64_t frame,
+    std::uint8_t note, bool pressed, std::uint8_t velocity,
+    const std::array<std::uint8_t, 4>& releaseSpeedByLayer,
+    const std::array<std::uint8_t, 16>& releaseSpeedByPart) const noexcept {
+    if (pressed)
+        return queueNoteOn(queue, frame, note, velocity,
+                           releaseSpeedByLayer, releaseSpeedByPart);
+    return queueNoteOff(queue, frame, note,
+                        releaseSpeedByLayer, releaseSpeedByPart);
+}
+
+bool Cs1xPanelBinding::queuePanelPitchBend(
+    Swp00MidiEventSpscQueue& queue, std::uint64_t frame,
+    std::uint16_t value14) const noexcept {
+    if (value14 > 0x3fffU) return false;
+    return queuePitchBend(
+        queue, frame,
+        static_cast<std::uint8_t>(value14 & 0x7fU),
+        static_cast<std::uint8_t>((value14 >> 7U) & 0x7fU));
+}
+
+bool Cs1xPanelBinding::queuePanelModulation(
+    Swp00MidiEventSpscQueue& queue, std::uint64_t frame,
+    std::uint8_t value) const noexcept {
+    return queueControlChange(queue, frame, 1, value);
+}
+
+bool Cs1xPanelBinding::queueNoteOn(
+    Swp00MidiEventSpscQueue& queue, std::uint64_t frame,
+    std::uint8_t note, std::uint8_t velocity,
+    const std::array<std::uint8_t, 4>& releaseSpeedByLayer,
+    const std::array<std::uint8_t, 16>& releaseSpeedByPart) const noexcept {
+    if (note > 127 || velocity > 127) return false;
+    Swp00ScheduledMidiEvent event{};
+    event.type = Swp00MidiEventType::NoteOn;
+    event.absoluteFrame = frame;
+    event.note = note;
+    event.value = velocity;
+    event.releaseSpeedByLayer = releaseSpeedByLayer;
+    event.releaseSpeedByPart = releaseSpeedByPart;
+    return submitPanelEvent(queue, event);
+}
+
+bool Cs1xPanelBinding::queueNoteOff(
+    Swp00MidiEventSpscQueue& queue, std::uint64_t frame,
+    std::uint8_t note,
+    const std::array<std::uint8_t, 4>& releaseSpeedByLayer,
+    const std::array<std::uint8_t, 16>& releaseSpeedByPart) const noexcept {
+    if (note > 127) return false;
+    Swp00ScheduledMidiEvent event{};
+    event.type = Swp00MidiEventType::NoteOff;
+    event.absoluteFrame = frame;
+    event.note = note;
+    event.releaseSpeedByLayer = releaseSpeedByLayer;
+    event.releaseSpeedByPart = releaseSpeedByPart;
+    return submitPanelEvent(queue, event);
+}
+
+bool Cs1xPanelBinding::queueControlChange(
+    Swp00MidiEventSpscQueue& queue, std::uint64_t frame,
+    std::uint8_t controller, std::uint8_t value) const noexcept {
+    if (controller > 127 || value > 127) return false;
+    Swp00ScheduledMidiEvent event{};
+    event.type = Swp00MidiEventType::ControlChange;
+    event.absoluteFrame = frame;
+    event.controller = controller;
+    event.value = value;
+    return submitPanelEvent(queue, event);
+}
+
+bool Cs1xPanelBinding::queuePitchBend(
+    Swp00MidiEventSpscQueue& queue, std::uint64_t frame,
+    std::uint8_t lsb, std::uint8_t msb) const noexcept {
+    if (lsb > 127 || msb > 127) return false;
+    Swp00ScheduledMidiEvent event{};
+    event.type = Swp00MidiEventType::PitchBend;
+    event.absoluteFrame = frame;
+    event.valueLsb = lsb;
+    event.value = msb;
+    return submitPanelEvent(queue, event);
+}
+
+bool Cs1xPanelBinding::queueChannelAftertouch(
+    Swp00MidiEventSpscQueue& queue, std::uint64_t frame,
+    std::uint8_t pressure) const noexcept {
+    if (pressure > 127) return false;
+    Swp00ScheduledMidiEvent event{};
+    event.type = Swp00MidiEventType::ChannelAftertouch;
+    event.absoluteFrame = frame;
+    event.value = pressure;
+    return submitPanelEvent(queue, event);
+}
+
+bool Cs1xPanelBinding::queueKeyAftertouch(
+    Swp00MidiEventSpscQueue& queue, std::uint64_t frame,
+    std::uint8_t note, std::uint8_t pressure) const noexcept {
+    if (note > 127 || pressure > 127) return false;
+    Swp00ScheduledMidiEvent event{};
+    event.type = Swp00MidiEventType::KeyAftertouch;
+    event.absoluteFrame = frame;
+    event.note = note;
+    event.value = pressure;
+    return submitPanelEvent(queue, event);
+}
+
+bool Cs1xPanelBinding::queueProgramChange(
+    Swp00MidiEventSpscQueue& queue, std::uint64_t frame,
+    std::uint8_t program) const noexcept {
+    if (program > 127) return false;
+    Swp00ScheduledMidiEvent event{};
+    event.type = Swp00MidiEventType::ProgramChange;
+    event.absoluteFrame = frame;
+    event.value = program;
+    return submitPanelEvent(queue, event);
+}
+
 } // namespace cs1x
