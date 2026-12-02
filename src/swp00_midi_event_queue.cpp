@@ -157,7 +157,10 @@ bool Swp00MidiEventSpscQueue::dequeue(
 std::size_t Swp00MidiEventSpscQueue::sizeApprox() const noexcept {
     const auto write = writeIndex_.load(std::memory_order_acquire);
     const auto read = readIndex_.load(std::memory_order_acquire);
-    return static_cast<std::uint32_t>(write - read);
+    const auto pending = static_cast<std::uint32_t>(write - read);
+    // Concurrent snapshots can straddle a consumer update. Clamp this
+    // diagnostic-only estimate rather than exposing unsigned underflow.
+    return pending > kCapacity ? kCapacity : pending;
 }
 
 } // namespace cs1x
