@@ -696,6 +696,80 @@ void assertPanelModeSwitchRoutesWithinOneAudioBlock() {
     assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
 }
 
+void assertCrossModeNoteOffUsesGlobalFifo() {
+    Awm2SampleMap samples;
+    Swp00WaveBusMap bus;
+    addSample(samples, bus);
+    Awm2VoiceMap voices;
+    addZone(voices, 1);
+    addZone(voices, 2);
+
+    std::vector<std::uint8_t> rom(256, 0xff);
+    for (std::size_t i = 0; i < 128; ++i) {
+        const std::int16_t sample = (i & 8U) ? 12000 : -12000;
+        const auto address = i * 2;
+        rom[address] = static_cast<std::uint8_t>(sample & 0xff);
+        rom[address + 1] = static_cast<std::uint8_t>(
+            (static_cast<std::uint16_t>(sample) >> 8) & 0xff);
+    }
+
+    Swp00 swp;
+    swp.set_wave_rom(std::move(rom));
+    swp.write_register(0x200 + 0xbe * 2, 0x00);
+    swp.write_register(0x200 + 0xbe * 2 + 1, 0x80);
+    swp.write_register(0x200 + 0x01 * 2, 0x00);
+    swp.write_register(0x200 + 0x01 * 2 + 1, 0x80);
+
+    Swp00VoiceDispatcher dispatcher(swp, voices, samples, bus);
+    assert(dispatcher.prepareRealtimeCapacity(4, 16));
+    auto currentPerformance = performance();
+    MultiModeState multi;
+    assert(multi.applyXgParameterChange(xgPart(0, 0x01, {63})).applied());
+    assert(multi.applyXgParameterChange(xgPart(0, 0x03, {1})).applied());
+
+    Swp00NoteOnResult performanceOn;
+    Swp00NoteOnResult multiOn;
+    const std::array<std::uint8_t, 4> layerRelease{{0x35, 0, 0, 0}};
+    const std::array<std::uint8_t, 16> partRelease{{
+        0x35, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    }};
+    dispatcher.noteOnInto(
+        currentPerformance, 0, 60, 100, performanceOn, true);
+    dispatcher.noteOnMultiPartInto(
+        multi, 0, 60, 100, multiOn, true);
+    assert(performanceOn.status == Swp00NoteOnStatus::Started);
+    assert(multiOn.status == Swp00NoteOnStatus::Started);
+    assert(performanceOn.layers.size() == 1);
+    assert(multiOn.layers.size() == 1);
+    assert(performanceOn.layers[0].channel != multiOn.layers[0].channel);
+
+    Swp00NoteOffResult noteOff;
+    trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
+    dispatcher.noteOffEitherModeInto(
+        0, 60, layerRelease, partRelease, noteOff);
+    const auto firstReleasedChannel =
+        noteOff.layers.empty() ? 0xff : noteOff.layers[0].channel;
+    const auto firstStatus = noteOff.status;
+    const auto heldAfterFirstOff = dispatcher.heldNoteCount();
+
+    dispatcher.noteOffEitherModeInto(
+        0, 60, layerRelease, partRelease, noteOff);
+    const auto secondReleasedChannel =
+        noteOff.layers.empty() ? 0xff : noteOff.layers[0].channel;
+    const auto secondStatus = noteOff.status;
+    const auto heldAfterSecondOff = dispatcher.heldNoteCount();
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+
+    assert(firstStatus == Swp00NoteOffStatus::Released);
+    assert(firstReleasedChannel == performanceOn.layers[0].channel);
+    assert(heldAfterFirstOff == 1);
+    assert(secondStatus == Swp00NoteOffStatus::Released);
+    assert(secondReleasedChannel == multiOn.layers[0].channel);
+    assert(heldAfterSecondOff == 0);
+    assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
+}
+
 void assertPreparedMegEffectApplyHasNoHeapAllocations() {
     MultiModeState multi;
     Swp00MegEffectCalibration calibration;
@@ -1873,6 +1947,7 @@ int main() {
     assertPreparedSpscPerformanceBlockHasNoHeapAllocations();
     assertPreparedSpscMultiBlockHasNoHeapAllocations();
     assertPanelModeSwitchRoutesWithinOneAudioBlock();
+    assertCrossModeNoteOffUsesGlobalFifo();
     assertPreparedMegEffectApplyHasNoHeapAllocations();
     assertSwp00RenderEffectsHaveNoHeapAllocations();
 
