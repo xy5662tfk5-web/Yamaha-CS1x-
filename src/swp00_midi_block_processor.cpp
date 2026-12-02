@@ -679,6 +679,10 @@ Swp00MidiBlockResult renderSwp00RealtimePanelModeBlock(
         }
 
         case Swp00MidiEventType::ChannelAftertouch: {
+            if (panel.audioMode() != Cs1xPanelMode::Multi) {
+                accepted = false;
+                break;
+            }
             const auto update = dispatcher.dispatchMultiPartChannelAftertouch(
                 multi, event.midiChannel, event.value);
             accepted =
@@ -689,6 +693,10 @@ Swp00MidiBlockResult renderSwp00RealtimePanelModeBlock(
         }
 
         case Swp00MidiEventType::KeyAftertouch: {
+            if (panel.audioMode() != Cs1xPanelMode::Multi) {
+                accepted = false;
+                break;
+            }
             const auto update = dispatcher.dispatchMultiPartKeyAftertouch(
                 multi, event.midiChannel, event.note, event.value);
             accepted =
