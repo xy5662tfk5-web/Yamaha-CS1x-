@@ -329,13 +329,14 @@ bool decodePerformance(const Performance& source,
     return true;
 }
 
-std::vector<LayerNoteRequest> routePerformanceNoteOn(
+void routePerformanceNoteOnInto(
     const DecodedPerformance& performance,
     std::uint8_t note,
-    std::uint8_t velocity) {
-    std::vector<LayerNoteRequest> requests;
+    std::uint8_t velocity,
+    FixedCapacityVector<LayerNoteRequest, 4>& requests) {
+    requests.clear();
     if (note > 127 || velocity == 0 || velocity > 127)
-        return requests;
+        return;
 
     for (std::size_t i = 0; i < performance.layers.size(); ++i) {
         const auto& layer = performance.layers[i];
@@ -378,4 +379,18 @@ std::vector<LayerNoteRequest> routePerformanceNoteOn(
     return requests;
 }
 
+}
+
+std::vector<LayerNoteRequest> routePerformanceNoteOn(
+    const DecodedPerformance& performance,
+    std::uint8_t note,
+    std::uint8_t velocity) {
+    FixedCapacityVector<LayerNoteRequest, 4> fixedRequests;
+    routePerformanceNoteOnInto(performance, note, velocity, fixedRequests);
+    std::vector<LayerNoteRequest> result;
+    result.reserve(fixedRequests.size());
+    for (const auto& request : fixedRequests)
+        result.push_back(request);
+    return result;
+}
 } // namespace cs1x
