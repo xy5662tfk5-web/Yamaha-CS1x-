@@ -131,7 +131,7 @@ int main() {
     assert(host.prepare(2, 4));
     assert(host.isPrepared());
 
-    assert(host.enqueueMidiAtFrameOffset(0x90, 60, 100, 8) ==
+    assert(host.enqueueMidiAtFrameOffsetNonBlocking(0x90, 60, 100, 8) ==
            Swp00HostInputStatus::Accepted);
     std::array<float, 32 * 2> output{};
     const auto on = host.renderInterleaved(output.data(), 32);
@@ -155,7 +155,7 @@ int main() {
     }
     assert(leftAudible && rightAudible);
 
-    assert(host.enqueueMidiAtFrameOffset(0x80, 60, 0, 16) ==
+    assert(host.enqueueMidiAtFrameOffsetNonBlocking(0x80, 60, 0, 16) ==
            Swp00HostInputStatus::Accepted);
     const auto off = host.renderInterleaved(output.data(), 32);
     assert(off.status == Swp00MidiBlockStatus::Rendered);
