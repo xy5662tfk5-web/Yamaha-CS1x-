@@ -38,9 +38,16 @@ bool Cs1xSwp00AudioHost::prepare(
 
 Swp00HostInputStatus Cs1xSwp00AudioHost::enqueueEvent(
     const Swp00ScheduledMidiEvent& event,
-    std::uint32_t frameOffset) noexcept {
-    while (producerLock_.test_and_set(std::memory_order_acquire)) {
+    std::uint32_t frameOffset,
+    bool nonBlocking) noexcept {
+    if (nonBlocking) {
+        if (producerLock_.test_and_set(std::memory_order_acquire))
+            return Swp00HostInputStatus::ProducerBusy;
+    } else {
+        while (producerLock_.test_and_set(std::memory_order_acquire)) {
+        }
     }
+
     const auto blockFrame = frameCursor_.load(std::memory_order_acquire);
     if (frameOffset > std::numeric_limits<std::uint64_t>::max() - blockFrame) {
         producerLock_.clear(std::memory_order_release);
@@ -66,6 +73,23 @@ Swp00HostInputStatus Cs1xSwp00AudioHost::enqueueMidiAtFrameOffset(
     std::uint8_t data1,
     std::uint8_t data2,
     std::uint32_t frameOffset) noexcept {
+    return enqueueMidiInternal(status, data1, data2, frameOffset, false);
+}
+
+Swp00HostInputStatus Cs1xSwp00AudioHost::enqueueMidiAtFrameOffsetNonBlocking(
+    std::uint8_t status,
+    std::uint8_t data1,
+    std::uint8_t data2,
+    std::uint32_t frameOffset) noexcept {
+    return enqueueMidiInternal(status, data1, data2, frameOffset, true);
+}
+
+Swp00HostInputStatus Cs1xSwp00AudioHost::enqueueMidiInternal(
+    std::uint8_t status,
+    std::uint8_t data1,
+    std::uint8_t data2,
+    std::uint32_t frameOffset,
+    bool nonBlocking) noexcept {
     if ((status & 0x80U) == 0 || data1 > 0x7f || data2 > 0x7f)
         return Swp00HostInputStatus::InvalidMessage;
 
@@ -115,9 +139,8 @@ Swp00HostInputStatus Cs1xSwp00AudioHost::enqueueMidiAtFrameOffset(
         return Swp00HostInputStatus::InvalidMessage;
     }
 
-    return enqueueEvent(event, frameOffset);
+    return enqueueEvent(event, frameOffset, nonBlocking);
 }
-
 Swp00HostInputStatus Cs1xSwp00AudioHost::enqueuePanelControl(
     const char* control,
     std::uint8_t value) noexcept {

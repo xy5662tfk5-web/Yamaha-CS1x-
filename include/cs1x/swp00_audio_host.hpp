@@ -18,6 +18,7 @@ enum class Swp00HostInputStatus : std::uint8_t {
     Accepted,
     InvalidMessage,
     QueueFull,
+    ProducerBusy,
     FrameRangeOverflow
 };
 
@@ -80,6 +81,15 @@ public:
         std::uint8_t data2,
         std::uint32_t frameOffset) noexcept;
 
+    // Non-blocking producer variant for AU event callbacks that may execute
+    // on the host's real-time render thread. Returns ProducerBusy rather than
+    // spinning when a UI/CoreMIDI producer is currently holding the SPSC gate.
+    Swp00HostInputStatus enqueueMidiAtFrameOffsetNonBlocking(
+        std::uint8_t status,
+        std::uint8_t data1,
+        std::uint8_t data2,
+        std::uint32_t frameOffset) noexcept;
+
     // Panel actions use the same audio-frame timeline as external MIDI.
     Swp00HostInputStatus enqueuePanelControl(
         const char* control, std::uint8_t value) noexcept;
@@ -97,7 +107,11 @@ public:
 private:
     Swp00HostInputStatus enqueueEvent(
         const Swp00ScheduledMidiEvent& event,
-        std::uint32_t frameOffset = 0) noexcept;
+        std::uint32_t frameOffset,
+        bool nonBlocking) noexcept;
+    Swp00HostInputStatus enqueueMidiInternal(
+        std::uint8_t status, std::uint8_t data1, std::uint8_t data2,
+        std::uint32_t frameOffset, bool nonBlocking) noexcept;
 
     Swp00& swp_;
     Swp00VoiceDispatcher& dispatcher_;

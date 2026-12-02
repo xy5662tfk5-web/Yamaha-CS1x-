@@ -28,3 +28,8 @@ The existing renderer has a partial real-time allocation audit. Prepared Note On
 ## Sample-accurate host event offsets
 
 The adapter exposes both `enqueueMidi()` for an event at the next safe block boundary and `enqueueMidiAtFrameOffset()` for a host event with a frame offset relative to that next block. AUv2 `HandleNoteOn/HandleNoteOff` callbacks provide `startFrame`; those callbacks must use the offset API so events remain sample-accurate when the host schedules multiple notes/controllers in one render block. The queue retains insertion order for events sharing the same absolute frame. Frame-offset addition is checked for 64-bit overflow and returns `FrameRangeOverflow` rather than wrapping.
+
+
+## Non-blocking AU event ingress
+
+AU `HandleNoteOn`, `HandleNoteOff` and `HandleControlChange` use `enqueueMidiAtFrameOffsetNonBlocking()`. That entry point never spins while waiting for the non-audio producer gate: if another UI/CoreMIDI producer is currently inserting an event, it returns `ProducerBusy` immediately so the AU event callback cannot stall behind a mutex-like wait. The regular `enqueueMidi()` / `enqueueMidiAtFrameOffset()` entry points retain serialized producer behavior for non-real-time clients. A busy AU insertion is surfaced to the Audio Unit host as an invalid-property error; a host retry or a later event can recover, but this contention path still needs stress testing under actual AU scheduling.

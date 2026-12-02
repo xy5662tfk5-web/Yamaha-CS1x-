@@ -173,7 +173,7 @@ public:
         UInt8 channel, UInt8 note, UInt8 velocity, UInt32 startFrame)
         AUSDK_RTSAFE override {
         if (runtimeSession_ && runtimeSession_->ready()) {
-            const auto queued = runtimeSession_->enqueueMidiAtFrameOffset(
+            const auto queued = runtimeSession_->enqueueMidiAtFrameOffsetNonBlocking(
                 static_cast<std::uint8_t>(0x90U | channel), note, velocity, startFrame);
             return queued == cs1x::Swp00HostInputStatus::Accepted
                 ? noErr : kAudioUnitErr_InvalidPropertyValue;
@@ -210,7 +210,7 @@ public:
         UInt8 channel, UInt8 note, UInt8, UInt32 startFrame)
         AUSDK_RTSAFE override {
         if (runtimeSession_ && runtimeSession_->ready()) {
-            const auto queued = runtimeSession_->enqueueMidiAtFrameOffset(
+            const auto queued = runtimeSession_->enqueueMidiAtFrameOffsetNonBlocking(
                 static_cast<std::uint8_t>(0x80U | channel), note, 0, startFrame);
             return queued == cs1x::Swp00HostInputStatus::Accepted
                 ? noErr : kAudioUnitErr_InvalidPropertyValue;
@@ -230,7 +230,7 @@ public:
         UInt8 channel, UInt8 controller, UInt8 value, UInt32 startFrame)
         AUSDK_RTSAFE override {
         if (runtimeSession_ && runtimeSession_->ready()) {
-            const auto queued = runtimeSession_->enqueueMidiAtFrameOffset(
+            const auto queued = runtimeSession_->enqueueMidiAtFrameOffsetNonBlocking(
                 static_cast<std::uint8_t>(0xb0U | channel), controller, value, startFrame);
             return queued == cs1x::Swp00HostInputStatus::Accepted
                 ? noErr : kAudioUnitErr_InvalidPropertyValue;
