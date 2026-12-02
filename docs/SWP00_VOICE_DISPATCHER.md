@@ -265,3 +265,24 @@ If a Part switches from Poly to Mono while multiple voices are active, the next 
 The allocator reads Multi Part Data List offset 06. In Poly mode, 00 (Single) reuses the active Part channel for another Note On of the same MIDI key and leaves other pitches on independent channels. 01 (Multi) allocates independent SWP00 voices for duplicate keys. Each held key group retains its prepared AWM2/SWP00 snapshot, allowing deterministic Note Off counting: an older duplicate key's Note Off consumes its key group without releasing the shared Single-assigned sound; the remaining active duplicate is released by its own Note Off. Mono mode remains broader and reuses a Part channel across different pitches with last-note priority.
 
 CC120 All Sound Off silences current channel voices immediately, then clears suspended Mono/Single priority snapshots for that input MIDI channel. Held key groups are preserved only for MIDI Note Off accounting; they cannot restart a voice that was explicitly silenced by CC120.
+
+
+## Setup-time held-note storage reservation
+
+Before starting the audio callback, the host may call
+`prepareRealtimeCapacity(maxHeldNoteGroups, maxVoicesPerGroup)` on the
+control/setup thread. The supported bounds are 1..2048 held-note groups and
+1..32 voice leases per group, matching the 16×128 MIDI channel/key address
+space and the shared 32-channel SWP00 pool. On success, the outer held-note
+vector and the voice/snapshot vectors of existing and subsequently created
+groups are reserved to those limits. A Note On that would exceed either bound
+returns `CapacityExceeded` before any Key On write. Drum notes merged into an
+existing group are checked against the same per-group lease limit.
+
+This is a preparatory allocation reduction for internal note bookkeeping, not
+a real-time-safety certification. The current by-value result objects still
+contain dynamic vectors and strings; route preparation and playback-plan IDs
+also copy dynamic strings. The block renderer therefore remains a reference
+integration until fixed-capacity result types, prebuilt playback plans and a
+complete allocation audit are in place. Hosts that do not call
+`prepareRealtimeCapacity()` retain the existing dynamically growing behavior.
