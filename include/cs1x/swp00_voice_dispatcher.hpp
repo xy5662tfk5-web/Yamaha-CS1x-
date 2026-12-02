@@ -58,6 +58,13 @@ struct Swp00PerformanceControlUpdateResult {
     bool updated() const noexcept { return updatedRegisterCount != 0; }
 };
 
+struct Swp00PerformancePitchUpdateResult {
+    bool accepted{};
+    int bendCents{};
+    std::size_t updatedVoiceCount{};
+    std::size_t failedVoiceCount{};
+};
+
 struct Swp00NoteOnResult {
     Swp00NoteOnStatus status{Swp00NoteOnStatus::NoVoiceStarted};
     std::uint8_t midiChannel{};
@@ -292,6 +299,11 @@ public:
         const Swp00PerformanceControlCalibration* calibration) noexcept;
     void setMultiPartControlCalibration(
         const Swp00MultiPartControlCalibration* calibration) noexcept;
+    // Apply the Common P Bend Control range to already-held Performance
+    // notes and retain the current wheel value for subsequent Note Ons.
+    Swp00PerformancePitchUpdateResult dispatchPerformancePitchBend(
+        const DecodedPerformance& performance, std::uint8_t midiChannel,
+        std::uint8_t lsb, std::uint8_t msb) noexcept;
     // Reapply configured curves to currently held Performance voices after
     // panel edits; only changed calibrated control bytes are rewritten.
     Swp00PerformanceControlUpdateResult refreshHeldPerformanceControls(
@@ -443,6 +455,8 @@ private:
     // after MIDI Note Off, so Element Reserve counts voices in release tails.
     std::array<VoiceOwner, 32> voiceOwners_{};
     std::array<bool, 16> sustainPedalDown_{};
+    // MIDI Pitch Bend is shared per input channel in Performance mode.
+    std::array<std::uint16_t, 16> performancePitchBend_{};
 
     bool canAddHeldNoteGroup(std::size_t voiceCount) const noexcept;
     bool canAppendToLastHeldNoteGroup(std::size_t additionalVoiceCount) const noexcept;
