@@ -95,3 +95,23 @@ Primary source: Yamaha CS1x Service Manual, LSI pin description (printed page 15
 - https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=15
 - https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=52
 - https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=60
+
+
+### QY700 same-chip hardware reference
+
+The Yamaha QY700 service manual provides an independent board-level cross-check for the shared sound silicon:
+
+- DM board IC30 is SWP00 TC170C120SF-003 (Yamaha XQ036A00).
+- DM board IC32 is one 32-Mbit Wave ROM marked XR709A00 / MX23C3210MC-12.
+- QY700's SWP00 pin table lists the same 24-bit MA0–MA23 waveform address bus and 8-bit MD0–MD7 waveform data bus.
+- The QY700 parts list also identifies TC74AC139F (XP231A00) as a decoder elsewhere on its DM board, and a TC14L010A gate array. The available OCR/component descriptions do not show which nets from these parts drive the SWP00 ROM interface.
+
+This is a useful cross-model anchor: the CS1x Wave ROM 1 is the same Yamaha part and physical mask-ROM marking used by QY700, attached to the same SWP00 family with the same bus widths. QY700 has only one 32-Mbit Wave ROM; it does not explain the CS1x's additional 4-Mbit Wave ROM 2 or its Decoder IC9. Therefore it cannot supply the CS1x Wave ROM 2 address window or chip-select condition.
+
+Do not promote the QY700 single-ROM mapping to a CS1x `SchematicVerified` profile without following the CS1x-specific IC9/IC20/IC22 nets.
+
+Sources:
+- QY700 Service Manual, block diagram (printed page 9): https://medias.audiofanzine.com/files/qy700-service-manual-481770.pdf#page=9
+- QY700 Service Manual, DM circuit diagram (printed page 76): https://medias.audiofanzine.com/files/qy700-service-manual-481770.pdf#page=75
+- QY700 Service Manual, parts list: https://medias.audiofanzine.com/files/qy700-service-manual-481770.pdf#page=83
+- QY700 Service Manual, SWP00 pin table: https://medias.audiofanzine.com/files/qy700-service-manual-481770.pdf#page=16
