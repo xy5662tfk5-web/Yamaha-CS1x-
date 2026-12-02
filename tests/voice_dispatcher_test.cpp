@@ -201,6 +201,30 @@ int main() {
         assert(capacityDispatcher.availablePreparedHeldNoteSlots() == 2);
     }
 
+    // Caller-owned Note Off storage survives repeated releases. Seed a
+    // long diagnostic string in slot 0; successful release writes back into
+    // that slot without discarding its existing capacity.
+    Swp00NoteOffResult reusableNoteOffResult;
+    Swp00LayerReleaseResult longReleaseResult{};
+    longReleaseResult.message.assign(192, 'r');
+    assert(reusableNoteOffResult.layers.push_back(longReleaseResult));
+    const auto releaseMessageCapacity =
+        reusableNoteOffResult.layers[0].message.capacity();
+    for (std::uint8_t cycle = 0; cycle < 4; ++cycle) {
+        const auto key = static_cast<std::uint8_t>(90 + cycle);
+        const auto started = capacityDispatcher.noteOn(
+            performance, 0, key, 100, true);
+        assert(started.status == Swp00NoteOnStatus::Started);
+        capacityDispatcher.noteOffInto(
+            0, key, capacityRelease, reusableNoteOffResult);
+        assert(reusableNoteOffResult.status == Swp00NoteOffStatus::Released);
+        assert(reusableNoteOffResult.releasedVoiceCount == 3);
+        assert(reusableNoteOffResult.layers.size() == 3);
+        assert(reusableNoteOffResult.layers[0].message.capacity() >=
+               releaseMessageCapacity);
+        assert(capacityDispatcher.availablePreparedHeldNoteSlots() == 2);
+    }
+
     auto missingControlPerformance = makePerformance(1);
     missingControlPerformance.layers[0].voiceNumberRaw = 3;
     missingControlPerformance.layers[0].voiceNumber = 4;
