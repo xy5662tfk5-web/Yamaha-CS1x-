@@ -35,7 +35,7 @@ jobs:
           test -d build/CS1x.component
           test -f build/CS1x.component/Contents/MacOS/CS1xAU
           test -f build/CS1x.component/Contents/Resources/CS1xAUView.bundle/Contents/MacOS/CS1xAUView
-          test -f build/CS1x.component/Contents/Resources/cs1x-hardware-panel.svg
+          test -f build/CS1x.component/Contents/Resources/CS1xAUView.bundle/Contents/Resources/cs1x-hardware-panel.svg
           test -f build/CS1x.component/Contents/Resources/AudioUnitSDK-Apache-2.0.txt
           /usr/bin/lipo -archs build/CS1x.component/Contents/MacOS/CS1xAU | grep -q x86_64
           /usr/bin/lipo -archs build/CS1x.component/Contents/Resources/CS1xAUView.bundle/Contents/MacOS/CS1xAUView | grep -q x86_64
