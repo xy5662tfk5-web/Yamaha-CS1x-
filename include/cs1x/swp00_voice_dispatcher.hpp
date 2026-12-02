@@ -311,6 +311,15 @@ public:
         const std::array<std::uint8_t, 16>& releaseSpeedByPart,
         Swp00NoteOffResult& result);
 
+    // Cross-mode FIFO Note Off. The oldest matching held key wins regardless
+    // of whether it was started in Performance or XG Multi before a panel switch.
+    void noteOffEitherModeInto(
+        std::uint8_t midiChannel,
+        std::uint8_t note,
+        const std::array<std::uint8_t, 4>& releaseSpeedByLayer,
+        const std::array<std::uint8_t, 16>& releaseSpeedByPart,
+        Swp00NoteOffResult& result);
+
     // MIDI 1.0 note input adapter: velocity 0 is interpreted as Note Off.
     Swp00MidiNoteDispatchResult dispatchMidiNoteOn(
         const DecodedPerformance& performance,
