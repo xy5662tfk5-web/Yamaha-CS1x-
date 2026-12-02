@@ -688,6 +688,13 @@ bool Swp00VoiceDispatcher::applyMultiPartSystemEffect1(
     return calibration.apply(multi.effect1(), swp_, error);
 }
 
+bool Swp00VoiceDispatcher::applyMultiPartSystemEffect1(
+    const MultiModeState& multi,
+    const Swp00MegEffectCalibration& calibration,
+    FixedString<255>* error) {
+    return calibration.apply(multi.effect1(), swp_, error);
+}
+
 std::size_t Swp00VoiceDispatcher::applyMultiPartMixerValues(
     const MultiPartNoteRequest& part,
     std::array<std::uint8_t, 16>& controlRegisters) const noexcept {
