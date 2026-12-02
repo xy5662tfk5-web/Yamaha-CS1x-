@@ -13,10 +13,22 @@
 #include <iostream>
 #include <new>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace {
 using namespace cs1x;
+
+// Audio-path metadata/results must remain plain value types. This prevents
+// hidden owning-string destructors/copies from entering a prepared callback.
+static_assert(std::is_trivially_copyable<FixedString<255>>::value,
+              "FixedString must remain trivially copyable");
+static_assert(std::is_trivially_copyable<Awm2VoicePlaybackPlan>::value,
+              "Awm2VoicePlaybackPlan must not own dynamic resources");
+static_assert(std::is_trivially_copyable<Swp00NoteOnResult>::value,
+              "Note On result must remain a fixed value object");
+static_assert(std::is_trivially_copyable<Swp00NoteOffResult>::value,
+              "Note Off result must remain a fixed value object");
 
 std::atomic<bool> trackHeapAllocations{false};
 std::atomic<std::size_t> trackedHeapAllocationCount{0};
