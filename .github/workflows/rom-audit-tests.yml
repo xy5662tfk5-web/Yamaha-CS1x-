@@ -1,0 +1,27 @@
+name: CS1x ROM audit utility tests
+on:
+  push:
+    branches: [main, feature/cs1x-au-plugin]
+    paths:
+      - "tools/rom_audit.py"
+      - "tools/test_rom_audit.py"
+      - "docs/CS1X_WAVE_ROM_INVENTORY.md"
+      - ".github/workflows/rom-audit-tests.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "tools/rom_audit.py"
+      - "tools/test_rom_audit.py"
+      - "docs/CS1X_WAVE_ROM_INVENTORY.md"
+      - ".github/workflows/rom-audit-tests.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rom-audit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run profile and regression tests
+        run: python3 -m unittest tools/test_rom_audit.py -v
