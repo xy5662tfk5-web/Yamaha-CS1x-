@@ -533,7 +533,7 @@ private:
 
     std::uint8_t findInactiveVoiceForMultiPart(
         const MultiModeState& multi, std::uint8_t requestedPart,
-        std::string& error, bool& blockedByElementReserve);
+        FixedString<255>& error, bool& blockedByElementReserve);
     Swp00NoteOffResult noteOffInternal(
         std::uint8_t midiChannel, std::uint8_t note,
         bool multiPart, const std::array<std::uint8_t, 16>& releaseSpeedByOwner);
