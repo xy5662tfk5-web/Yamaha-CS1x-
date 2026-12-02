@@ -17,7 +17,6 @@ namespace cs1x {
 enum class Swp00HostInputStatus : std::uint8_t {
     Accepted,
     InvalidMessage,
-    UnsupportedByCurrentMode,
     QueueFull
 };
 
@@ -63,8 +62,9 @@ public:
         return frameCursor_.load(std::memory_order_acquire);
     }
 
-    // MIDI 1.0 channel voice input. Unsupported Performance controllers
-    // return UnsupportedByCurrentMode instead of being silently ignored.
+    // MIDI 1.0 channel voice input. Well-formed events are timestamped and
+    // accepted into ingress; the audio-thread renderer validates support for
+    // the active Performance/Multi mode and reports rejectedEvents per block.
     Swp00HostInputStatus enqueueMidi(
         std::uint8_t status,
         std::uint8_t data1,
