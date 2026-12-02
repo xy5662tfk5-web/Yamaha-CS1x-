@@ -795,6 +795,31 @@ int main() {
             true, &boundedError);
     const auto invalidLayerPlan = voices.prepareLayerNote(
         invalidLayerRequest, 32, samples, bus, true);
+
+    auto missingControlPerformance = makePerformance(1);
+    missingControlPerformance.layers[0].voiceNumberRaw = 3;
+    missingControlPerformance.layers[0].voiceNumber = 4;
+    allocationAuditDispatcher.noteOnInto(
+        missingControlPerformance, 0, 64, 100, allocationAuditNoteOn, true);
+    const bool missingControlRejected =
+        allocationAuditNoteOn.status == Swp00NoteOnStatus::NoVoiceStarted &&
+        allocationAuditNoteOn.layers.size() == 1 &&
+        allocationAuditNoteOn.layers[0].status ==
+            Swp00LayerDispatchStatus::MissingVoiceControlProfile &&
+        !allocationAuditNoteOn.layers[0].message.empty();
+
+    auto missingZonePerformance = makePerformance(1);
+    missingZonePerformance.layers[0].voiceNumberRaw = 98;
+    missingZonePerformance.layers[0].voiceNumber = 99;
+    allocationAuditDispatcher.noteOnInto(
+        missingZonePerformance, 0, 65, 100, allocationAuditNoteOn, true);
+    const bool missingZoneRejected =
+        allocationAuditNoteOn.status == Swp00NoteOnStatus::NoVoiceStarted &&
+        allocationAuditNoteOn.layers.size() == 1 &&
+        allocationAuditNoteOn.layers[0].voiceMapStatus ==
+            Awm2VoiceMapStatus::NoMatchingZone &&
+        !allocationAuditNoteOn.layers[0].message.empty();
+
     Awm2SampleMap invalidSampleMap;
     Awm2SampleRecord invalidSampleRecord;
     const auto invalidSampleValidation =
@@ -808,6 +833,8 @@ int main() {
     assert(!invalidCompletePlayback);
     assert(!invalidSampleEncode);
     assert(invalidLayerPlan.status == Awm2VoiceMapStatus::InvalidRequest);
+    assert(missingControlRejected);
+    assert(missingZoneRejected);
     assert(invalidSampleValidation.status == SampleMapStatus::InvalidId);
     assert(trackedErrorAllocations == 0);
 
