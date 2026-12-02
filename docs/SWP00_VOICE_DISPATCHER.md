@@ -295,27 +295,32 @@ within its configured limits. The per-note `Swp00NoteOnResult.layers` and
 `Swp00NoteOffResult.layers` lists also now use `FixedCapacityVector<T, 32>`,
 matching the 32 physical SWP00 voice channels; their backing arrays are part
 of the result object and `clear()` retains nested string capacities for reuse.
-The Performance dispatcher exposes caller-owned `noteOnInto(..., result)`
-and `noteOffInto(..., result)` methods. A host can retain one
-`Swp00NoteOnResult` and one `Swp00NoteOffResult` object and pass them
-repeatedly; the fixed layer-result slots remain alive and their string
-capacities can be reused. The existing by-value `noteOn()` and `noteOff()`
-remain as compatibility wrappers. The Performance block renderer now keeps
-one scratch result for each direction for the duration of a block and reuses
-them for all Note On/Off events inside that block, including velocity-zero
-Note On.
+The dispatcher exposes caller-owned per-note result APIs:
+`noteOnInto(..., result)` and `noteOffInto(..., result)` for Performance,
+`noteOnMultiPartInto(..., result)` and `noteOffMultiPartInto(..., result)`
+for XG Multi, and `noteOnDrumSetupInto(..., result)` for Drum Setup. The
+existing by-value methods remain compatibility wrappers. A host can retain
+one `Swp00NoteOnResult` per simultaneous result stream and one
+`Swp00NoteOffResult`, then pass them repeatedly; fixed layer-result slots
+remain alive and their string capacities can be reused.
 
-This reduces result-container churn but does not yet make Note On/Off
-allocation-free: individual result strings can still allocate on first
-assignment, route preparation and playback-plan IDs copy dynamic strings,
-and clearing/reusing lease elements destroys their owned string objects.
-Other aggregate results such as All Notes Off/Sustain still contain dynamic
-result lists. The Multi Part and Drum Setup Note On/Off APIs still use their
-by-value result paths. The block renderer therefore remains a reference
-integration until persistent caller-owned results are used throughout
-Performance and Multi, prebuilt/fixed-string playback plans exist, and a
-complete allocation audit is in place. Hosts that do not call
-`prepareRealtimeCapacity()` retain the existing dynamically growing held-note behavior.
+Both Performance and Multi block renderers now keep caller-owned scratch
+results for the duration of a block. Performance reuses one Note On and one
+Note Off result. Multi reuses separate melodic/Drum Setup Note On results plus
+one Note Off result, including velocity-zero Note On. This removes the
+per-event by-value result construction from the Note On/Off paths that the
+block renderers call.
+
+This reduces result-container churn but does not make Note On/Off allocation-
+free: individual result strings can still allocate on first assignment,
+route preparation and playback-plan IDs copy dynamic strings, and
+clearing/reusing lease elements destroys their owned string objects. Other
+aggregate results such as All Notes Off/Sustain still contain dynamic result
+lists, and lower-level voice preparation still copies dynamic strings. The
+block renderer therefore remains a reference integration until fixed-string/
+prebuilt playback plans and a complete allocation audit are in place. Hosts
+that do not call `prepareRealtimeCapacity()` retain the existing dynamically
+growing held-note behavior.
 
 
 ## Performance-mode Pitch Bend
