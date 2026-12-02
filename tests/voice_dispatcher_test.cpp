@@ -5,14 +5,73 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cassert>
+#include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <iostream>
+#include <new>
 #include <string>
 #include <vector>
 
 namespace {
 using namespace cs1x;
+
+std::atomic<bool> trackHeapAllocations{false};
+std::atomic<std::size_t> trackedHeapAllocationCount{0};
+
+void noteHeapAllocation() noexcept {
+    if (trackHeapAllocations.load(std::memory_order_relaxed))
+        trackedHeapAllocationCount.fetch_add(1, std::memory_order_relaxed);
+}
+} // namespace
+
+void* operator new(std::size_t size) {
+    noteHeapAllocation();
+    if (void* memory = std::malloc(size == 0 ? 1 : size))
+        return memory;
+    throw std::bad_alloc();
+}
+
+void* operator new[](std::size_t size) {
+    noteHeapAllocation();
+    if (void* memory = std::malloc(size == 0 ? 1 : size))
+        return memory;
+    throw std::bad_alloc();
+}
+
+void operator delete(void* memory) noexcept { std::free(memory); }
+void operator delete[](void* memory) noexcept { std::free(memory); }
+void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+void operator delete[](void* memory, std::size_t) noexcept { std::free(memory); }
+
+void* operator new(std::size_t size, std::align_val_t alignment) {
+    noteHeapAllocation();
+    void* memory = nullptr;
+    const auto alignedSize = size == 0 ? 1 : size;
+    if (posix_memalign(&memory, static_cast<std::size_t>(alignment),
+                       alignedSize) == 0)
+        return memory;
+    throw std::bad_alloc();
+}
+
+void* operator new[](std::size_t size, std::align_val_t alignment) {
+    noteHeapAllocation();
+    void* memory = nullptr;
+    const auto alignedSize = size == 0 ? 1 : size;
+    if (posix_memalign(&memory, static_cast<std::size_t>(alignment),
+                       alignedSize) == 0)
+        return memory;
+    throw std::bad_alloc();
+}
+
+void operator delete(void* memory, std::align_val_t) noexcept { std::free(memory); }
+void operator delete[](void* memory, std::align_val_t) noexcept { std::free(memory); }
+void operator delete(void* memory, std::size_t, std::align_val_t) noexcept { std::free(memory); }
+void operator delete[](void* memory, std::size_t, std::align_val_t) noexcept { std::free(memory); }
+
+namespace {
 
 void addSyntheticSample(Awm2SampleMap& samples, Swp00WaveBusMap& bus) {
     std::string error;
@@ -640,6 +699,58 @@ int main() {
     if (!audibleLeft || !audibleRight)
         std::cerr << "dispatcher PCM peaks: L=" << peakLeft << " R=" << peakRight << "\\n";
     assert(audibleLeft && audibleRight);
+
+    // Once all setup-time maps and held-note slots are prepared, successful
+    // dispatcher Note On/Off, Sustain-up and All Notes Off must not allocate.
+    Swp00 allocationAuditSwp;
+    Swp00VoiceDispatcher allocationAuditDispatcher(
+        allocationAuditSwp, voices, samples, bus);
+    assert(allocationAuditDispatcher.prepareRealtimeCapacity(4, 4));
+    Swp00NoteOnResult allocationAuditNoteOn;
+    Swp00NoteOffResult allocationAuditNoteOff;
+    const std::array<std::uint8_t, 4> allocationAuditRelease{{0x20, 0x20, 0x20, 0}};
+    trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
+
+    allocationAuditDispatcher.noteOnInto(
+        performance, 0, 60, 100, allocationAuditNoteOn, true);
+    const bool allocationAuditFirstNoteStarted =
+        allocationAuditNoteOn.status == Swp00NoteOnStatus::Started;
+    allocationAuditDispatcher.noteOffInto(
+        0, 60, allocationAuditRelease, allocationAuditNoteOff);
+    const bool allocationAuditFirstNoteReleased =
+        allocationAuditNoteOff.status == Swp00NoteOffStatus::Released;
+
+    const auto allocationAuditSustainDown =
+        allocationAuditDispatcher.setSustainPedalRealtime(0, 127);
+    allocationAuditDispatcher.noteOnInto(
+        performance, 0, 61, 100, allocationAuditNoteOn, true);
+    allocationAuditDispatcher.noteOffInto(
+        0, 61, allocationAuditRelease, allocationAuditNoteOff);
+    const bool allocationAuditDeferred =
+        allocationAuditNoteOff.status == Swp00NoteOffStatus::DeferredBySustain;
+    const auto allocationAuditSustainUp =
+        allocationAuditDispatcher.setSustainPedalRealtime(0, 0);
+
+    allocationAuditDispatcher.noteOnInto(
+        performance, 0, 62, 100, allocationAuditNoteOn, true);
+    allocationAuditDispatcher.noteOnInto(
+        performance, 0, 63, 100, allocationAuditNoteOn, true);
+    const auto allocationAuditAllOff =
+        allocationAuditDispatcher.allNotesOffRealtime(0, allocationAuditRelease);
+
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+    const auto trackedAllocations =
+        trackedHeapAllocationCount.load(std::memory_order_relaxed);
+    assert(allocationAuditFirstNoteStarted && allocationAuditFirstNoteReleased);
+    assert(allocationAuditSustainDown.status == Swp00SustainStatus::Updated);
+    assert(allocationAuditDeferred);
+    assert(allocationAuditSustainUp.status == Swp00SustainStatus::Updated);
+    assert(allocationAuditSustainUp.releasedNoteGroups == 1);
+    assert(allocationAuditAllOff.status == Swp00AllNotesOffStatus::Completed);
+    assert(allocationAuditAllOff.noteGroupsReleased == 2);
+    assert(allocationAuditDispatcher.heldNoteCount() == 0);
+    assert(trackedAllocations == 0);
 
     std::cout << "SWP00 Performance voice dispatcher tests passed.\n";
     return 0;
