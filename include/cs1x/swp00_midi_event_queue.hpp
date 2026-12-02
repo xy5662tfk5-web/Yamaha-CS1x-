@@ -58,7 +58,12 @@ public:
 
 private:
     std::array<Swp00ScheduledMidiEvent, kCapacity> events_{};
+    std::size_t head_{};
     std::size_t count_{};
+
+    std::size_t slot(std::size_t logicalIndex) const noexcept {
+        return (head_ + logicalIndex) % kCapacity;
+    }
     std::uint64_t nextInsertionOrder_{};
 };
 
