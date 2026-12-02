@@ -164,6 +164,8 @@ static Swp00MidiBlockResult renderSwp00MultiPartMidiBlockImpl(
     bool allowHypothesis,
     Cs1xPanelBinding* panel) {
     Swp00MidiBlockResult result;
+    Swp00NoteOnResult melodicNoteOnScratch;
+    Swp00NoteOnResult drumNoteOnScratch;
     if (blockFrames == 0)
         return result;
     if (left == nullptr || right == nullptr) {
@@ -224,21 +226,21 @@ static Swp00MidiBlockResult renderSwp00MultiPartMidiBlockImpl(
             // leases into the just-created key group so one Note Off reaches all
             // Parts exactly once.
             const auto heldBefore = dispatcher.heldNoteCount();
-            const auto melodic = dispatcher.noteOnMultiPart(
+            dispatcher.noteOnMultiPartInto(
                 multi, event.midiChannel, event.note, event.value,
-                allowHypothesis);
+                melodicNoteOnScratch, allowHypothesis);
             const bool melodicGroupCreated =
                 dispatcher.heldNoteCount() > heldBefore;
-            const auto drums = dispatcher.noteOnDrumSetup(
+            dispatcher.noteOnDrumSetupInto(
                 multi, event.midiChannel, event.note, event.value,
-                allowHypothesis, melodicGroupCreated);
+                drumNoteOnScratch, allowHypothesis, melodicGroupCreated);
 
             const bool melodicStarted =
-                melodic.status == Swp00NoteOnStatus::Started ||
-                melodic.status == Swp00NoteOnStatus::PartiallyStarted;
+                melodicNoteOnScratch.status == Swp00NoteOnStatus::Started ||
+                melodicNoteOnScratch.status == Swp00NoteOnStatus::PartiallyStarted;
             const bool drumsStarted =
-                drums.status == Swp00NoteOnStatus::Started ||
-                drums.status == Swp00NoteOnStatus::PartiallyStarted;
+                drumNoteOnScratch.status == Swp00NoteOnStatus::Started ||
+                drumNoteOnScratch.status == Swp00NoteOnStatus::PartiallyStarted;
             accepted = melodicStarted || drumsStarted;
             break;
         }
