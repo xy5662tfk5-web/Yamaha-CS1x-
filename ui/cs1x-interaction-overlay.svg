@@ -36,6 +36,195 @@
           x="125" y="311" width="34" height="12" tabindex="0" role="button"
           aria-label="Scene 1, Scene 2, or return to live knobs"/>
   </g>
+  <g id="cs1x-keybed-hit-targets" fill="transparent" stroke="transparent" pointer-events="all">
+    <g id="cs1x-white-key-targets">
+    <rect id="panel-key-36" data-kind="key" data-midi-note="36" data-key-color="white"
+          x="170" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="C1"/>
+    <rect id="panel-key-38" data-kind="key" data-midi-note="38" data-key-color="white"
+          x="193.9" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="D1"/>
+    <rect id="panel-key-40" data-kind="key" data-midi-note="40" data-key-color="white"
+          x="217.7" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="E1"/>
+    <rect id="panel-key-41" data-kind="key" data-midi-note="41" data-key-color="white"
+          x="241.6" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="F1"/>
+    <rect id="panel-key-43" data-kind="key" data-midi-note="43" data-key-color="white"
+          x="265.4" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="G1"/>
+    <rect id="panel-key-45" data-kind="key" data-midi-note="45" data-key-color="white"
+          x="289.3" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="A1"/>
+    <rect id="panel-key-47" data-kind="key" data-midi-note="47" data-key-color="white"
+          x="313.2" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="B1"/>
+    <rect id="panel-key-48" data-kind="key" data-midi-note="48" data-key-color="white"
+          x="337" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="C2"/>
+    <rect id="panel-key-50" data-kind="key" data-midi-note="50" data-key-color="white"
+          x="360.9" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="D2"/>
+    <rect id="panel-key-52" data-kind="key" data-midi-note="52" data-key-color="white"
+          x="384.8" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="E2"/>
+    <rect id="panel-key-53" data-kind="key" data-midi-note="53" data-key-color="white"
+          x="408.6" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="F2"/>
+    <rect id="panel-key-55" data-kind="key" data-midi-note="55" data-key-color="white"
+          x="432.5" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="G2"/>
+    <rect id="panel-key-57" data-kind="key" data-midi-note="57" data-key-color="white"
+          x="456.3" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="A2"/>
+    <rect id="panel-key-59" data-kind="key" data-midi-note="59" data-key-color="white"
+          x="480.2" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="B2"/>
+    <rect id="panel-key-60" data-kind="key" data-midi-note="60" data-key-color="white"
+          x="504.1" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="C3"/>
+    <rect id="panel-key-62" data-kind="key" data-midi-note="62" data-key-color="white"
+          x="527.9" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="D3"/>
+    <rect id="panel-key-64" data-kind="key" data-midi-note="64" data-key-color="white"
+          x="551.8" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="E3"/>
+    <rect id="panel-key-65" data-kind="key" data-midi-note="65" data-key-color="white"
+          x="575.6" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="F3"/>
+    <rect id="panel-key-67" data-kind="key" data-midi-note="67" data-key-color="white"
+          x="599.5" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="G3"/>
+    <rect id="panel-key-69" data-kind="key" data-midi-note="69" data-key-color="white"
+          x="623.4" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="A3"/>
+    <rect id="panel-key-71" data-kind="key" data-midi-note="71" data-key-color="white"
+          x="647.2" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="B3"/>
+    <rect id="panel-key-72" data-kind="key" data-midi-note="72" data-key-color="white"
+          x="671.1" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="C4"/>
+    <rect id="panel-key-74" data-kind="key" data-midi-note="74" data-key-color="white"
+          x="694.9" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="D4"/>
+    <rect id="panel-key-76" data-kind="key" data-midi-note="76" data-key-color="white"
+          x="718.8" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="E4"/>
+    <rect id="panel-key-77" data-kind="key" data-midi-note="77" data-key-color="white"
+          x="742.7" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="F4"/>
+    <rect id="panel-key-79" data-kind="key" data-midi-note="79" data-key-color="white"
+          x="766.5" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="G4"/>
+    <rect id="panel-key-81" data-kind="key" data-midi-note="81" data-key-color="white"
+          x="790.4" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="A4"/>
+    <rect id="panel-key-83" data-kind="key" data-midi-note="83" data-key-color="white"
+          x="814.2" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="B4"/>
+    <rect id="panel-key-84" data-kind="key" data-midi-note="84" data-key-color="white"
+          x="838.1" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="C5"/>
+    <rect id="panel-key-86" data-kind="key" data-midi-note="86" data-key-color="white"
+          x="862" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="D5"/>
+    <rect id="panel-key-88" data-kind="key" data-midi-note="88" data-key-color="white"
+          x="885.8" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="E5"/>
+    <rect id="panel-key-89" data-kind="key" data-midi-note="89" data-key-color="white"
+          x="909.7" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="F5"/>
+    <rect id="panel-key-91" data-kind="key" data-midi-note="91" data-key-color="white"
+          x="933.6" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="G5"/>
+    <rect id="panel-key-93" data-kind="key" data-midi-note="93" data-key-color="white"
+          x="957.4" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="A5"/>
+    <rect id="panel-key-95" data-kind="key" data-midi-note="95" data-key-color="white"
+          x="981.3" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="B5"/>
+    <rect id="panel-key-96" data-kind="key" data-midi-note="96" data-key-color="white"
+          x="1005.1" y="352" width="23.9" height="146" tabindex="0" role="button"
+          aria-label="C6"/>
+    </g>
+    <g id="cs1x-black-key-targets">
+    <rect id="panel-key-37" data-kind="key" data-midi-note="37" data-key-color="black"
+          x="181.4" y="350" width="16" height="98" tabindex="0" role="button"
+          aria-label="C#1"/>
+    <rect id="panel-key-39" data-kind="key" data-midi-note="39" data-key-color="black"
+          x="211.7" y="350" width="16" height="98" tabindex="0" role="button"
+          aria-label="D#1"/>
+    <rect id="panel-key-42" data-kind="key" data-midi-note="42" data-key-color="black"
+          x="252.9" y="350" width="16" height="98" tabindex="0" role="button"
+          aria-label="F#1"/>
+    <rect id="panel-key-44" data-kind="key" data-midi-note="44" data-key-color="black"
+          x="280.3" y="350" width="16" height="98" tabindex="0" role="button"
+          aria-label="G#1"/>
+    <rect id="panel-key-46" data-kind="key" data-midi-note="46" data-key-color="black"
+          x="308.2" y="350" width="16" height="98" tabindex="0" role="button"
+          aria-label="A#1"/>
+    <rect id="panel-key-49" data-kind="key" data-midi-note="49" data-key-color="black"
+          x="348.4" y="350" width="16" height="98" tabindex="0" role="button"
+          aria-label="C#2"/>
+    <rect id="panel-key-51" data-kind="key" data-midi-note="51" data-key-color="black"
+          x="378.8" y="350" width="16" height="98" tabindex="0" role="button"
+          aria-label="D#2"/>
+    <rect id="panel-key-54" data-kind="key" data-midi-note="54" data-key-color="black"
+          x="420" y="350" width="16" height="98" tabindex="0" role="button"
+          aria-label="F#2"/>
+    <rect id="panel-key-56" data-kind="key" data-midi-note="56" data-key-color="black"
+          x="447.3" y="350" width="16" height="98" tabindex="0" role="button"
+          aria-label="G#2"/>
+    <rect id="panel-key-58" data-kind="key" data-midi-note="58" data-key-color="black"
+          x="475.2" y="350" width="16" height="98" tabindex="0" role="button"
+          aria-label="A#2"/>
+    <rect id="panel-key-61" data-kind="key" data-midi-note="61" data-key-color="black"
+          x="515.4" y="350" width="16" height="98" tabindex="0" role="button"
+          aria-label="C#3"/>
+    <rect id="panel-key-63" data-kind="key" data-midi-note="63" data-key-color="black"
+          x="545.8" y="350" width="16" height="98" tabindex="0" role="button"
+          aria-label="D#3"/>
+    <rect id="panel-key-66" data-kind="key" data-midi-note="66" data-key-color="black"
+          x="587" y="350" width="16" height="98" tabindex="0" role="button"
+          aria-label="F#3"/>
+    <rect id="panel-key-68" data-kind="key" data-midi-note="68" data-key-color="black"
+          x="614.4" y="350" width="16" height="98" tabindex="0" role="button"
+          aria-label="G#3"/>
+    <rect id="panel-key-70" data-kind="key" data-midi-note="70" data-key-color="black"
+          x="642.2" y="350" width="16" height="98" tabindex="0" role="button"
+          aria-label="A#3"/>
+    <rect id="panel-key-73" data-kind="key" data-midi-note="73" data-key-color="black"
+          x="682.4" y="350" width="16" height="98" tabindex="0" role="button"
+          aria-label="C#4"/>
+    <rect id="panel-key-75" data-kind="key" data-midi-note="75" data-key-color="black"
+          x="712.8" y="350" width="16" height="98" tabindex="0" role="button"
+          aria-label="D#4"/>
+    <rect id="panel-key-78" data-kind="key" data-midi-note="78" data-key-color="black"
+          x="754" y="350" width="16" height="98" tabindex="0" role="button"
+          aria-label="F#4"/>
+    <rect id="panel-key-80" data-kind="key" data-midi-note="80" data-key-color="black"
+          x="781.4" y="350" width="16" height="98" tabindex="0" role="button"
+          aria-label="G#4"/>
+    <rect id="panel-key-82" data-kind="key" data-midi-note="82" data-key-color="black"
+          x="809.2" y="350" width="16" height="98" tabindex="0" role="button"
+          aria-label="A#4"/>
+    <rect id="panel-key-85" data-kind="key" data-midi-note="85" data-key-color="black"
+          x="849.5" y="350" width="16" height="98" tabindex="0" role="button"
+          aria-label="C#5"/>
+    <rect id="panel-key-87" data-kind="key" data-midi-note="87" data-key-color="black"
+          x="879.8" y="350" width="16" height="98" tabindex="0" role="button"
+          aria-label="D#5"/>
+    <rect id="panel-key-90" data-kind="key" data-midi-note="90" data-key-color="black"
+          x="921.1" y="350" width="16" height="98" tabindex="0" role="button"
+          aria-label="F#5"/>
+    <rect id="panel-key-92" data-kind="key" data-midi-note="92" data-key-color="black"
+          x="948.4" y="350" width="16" height="98" tabindex="0" role="button"
+          aria-label="G#5"/>
+    <rect id="panel-key-94" data-kind="key" data-midi-note="94" data-key-color="black"
+          x="976.3" y="350" width="16" height="98" tabindex="0" role="button"
+          aria-label="A#5"/>
+    </g>
+  </g>
   <g id="cs1x-display-hit-targets" fill="transparent" stroke="transparent"
      pointer-events="all">
     <rect id="panel-data-encoder" data-control="data_encoder" data-kind="encoder"
