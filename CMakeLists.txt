@@ -242,5 +242,8 @@ if(CS1X_BUILD_AU)
         COMMAND "${CMAKE_COMMAND}" -E copy
             "${CMAKE_CURRENT_SOURCE_DIR}/plugin/CS1xAU-Info.plist"
             "${CS1X_AU_COMPONENT_DIR}/Contents/Info.plist"
+        COMMAND "${CMAKE_COMMAND}" -E copy
+            "${CS1X_AUDIO_UNIT_SDK_DIR}/LICENSE.txt"
+            "${CS1X_AU_COMPONENT_DIR}/Contents/Resources/AudioUnitSDK-Apache-2.0.txt"
         VERBATIM)
 endif()
