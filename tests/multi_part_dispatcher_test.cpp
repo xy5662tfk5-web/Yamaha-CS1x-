@@ -802,13 +802,33 @@ int main() {
     Swp00 calibratedSwp;
     Swp00VoiceDispatcher calibratedDispatcher(calibratedSwp, voices, samples, bus);
     calibratedDispatcher.setMultiPartMixerCalibration(&mixerCalibration);
+
+    // XG Part Tone Control curves are separate from the mixer transfer tables.
+    // These synthetic values prove that panel Part Attack reaches the active
+    // SWP00 voice through the evidence-gated path; they are not Yamaha curves.
+    Swp00MultiPartControlCalibration partToneCalibration;
+    std::array<std::uint8_t, 128> partAttackCurve{};
+    partAttackCurve.fill(0x44);
+    partAttackCurve[0x40] = 0x5a;
+    partAttackCurve[0x50] = 0x66;
+    assert(partToneCalibration.setCurve(
+        0x1a, 6, partAttackCurve, WaveMapEvidence::DumpVerified,
+        "synthetic unit-test Part Attack capture; not authentic CS1x data",
+        &mixerCalibrationError));
+    calibratedDispatcher.setMultiPartControlCalibration(&partToneCalibration);
+
     MultiModeState calibratedMulti;
     clearElementReserves(calibratedMulti);
+    const std::uint8_t initialPartAttack = 0x40;
+    assert(calibratedMulti.findPart(0)->applyParameterChange(
+        0x1a, &initialPartAttack, 1).applied());
     const auto calibratedNote = calibratedDispatcher.noteOnMultiPart(
         calibratedMulti, 0, 60, 100, true);
     assert(calibratedNote.status == Swp00NoteOnStatus::Started);
     assert(calibratedNote.layers[0].calibratedMixerRegisterCount == 6);
+    assert(calibratedNote.layers[0].calibratedMultiPartControlRegisterCount == 1);
     const auto calibratedChannel = calibratedNote.layers[0].channel;
+    assert(calibratedSwp.read_register(channelRegister(0x26, calibratedChannel)) == 0x5a);
     assert(calibratedSwp.read_register(channelRegister(0x2e, calibratedChannel)) ==
            volumeMap[100]);
     assert(calibratedSwp.read_register(channelRegister(0x2f, calibratedChannel)) ==
@@ -830,6 +850,8 @@ int main() {
     multiPanel.setMode(Cs1xPanelMode::Multi);
     assert(multiPanel.selectPart(0));
     assert(multiPanel.setMidiChannel(0));
+    assert(multiPanel.setKnob(Cs1xPanelKnob::Attack, 80) == Cs1xPanelStatus::Applied);
+    assert(calibratedSwp.read_register(channelRegister(0x26, calibratedChannel)) == 0x66);
     assert(multiPanel.setMultiPartParameter(0x0b, 70).applied());
     assert(calibratedSwp.read_register(channelRegister(0x2e, calibratedChannel)) ==
            volumeMap[70]);
