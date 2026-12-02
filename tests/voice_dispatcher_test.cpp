@@ -381,11 +381,11 @@ int main() {
     assert(reusableNoteOffResult.status == Swp00NoteOffStatus::NoMatchingHeldNote);
     assert(reusableNoteOffResult.layers.empty());
 
-    auto missingControlPerformance = makePerformance(1);
-    missingControlPerformance.layers[0].voiceNumberRaw = 3;
-    missingControlPerformance.layers[0].voiceNumber = 4;
+    auto heapAuditMissingControlPerformance = makePerformance(1);
+    heapAuditMissingControlPerformance.layers[0].voiceNumberRaw = 3;
+    heapAuditMissingControlPerformance.layers[0].voiceNumber = 4;
     const auto missingControl = dispatcher.noteOn(
-        missingControlPerformance, 1, 58, 100, true);
+        heapAuditMissingControlPerformance, 1, 58, 100, true);
     assert(missingControl.status == Swp00NoteOnStatus::NoVoiceStarted);
     assert(missingControl.layers.size() == 1);
     assert(missingControl.layers[0].status ==
@@ -796,11 +796,11 @@ int main() {
     const auto invalidLayerPlan = voices.prepareLayerNote(
         invalidLayerRequest, 32, samples, bus, true);
 
-    auto missingControlPerformance = makePerformance(1);
-    missingControlPerformance.layers[0].voiceNumberRaw = 3;
-    missingControlPerformance.layers[0].voiceNumber = 4;
+    auto heapAuditMissingControlPerformance = makePerformance(1);
+    heapAuditMissingControlPerformance.layers[0].voiceNumberRaw = 3;
+    heapAuditMissingControlPerformance.layers[0].voiceNumber = 4;
     allocationAuditDispatcher.noteOnInto(
-        missingControlPerformance, 0, 64, 100, allocationAuditNoteOn, true);
+        heapAuditMissingControlPerformance, 0, 64, 100, allocationAuditNoteOn, true);
     const bool missingControlRejected =
         allocationAuditNoteOn.status == Swp00NoteOnStatus::NoVoiceStarted &&
         allocationAuditNoteOn.layers.size() == 1 &&
@@ -808,11 +808,11 @@ int main() {
             Swp00LayerDispatchStatus::MissingVoiceControlProfile &&
         !allocationAuditNoteOn.layers[0].message.empty();
 
-    auto missingZonePerformance = makePerformance(1);
-    missingZonePerformance.layers[0].voiceNumberRaw = 98;
-    missingZonePerformance.layers[0].voiceNumber = 99;
+    auto heapAuditMissingZonePerformance = makePerformance(1);
+    heapAuditMissingZonePerformance.layers[0].voiceNumberRaw = 98;
+    heapAuditMissingZonePerformance.layers[0].voiceNumber = 99;
     allocationAuditDispatcher.noteOnInto(
-        missingZonePerformance, 0, 65, 100, allocationAuditNoteOn, true);
+        heapAuditMissingZonePerformance, 0, 65, 100, allocationAuditNoteOn, true);
     const bool missingZoneRejected =
         allocationAuditNoteOn.status == Swp00NoteOnStatus::NoVoiceStarted &&
         allocationAuditNoteOn.layers.size() == 1 &&
