@@ -445,6 +445,42 @@ int main() {
     assert(dispatcher.allNotesOff(16, releaseSecond).status ==
            Swp00AllNotesOffStatus::InvalidMidiChannel);
 
+    // The block-renderer summary path releases the same groups/voices without
+    // accumulating a vector of per-group diagnostic result objects.
+    Swp00 realtimeAllOffSwp;
+    Swp00VoiceDispatcher realtimeAllOffDispatcher(
+        realtimeAllOffSwp, voices, samples, bus);
+    assert(realtimeAllOffDispatcher.prepareRealtimeCapacity(2, 4));
+    assert(realtimeAllOffDispatcher.noteOn(
+        performance, 7, 60, 96, true).status == Swp00NoteOnStatus::Started);
+    assert(realtimeAllOffDispatcher.noteOn(
+        performance, 7, 61, 80, true).status == Swp00NoteOnStatus::Started);
+    const auto realtimeAllOff = realtimeAllOffDispatcher.allNotesOffRealtime(
+        7, releaseSecond);
+    assert(realtimeAllOff.status == Swp00AllNotesOffStatus::Completed);
+    assert(realtimeAllOff.noteGroupsReleased == 2);
+    assert(realtimeAllOff.releasedVoiceCount == 6);
+    assert(realtimeAllOffDispatcher.heldNoteCount() == 0);
+
+    Swp00 realtimeSustainSwp;
+    Swp00VoiceDispatcher realtimeSustainDispatcher(
+        realtimeSustainSwp, voices, samples, bus);
+    assert(realtimeSustainDispatcher.prepareRealtimeCapacity(1, 4));
+    assert(realtimeSustainDispatcher.setSustainPedalRealtime(
+        9, 127).status == Swp00SustainStatus::Updated);
+    assert(realtimeSustainDispatcher.noteOn(
+        performance, 9, 62, 96, true).status == Swp00NoteOnStatus::Started);
+    Swp00NoteOffResult realtimeSustainOff;
+    realtimeSustainDispatcher.noteOffInto(
+        9, 62, releaseSecond, realtimeSustainOff);
+    assert(realtimeSustainOff.status == Swp00NoteOffStatus::DeferredBySustain);
+    const auto realtimePedalUp =
+        realtimeSustainDispatcher.setSustainPedalRealtime(9, 0);
+    assert(realtimePedalUp.status == Swp00SustainStatus::Updated);
+    assert(realtimePedalUp.releasedNoteGroups == 1);
+    assert(realtimePedalUp.releasedVoiceCount == 3);
+    assert(realtimeSustainDispatcher.heldNoteCount() == 0);
+
     // CC123 while sustain is down removes key-down state but defers envelope
     // release until CC64 rises.
     assert(dispatcher.setSustainPedal(9, 127).status == Swp00SustainStatus::Updated);
