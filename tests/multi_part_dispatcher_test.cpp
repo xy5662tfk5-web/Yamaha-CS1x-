@@ -370,6 +370,21 @@ static int runMultiPartDispatcherTestSuite() {
         allocationAuditMulti, 3, 70, 100, allocationAuditMultiNoteOn, true);
     const bool allocationAuditMultiStarted =
         allocationAuditMultiNoteOn.status == Swp00NoteOnStatus::Started;
+    const auto allocationAuditVolume =
+        allocationAuditMultiDispatcher.dispatchMultiPartControlChange(
+            allocationAuditMulti, 3, 7, 84, allocationAuditMultiRelease);
+    const auto allocationAuditPan =
+        allocationAuditMultiDispatcher.dispatchMultiPartControlChange(
+            allocationAuditMulti, 3, 10, 52, allocationAuditMultiRelease);
+    const auto allocationAuditBend =
+        allocationAuditMultiDispatcher.dispatchMultiPartPitchBend(
+            allocationAuditMulti, 3, 0x7f, 0x7f);
+    const auto allocationAuditChannelAftertouch =
+        allocationAuditMultiDispatcher.dispatchMultiPartChannelAftertouch(
+            allocationAuditMulti, 3, 72);
+    const auto allocationAuditKeyAftertouch =
+        allocationAuditMultiDispatcher.dispatchMultiPartKeyAftertouch(
+            allocationAuditMulti, 3, 70, 65);
     allocationAuditMultiDispatcher.noteOffMultiPartInto(
         3, 70, allocationAuditMultiRelease, allocationAuditMultiNoteOff);
     const bool allocationAuditMultiReleased =
@@ -408,6 +423,11 @@ static int runMultiPartDispatcherTestSuite() {
     const auto trackedMultiAllocations =
         trackedHeapAllocationCount.load(std::memory_order_relaxed);
     assert(allocationAuditMultiStarted && allocationAuditMultiReleased);
+    assert(allocationAuditVolume.accepted());
+    assert(allocationAuditPan.accepted());
+    assert(allocationAuditBend.accepted());
+    assert(allocationAuditChannelAftertouch.accepted());
+    assert(allocationAuditKeyAftertouch.accepted());
     assert(allocationAuditMultiSustainDown.status == Swp00SustainStatus::Updated);
     assert(allocationAuditMultiDeferred);
     assert(allocationAuditMultiSustainUp.status == Swp00SustainStatus::Updated);
