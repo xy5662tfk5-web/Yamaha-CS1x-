@@ -176,14 +176,24 @@ int main() {
     assert(capacityDispatcher.availablePreparedHeldNoteSlots() == 2);
 
     // Repeat the same Note On/Off sequence beyond the pool size. The free
-    // prepared slots are recycled rather than allocating a new HeldNote
-    // vector pair for every note.
+    // prepared slots and the caller-owned result array/string buffers are
+    // reused rather than rebuilding their backing storage for every note.
+    Swp00NoteOnResult reusableNoteOnResult;
+    std::size_t firstZoneStringCapacity = 0;
     for (std::uint8_t cycle = 0; cycle < 8; ++cycle) {
-        const auto reusedCapacity = capacityDispatcher.noteOn(
-            performance, 0, static_cast<std::uint8_t>(62 + cycle), 100, true);
-        assert(reusedCapacity.status == Swp00NoteOnStatus::Started);
+        capacityDispatcher.noteOnInto(
+            performance, 0, static_cast<std::uint8_t>(62 + cycle), 100,
+            reusableNoteOnResult, true);
+        assert(reusableNoteOnResult.status == Swp00NoteOnStatus::Started);
+        assert(reusableNoteOnResult.layers.size() == 3);
         assert(capacityDispatcher.heldNoteCount() == 1);
         assert(capacityDispatcher.availablePreparedHeldNoteSlots() == 1);
+        const auto currentStringCapacity =
+            reusableNoteOnResult.layers[0].voiceZoneId.capacity();
+        if (cycle == 0)
+            firstZoneStringCapacity = currentStringCapacity;
+        else
+            assert(currentStringCapacity >= firstZoneStringCapacity);
         const auto releasedCapacity = capacityDispatcher.noteOff(
             0, static_cast<std::uint8_t>(62 + cycle), capacityRelease);
         assert(releasedCapacity.releasedVoiceCount == 3);
