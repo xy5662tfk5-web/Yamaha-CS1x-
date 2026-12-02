@@ -125,6 +125,33 @@ int main() {
     Swp00VoiceDispatcher dispatcher(swp, voices, samples, bus);
     const auto performance = makePerformance(3);
 
+    // Explicit setup-time reservation bounds internal held-note storage.
+    // The second note is rejected before it can key on or consume a voice.
+    Swp00 capacitySwp;
+    Swp00VoiceDispatcher capacityDispatcher(
+        capacitySwp, voices, samples, bus);
+    assert(capacityDispatcher.prepareRealtimeCapacity(1, 3));
+    assert(capacityDispatcher.hasPreparedRealtimeCapacity());
+    assert(capacityDispatcher.preparedHeldNoteGroupCapacity() == 1);
+    assert(capacityDispatcher.preparedVoicesPerGroupCapacity() == 3);
+    assert(!capacityDispatcher.prepareRealtimeCapacity(0, 3));
+    assert(!capacityDispatcher.prepareRealtimeCapacity(1, 33));
+    const auto capacityFirst = capacityDispatcher.noteOn(
+        performance, 0, 60, 100, true);
+    assert(capacityFirst.status == Swp00NoteOnStatus::Started);
+    assert(capacityFirst.startedVoiceCount == 3);
+    const auto capacityRejected = capacityDispatcher.noteOn(
+        performance, 0, 61, 100, true);
+    assert(capacityRejected.status == Swp00NoteOnStatus::CapacityExceeded);
+    assert(capacityRejected.startedVoiceCount == 0);
+    assert(capacityDispatcher.heldNoteCount() == 1);
+    const std::array<std::uint8_t, 4> capacityRelease{{0, 0, 0, 0}};
+    assert(capacityDispatcher.noteOff(0, 60, capacityRelease).releasedVoiceCount == 3);
+    const auto capacityRecovered = capacityDispatcher.noteOn(
+        performance, 0, 61, 100, true);
+    assert(capacityRecovered.status == Swp00NoteOnStatus::Started);
+    assert(capacityRecovered.startedVoiceCount == 3);
+
     auto missingControlPerformance = makePerformance(1);
     missingControlPerformance.layers[0].voiceNumberRaw = 3;
     missingControlPerformance.layers[0].voiceNumber = 4;
