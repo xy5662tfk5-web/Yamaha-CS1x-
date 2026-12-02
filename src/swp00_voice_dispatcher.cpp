@@ -50,8 +50,15 @@ bool Swp00VoiceDispatcher::prepareRealtimeCapacity(
         heldNotes_.size() > maxHeldNoteGroups)
         return false;
 
+    if (preparedHeldNoteGroups_ != 0 &&
+        (maxHeldNoteGroups < preparedHeldNoteGroups_ ||
+         maxVoicesPerGroup < preparedVoicesPerGroup_))
+        return false;
+
     try {
         heldNotes_.reserve(maxHeldNoteGroups);
+        freeHeldNoteSlots_.reserve(maxHeldNoteGroups);
+
         for (auto& held : heldNotes_) {
             if (held.voices.size() > maxVoicesPerGroup ||
                 held.monoPartVoices.size() > maxVoicesPerGroup)
@@ -59,13 +66,26 @@ bool Swp00VoiceDispatcher::prepareRealtimeCapacity(
             held.voices.reserve(maxVoicesPerGroup);
             held.monoPartVoices.reserve(maxVoicesPerGroup);
         }
+
+        for (auto& slot : freeHeldNoteSlots_) {
+            slot.voices.reserve(maxVoicesPerGroup);
+            slot.monoPartVoices.reserve(maxVoicesPerGroup);
+        }
+
+        const auto availableSlots = maxHeldNoteGroups - heldNotes_.size();
+        while (freeHeldNoteSlots_.size() < availableSlots) {
+            HeldNote slot;
+            slot.voices.reserve(maxVoicesPerGroup);
+            slot.monoPartVoices.reserve(maxVoicesPerGroup);
+            freeHeldNoteSlots_.push_back(std::move(slot));
+        }
     } catch (...) {
         return false;
     }
 
     preparedHeldNoteGroups_ = maxHeldNoteGroups;
     preparedVoicesPerGroup_ = maxVoicesPerGroup;
-    return true;
+    return freeHeldNoteSlots_.size() + heldNotes_.size() == preparedHeldNoteGroups_;
 }
 
 bool Swp00VoiceDispatcher::canAddHeldNoteGroup(
@@ -73,6 +93,7 @@ bool Swp00VoiceDispatcher::canAddHeldNoteGroup(
     if (!hasPreparedRealtimeCapacity())
         return true;
     return heldNotes_.size() < preparedHeldNoteGroups_ &&
+           !freeHeldNoteSlots_.empty() &&
            voiceCount <= preparedVoicesPerGroup_;
 }
 
@@ -93,6 +114,63 @@ void Swp00VoiceDispatcher::reserveHeldNoteStorage(
         ? preparedVoicesPerGroup_ : minimumVoices;
     held.voices.reserve(target);
     held.monoPartVoices.reserve(target);
+}
+
+bool Swp00VoiceDispatcher::acquireHeldNoteStorage(
+    HeldNote& held, std::size_t minimumVoices) {
+    if (!hasPreparedRealtimeCapacity()) {
+        reserveHeldNoteStorage(held, minimumVoices);
+        return true;
+    }
+    if (freeHeldNoteSlots_.empty() ||
+        minimumVoices > preparedVoicesPerGroup_)
+        return false;
+
+    held = std::move(freeHeldNoteSlots_.back());
+    freeHeldNoteSlots_.pop_back();
+
+    // Clear only the elements; vector buffers stay attached to this slot.
+    held.voices.clear();
+    held.monoPartVoices.clear();
+    held.midiChannel = 0;
+    held.note = 0;
+    held.multiPart = false;
+    held.pendingRelease = false;
+    held.releaseSpeedByOwner.fill(0);
+    return held.voices.capacity() >= preparedVoicesPerGroup_ &&
+           held.monoPartVoices.capacity() >= preparedVoicesPerGroup_;
+}
+
+void Swp00VoiceDispatcher::recycleUnusedHeldNote(HeldNote&& held) noexcept {
+    if (!hasPreparedRealtimeCapacity() ||
+        freeHeldNoteSlots_.size() >= preparedHeldNoteGroups_)
+        return;
+    held.voices.clear();
+    held.monoPartVoices.clear();
+    held.midiChannel = 0;
+    held.note = 0;
+    held.multiPart = false;
+    held.pendingRelease = false;
+    held.releaseSpeedByOwner.fill(0);
+    freeHeldNoteSlots_.push_back(std::move(held));
+}
+
+void Swp00VoiceDispatcher::recycleAndEraseHeldNote(
+    std::vector<HeldNote>::iterator held) {
+    if (held == heldNotes_.end())
+        return;
+    if (hasPreparedRealtimeCapacity() &&
+        freeHeldNoteSlots_.size() < preparedHeldNoteGroups_) {
+        held->voices.clear();
+        held->monoPartVoices.clear();
+        held->midiChannel = 0;
+        held->note = 0;
+        held->multiPart = false;
+        held->pendingRelease = false;
+        held->releaseSpeedByOwner.fill(0);
+        freeHeldNoteSlots_.push_back(std::move(*held));
+    }
+    recycleAndEraseHeldNote(held);
 }
 
 std::uint8_t Swp00VoiceDispatcher::findInactiveVoiceForMultiPart(
@@ -189,10 +267,13 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
     }
 
     HeldNote held;
+    if (!acquireHeldNoteStorage(held, requests.size())) {
+        result.status = Swp00NoteOnStatus::CapacityExceeded;
+        return result;
+    }
     held.midiChannel = midiChannel;
     held.note = note;
     result.layers.reserve(requests.size());
-    reserveHeldNoteStorage(held, requests.size());
 
     for (const auto& request : requests) {
         Swp00LayerDispatchResult layerResult;
@@ -310,6 +391,7 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
     }
 
     if (held.voices.empty()) {
+        recycleUnusedHeldNote(std::move(held));
         result.status = Swp00NoteOnStatus::NoVoiceStarted;
         return result;
     }
@@ -782,11 +864,14 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
     }
 
     HeldNote held;
+    if (!acquireHeldNoteStorage(held, routed.requestCount)) {
+        result.status = Swp00NoteOnStatus::CapacityExceeded;
+        return result;
+    }
     held.midiChannel = midiChannel;
     held.note = note;
     held.multiPart = true;
     result.layers.reserve(routed.requestCount);
-    reserveHeldNoteStorage(held, routed.requestCount);
 
     for (std::size_t i = 0; i < routed.requestCount; ++i) {
         const auto& drum = routed.requests[i];
@@ -967,6 +1052,8 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
     }
     if (!mergedWithMelodicGroup)
         heldNotes_.push_back(std::move(held));
+    else
+        recycleUnusedHeldNote(std::move(held));
 
     result.status = result.startedVoiceCount == routed.requestCount
         ? Swp00NoteOnStatus::Started
