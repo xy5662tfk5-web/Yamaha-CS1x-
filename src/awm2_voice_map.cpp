@@ -330,10 +330,11 @@ bool applySwp00PitchRegisterWrite(
     return true;
 }
 
-bool applySwp00PlaybackRegisters(
+template <typename ErrorString>
+applySwp00PlaybackRegistersImpl(
     Swp00& swp,
     const Awm2VoicePlaybackPlan& plan,
-    std::string* error) {
+    ErrorString* error) {
     if (error) error->clear();
     if (plan.channel >= 32) {
         if (error) *error = "Prepared playback plan has an invalid SWP00 channel";
@@ -406,6 +407,17 @@ bool applySwp00PlaybackRegisters(
     swp.write_register(channelRegister(0x35),
                        static_cast<std::uint8_t>(plan.pitchRegisterWord));
     return true;
+
+}
+
+bool applySwp00PlaybackRegisters(
+    Swp00& swp, const Awm2VoicePlaybackPlan& plan, std::string* error) {
+    return applySwp00PlaybackRegistersImpl(swp, plan, error);
+}
+
+bool applySwp00PlaybackRegisters(
+    Swp00& swp, const Awm2VoicePlaybackPlan& plan, FixedString<255>* error) {
+    return applySwp00PlaybackRegistersImpl(swp, plan, error);
 }
 
 
@@ -418,8 +430,9 @@ std::optional<Swp00KeyOnCommand> swp00KeyOnCommand(std::uint8_t channel) noexcep
     };
 }
 
-bool triggerSwp00VoiceKeyOn(
-    Swp00& swp, std::uint8_t channel, std::string* error) {
+template <typename ErrorString>
+triggerSwp00VoiceKeyOnImpl(
+    Swp00& swp, std::uint8_t channel, ErrorString* error) {
     if (error) error->clear();
     const auto command = swp00KeyOnCommand(channel);
     if (!command) {
@@ -428,12 +441,24 @@ bool triggerSwp00VoiceKeyOn(
     }
     swp.write_register(command->registerAddress, command->voiceMask);
     return true;
+
+}
+
+bool triggerSwp00VoiceKeyOn(
+    Swp00& swp, std::uint8_t channel, std::string* error) {
+    return triggerSwp00VoiceKeyOnImpl(swp, channel, error);
+}
+
+bool triggerSwp00VoiceKeyOn(
+    Swp00& swp, std::uint8_t channel, FixedString<255>* error) {
+    return triggerSwp00VoiceKeyOnImpl(swp, channel, error);
 }
 
 
-bool readSwp00VoiceEnvelopeStatus(
+template <typename ErrorString>
+readSwp00VoiceEnvelopeStatusImpl(
     Swp00& swp, std::uint8_t channel, Swp00EnvelopeStatus& status,
-    std::string* error) {
+    ErrorString* error) {
     if (error) error->clear();
     if (channel >= 32) {
         if (error) *error = "SWP00 envelope-status channel must be in the range 0..31";
@@ -449,10 +474,24 @@ bool readSwp00VoiceEnvelopeStatus(
     // attenuation at or above 0x800 is encoded by levelCode >= 0x20.
     status.active = status.mode != 3U || status.levelCode < 0x20U;
     return true;
+
 }
 
-std::optional<std::uint8_t> findFirstInactiveSwp00Voice(
-    Swp00& swp, std::string* error) {
+bool readSwp00VoiceEnvelopeStatus(
+    Swp00& swp, std::uint8_t channel, Swp00EnvelopeStatus& status,
+    std::string* error) {
+    return readSwp00VoiceEnvelopeStatusImpl(swp, channel, status, error);
+}
+
+bool readSwp00VoiceEnvelopeStatus(
+    Swp00& swp, std::uint8_t channel, Swp00EnvelopeStatus& status,
+    FixedString<255>* error) {
+    return readSwp00VoiceEnvelopeStatusImpl(swp, channel, status, error);
+}
+
+template <typename ErrorString>
+std::optional<std::findFirstInactiveSwp00VoiceImpl(
+    Swp00& swp, ErrorString* error) {
     if (error) error->clear();
     for (std::uint8_t channel = 0; channel < 32; ++channel) {
         Swp00EnvelopeStatus status{};
@@ -462,11 +501,23 @@ std::optional<std::uint8_t> findFirstInactiveSwp00Voice(
             return channel;
     }
     return std::nullopt;
+
 }
 
-bool triggerSwp00VoiceRelease(
+std::optional<std::uint8_t> findFirstInactiveSwp00Voice(
+    Swp00& swp, std::string* error) {
+    return findFirstInactiveSwp00VoiceImpl(swp, error);
+}
+
+std::optional<std::uint8_t> findFirstInactiveSwp00Voice(
+    Swp00& swp, FixedString<255>* error) {
+    return findFirstInactiveSwp00VoiceImpl(swp, error);
+}
+
+template <typename ErrorString>
+triggerSwp00VoiceReleaseImpl(
     Swp00& swp, std::uint8_t channel, std::uint8_t releaseSpeed,
-    std::string* error) {
+    ErrorString* error) {
     if (error) error->clear();
     if (channel >= 32) {
         if (error) *error = "SWP00 release channel must be in the range 0..31";
@@ -487,19 +538,34 @@ bool triggerSwp00VoiceRelease(
     swp.write_register(channelRegister(0x28),
                        static_cast<std::uint8_t>(0x80U | releaseSpeed));
     return true;
+
+}
+
+bool triggerSwp00VoiceRelease(
+    Swp00& swp, std::uint8_t channel, std::uint8_t releaseSpeed,
+    std::string* error) {
+    return triggerSwp00VoiceReleaseImpl(swp, channel, releaseSpeed, error);
+}
+
+bool triggerSwp00VoiceRelease(
+    Swp00& swp, std::uint8_t channel, std::uint8_t releaseSpeed,
+    FixedString<255>* error) {
+    return triggerSwp00VoiceReleaseImpl(swp, channel, releaseSpeed, error);
 }
 
 bool applySwp00PlaybackAndKeyOn(
     Swp00& swp, const Awm2VoicePlaybackPlan& plan, std::string* error) {
-    if (!applySwp00PlaybackRegisters(swp, plan, error))
+    if (!applySwp00PlaybackRegistersImpl(swp, plan, error))
         return false;
-    return triggerSwp00VoiceKeyOn(swp, plan.channel, error);
+    return triggerSwp00VoiceKeyOnImpl(swp, plan.channel, error);
 }
 
 namespace {
-bool validateVoiceControlBlock(const Awm2VoicePlaybackPlan& plan,
-                               bool allowHypothesis,
-                               std::string* error) {
+template <typename ErrorString>
+bool validateVoiceControlBlockImpl(
+    const Awm2VoicePlaybackPlan& plan,
+    bool allowHypothesis,
+    ErrorString* error) {
     if (plan.channel >= 32) {
         if (error) *error = "Prepared voice-control plan has an invalid SWP00 channel";
         return false;
@@ -521,6 +587,7 @@ bool validateVoiceControlBlock(const Awm2VoicePlaybackPlan& plan,
         return false;
     }
     return true;
+
 }
 } // namespace
 
@@ -528,7 +595,7 @@ bool applySwp00VoiceControlRegisters(
     Swp00& swp, const Awm2VoicePlaybackPlan& plan,
     bool allowHypothesis, std::string* error) {
     if (error) error->clear();
-    if (!validateVoiceControlBlock(plan, allowHypothesis, error))
+    if (!validateVoiceControlBlockImpl(plan, allowHypothesis, error))
         return false;
 
     for (std::uint8_t i = 0; i < 16; ++i) {
@@ -540,9 +607,10 @@ bool applySwp00VoiceControlRegisters(
     return true;
 }
 
-bool applySwp00CompletePlaybackAndKeyOn(
+template <typename ErrorString>
+applySwp00CompletePlaybackAndKeyOnImpl(
     Swp00& swp, const Awm2VoicePlaybackPlan& plan,
-    bool allowHypothesis, std::string* error) {
+    bool allowHypothesis, ErrorString* error) {
     if (error) error->clear();
     if (!validateVoiceControlBlock(plan, allowHypothesis, error))
         return false;
@@ -556,6 +624,19 @@ bool applySwp00CompletePlaybackAndKeyOn(
         swp.write_register(address, plan.swp00Controls->registers[i]);
     }
     return triggerSwp00VoiceKeyOn(swp, plan.channel, error);
+
+}
+
+bool applySwp00CompletePlaybackAndKeyOn(
+    Swp00& swp, const Awm2VoicePlaybackPlan& plan,
+    bool allowHypothesis, std::string* error) {
+    return applySwp00CompletePlaybackAndKeyOnImpl(swp, plan, allowHypothesis, error);
+}
+
+bool applySwp00CompletePlaybackAndKeyOn(
+    Swp00& swp, const Awm2VoicePlaybackPlan& plan,
+    bool allowHypothesis, FixedString<255>* error) {
+    return applySwp00CompletePlaybackAndKeyOnImpl(swp, plan, allowHypothesis, error);
 }
 
 std::string_view awm2VoiceMapStatusName(Awm2VoiceMapStatus status) noexcept {
