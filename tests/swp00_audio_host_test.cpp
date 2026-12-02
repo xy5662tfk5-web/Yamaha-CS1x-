@@ -171,7 +171,7 @@ int main() {
 
     // The producer does not read the mutable Performance/Multi mode.
     // Timestamped rendering rejects a Multi-only CC while Performance is active.
-    assert(host.enqueueMidi(0xb0, 1, 64) ==
+    assert(host.enqueueMidi(0xb0, 7, 100) ==
            Swp00HostInputStatus::Accepted);
     const auto unsupportedCc = host.renderInterleaved(output.data(), 1);
     assert(unsupportedCc.status == Swp00MidiBlockStatus::Rendered);
