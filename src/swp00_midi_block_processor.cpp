@@ -705,7 +705,7 @@ Swp00MidiBlockResult renderSwp00RealtimePanelModeBlock(
             // installed yet, so report this path as unsupported rather than
             // mutating hidden Multi Parts.
             if ((event.controller == 0 || event.controller == 32) &&
-                panel->audioMode() != Cs1xPanelMode::Multi) {
+                panel.audioMode() != Cs1xPanelMode::Multi) {
                 accepted = false;
                 break;
             }
@@ -786,7 +786,7 @@ Swp00MidiBlockResult renderSwp00RealtimePanelModeBlock(
         }
 
         case Swp00MidiEventType::ProgramChange: {
-            if (panel->audioMode() != Cs1xPanelMode::Multi) {
+            if (panel.audioMode() != Cs1xPanelMode::Multi) {
                 // Program Change in Performance mode selects a Performance
                 // preset; that bank/program resolver is not present yet.
                 // Never apply it to the inactive Multi Part program table.
