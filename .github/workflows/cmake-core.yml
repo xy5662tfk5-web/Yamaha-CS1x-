@@ -2,7 +2,7 @@ name: C++ Core Build and Tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/cs1x-au-plugin]
   pull_request:
     branches: [main]
   workflow_dispatch:
