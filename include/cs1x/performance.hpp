@@ -197,6 +197,7 @@ struct LayerNoteRequest {
     // Exact 41-byte Yamaha SysEx layer payload, including unknown controls.
     std::array<std::uint8_t, 0x29> rawLayerParameterBytes{};
     std::array<std::uint8_t, 0x29> effectiveLayerParameterBytes{};
+    std::array<std::uint8_t, 0x29> effectiveMultiPartParameterBytes{};
     PerformanceLayerControlOffsets controlOffsets{};
     // Effective Common block after panel-knob assignments; the raw layer bytes
     // above remain the exact source payload for provenance and later mapping.
