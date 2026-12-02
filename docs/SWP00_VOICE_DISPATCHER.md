@@ -292,9 +292,11 @@ existing group are checked against the same per-group lease limit.
 This removes per-note allocation of the internal HeldNote `voices` and
 `monoPartVoices` vector buffers when the dispatcher was prepared and remains
 within its configured limits. The per-note `Swp00NoteOnResult.layers` and
-`Swp00NoteOffResult.layers` lists also now use `FixedCapacityVector<T, 32>`,
-matching the 32 physical SWP00 voice channels; their backing arrays are part
-of the result object and `clear()` retains nested string capacities for reuse.
+`Swp00NoteOffResult.layers` lists also now use `FixedCapacityVector<T, 16>`.
+Sixteen is the maximum number of XG Parts that can target a single key event
+(Performance has four layers); the result bound is not the 32-channel hardware
+voice-pool size. The backing arrays and fixed-size diagnostic strings are
+owned inline by each result object.
 The dispatcher exposes caller-owned per-note result APIs:
 `noteOnInto(..., result)` and `noteOffInto(..., result)` for Performance,
 `noteOnMultiPartInto(..., result)` and `noteOffMultiPartInto(..., result)`
@@ -327,14 +329,18 @@ The Performance Note On dispatch path now routes through
 of creating a temporary vector. The old vector-returning routing function
 remains a compatibility wrapper.
 
+The block renderers use summary-only
+`allNotesOffRealtime()`/`allNotesOffMultiPartRealtime()` and
+`setSustainPedalRealtime()` for CC123/CC64 event processing. These return
+counts/status without building the detailed `notes` or `releasedNotes`
+vectors retained by the legacy diagnostic APIs.
+
 The complete Note On/Off path is still not certified allocation-free or
-real-time safe. Performance route/result storage is bounded, but other
-aggregate results such as All Notes Off/Sustain still contain dynamic result
-lists; Multi controller refresh/reporting paths still have dynamic result
-containers; and some failure paths construct explanatory `std::string`
-messages. The block renderer therefore remains a reference integration until
-all callback-reachable paths use caller-owned bounded storage and a complete
-allocation audit is in place. Hosts that do not call
+real-time safe. Legacy aggregate results such as `Swp00AllNotesOffResult`
+and `Swp00SustainResult` still retain their dynamic detail vectors, and
+some failure paths construct explanatory `std::string` messages. A complete
+allocation audit of all callback-reachable controller/refresh paths remains
+necessary before treating the renderer as production AU/VST callback-safe. Hosts that do not call
 `prepareRealtimeCapacity()` retain the existing dynamically growing
 held-note behavior.
 
