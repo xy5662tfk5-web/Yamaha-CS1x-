@@ -596,6 +596,15 @@ void assertPanelModeSwitchRoutesWithinOneAudioBlock() {
     performanceOn.releaseSpeedByPart = partRelease;
     assert(ingress.enqueue(performanceOn));
 
+    Swp00ScheduledMidiEvent performanceSustainDown{};
+    performanceSustainDown.type = Swp00MidiEventType::SustainPedal;
+    performanceSustainDown.absoluteFrame = 8;
+    performanceSustainDown.midiChannel = 0;
+    performanceSustainDown.value = 127;
+    performanceSustainDown.releaseSpeedByLayer = layerRelease;
+    performanceSustainDown.releaseSpeedByPart = partRelease;
+    assert(ingress.enqueue(performanceSustainDown));
+
     Swp00ScheduledMidiEvent toMulti{};
     toMulti.type = Swp00MidiEventType::PanelControl;
     toMulti.absoluteFrame = 12;
@@ -631,12 +640,21 @@ void assertPanelModeSwitchRoutesWithinOneAudioBlock() {
 
     Swp00ScheduledMidiEvent multiOff{};
     multiOff.type = Swp00MidiEventType::NoteOff;
-    multiOff.absoluteFrame = 28;
+    multiOff.absoluteFrame = 22;
     multiOff.midiChannel = 0;
     multiOff.note = 60;
     multiOff.releaseSpeedByLayer = layerRelease;
     multiOff.releaseSpeedByPart = partRelease;
     assert(ingress.enqueue(multiOff));
+
+    Swp00ScheduledMidiEvent performanceSustainUp{};
+    performanceSustainUp.type = Swp00MidiEventType::SustainPedal;
+    performanceSustainUp.absoluteFrame = 24;
+    performanceSustainUp.midiChannel = 0;
+    performanceSustainUp.value = 0;
+    performanceSustainUp.releaseSpeedByLayer = layerRelease;
+    performanceSustainUp.releaseSpeedByPart = partRelease;
+    assert(ingress.enqueue(performanceSustainUp));
 
     Swp00ScheduledMidiEvent utilityMode{};
     utilityMode.type = Swp00MidiEventType::PanelControl;
@@ -684,8 +702,8 @@ void assertPanelModeSwitchRoutesWithinOneAudioBlock() {
     trackHeapAllocations.store(false, std::memory_order_relaxed);
 
     assert(rendered.status == Swp00MidiBlockStatus::Rendered);
-    assert(rendered.eventsProcessed == 10);
-    assert(rendered.ingressEventsTransferred == 10);
+    assert(rendered.eventsProcessed == 12);
+    assert(rendered.ingressEventsTransferred == 12);
     assert(!rendered.ingressBackpressured);
     assert(rendered.rejectedEvents == 0);
     assert(ingress.emptyApprox());
