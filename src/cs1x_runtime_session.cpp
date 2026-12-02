@@ -1,0 +1,591 @@
+#include "cs1x/cs1x_runtime_session.hpp"
+
+#include "cs1x/rom_image.hpp"
+#include "cs1x/sysex.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <cstdint>
+#include <filesystem>
+#include <exception>
+#include <fstream>
+#include <limits>
+#include <map>
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <utility>
+#include <vector>
+
+namespace cs1x {
+namespace {
+
+namespace fs = std::filesystem;
+
+bool fail(std::string* error, const std::string& message) {
+    if (error) *error = message;
+    return false;
+}
+
+std::string trim(std::string value) {
+    const auto notSpace = [](unsigned char c) { return !std::isspace(c); };
+    value.erase(value.begin(), std::find_if(value.begin(), value.end(), notSpace));
+    value.erase(std::find_if(value.rbegin(), value.rend(), notSpace).base(),
+                value.end());
+    return value;
+}
+
+std::vector<std::string> split(std::string_view input, char delimiter) {
+    std::vector<std::string> fields;
+    std::size_t begin = 0;
+    while (begin <= input.size()) {
+        const auto end = input.find(delimiter, begin);
+        const auto count = end == std::string_view::npos
+            ? input.size() - begin : end - begin;
+        fields.push_back(trim(std::string(input.substr(begin, count))));
+        if (end == std::string_view::npos) break;
+        begin = end + 1;
+    }
+    return fields;
+}
+
+bool parseInteger(std::string_view text,
+                  std::int64_t minimum,
+                  std::int64_t maximum,
+                  std::int64_t& value) {
+    const auto cleaned = trim(std::string(text));
+    if (cleaned.empty()) return false;
+    try {
+        std::size_t consumed = 0;
+        const auto parsed = std::stoll(cleaned, &consumed, 0);
+        if (consumed != cleaned.size() || parsed < minimum || parsed > maximum)
+            return false;
+        value = parsed;
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
+bool parseUnsigned(std::string_view text,
+                  std::uint64_t maximum,
+                  std::uint64_t& value) {
+    std::int64_t parsed = 0;
+    if (maximum > static_cast<std::uint64_t>(
+            std::numeric_limits<std::int64_t>::max()))
+        return false;
+    if (!parseInteger(text, 0, static_cast<std::int64_t>(maximum), parsed))
+        return false;
+    value = static_cast<std::uint64_t>(parsed);
+    return true;
+}
+
+bool parseEvidence(std::string_view text, WaveMapEvidence& evidence) {
+    if (text == "hypothesis") {
+        evidence = WaveMapEvidence::Hypothesis;
+        return true;
+    }
+    if (text == "schematic_verified") {
+        evidence = WaveMapEvidence::SchematicVerified;
+        return true;
+    }
+    if (text == "dump_verified") {
+        evidence = WaveMapEvidence::DumpVerified;
+        return true;
+    }
+    return false;
+}
+
+bool evidenceAllowed(WaveMapEvidence evidence, bool allowHypothesis) {
+    return evidence != WaveMapEvidence::Hypothesis || allowHypothesis;
+}
+
+bool readManifest(const fs::path& path,
+                  std::map<std::string, std::string>& values,
+                  std::string* error) {
+    std::ifstream input(path);
+    if (!input) return fail(error, "Cannot open runtime.ini");
+    std::string line;
+    std::size_t lineNumber = 0;
+    const std::array<std::string_view, 8> allowed{{
+        "format", "wave_rom_1", "wave_rom_2", "performance",
+        "wave_windows", "samples", "voices", "release_by_layer"
+    }};
+    while (std::getline(input, line)) {
+        ++lineNumber;
+        line = trim(std::move(line));
+        if (line.empty() || line.front() == '#') continue;
+        const auto equals = line.find('=');
+        if (equals == std::string::npos)
+            return fail(error, "runtime.ini line " + std::to_string(lineNumber) +
+                               " has no '='");
+        auto key = trim(line.substr(0, equals));
+        auto value = trim(line.substr(equals + 1));
+        if (std::find(allowed.begin(), allowed.end(), key) == allowed.end() &&
+            key != "release_by_part")
+            return fail(error, "Unknown runtime.ini key: " + key);
+        if (value.empty())
+            return fail(error, "runtime.ini value is empty for key: " + key);
+        if (!values.emplace(std::move(key), std::move(value)).second)
+            return fail(error, "Duplicate runtime.ini key on line " +
+                               std::to_string(lineNumber));
+    }
+    if (input.bad()) return fail(error, "I/O error while reading runtime.ini");
+
+    for (const auto key : allowed) {
+        if (values.find(std::string(key)) == values.end())
+            return fail(error, "Missing required runtime.ini key: " +
+                               std::string(key));
+    }
+    if (values.find("release_by_part") == values.end())
+        return fail(error, "Missing required runtime.ini key: release_by_part");
+    if (values["format"] != "CS1X_RUNTIME_BUNDLE_V1")
+        return fail(error, "Unsupported runtime bundle format; expected CS1X_RUNTIME_BUNDLE_V1");
+    return true;
+}
+
+bool resolveBundleFile(const fs::path& root,
+                       const std::string& relativeName,
+                       fs::path& resolved,
+                       std::string* error) {
+    const fs::path relative(relativeName);
+    if (relative.empty() || relative.is_absolute())
+        return fail(error, "Bundle file paths must be non-empty and relative");
+    for (const auto& component : relative) {
+        if (component == "..")
+            return fail(error, "Bundle file path cannot contain '..': " + relativeName);
+    }
+
+    std::error_code ec;
+    const auto candidate = fs::canonical(root / relative, ec);
+    if (ec || !fs::is_regular_file(candidate))
+        return fail(error, "Bundle file is missing or not a regular file: " + relativeName);
+    const auto inside = candidate.lexically_relative(root);
+    if (inside.empty() || *inside.begin() == "..")
+        return fail(error, "Bundle file resolves outside the selected directory: " +
+                           relativeName);
+    resolved = candidate;
+    return true;
+}
+
+
+bool readBundleText(const fs::path& root,
+                    const std::string& relativeName,
+                    std::vector<std::string>& lines,
+                    std::string* error) {
+    fs::path path;
+    if (!resolveBundleFile(root, relativeName, path, error)) return false;
+    std::ifstream input(path);
+    if (!input) return fail(error, "Cannot open bundle text file: " + relativeName);
+    std::string line;
+    std::size_t lineNumber = 0;
+    while (std::getline(input, line)) {
+        ++lineNumber;
+        line = trim(std::move(line));
+        if (!line.empty() && line.front() != '#')
+            lines.push_back(std::move(line));
+    }
+    if (input.bad())
+        return fail(error, "I/O error in " + relativeName +
+                           " near line " + std::to_string(lineNumber));
+    return true;
+}
+
+bool parseReleaseSpeeds(const std::string& text,
+                        std::size_t count,
+                        std::uint8_t* output,
+                        std::string* error,
+                        const char* label) {
+    const auto fields = split(text, ',');
+    if (fields.size() != count)
+        return fail(error, std::string(label) + " must contain exactly " +
+                           std::to_string(count) + " comma-separated 7-bit values");
+    for (std::size_t i = 0; i < count; ++i) {
+        std::uint64_t value = 0;
+        if (!parseUnsigned(fields[i], 0x7f, value))
+            return fail(error, std::string(label) + " contains an invalid 7-bit value at index " +
+                               std::to_string(i));
+        output[i] = static_cast<std::uint8_t>(value);
+    }
+    return true;
+}
+
+bool parseWaveWindows(const fs::path& root,
+                      const std::string& file,
+                      Swp00WaveBusMap& bus,
+                      bool allowHypothesis,
+                      std::string* error) {
+    std::vector<std::string> lines;
+    if (!readBundleText(root, file, lines, error)) return false;
+    if (lines.empty()) return fail(error, "wave_windows file contains no records");
+
+    std::size_t lineNumber = 0;
+    for (const auto& line : lines) {
+        ++lineNumber;
+        const auto f = split(line, '|');
+        if (f.size() != 6)
+            return fail(error, file + " line " + std::to_string(lineNumber) +
+                               " must have six pipe-separated fields");
+        WaveRomChip chip{};
+        if (f[0] == "wave1") chip = WaveRomChip::WaveRom1_32Mbit;
+        else if (f[0] == "wave2") chip = WaveRomChip::WaveRom2_4Mbit;
+        else return fail(error, file + " line " + std::to_string(lineNumber) +
+                                " has an unknown chip name");
+
+        std::uint64_t busBase = 0, chipOffset = 0, length = 0;
+        if (!parseUnsigned(f[1], 0xffffff, busBase) ||
+            !parseUnsigned(f[2], 0xffffff, chipOffset) ||
+            !parseUnsigned(f[3], 0x1000000, length) || length == 0)
+            return fail(error, file + " line " + std::to_string(lineNumber) +
+                               " has an invalid bus address, chip offset or length");
+        WaveMapEvidence evidence{};
+        if (!parseEvidence(f[4], evidence))
+            return fail(error, file + " line " + std::to_string(lineNumber) +
+                               " has an unknown evidence label");
+        if (!evidenceAllowed(evidence, allowHypothesis))
+            return fail(error, file + " contains a hypothesis-only Wave ROM window; "
+                               "explicit test-only override is required");
+
+        WaveRomWindow window;
+        window.chip = chip;
+        window.busBase = static_cast<std::uint32_t>(busBase);
+        window.chipOffset = static_cast<std::uint32_t>(chipOffset);
+        window.length = static_cast<std::uint32_t>(length);
+        window.evidence = evidence;
+        window.sourceNote = f[5];
+        std::string detail;
+        if (!bus.addWindow(window, &detail))
+            return fail(error, file + " line " + std::to_string(lineNumber) +
+                               ": " + detail);
+    }
+    return true;
+}
+
+bool parseSamples(const fs::path& root,
+                  const std::string& file,
+                  Awm2SampleMap& samples,
+                  const Swp00WaveBusMap& bus,
+                  bool allowHypothesis,
+                  std::string* error) {
+    std::vector<std::string> lines;
+    if (!readBundleText(root, file, lines, error)) return false;
+    if (lines.empty()) return fail(error, "samples file contains no records");
+
+    std::size_t lineNumber = 0;
+    for (const auto& line : lines) {
+        ++lineNumber;
+        const auto f = split(line, '|');
+        if (f.size() != 11)
+            return fail(error, file + " line " + std::to_string(lineNumber) +
+                               " must have eleven pipe-separated fields");
+
+        Awm2SampleRecord sample;
+        sample.id = f[0];
+        sample.name = f[1];
+        std::uint64_t address = 0, length = 0, anchor = 0, preLoop = 0, loop = 0, control = 0;
+        if (!parseUnsigned(f[2], 0xffffff, address) ||
+            !parseUnsigned(f[3], 0xffffffffu, length) ||
+            !parseUnsigned(f[4], 0xffffff, anchor) ||
+            !parseUnsigned(f[5], 0xffff, preLoop) ||
+            !parseUnsigned(f[6], 0xffff, loop) ||
+            !parseUnsigned(f[8], 0xff, control))
+            return fail(error, file + " line " + std::to_string(lineNumber) +
+                               " has an invalid numeric sample field");
+
+        if (f[7] == "pcm16") sample.format = Swp00SampleFormat::Pcm16;
+        else if (f[7] == "pcm12") sample.format = Swp00SampleFormat::Pcm12;
+        else if (f[7] == "pcm8") sample.format = Swp00SampleFormat::Pcm8;
+        else if (f[7] == "compressed8") sample.format = Swp00SampleFormat::Compressed8;
+        else return fail(error, file + " line " + std::to_string(lineNumber) +
+                                " has an unknown sample format");
+
+        if (!parseEvidence(f[9], sample.evidence))
+            return fail(error, file + " line " + std::to_string(lineNumber) +
+                               " has an unknown evidence label");
+        if (!evidenceAllowed(sample.evidence, allowHypothesis))
+            return fail(error, file + " contains a hypothesis-only sample record");
+
+        sample.dataAddress = static_cast<std::uint32_t>(address);
+        sample.encodedByteLength = static_cast<std::uint32_t>(length);
+        sample.loopAnchorAddress = static_cast<std::uint32_t>(anchor);
+        sample.preLoopSamples = static_cast<std::uint32_t>(preLoop);
+        sample.loopSamples = static_cast<std::uint32_t>(loop);
+        sample.formatControl = static_cast<std::uint8_t>(control);
+        sample.sourceNote = f[10];
+
+        const auto added = samples.add(sample, bus, allowHypothesis);
+        if (!added.valid())
+            return fail(error, file + " line " + std::to_string(lineNumber) +
+                               ": " + std::string(added.message.view()));
+    }
+    return true;
+}
+
+bool parseVoiceZones(const fs::path& root,
+                     const std::string& file,
+                     Awm2VoiceMap& voices,
+                     const Awm2SampleMap& samples,
+                     bool allowHypothesis,
+                     std::string* error) {
+    std::vector<std::string> lines;
+    if (!readBundleText(root, file, lines, error)) return false;
+    if (lines.empty()) return fail(error, "voices file contains no records");
+
+    std::size_t lineNumber = 0;
+    for (const auto& line : lines) {
+        ++lineNumber;
+        const auto f = split(line, '|');
+        if (f.size() != 32)
+            return fail(error, file + " line " + std::to_string(lineNumber) +
+                               " must have 32 fields (zone, control metadata and 16 registers)");
+
+        Awm2VoiceZone zone;
+        zone.id = f[0];
+        zone.sampleId = f[11];
+        std::array<std::uint64_t, 10> numeric{};
+        const std::array<std::uint64_t, 10> maxima{{
+            0x7f, 0x7f, 128, 127, 127, 127, 127, 127, 32767, 0xffff
+        }};
+        const std::array<std::size_t, 10> indices{{1,2,3,4,5,6,7,8,9,10}};
+        for (std::size_t i = 0; i < numeric.size(); ++i) {
+            if (i == 8) {
+                std::int64_t signedValue = 0;
+                if (!parseInteger(f[indices[i]], -32768, 32767, signedValue))
+                    return fail(error, file + " line " + std::to_string(lineNumber) +
+                                       " has an invalid fine-tune value");
+                zone.fineTuneCents = static_cast<std::int16_t>(signedValue);
+                continue;
+            }
+            if (!parseUnsigned(f[indices[i]], maxima[i], numeric[i]))
+                return fail(error, file + " line " + std::to_string(lineNumber) +
+                                   " has an invalid numeric zone field");
+        }
+        zone.bankMsb = static_cast<std::uint8_t>(numeric[0]);
+        zone.bankLsb = static_cast<std::uint8_t>(numeric[1]);
+        zone.programNumber = static_cast<std::uint8_t>(numeric[2]);
+        zone.keyLow = static_cast<std::uint8_t>(numeric[3]);
+        zone.keyHigh = static_cast<std::uint8_t>(numeric[4]);
+        zone.velocityLow = static_cast<std::uint8_t>(numeric[5]);
+        zone.velocityHigh = static_cast<std::uint8_t>(numeric[6]);
+        zone.rootKey = static_cast<std::uint8_t>(numeric[7]);
+        zone.rootPitchWord = static_cast<std::uint16_t>(numeric[9]);
+        zone.sourceNote = f[13];
+
+        if (!parseEvidence(f[12], zone.evidence))
+            return fail(error, file + " line " + std::to_string(lineNumber) +
+                               " has unknown voice-zone evidence");
+        if (!evidenceAllowed(zone.evidence, allowHypothesis))
+            return fail(error, file + " contains a hypothesis-only voice zone");
+        if (samples.find(zone.sampleId) == nullptr)
+            return fail(error, file + " line " + std::to_string(lineNumber) +
+                               " references an unknown sample ID: " + zone.sampleId);
+
+        Awm2VoiceControlBlock controls;
+        if (!parseEvidence(f[14], controls.evidence))
+            return fail(error, file + " line " + std::to_string(lineNumber) +
+                               " has unknown SWP00 control-profile evidence");
+        if (!evidenceAllowed(controls.evidence, allowHypothesis))
+            return fail(error, file + " contains a hypothesis-only SWP00 control profile");
+        controls.sourceNote = f[15];
+        if (controls.sourceNote.empty())
+            return fail(error, file + " line " + std::to_string(lineNumber) +
+                               " has an empty SWP00 control provenance note");
+
+        for (std::size_t reg = 0; reg < controls.registers.size(); ++reg) {
+            std::uint64_t value = 0;
+            if (!parseUnsigned(f[16 + reg], 0xff, value))
+                return fail(error, file + " line " + std::to_string(lineNumber) +
+                                   " has an invalid 7-bit SWP00 register value");
+            controls.registers[reg] = static_cast<std::uint8_t>(value);
+        }
+        if ((controls.registers[8] & 0x80U) != 0)
+            return fail(error, file + " line " + std::to_string(lineNumber) +
+                               " has the release-trigger bit set in normal Decay Speed");
+        zone.swp00Controls = controls;
+
+        std::string detail;
+        if (voices.addZone(zone, &detail) != Awm2VoiceMapStatus::Prepared)
+            return fail(error, file + " line " + std::to_string(lineNumber) +
+                               ": " + detail);
+    }
+    return true;
+}
+
+bool performanceHasVoiceZones(const DecodedPerformance& performance,
+                              const Awm2VoiceMap& voices,
+                              std::string* error) {
+    for (std::size_t layerIndex = 0; layerIndex < performance.layers.size(); ++layerIndex) {
+        const auto& layer = performance.layers[layerIndex];
+        if (!layer.receivesNotes()) continue;
+        const bool found = std::any_of(
+            voices.zones().begin(), voices.zones().end(),
+            [&layer](const Awm2VoiceZone& zone) {
+                return zone.kind == Awm2VoiceZoneKind::Melodic &&
+                       zone.bankMsb == layer.voiceBankMsb &&
+                       zone.bankLsb == layer.voiceBankLsb &&
+                       zone.programNumber == layer.voiceNumber;
+            });
+        if (!found) {
+            return fail(error, "No voice zone matches active Performance layer " +
+                               std::to_string(layerIndex + 1) + " bank/program " +
+                               std::to_string(layer.voiceBankMsb) + ":" +
+                               std::to_string(layer.voiceBankLsb) + "/" +
+                               std::to_string(layer.voiceNumber));
+        }
+    }
+    return true;
+}
+
+} // namespace
+
+Cs1xRuntimeSession::Cs1xRuntimeSession()
+    : panel_(performance_, multi_),
+      dispatcher_(swp_, voices_, samples_, busMap_) {
+    panel_.attachVoiceDispatcher(&dispatcher_);
+}
+
+Cs1xRuntimeSession::~Cs1xRuntimeSession() = default;
+
+bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
+                                             bool allowHypothesis,
+                                             std::string* error) {
+    if (error) error->clear();
+    if (ready_ || host_)
+        return fail(error, "A runtime bundle is already loaded; create a new runtime session to replace it");
+
+    std::error_code ec;
+    const auto root = fs::canonical(fs::path(directory), ec);
+    if (ec || !fs::is_directory(root))
+        return fail(error, "Runtime bundle directory does not exist or is not a directory");
+
+    std::map<std::string, std::string> manifest;
+    if (!readManifest(root / "runtime.ini", manifest, error)) return false;
+
+    const auto getPath = [&manifest](const char* key) -> const std::string& {
+        return manifest.at(key);
+    };
+
+    fs::path wave1Path, wave2Path, performancePath;
+    if (!resolveBundleFile(root, getPath("wave_rom_1"), wave1Path, error) ||
+        !resolveBundleFile(root, getPath("wave_rom_2"), wave2Path, error) ||
+        !resolveBundleFile(root, getPath("performance"), performancePath, error))
+        return false;
+
+    // Parse and validate all assets into temporary objects first. A malformed
+    // manifest cannot leave the live SWP00 renderer with a half-installed map.
+    Cs1xWaveRomSet nextRoms;
+    try {
+        nextRoms.loadWaveRom1(wave1Path.string());
+        nextRoms.loadWaveRom2(wave2Path.string());
+    } catch (const std::exception& exception) {
+        return fail(error, std::string("Physical Wave ROM validation failed: ") +
+                           exception.what());
+    }
+    if (!nextRoms.complete())
+        return fail(error, "Both physical CS1x waveform ROM images are required");
+
+    std::vector<std::uint8_t> performanceBytes;
+    try {
+        performanceBytes = RomImage::load(performancePath.string()).bytes();
+    } catch (const std::exception& exception) {
+        return fail(error, std::string("Could not read Performance SysEx: ") +
+                           exception.what());
+    }
+    const auto messages = splitSysEx(performanceBytes);
+    Performance parsedPerformance;
+    if (!parsePerformance(messages, parsedPerformance, true))
+        return fail(error, "Performance SysEx must contain one complete checksum-valid CS1x Performance");
+    DecodedPerformance nextPerformance;
+    std::string detail;
+    if (!decodePerformance(parsedPerformance, nextPerformance, true, &detail))
+        return fail(error, "Performance SysEx decode failed: " + detail);
+
+    Swp00WaveBusMap nextBus;
+    if (!parseWaveWindows(root, getPath("wave_windows"), nextBus,
+                          allowHypothesis, error))
+        return false;
+    Awm2SampleMap nextSamples;
+    if (!parseSamples(root, getPath("samples"), nextSamples,
+                      nextBus, allowHypothesis, error))
+        return false;
+    Awm2VoiceMap nextVoices;
+    if (!parseVoiceZones(root, getPath("voices"), nextVoices,
+                         nextSamples, allowHypothesis, error))
+        return false;
+    if (!performanceHasVoiceZones(nextPerformance, nextVoices, error))
+        return false;
+
+    std::array<std::uint8_t, 4> nextReleaseByLayer{};
+    std::array<std::uint8_t, 16> nextReleaseByPart{};
+    if (!parseReleaseSpeeds(manifest.at("release_by_layer"),
+                            nextReleaseByLayer.size(),
+                            nextReleaseByLayer.data(), error,
+                            "release_by_layer") ||
+        !parseReleaseSpeeds(manifest.at("release_by_part"),
+                            nextReleaseByPart.size(),
+                            nextReleaseByPart.data(), error,
+                            "release_by_part"))
+        return false;
+
+    std::vector<std::uint8_t> logicalWaveAddressSpace;
+    if (!nextBus.materializeAddressSpace(nextRoms, logicalWaveAddressSpace,
+                                         allowHypothesis, &detail))
+        return fail(error, "SWP00 waveform address map could not be materialized: " +
+                           detail);
+
+    // Commit the validated package only after all files, mappings and voice
+    // records passed. The SWP00 core holds the address-space vector by value.
+    roms_ = std::move(nextRoms);
+    busMap_ = std::move(nextBus);
+    samples_ = std::move(nextSamples);
+    voices_ = std::move(nextVoices);
+    performance_ = std::move(nextPerformance);
+    releaseByLayer_ = nextReleaseByLayer;
+    releaseByPart_ = nextReleaseByPart;
+    swp_.set_wave_rom(std::move(logicalWaveAddressSpace));
+    swp_.reset();
+    panel_.refreshPerformanceBase();
+    panel_.setMode(Cs1xPanelMode::Performance);
+    host_ = std::make_unique<Cs1xSwp00AudioHost>(
+        swp_, dispatcher_, performance_, multi_, panel_,
+        releaseByLayer_, releaseByPart_, allowHypothesis);
+    if (!host_->prepare(64, 16)) {
+        host_.reset();
+        return fail(error, "SWP00 dispatcher could not reserve its setup-time voice capacity");
+    }
+    ready_ = true;
+    return true;
+}
+
+Swp00HostInputStatus Cs1xRuntimeSession::enqueueMidi(
+    std::uint8_t status, std::uint8_t data1, std::uint8_t data2) noexcept {
+    if (!ready_ || !host_) return Swp00HostInputStatus::InvalidMessage;
+    return host_->enqueueMidi(status, data1, data2);
+}
+
+Swp00HostInputStatus Cs1xRuntimeSession::enqueueMidiAtFrameOffset(
+    std::uint8_t status, std::uint8_t data1, std::uint8_t data2,
+    std::uint32_t frameOffset) noexcept {
+    if (!ready_ || !host_) return Swp00HostInputStatus::InvalidMessage;
+    return host_->enqueueMidiAtFrameOffset(status, data1, data2, frameOffset);
+}
+
+Swp00HostInputStatus Cs1xRuntimeSession::enqueuePanelControl(
+    const char* control, std::uint8_t value) noexcept {
+    if (!ready_ || !host_) return Swp00HostInputStatus::InvalidMessage;
+    return host_->enqueuePanelControl(control, value);
+}
+
+Swp00MidiBlockResult Cs1xRuntimeSession::renderInterleaved(
+    float* output, std::size_t frameCount) noexcept {
+    if (host_ && ready_)
+        return host_->renderInterleaved(output, frameCount);
+    if (output != nullptr) std::fill_n(output, frameCount * 2, 0.0f);
+    Swp00MidiBlockResult result;
+    result.status = Swp00MidiBlockStatus::InvalidBuffer;
+    return result;
+}
+
+} // namespace cs1x

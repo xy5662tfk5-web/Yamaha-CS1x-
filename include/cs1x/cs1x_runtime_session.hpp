@@ -1,0 +1,73 @@
+#pragma once
+
+#include "cs1x/awm2_sample_map.hpp"
+#include "cs1x/awm2_voice_map.hpp"
+#include "cs1x/cs1x_wave_rom_set.hpp"
+#include "cs1x/panel_binding.hpp"
+#include "cs1x/performance.hpp"
+#include "cs1x/swp00.hpp"
+#include "cs1x/swp00_audio_host.hpp"
+#include "cs1x/swp00_voice_dispatcher.hpp"
+#include "cs1x/swp00_wave_bus_map.hpp"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+
+namespace cs1x {
+
+// A user-owned, evidence-tagged runtime package. No ROM, bus window, sample,
+// voice zone, pitch word, SWP00 register profile or release curve is invented
+// by this loader. See docs/CS1X_RUNTIME_BUNDLE.md for the on-disk format.
+class Cs1xRuntimeSession {
+public:
+    Cs1xRuntimeSession();
+    ~Cs1xRuntimeSession();
+
+    Cs1xRuntimeSession(const Cs1xRuntimeSession&) = delete;
+    Cs1xRuntimeSession& operator=(const Cs1xRuntimeSession&) = delete;
+
+    // Loads and validates an entire package before replacing the live SWP00
+    // ROM view and voice tables. Hypothesis-only evidence is refused unless
+    // allowHypothesis is explicitly true (intended for isolated tests only).
+    bool loadBundleDirectory(const std::string& directory,
+                             bool allowHypothesis = false,
+                             std::string* error = nullptr);
+
+    bool ready() const noexcept { return ready_; }
+
+    Swp00HostInputStatus enqueueMidi(
+        std::uint8_t status,
+        std::uint8_t data1,
+        std::uint8_t data2) noexcept;
+
+    Swp00HostInputStatus enqueueMidiAtFrameOffset(
+        std::uint8_t status,
+        std::uint8_t data1,
+        std::uint8_t data2,
+        std::uint32_t frameOffset) noexcept;
+
+    Swp00HostInputStatus enqueuePanelControl(
+        const char* control, std::uint8_t value) noexcept;
+
+    Swp00MidiBlockResult renderInterleaved(
+        float* output,
+        std::size_t frameCount) noexcept;
+
+private:
+    Cs1xWaveRomSet roms_;
+    Swp00 swp_;
+    Swp00WaveBusMap busMap_;
+    Awm2SampleMap samples_;
+    Awm2VoiceMap voices_;
+    DecodedPerformance performance_{};
+    MultiModeState multi_{};
+    Cs1xPanelBinding panel_;
+    Swp00VoiceDispatcher dispatcher_;
+    std::unique_ptr<Cs1xSwp00AudioHost> host_;
+    bool ready_{};
+};
+
+} // namespace cs1x

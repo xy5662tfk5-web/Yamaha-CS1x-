@@ -1,0 +1,247 @@
+#include "cs1x/cs1x_runtime_session.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cmath>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace {
+namespace fs = std::filesystem;
+using namespace cs1x;
+
+std::vector<std::uint8_t> makePacket(
+    std::uint8_t count, std::uint8_t high, std::uint8_t middle,
+    std::uint8_t low, const std::vector<std::uint8_t>& data) {
+    assert(data.size() == count);
+    std::vector<std::uint8_t> bytes;
+    bytes.insert(bytes.end(), {0xf0, 0x43, 0x00, 0x4b, 0x00,
+                               count, high, middle, low});
+    bytes.insert(bytes.end(), data.begin(), data.end());
+    std::uint32_t sum = 0;
+    for (std::size_t i = 5; i < bytes.size(); ++i)
+        sum += bytes[i];
+    bytes.push_back(static_cast<std::uint8_t>(
+        (0x80u - (sum & 0x7fu)) & 0x7fu));
+    bytes.push_back(0xf7);
+    return bytes;
+}
+
+std::vector<std::uint8_t> makePerformanceSysEx() {
+    constexpr std::uint8_t page = 0x60;
+    constexpr std::uint8_t middle = 0x00;
+    std::vector<std::uint8_t> common(0x2e, 0x40);
+    const std::array<std::uint8_t, 8> name{{'R','U','N','T','I','M','E','1'}};
+    std::copy(name.begin(), name.end(), common.begin());
+    common[8] = 0x12;
+    common[9] = 0x64;
+    common[41] = 0x00;
+    common[42] = 0x65;
+    common[43] = 0x09;
+    common[44] = 0x07;
+    common[45] = 0x01;
+
+    std::vector<std::uint8_t> effects(0x17, 0x00);
+    effects[0] = 0x01;
+    effects[1] = 0x00;
+    effects[2] = 0x41;
+    effects[3] = 0x00;
+    effects[4] = 0x05;
+    effects[5] = 0x00;
+    effects[19] = 0x40;
+    effects[20] = 0x30;
+    effects[21] = 0x28;
+    effects[22] = 0x20;
+
+    std::vector<std::uint8_t> controls(9, 0x40);
+    controls[0] = 0x40;
+    controls[1] = 0x0a;
+    controls[2] = 0x00;
+    controls[3] = 0x42;
+    controls[7] = 0x01;
+    controls[8] = 0x32;
+
+    std::vector<std::uint8_t> bytes;
+    const auto append = [&bytes](const std::vector<std::uint8_t>& packet) {
+        bytes.insert(bytes.end(), packet.begin(), packet.end());
+    };
+    append(makePacket(0x2e, page, middle, 0x00, common));
+    append(makePacket(0x17, page, middle, 0x30, effects));
+    append(makePacket(0x09, page, middle, 0x50, controls));
+
+    for (std::uint8_t layer = 0; layer < 4; ++layer) {
+        std::vector<std::uint8_t> data(0x29, 0x40);
+        data[0] = layer == 0 ? 0x3f : 0x00;
+        data[1] = 0x00;
+        data[2] = 0x00; // MIDI Program Change 0 / Data List Program 1
+        data[3] = 0x01;
+        data[4] = 0x40;
+        data[5] = 0x08;
+        data[6] = 0x00;
+        data[7] = 0x64;
+        data[8] = 0x40;
+        data[9] = 0x40;
+        data[10] = 0x40;
+        data[11] = 0x00;
+        data[12] = 0x7f;
+        data[13] = 0x22;
+        data[14] = 0x28;
+        data[15] = 0x7f;
+        data[16] = 0x02;
+        data[17] = 0x40;
+        data[18] = 0x40;
+        data[19] = 0x40;
+        data[20] = 0x40;
+        data[21] = 0x40;
+        data[22] = layer == 0 ? 0x01 : 0x00;
+        data[27] = 0x01;
+        data[28] = 0x7f;
+        data[29] = 0x40;
+        data[30] = 0x40;
+        data[31] = 0x03;
+        data[35] = 0x40;
+        data[40] = 0x40;
+        append(makePacket(0x29, page, static_cast<std::uint8_t>(layer + 1),
+                          0x00, data));
+    }
+    return bytes;
+}
+
+void writeBytes(const fs::path& path, const std::vector<std::uint8_t>& bytes) {
+    std::ofstream out(path, std::ios::binary);
+    assert(out.good());
+    out.write(reinterpret_cast<const char*>(bytes.data()),
+              static_cast<std::streamsize>(bytes.size()));
+    assert(out.good());
+}
+
+void writeText(const fs::path& path, const std::string& text) {
+    std::ofstream out(path);
+    assert(out.good());
+    out << text;
+    assert(out.good());
+}
+
+std::string makeVoiceRecord() {
+    std::ostringstream line;
+    line << "synthetic-test-zone|63|0|1|0|127|1|127|60|0|0x0f00|"
+         << "synthetic-test-sample|hypothesis|synthetic test zone only|"
+         << "hypothesis|synthetic 16-register test profile only";
+    const std::array<std::uint8_t, 16> registers{{
+        0x27, 0xff, 0x00, 0x00, 0x80, 0x00, 0xff, 0x00,
+        0x03, 0x10, 0xff, 0x00, 0xff, 0xff, 0x00, 0x00
+    }};
+    for (const auto value : registers)
+        line << '|' << "0x" << std::hex << static_cast<unsigned>(value);
+    return line.str();
+}
+
+void createBundle(const fs::path& root) {
+    fs::create_directories(root);
+    std::vector<std::uint8_t> wave1(Cs1xWaveRomSet::waveRom1Bytes, 0xff);
+    std::vector<std::uint8_t> wave2(Cs1xWaveRomSet::waveRom2Bytes, 0xff);
+    for (std::size_t i = 0; i < 128; ++i) {
+        const std::int16_t sample = (i & 8u) ? 12000 : -12000;
+        wave1[i * 2] = static_cast<std::uint8_t>(sample & 0xff);
+        wave1[i * 2 + 1] = static_cast<std::uint8_t>(
+            (static_cast<std::uint16_t>(sample) >> 8) & 0xff);
+    }
+    writeBytes(root / "wave1.bin", wave1);
+    writeBytes(root / "wave2.bin", wave2);
+    writeBytes(root / "performance.syx", makePerformanceSysEx());
+
+    writeText(root / "runtime.ini",
+        "format=CS1X_RUNTIME_BUNDLE_V1\n"
+        "wave_rom_1=wave1.bin\n"
+        "wave_rom_2=wave2.bin\n"
+        "performance=performance.syx\n"
+        "wave_windows=wave_windows.psv\n"
+        "samples=samples.psv\n"
+        "voices=voices.psv\n"
+        "release_by_layer=0x35,0x35,0x35,0x35\n"
+        "release_by_part=0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,"
+        "0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35\n");
+
+    writeText(root / "wave_windows.psv",
+        "# chip|bus base|chip offset|length|evidence|source note\n"
+        "wave1|0x000000|0x000000|0x400000|hypothesis|synthetic bus window for loader test\n"
+        "wave2|0x400000|0x000000|0x080000|hypothesis|synthetic second-chip window for loader test\n");
+
+    writeText(root / "samples.psv",
+        "# id|name|data address|encoded bytes|anchor|pre-loop|loop|format|format byte|evidence|source\n"
+        "synthetic-test-sample|Synthetic PCM test only|0x000000|0x100|0x80|64|0|pcm16|0x00|hypothesis|generated PCM bytes, not Yamaha ROM content\n");
+
+    writeText(root / "voices.psv",
+        "# id|bank MSB|bank LSB|program|key low|key high|velocity low|velocity high|root key|fine tune cents|root pitch|sample ID|zone evidence|zone source|control evidence|control source|16 raw SWP00 register bytes\n"
+        + makeVoiceRecord() + "\n");
+}
+} // namespace
+
+int main() {
+    const auto root = fs::temp_directory_path() / "cs1x-runtime-session-test";
+    std::error_code ec;
+    fs::remove_all(root, ec);
+    createBundle(root);
+
+    // Production loading refuses the test fixture's hypothesis-only ROM map.
+    Cs1xRuntimeSession productionSession;
+    std::string error;
+    assert(!productionSession.loadBundleDirectory(root.string(), false, &error));
+    assert(!productionSession.ready());
+    assert(error.find("hypothesis-only") != std::string::npos);
+
+    // Test-only override proves the full physical-ROM -> bus -> sample/voice
+    // map -> Performance dispatcher -> SWP00 host rendering path.
+    Cs1xRuntimeSession testSession;
+    assert(testSession.loadBundleDirectory(root.string(), true, &error));
+    assert(testSession.ready());
+
+    assert(testSession.enqueueMidiAtFrameOffset(0x90, 60, 100, 8) ==
+           Swp00HostInputStatus::Accepted);
+    std::array<float, 64 * 2> output{};
+    const auto noteOn = testSession.renderInterleaved(output.data(), 64);
+    assert(noteOn.status == Swp00MidiBlockStatus::Rendered);
+    assert(noteOn.outputFrames == 64);
+    assert(noteOn.eventsProcessed == 1);
+    assert(noteOn.rejectedEvents == 0);
+
+    for (const float sample : output)
+        assert(std::isfinite(sample));
+
+    assert(testSession.enqueueMidiAtFrameOffset(0x80, 60, 0, 12) ==
+           Swp00HostInputStatus::Accepted);
+    const auto noteOff = testSession.renderInterleaved(output.data(), 64);
+    assert(noteOff.status == Swp00MidiBlockStatus::Rendered);
+    assert(noteOff.outputFrames == 64);
+    assert(noteOff.eventsProcessed == 1);
+    assert(noteOff.rejectedEvents == 0);
+
+    // A bundle file path may not escape the selected directory.
+    const auto manifest = fs::path(root) / "runtime.ini";
+    writeText(manifest,
+        "format=CS1X_RUNTIME_BUNDLE_V1\n"
+        "wave_rom_1=../wave1.bin\n"
+        "wave_rom_2=wave2.bin\n"
+        "performance=performance.syx\n"
+        "wave_windows=wave_windows.psv\n"
+        "samples=samples.psv\n"
+        "voices=voices.psv\n"
+        "release_by_layer=0x35,0x35,0x35,0x35\n"
+        "release_by_part=0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,"
+        "0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35\n");
+    Cs1xRuntimeSession pathSession;
+    assert(!pathSession.loadBundleDirectory(root.string(), true, &error));
+    assert(!pathSession.ready());
+    assert(error.find("..") != std::string::npos);
+
+    fs::remove_all(root, ec);
+    std::cout << "CS1x runtime bundle loader tests passed.\n";
+    return 0;
+}

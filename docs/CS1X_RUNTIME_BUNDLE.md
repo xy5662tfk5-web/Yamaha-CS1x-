@@ -1,0 +1,95 @@
+# CS1x runtime bundle format
+
+Cs1xRuntimeSession loads a user-supplied, explicitly mapped set of CS1x assets into the portable SWP00 core. No binary ROM, default bus window, sample address, AWM2 zone, root-pitch word, SWP00 voice-register profile or release curve is generated or shipped by the repository.
+
+The loader is deliberately evidence-gated. A normal runtime load rejects hypothesis entries; only the isolated unit test opts into them. The loader validates the complete package into temporary objects before installing the 16 MiB SWP00 logical bus image into the live core.
+
+## Directory layout
+
+A runtime bundle is a directory containing:
+
+    CS1x-runtime/
+      runtime.ini
+      wave1.bin
+      wave2.bin
+      performance.syx
+      wave_windows.psv
+      samples.psv
+      voices.psv
+
+wave1.bin and wave2.bin are independent physical images. The loader checks their exact documented capacities: 4,194,304 bytes for XR709A00 Wave ROM 1 and 524,288 bytes for XS291A00 Wave ROM 2. It never concatenates the physical images.
+
+## runtime.ini
+
+    format=CS1X_RUNTIME_BUNDLE_V1
+    wave_rom_1=wave1.bin
+    wave_rom_2=wave2.bin
+    performance=performance.syx
+    wave_windows=wave_windows.psv
+    samples=samples.psv
+    voices=voices.psv
+    release_by_layer=0x35,0x35,0x35,0x35
+    release_by_part=0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35
+
+The two release arrays are mandatory caller-supplied data, not recommended defaults. Replace the example values only with values recovered from a verified firmware trace, register capture or independently calibrated profile. All file paths must be relative to the bundle directory; absolute paths, .. components and symlinks resolving outside the directory are rejected.
+
+performance.syx must contain exactly one complete, checksum-valid CS1x Performance: seven correctly addressed packets accepted by the existing SysEx parser and Performance decoder. It is the initial Performance state for the session.
+
+## wave_windows.psv
+
+UTF-8 text, one record per line; comments start with #. Exactly six pipe-separated fields:
+
+    chip|busBase|chipOffset|length|evidence|sourceNote
+
+- chip: wave1 or wave2.
+- busBase: base address on the SWP00 24-bit bus (decimal or 0x hexadecimal).
+- chipOffset: physical offset within the selected mask ROM.
+- length: byte length.
+- evidence: schematic_verified, dump_verified or hypothesis.
+- sourceNote: non-empty provenance note; it cannot contain the pipe delimiter.
+
+The map rejects overlapping windows, windows outside either physical chip, and windows outside the 24-bit bus. The loader does not assume that Wave ROM 2 follows Wave ROM 1 at any particular address. A linear window can represent only a linear wiring region; do not use it if the board swaps or aliases address lines without first extending the map model.
+
+## samples.psv
+
+Exactly eleven pipe-separated fields:
+
+    id|name|dataAddress|encodedByteLength|loopAnchorAddress|preLoopSamples|loopSamples|format|formatControl|evidence|sourceNote
+
+Formats are pcm16, pcm12, pcm8 or compressed8. The complete encoded span, including interpolation guard data, must be covered by an evidence-eligible bus map. The record's format-control high bits must agree with the selected format; the lower control bits are retained verbatim. Sample IDs must be unique and non-empty.
+
+## voices.psv
+
+Exactly 32 fields:
+
+    id|bankMsb|bankLsb|programNumber|keyLow|keyHigh|velocityLow|velocityHigh|rootKey|fineTuneCents|rootPitchWord|sampleId|evidence|sourceNote|controlEvidence|controlSource|r0|r1|r2|r3|r4|r5|r6|r7|r8|r9|r10|r11|r12|r13|r14|r15
+
+- Program number uses the CS1x Data List 1-based convention (1–128).
+- rootPitchWord must be the calibrated SWP00 pitch word for rootKey; MIDI note 60 or a generic unity value is not a substitute for a recovered record.
+- sampleId must identify a sample record in samples.psv.
+- r0..r15 are the raw 8-bit SWP00 channel control bytes for registers 0x20..0x2F, not the CS1x Performance envelope bytes. They must come from a measured or otherwise verified control profile. The loader rejects the release-trigger bit in the normal Decay Speed register.
+- controlEvidence and controlSource independently identify the evidence for the 16-register profile.
+
+The selected Performance must have at least one voice zone for every unmuted layer's bank/program selector. Key and velocity splits are represented by multiple non-overlapping records for the same selector.
+
+## Evidence policy and activation
+
+Cs1xRuntimeSession::loadBundleDirectory(path, false, &error) is the production/default policy: all bus windows, sample records, voice zones and control profiles must be schematic_verified or dump_verified. The explicit true override exists for unit tests and controlled development fixtures only; native wrappers must not silently enable it.
+
+The load sequence is:
+
+1. Verify the bundle directory and every referenced path.
+2. Read both physical ROM images and enforce their exact chip capacities.
+3. Parse one checksum-valid seven-packet Performance SysEx and decode its layer selectors.
+4. Parse and validate non-overlapping, evidence-tagged physical-to-SWP00 bus windows.
+5. Validate all AWM2 sample spans against those bus windows.
+6. Validate every voice zone, sample reference, root-pitch word and raw 16-register profile.
+7. Confirm that each active Performance layer has at least one matching voice selector.
+8. Parse all four Performance and sixteen Multi release-speed bytes; no defaults are supplied.
+9. Materialize the verified 16 MiB SWP00 logical address space, install it, attach the dispatcher and prepare bounded held-note capacity before audio starts.
+
+The native AU/Standalone wrappers are not switched to this session yet. Their existing audible path is still the clearly labelled Audition Tone until a usable, independently verified runtime bundle exists and the wrappers are connected to the shared session. The test bundle is generated locally by the test and is not Yamaha ROM/sample data.
+
+## Current hardware limitation
+
+The CS1x service manual establishes the SWP00's MA0–MA23 / MD0–MD7 pin widths and lists two physical waveform ROMs plus external decode logic. It does not yet establish the complete chip-select/address wiring in a form suitable for a production wave_windows.psv. The repository therefore contains no ready-made runtime bundle and no built-in Wave ROM bus profile.
