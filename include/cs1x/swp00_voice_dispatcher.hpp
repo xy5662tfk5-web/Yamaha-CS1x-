@@ -261,6 +261,12 @@ public:
         std::uint8_t midiChannel,
         std::uint8_t note,
         const std::array<std::uint8_t, 4>& releaseSpeedByLayer);
+    // Caller-owned Performance Note Off storage; reuse this object per host.
+    void noteOffInto(
+        std::uint8_t midiChannel,
+        std::uint8_t note,
+        const std::array<std::uint8_t, 4>& releaseSpeedByLayer,
+        Swp00NoteOffResult& result);
 
     Swp00NoteOffResult noteOffMultiPart(
         std::uint8_t midiChannel,
@@ -488,6 +494,10 @@ private:
     Swp00NoteOffResult releaseHeldNote(
         std::vector<HeldNote>::iterator held,
         const std::array<std::uint8_t, 16>& releaseSpeedByOwner);
+    void releaseHeldNoteInto(
+        std::vector<HeldNote>::iterator held,
+        const std::array<std::uint8_t, 16>& releaseSpeedByOwner,
+        Swp00NoteOffResult& result);
     Swp00LayerReleaseResult releaseHeldVoice(const VoiceLease& lease,
                                              std::uint8_t releaseSpeed);
     Swp00NoteOffResult releasePendingMultiPartVoices(
