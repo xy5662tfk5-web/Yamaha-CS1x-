@@ -179,8 +179,16 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
             continue;
         }
 
+        auto playbackPlan = prepared.plan;
+        if (performanceControlCalibration_) {
+            layerResult.calibratedPerformanceControlRegisterCount =
+                static_cast<std::uint8_t>(performanceControlCalibration_->apply(
+                    playbackPlan.effectiveLayerParameterBytes,
+                    playbackPlan.swp00Controls->registers));
+        }
+
         if (!applySwp00CompletePlaybackAndKeyOn(
-                swp_, prepared.plan, allowHypothesis, &error)) {
+                swp_, playbackPlan, allowHypothesis, &error)) {
             layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
             layerResult.message = std::move(error);
             result.layers.push_back(std::move(layerResult));
@@ -210,6 +218,11 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
 void Swp00VoiceDispatcher::setMultiPartMixerCalibration(
     const Swp00MultiPartMixerCalibration* calibration) noexcept {
     mixerCalibration_ = calibration;
+}
+
+void Swp00VoiceDispatcher::setPerformanceControlCalibration(
+    const Swp00PerformanceControlCalibration* calibration) noexcept {
+    performanceControlCalibration_ = calibration;
 }
 
 void Swp00VoiceDispatcher::setPortamentoCalibration(
