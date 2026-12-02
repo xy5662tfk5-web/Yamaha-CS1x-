@@ -42,6 +42,19 @@ public:
         return true;
     }
 
+    bool assign(std::size_t count, char value) noexcept {
+        if (count > Capacity) {
+            clear();
+            overflowed_ = true;
+            return false;
+        }
+        std::fill_n(bytes_.begin(), count, value);
+        size_ = count;
+        bytes_[size_] = '\0';
+        overflowed_ = false;
+        return true;
+    }
+
     FixedString& operator=(std::string_view value) noexcept {
         assign(value);
         return *this;
