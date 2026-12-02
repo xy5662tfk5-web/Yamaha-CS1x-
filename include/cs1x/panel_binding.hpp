@@ -73,12 +73,14 @@ public:
                      MultiModeState& multi) noexcept;
 
     Cs1xPanelMode mode() const noexcept { return mode_; }
+    // Last active sound engine. Utility is a panel page, not a third voice engine.
+    Cs1xPanelMode audioMode() const noexcept { return audioMode_; }
     // Attach once the voice dispatcher and verified calibration tables exist.
     // The dispatcher must outlive this binding.
     void attachVoiceDispatcher(Swp00VoiceDispatcher* dispatcher) noexcept;
     Cs1xPanelStatus handleControl(std::string_view control,
                                   std::uint8_t value) noexcept;
-    void setMode(Cs1xPanelMode mode) noexcept { mode_ = mode; }
+    void setMode(Cs1xPanelMode mode) noexcept;
     bool selectLayer(std::uint8_t layer) noexcept;
     bool selectPart(std::uint8_t part) noexcept;
     bool setMidiChannel(std::uint8_t channel) noexcept;
@@ -205,6 +207,7 @@ private:
     std::array<PerformanceLayer, 4> baseLayers_{};
     std::array<std::uint8_t, 6> knobValues_{};
     Cs1xPanelMode mode_{Cs1xPanelMode::Performance};
+    Cs1xPanelMode audioMode_{Cs1xPanelMode::Performance};
     std::uint8_t midiChannel_{};
     std::uint8_t selectedLayer_{};
     std::uint8_t selectedPart_{};
