@@ -86,7 +86,7 @@ The profiles enforce only the service-manual physical capacities and report the 
 - Wave ROM 1 / XR709A00 / MX23C3210MC-12: exactly 4,194,304 bytes.
 - Wave ROM 2 / XS291A00 / MSM534021B: exactly 524,288 bytes.
 
-The command prints CRC32, SHA-1 and SHA-256. The optional MU10 comparison reports whether the Wave ROM 1 CRC matches the MAME MU10 reference candidate CRC32 `4261C0BC`; a match is not proof that the image came from a physical CS1x. Size and hashes alone cannot establish ROM authenticity or the board's chip-select/address mapping. The audit never modifies, patches, combines or redistributes ROM images.
+The command prints CRC32, SHA-1 and SHA-256. The optional MU10 comparison reports both CRC32 (`4261C0BC`) and SHA-1 (`5286b933976f9e3a9ca82523b8d591b616cf9479`) against the MUTable MU10 Wave ROM 1 candidate. Matching both fingerprints establishes identical file content to that reference image, but does not prove that the image came from a physical CS1x. Size and hashes alone cannot establish ROM authenticity or the board's chip-select/address mapping. The audit never modifies, patches, combines or redistributes ROM images.
 
 
 ## MU10/MU50 cross-model source notes

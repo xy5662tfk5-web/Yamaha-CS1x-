@@ -53,7 +53,7 @@ def main() -> int:
     parser.add_argument(
         "--compare-mu10-wave1-candidate",
         action="store_true",
-        help="compare CRC32 with the MAME MU10 XR709A00 Wave ROM 1 candidate (not an authenticity test)",
+        help="compare CRC32 and SHA-1 with the MU10 XR709A00 Wave ROM 1 candidate (not an authenticity test)",
     )
     args = parser.parse_args()
 
