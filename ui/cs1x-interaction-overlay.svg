@@ -35,6 +35,18 @@
           aria-label="Modulation wheel" aria-valuemin="0" aria-valuemax="127"
           aria-valuenow="0"/>
   </g>
+  <g id="cs1x-value-indicators" fill="none" stroke="#e9e9ee"
+     stroke-width="1.8" stroke-linecap="round" pointer-events="none">
+    <line id="panel-indicator-master_volume" data-indicator-for="master_volume" x1="135" y1="253" x2="137" y2="245"/>
+    <line id="panel-indicator-attack" data-indicator-for="attack" x1="225" y1="256" x2="227" y2="248"/>
+    <line id="panel-indicator-release" data-indicator-for="release" x1="272" y1="256" x2="274" y2="248"/>
+    <line id="panel-indicator-assign1" data-indicator-for="assign1" x1="320" y1="256" x2="322" y2="248"/>
+    <line id="panel-indicator-cutoff" data-indicator-for="cutoff" x1="227" y1="299" x2="229" y2="291"/>
+    <line id="panel-indicator-resonance" data-indicator-for="resonance" x1="272" y1="299" x2="274" y2="291"/>
+    <line id="panel-indicator-assign2" data-indicator-for="assign2" x1="320" y1="299" x2="322" y2="291"/>
+    <line id="panel-indicator-pitch" data-indicator-for="pitch" x1="95" y1="423" x2="110" y2="423"/>
+    <line id="panel-indicator-modulation" data-indicator-for="modulation" x1="138" y1="445" x2="153" y2="445"/>
+  </g>
   <g id="cs1x-mode-hit-targets" fill="transparent" stroke="transparent" pointer-events="all">
     <rect id="panel-performance-mode" data-control="performance_mode" data-kind="button"
           x="421" y="257" width="20" height="9" tabindex="0" role="button"
