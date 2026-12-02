@@ -87,6 +87,33 @@ Swp00MidiBlockResult renderSwp00RealtimeMultiPartMidiBlock(
     bool allowHypothesis = false);
 
 
+
+Swp00MidiBlockResult renderSwp00RealtimePanelMidiBlock(
+    Swp00& swp,
+    Swp00VoiceDispatcher& dispatcher,
+    Swp00MidiEventSpscQueue& ingress,
+    Swp00MidiEventQueue& audioTimeline,
+    const DecodedPerformance& performance,
+    const Cs1xPanelBinding& panel,
+    std::uint64_t blockStartFrame,
+    float* left,
+    float* right,
+    std::size_t blockFrames,
+    bool allowHypothesis = false);
+
+Swp00MidiBlockResult renderSwp00RealtimePanelMultiPartMidiBlock(
+    Swp00& swp,
+    Swp00VoiceDispatcher& dispatcher,
+    Swp00MidiEventSpscQueue& ingress,
+    Swp00MidiEventQueue& audioTimeline,
+    MultiModeState& multi,
+    const Cs1xPanelBinding& panel,
+    std::uint64_t blockStartFrame,
+    float* left,
+    float* right,
+    std::size_t blockFrames,
+    bool allowHypothesis = false);
+
 // Panel-aware wrappers apply Master Output Volume after the SWP00 float render.
 // The binding and the passed Performance/Multi state must refer to the same
 // live models. These retain the same non-real-time-safe dispatcher contract.
