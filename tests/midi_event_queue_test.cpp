@@ -184,6 +184,59 @@ int main() {
     assert(queue.popNextEventInBlock(108, 16, event));
     assert(event.sampleOffset == 0);
 
+    // Exercise repeated ring wrap-around with full refill cycles. Dequeue is
+    // O(1) even when the logical timeline spans the end of the backing array.
+    queue.clear();
+    std::uint64_t expectedFrame = 0;
+    for (std::size_t i = 0; i < Swp00MidiEventQueue::kCapacity; ++i) {
+        Swp00ScheduledMidiEvent ordered{};
+        ordered.type = Swp00MidiEventType::NoteOn;
+        ordered.absoluteFrame = expectedFrame + i;
+        ordered.midiChannel = 0;
+        ordered.note = static_cast<std::uint8_t>(i % 128);
+        ordered.value = 100;
+        assert(queue.enqueue(ordered));
+    }
+    for (std::size_t cycle = 0; cycle < 12; ++cycle) {
+        const auto blockStart = expectedFrame;
+        for (std::size_t i = 0; i < 128; ++i) {
+            assert(queue.popNextEventInBlock(blockStart, 128, event));
+            assert(event.absoluteFrame == expectedFrame + i);
+            assert(event.sampleOffset == i);
+        }
+        expectedFrame += 128;
+        assert(queue.size() == 128);
+        for (std::size_t i = 0; i < 128; ++i) {
+            Swp00ScheduledMidiEvent ordered{};
+            ordered.type = Swp00MidiEventType::NoteOn;
+            ordered.absoluteFrame = expectedFrame + 128 + i;
+            ordered.midiChannel = 0;
+            ordered.note = static_cast<std::uint8_t>((cycle + i) % 128);
+            ordered.value = 100;
+            assert(queue.enqueue(ordered));
+        }
+        assert(queue.size() == Swp00MidiEventQueue::kCapacity);
+    }
+    const auto finalStart = expectedFrame;
+    for (std::size_t i = 0; i < 256; ++i) {
+        assert(queue.popNextEventInBlock(finalStart, 256, event));
+        assert(event.absoluteFrame == finalStart + i);
+    }
+    assert(queue.empty());
+
+    // Insertion remains frame-sorted after the head has wrapped, and equal
+    // frame events still preserve enqueue order.
+    Swp00ScheduledMidiEvent wrappedLate = noteOn;
+    wrappedLate.absoluteFrame = 9000;
+    assert(queue.enqueue(wrappedLate));
+    Swp00ScheduledMidiEvent wrappedEarly = sustain;
+    wrappedEarly.absoluteFrame = 8999;
+    assert(queue.enqueue(wrappedEarly));
+    assert(queue.popNextEventInBlock(8999, 2, event));
+    assert(event.type == Swp00MidiEventType::SustainPedal);
+    assert(queue.popNextEventInBlock(8999, 2, event));
+    assert(event.type == Swp00MidiEventType::NoteOn);
+
     std::cout << "SWP00 MIDI event queue tests passed.\n";
     return 0;
 }
