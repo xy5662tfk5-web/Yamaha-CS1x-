@@ -7,8 +7,11 @@
 namespace cs1x {
 namespace {
 
-SampleMapValidation invalid(SampleMapStatus status, std::string message) {
-    return {status, std::move(message)};
+SampleMapValidation invalid(SampleMapStatus status, std::string_view message) {
+    SampleMapValidation result;
+    result.status = status;
+    result.message = message;
+    return result;
 }
 
 } // namespace
@@ -153,13 +156,14 @@ SampleMapValidation Awm2SampleMap::add(const Awm2SampleRecord& record,
 }
 
 
-bool encodeSwp00SampleRegisterWrites(
+template <typename ErrorString>
+bool encodeSwp00SampleRegisterWritesImpl(
     const Awm2SampleRecord& record,
     std::uint8_t channel,
     const Swp00WaveBusMap& busMap,
     std::array<Swp00SampleRegisterWrite, 8>& writes,
     bool allowHypothesis,
-    std::string* error) {
+    ErrorString* error) {
     if (error) error->clear();
     if (channel >= 32) {
         if (error) *error = "SWP00 channel must be in the range 0..31";
@@ -169,7 +173,7 @@ bool encodeSwp00SampleRegisterWrites(
     Awm2SampleMap validator;
     const auto validation = validator.validate(record, busMap, allowHypothesis);
     if (!validation.valid()) {
-        if (error) *error = validation.message;
+        if (error) *error = validation.message.view();
         return false;
     }
 
@@ -204,6 +208,29 @@ bool encodeSwp00SampleRegisterWrites(
         {channelRegister(0x37), static_cast<std::uint8_t>(loop)}
     }};
     return true;
+
+}
+
+bool encodeSwp00SampleRegisterWrites(
+    const Awm2SampleRecord& record,
+    std::uint8_t channel,
+    const Swp00WaveBusMap& busMap,
+    std::array<Swp00SampleRegisterWrite, 8>& writes,
+    bool allowHypothesis,
+    std::string* error) {
+    return encodeSwp00SampleRegisterWritesImpl(
+        record, channel, busMap, writes, allowHypothesis, error);
+}
+
+bool encodeSwp00SampleRegisterWrites(
+    const Awm2SampleRecord& record,
+    std::uint8_t channel,
+    const Swp00WaveBusMap& busMap,
+    std::array<Swp00SampleRegisterWrite, 8>& writes,
+    bool allowHypothesis,
+    FixedString<255>* error) {
+    return encodeSwp00SampleRegisterWritesImpl(
+        record, channel, busMap, writes, allowHypothesis, error);
 }
 
 const Awm2SampleRecord* Awm2SampleMap::find(std::string_view id) const noexcept {
