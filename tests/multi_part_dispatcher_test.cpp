@@ -445,6 +445,19 @@ static int runMultiPartDispatcherTestSuite() {
         allocationAuditMultiDispatcher.dispatchMultiPartControlChange(
             allocationAuditMulti, 3, 66, 0, allocationAuditMultiRelease);
 
+    allocationAuditMultiDispatcher.noteOnMultiPartInto(
+        allocationAuditMulti, 3, 76, 100, allocationAuditMultiNoteOn, true);
+    const auto allocationAuditResetHoldDown =
+        allocationAuditMultiDispatcher.dispatchMultiPartControlChange(
+            allocationAuditMulti, 3, 64, 127, allocationAuditMultiRelease);
+    allocationAuditMultiDispatcher.noteOffMultiPartInto(
+        3, 76, allocationAuditMultiRelease, allocationAuditMultiNoteOff);
+    const bool allocationAuditResetDeferred =
+        allocationAuditMultiNoteOff.status == Swp00NoteOffStatus::DeferredBySustain;
+    const auto allocationAuditAllControllersReset =
+        allocationAuditMultiDispatcher.dispatchMultiPartControlChange(
+            allocationAuditMulti, 3, 121, 0, allocationAuditMultiRelease);
+
     Swp00MegEffectCalibration noVerifiedMegProfiles;
     FixedString<255> allocationAuditMegError;
     const bool allocationAuditMissingMegProfile =
@@ -473,6 +486,9 @@ static int runMultiPartDispatcherTestSuite() {
     assert(allocationAuditSostenutoDown.accepted() && allocationAuditSostenutoDeferred);
     assert(allocationAuditSostenutoUp.accepted());
     assert(allocationAuditSostenutoUp.releasedNoteGroups == 1);
+    assert(allocationAuditResetHoldDown.accepted() && allocationAuditResetDeferred);
+    assert(allocationAuditAllControllersReset.accepted());
+    assert(allocationAuditAllControllersReset.releasedNoteGroups == 1);
     assert(!allocationAuditMissingMegProfile);
     assert(!allocationAuditMegError.empty());
     assert(allocationAuditMultiDispatcher.heldNoteCount() == 0);
