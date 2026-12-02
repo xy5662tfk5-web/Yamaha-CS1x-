@@ -14,8 +14,8 @@ class FixedString {
     static_assert(Capacity > 0, "FixedString capacity must be non-zero");
 
 public:
-    constexpr std::size_t capacity() const noexcept { return Capacity; }
-    constexpr std::size_t max_size() const noexcept { return Capacity; }
+    static constexpr std::size_t capacity() noexcept { return Capacity; }
+    static constexpr std::size_t max_size() noexcept { return Capacity; }
     std::size_t size() const noexcept { return size_; }
     bool empty() const noexcept { return size_ == 0; }
     bool overflowed() const noexcept { return overflowed_; }
