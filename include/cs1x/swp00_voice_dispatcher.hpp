@@ -38,7 +38,7 @@ struct Swp00LayerDispatchResult {
     std::uint8_t calibratedPerformanceControlRegisterCount{};
     std::uint8_t calibratedMultiPartControlRegisterCount{};
     std::uint8_t drumSetupIndex{0xff};
-    FixedString<255> voiceZoneId;
+    FixedString<96> voiceZoneId;
     FixedString<112> message;
 };
 
