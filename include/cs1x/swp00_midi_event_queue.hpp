@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
@@ -65,6 +66,38 @@ private:
         return (head_ + logicalIndex) % kCapacity;
     }
     std::uint64_t nextInsertionOrder_{};
+};
+
+
+// Single-producer/single-consumer ingress queue for a host MIDI/UI thread
+// feeding the audio thread. The consumer may peek, transfer into its private
+// sample-sorted timeline, and only then discard the ingress slot.
+class Swp00MidiEventSpscQueue {
+public:
+    static constexpr std::uint32_t kCapacity = 256;
+    static constexpr std::uint32_t kMask = kCapacity - 1;
+
+    Swp00MidiEventSpscQueue() noexcept = default;
+    Swp00MidiEventSpscQueue(const Swp00MidiEventSpscQueue&) = delete;
+    Swp00MidiEventSpscQueue& operator=(const Swp00MidiEventSpscQueue&) = delete;
+
+    bool enqueue(const Swp00ScheduledMidiEvent& event) noexcept;
+    bool peek(Swp00ScheduledMidiEvent& event) const noexcept;
+    bool discard() noexcept;
+    bool dequeue(Swp00ScheduledMidiEvent& event) noexcept;
+
+    std::size_t sizeApprox() const noexcept;
+    bool emptyApprox() const noexcept { return sizeApprox() == 0; }
+
+private:
+    static_assert((kCapacity & (kCapacity - 1U)) == 0,
+                  "SPSC queue capacity must be a power of two");
+    static_assert(std::atomic<std::uint32_t>::is_always_lock_free,
+                  "SPSC MIDI ingress requires lock-free 32-bit atomics");
+
+    std::array<Swp00ScheduledMidiEvent, kCapacity> events_{};
+    alignas(64) std::atomic<std::uint32_t> writeIndex_{0};
+    alignas(64) std::atomic<std::uint32_t> readIndex_{0};
 };
 
 } // namespace cs1x
