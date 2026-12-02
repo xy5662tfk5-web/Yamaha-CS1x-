@@ -156,7 +156,7 @@ public:
 
     OSStatus HandleNoteOn(
         UInt8 channel, UInt8 note, UInt8 velocity, UInt32 startFrame)
-        override AUSDK_RTSAFE {
+        AUSDK_RTSAFE override {
         if (note > 127 || velocity == 0) return noErr;
 
         Voice* selected = nullptr;
@@ -187,7 +187,7 @@ public:
 
     OSStatus HandleNoteOff(
         UInt8 channel, UInt8 note, UInt8, UInt32 startFrame)
-        override AUSDK_RTSAFE {
+        AUSDK_RTSAFE override {
         for (auto& voice : voices_) {
             if (voice.occupied && voice.channel == channel &&
                 voice.note == note && !voice.releasing) {
@@ -201,7 +201,7 @@ public:
 
     OSStatus HandleControlChange(
         UInt8 channel, UInt8 controller, UInt8, UInt32 startFrame)
-        override AUSDK_RTSAFE {
+        AUSDK_RTSAFE override {
         if (controller == 120) {
             for (auto& voice : voices_)
                 if (voice.occupied && voice.channel == channel) voice = {};
