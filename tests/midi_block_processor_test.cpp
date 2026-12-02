@@ -956,6 +956,8 @@ int main() {
     assert(producerIngress.enqueue(realtimeOff));
 
     auto realtimePerformance = performance();
+    realtimePerformance.common.knobValues.fill(0x40);
+    realtimePerformance.layers[0].ampEgAttackRaw = 0x40;
     MultiModeState realtimePanelMulti;
     Cs1xPanelBinding realtimePanel(realtimePerformance, realtimePanelMulti);
     std::array<float, 32> realtimeLeft{};
