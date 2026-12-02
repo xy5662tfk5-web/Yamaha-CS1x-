@@ -413,6 +413,49 @@ Swp00MidiBlockResult renderSwp00RealtimeMultiPartMidiBlock(
 }
 
 
+
+Swp00MidiBlockResult renderSwp00RealtimePanelMidiBlock(
+    Swp00& swp,
+    Swp00VoiceDispatcher& dispatcher,
+    Swp00MidiEventSpscQueue& ingress,
+    Swp00MidiEventQueue& audioTimeline,
+    const DecodedPerformance& performance,
+    const Cs1xPanelBinding& panel,
+    std::uint64_t blockStartFrame,
+    float* left,
+    float* right,
+    std::size_t blockFrames,
+    bool allowHypothesis) {
+    auto result = renderSwp00RealtimeMidiBlock(
+        swp, dispatcher, ingress, audioTimeline, performance,
+        blockStartFrame, left, right, blockFrames, allowHypothesis);
+    if (result.status == Swp00MidiBlockStatus::Rendered &&
+        result.outputFrames != 0)
+        panel.applyOutputGain(left, right, result.outputFrames);
+    return result;
+}
+
+Swp00MidiBlockResult renderSwp00RealtimePanelMultiPartMidiBlock(
+    Swp00& swp,
+    Swp00VoiceDispatcher& dispatcher,
+    Swp00MidiEventSpscQueue& ingress,
+    Swp00MidiEventQueue& audioTimeline,
+    MultiModeState& multi,
+    const Cs1xPanelBinding& panel,
+    std::uint64_t blockStartFrame,
+    float* left,
+    float* right,
+    std::size_t blockFrames,
+    bool allowHypothesis) {
+    auto result = renderSwp00RealtimeMultiPartMidiBlock(
+        swp, dispatcher, ingress, audioTimeline, multi,
+        blockStartFrame, left, right, blockFrames, allowHypothesis);
+    if (result.status == Swp00MidiBlockStatus::Rendered &&
+        result.outputFrames != 0)
+        panel.applyOutputGain(left, right, result.outputFrames);
+    return result;
+}
+
 Swp00MidiBlockResult renderSwp00PanelMidiBlock(
     Swp00& swp,
     Swp00VoiceDispatcher& dispatcher,
