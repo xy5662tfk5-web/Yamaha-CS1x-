@@ -76,7 +76,7 @@ struct Swp00NoteOnResult {
     std::size_t skippedUnsupportedParts{};
     std::size_t shiftedOutOfRangeParts{};
     std::size_t reserveBlockedPartCount{};
-    FixedCapacityVector<Swp00LayerDispatchResult, 32> layers;
+    FixedCapacityVector<Swp00LayerDispatchResult, 16> layers;
 };
 
 enum class Swp00LayerReleaseStatus : std::uint8_t {
@@ -109,7 +109,7 @@ struct Swp00NoteOffResult {
     std::size_t ignoredByDrumNoteOffVoiceCount{};
     std::size_t deferredVoiceCount{};
     std::size_t resumedMonophonicVoiceCount{};
-    FixedCapacityVector<Swp00LayerReleaseResult, 32> layers;
+    FixedCapacityVector<Swp00LayerReleaseResult, 16> layers;
 };
 
 
