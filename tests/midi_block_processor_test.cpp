@@ -955,12 +955,15 @@ int main() {
     realtimeOff.releaseSpeedByLayer = release;
     assert(producerIngress.enqueue(realtimeOff));
 
+    auto realtimePerformance = performance();
+    MultiModeState realtimePanelMulti;
+    Cs1xPanelBinding realtimePanel(realtimePerformance, realtimePanelMulti);
     std::array<float, 32> realtimeLeft{};
     std::array<float, 32> realtimeRight{};
-    const auto realtimeRendered = renderSwp00RealtimeMidiBlock(
+    const auto realtimeRendered = renderSwp00RealtimePanelMidiBlock(
         *realtimeSwp, realtimeDispatcher, producerIngress, audioTimeline,
-        performance(), 0, realtimeLeft.data(), realtimeRight.data(),
-        realtimeLeft.size(), true);
+        realtimePerformance, realtimePanel, 0, realtimeLeft.data(),
+        realtimeRight.data(), realtimeLeft.size(), true);
     assert(realtimeRendered.status == Swp00MidiBlockStatus::Rendered);
     assert(realtimeRendered.ingressEventsTransferred == 2);
     assert(!realtimeRendered.ingressBackpressured);
