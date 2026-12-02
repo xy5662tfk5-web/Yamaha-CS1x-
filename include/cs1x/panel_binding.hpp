@@ -42,6 +42,7 @@ enum class Cs1xPanelStatus : std::uint8_t {
 
 struct Cs1xPanelSnapshot {
     Cs1xPanelMode mode{Cs1xPanelMode::Performance};
+    Cs1xPanelMode audioMode{Cs1xPanelMode::Performance};
     std::uint8_t midiChannel{};
     std::uint8_t selectedLayer{};
     std::uint8_t selectedPart{};
