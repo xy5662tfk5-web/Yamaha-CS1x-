@@ -80,8 +80,9 @@ if(CS1X_BUILD_TESTS)
     target_link_libraries(cs1x_midi_block_processor_test PRIVATE cs1x_core)
     add_test(NAME cs1x_midi_block_processor_test COMMAND cs1x_midi_block_processor_test)
 
+    find_package(Threads REQUIRED)
     add_executable(cs1x_midi_event_queue_test tests/midi_event_queue_test.cpp)
-    target_link_libraries(cs1x_midi_event_queue_test PRIVATE cs1x_core)
+    target_link_libraries(cs1x_midi_event_queue_test PRIVATE cs1x_core Threads::Threads)
     add_test(NAME cs1x_midi_event_queue_test COMMAND cs1x_midi_event_queue_test)
 
     add_executable(cs1x_multi_part_test tests/multi_part_test.cpp)
