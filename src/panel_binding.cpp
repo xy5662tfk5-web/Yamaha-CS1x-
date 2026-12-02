@@ -1,4 +1,5 @@
 #include "cs1x/panel_binding.hpp"
+#include "cs1x/swp00_voice_dispatcher.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -334,6 +335,17 @@ bool Cs1xPanelBinding::applyAssign1Value(
     return true;
 }
 
+void Cs1xPanelBinding::attachVoiceDispatcher(
+    Swp00VoiceDispatcher* dispatcher) noexcept {
+    voiceDispatcher_ = dispatcher;
+    refreshActivePerformanceVoices();
+}
+
+void Cs1xPanelBinding::refreshActivePerformanceVoices() noexcept {
+    if (voiceDispatcher_ && mode_ == Cs1xPanelMode::Performance)
+        (void)voiceDispatcher_->refreshHeldPerformanceControls(performance_);
+}
+
 void Cs1xPanelBinding::rebuildPerformance() noexcept {
     performance_.common = baseCommon_;
     performance_.layers = baseLayers_;
@@ -378,6 +390,7 @@ void Cs1xPanelBinding::rebuildPerformance() noexcept {
         if (!applyAssign2Value(performance_.layers[layerIndex], parameter, delta))
             assign2Supported_ = false;
     }
+    refreshActivePerformanceVoices();
 }
 
 Cs1xPanelStatus Cs1xPanelBinding::setKnob(
