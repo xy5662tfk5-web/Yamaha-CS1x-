@@ -1,0 +1,311 @@
+#include <AudioUnitSDK/AUBase.h>
+#include <AudioUnitSDK/AUPlugInDispatch.h>
+#include <AudioUnitSDK/MusicDeviceBase.h>
+
+#include <AudioToolbox/AudioToolbox.h>
+#include <AudioUnit/AudioUnit.h>
+#include <CoreFoundation/CoreFoundation.h>
+#include <dlfcn.h>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <string>
+
+extern "C" void* CS1xAudioUnitFactory(const AudioComponentDescription*);
+
+namespace {
+constexpr AudioUnitParameterID kMasterLevel = 0;
+constexpr AudioUnitParameterID kAttack = 1;
+constexpr AudioUnitParameterID kRelease = 2;
+constexpr AudioUnitParameterID kWaveform = 3;
+constexpr AudioUnitParameterID kParameterCount = 4;
+constexpr std::size_t kMaxVoices = 32;
+constexpr double kTau = 6.28318530717958647692;
+
+struct Voice {
+    bool occupied{};
+    bool releasing{};
+    UInt8 channel{};
+    UInt8 note{};
+    UInt8 velocity{};
+    UInt32 startFrame{};
+    UInt32 releaseFrame{};
+    double phase{};
+    double frequency{};
+    float envelope{};
+    UInt64 age{};
+};
+
+CFURLRef copyEditorBundleURL() {
+    Dl_info location{};
+    if (dladdr(reinterpret_cast<const void*>(&CS1xAudioUnitFactory), &location) == 0 ||
+        location.dli_fname == nullptr) return nullptr;
+
+    std::string path(location.dli_fname);
+    const auto binarySlash = path.find_last_of('/');
+    if (binarySlash == std::string::npos) return nullptr;
+    path.resize(binarySlash);
+    const auto contentsSlash = path.find_last_of('/');
+    if (contentsSlash == std::string::npos) return nullptr;
+    path.resize(contentsSlash);
+    path += "/Resources/CS1xAUView.bundle";
+
+    return CFURLCreateFromFileSystemRepresentation(
+        kCFAllocatorDefault, reinterpret_cast<const UInt8*>(path.c_str()),
+        static_cast<CFIndex>(path.size()), true);
+}
+} // namespace
+
+class CS1xAudioUnit final : public ausdk::MusicDeviceBase {
+    using Base = ausdk::MusicDeviceBase;
+
+public:
+    explicit CS1xAudioUnit(AudioComponentInstance instance) : Base(instance, 0, 1) {}
+
+    bool StreamFormatWritable(AudioUnitScope, AudioUnitElement) override { return true; }
+    bool CanScheduleParameters() const noexcept AUSDK_RTSAFE override { return true; }
+
+    UInt32 SupportedNumChannels(const AUChannelInfo** outInfo) override {
+        static const AUChannelInfo channels[] = {{0, 2}, {0, 1}};
+        if (outInfo != nullptr) *outInfo = channels;
+        return 2;
+    }
+
+    void PostConstructor() override {
+        Globals()->UseIndexedParameters(kParameterCount);
+        Globals()->SetParameter(kMasterLevel, 96.0f);
+        Globals()->SetParameter(kAttack, 12.0f);
+        Globals()->SetParameter(kRelease, 48.0f);
+        Globals()->SetParameter(kWaveform, 0.0f);
+    }
+
+    OSStatus GetParameterInfo(
+        AudioUnitScope scope, AudioUnitParameterID parameter,
+        AudioUnitParameterInfo& info) override {
+        if (scope != kAudioUnitScope_Global || parameter >= kParameterCount)
+            return kAudioUnitErr_InvalidParameter;
+
+        std::memset(&info, 0, sizeof(info));
+        info.flags = kAudioUnitParameterFlag_IsReadable |
+                     kAudioUnitParameterFlag_IsWritable;
+        if (parameter == kWaveform)
+            info.flags |= kAudioUnitParameterFlag_ValuesHaveStrings;
+        info.unit = parameter == kWaveform
+            ? kAudioUnitParameterUnit_Indexed
+            : kAudioUnitParameterUnit_Generic;
+        info.minValue = 0.0f;
+        info.maxValue = parameter == kWaveform ? 2.0f : 127.0f;
+        info.defaultValue = parameter == kMasterLevel ? 96.0f :
+                            parameter == kAttack ? 12.0f :
+                            parameter == kRelease ? 48.0f : 0.0f;
+        const char* name = parameter == kMasterLevel ? "Master Level" :
+                           parameter == kAttack ? "Audition Attack" :
+                           parameter == kRelease ? "Audition Release" :
+                           "Audition Waveform";
+        std::strncpy(info.name, name, sizeof(info.name) - 1);
+        return noErr;
+    }
+
+    OSStatus GetParameterValueStrings(
+        AudioUnitScope scope, AudioUnitParameterID parameter,
+        CFArrayRef* outStrings) override {
+        if (scope != kAudioUnitScope_Global || parameter != kWaveform ||
+            outStrings == nullptr)
+            return Base::GetParameterValueStrings(scope, parameter, outStrings);
+
+        const void* labels[] = {CFSTR("Sine"), CFSTR("Saw"), CFSTR("Square")};
+        *outStrings = CFArrayCreate(
+            kCFAllocatorDefault, labels, 3, &kCFTypeArrayCallBacks);
+        return *outStrings != nullptr ? noErr : memFullErr;
+    }
+
+    OSStatus GetPropertyInfo(
+        AudioUnitPropertyID property, AudioUnitScope scope,
+        AudioUnitElement element, UInt32& dataSize, bool& writable) override {
+        if (property == kAudioUnitProperty_CocoaUI &&
+            scope == kAudioUnitScope_Global && element == 0) {
+            dataSize = sizeof(AudioUnitCocoaViewInfo);
+            writable = false;
+            return noErr;
+        }
+        return Base::GetPropertyInfo(property, scope, element, dataSize, writable);
+    }
+
+    OSStatus GetProperty(
+        AudioUnitPropertyID property, AudioUnitScope scope,
+        AudioUnitElement element, void* outData) override {
+        if (property == kAudioUnitProperty_CocoaUI &&
+            scope == kAudioUnitScope_Global && element == 0 && outData != nullptr) {
+            static CFURLRef editorURL = copyEditorBundleURL();
+            static CFStringRef editorClass = CFStringCreateWithCString(
+                kCFAllocatorDefault, "CS1xAUViewFactory", kCFStringEncodingUTF8);
+            if (editorURL == nullptr || editorClass == nullptr)
+                return kAudioUnitErr_InvalidProperty;
+
+            AudioUnitCocoaViewInfo info{};
+            info.mCocoaAUViewBundleLocation = editorURL;
+            info.mCocoaAUViewClass[0] = editorClass;
+            std::memcpy(outData, &info, sizeof(info));
+            return noErr;
+        }
+        return Base::GetProperty(property, scope, element, outData);
+    }
+
+    OSStatus HandleNoteOn(
+        UInt8 channel, UInt8 note, UInt8 velocity, UInt32 startFrame)
+        override AUSDK_RTSAFE {
+        if (note > 127 || velocity == 0) return noErr;
+
+        Voice* selected = nullptr;
+        for (auto& voice : voices_) {
+            if (voice.occupied && voice.channel == channel && voice.note == note) {
+                selected = &voice;
+                break;
+            }
+            if (!voice.occupied && selected == nullptr) selected = &voice;
+        }
+        if (selected == nullptr) {
+            selected = &voices_[0];
+            for (auto& voice : voices_)
+                if (voice.age < selected->age) selected = &voice;
+        }
+
+        *selected = {};
+        selected->occupied = true;
+        selected->channel = channel;
+        selected->note = note;
+        selected->velocity = velocity;
+        selected->startFrame = startFrame;
+        selected->frequency = 440.0 *
+            std::pow(2.0, (static_cast<int>(note) - 69) / 12.0);
+        selected->age = ++ageCounter_;
+        return noErr;
+    }
+
+    OSStatus HandleNoteOff(
+        UInt8 channel, UInt8 note, UInt8, UInt32 startFrame)
+        override AUSDK_RTSAFE {
+        for (auto& voice : voices_) {
+            if (voice.occupied && voice.channel == channel &&
+                voice.note == note && !voice.releasing) {
+                voice.releaseFrame = startFrame;
+                voice.releasing = true;
+                break;
+            }
+        }
+        return noErr;
+    }
+
+    OSStatus HandleControlChange(
+        UInt8 channel, UInt8 controller, UInt8, UInt32 startFrame)
+        override AUSDK_RTSAFE {
+        if (controller == 120) {
+            for (auto& voice : voices_)
+                if (voice.occupied && voice.channel == channel) voice = {};
+        } else if (controller == 123) {
+            for (auto& voice : voices_) {
+                if (voice.occupied && voice.channel == channel && !voice.releasing) {
+                    voice.releaseFrame = startFrame;
+                    voice.releasing = true;
+                }
+            }
+        }
+        return noErr;
+    }
+
+    OSStatus Render(
+        AudioUnitRenderActionFlags& actionFlags,
+        const AudioTimeStamp&, UInt32 frameCount) AUSDK_RTSAFE override {
+        auto& output = GetOutput0();
+        auto& buffers = output.GetBufferList();
+        const auto& format = output.GetStreamFormat();
+        const UInt32 channels = std::max<UInt32>(1, format.mChannelsPerFrame);
+        const bool interleaved =
+            (format.mFormatFlags & kAudioFormatFlagIsNonInterleaved) == 0;
+        const double sampleRate =
+            format.mSampleRate > 1.0 ? format.mSampleRate : 44100.0;
+        const float master = GetParameterRT(kMasterLevel) / 127.0f;
+        const double attackMs = 1.0 + (GetParameterRT(kAttack) / 127.0) * 1499.0;
+        const double releaseMs = 5.0 + (GetParameterRT(kRelease) / 127.0) * 3995.0;
+        const auto waveform = static_cast<unsigned>(
+            std::clamp(GetParameterRT(kWaveform), 0.0f, 2.0f));
+        const float attackStep =
+            static_cast<float>(1.0 / (attackMs * 0.001 * sampleRate));
+        const float releaseStep =
+            static_cast<float>(1.0 / (releaseMs * 0.001 * sampleRate));
+        bool anySound = false;
+
+        for (UInt32 frame = 0; frame < frameCount; ++frame) {
+            float mixed = 0.0f;
+            for (auto& voice : voices_) {
+                if (!voice.occupied || frame < voice.startFrame) continue;
+
+                if (voice.releasing && frame >= voice.releaseFrame) {
+                    voice.envelope -= releaseStep;
+                    if (voice.envelope <= 0.0f) {
+                        voice = {};
+                        continue;
+                    }
+                } else {
+                    voice.envelope = std::min(1.0f, voice.envelope + attackStep);
+                }
+
+                float sample = 0.0f;
+                if (waveform == 0)
+                    sample = static_cast<float>(std::sin(voice.phase * kTau));
+                else if (waveform == 1)
+                    sample = static_cast<float>(2.0 * voice.phase - 1.0);
+                else
+                    sample = voice.phase < 0.5 ? 0.8f : -0.8f;
+
+                mixed += sample * voice.envelope *
+                         (static_cast<float>(voice.velocity) / 127.0f);
+                voice.phase += voice.frequency / sampleRate;
+                if (voice.phase >= 1.0) voice.phase -= std::floor(voice.phase);
+            }
+
+            mixed = std::clamp(mixed * master * 0.16f, -0.98f, 0.98f);
+            anySound = anySound || std::abs(mixed) > 0.000001f;
+            if (interleaved) {
+                if (buffers.mNumberBuffers == 0 || buffers.mBuffers[0].mData == nullptr)
+                    return kAudioUnitErr_InvalidPropertyValue;
+                auto* destination = static_cast<float*>(buffers.mBuffers[0].mData);
+                for (UInt32 channel = 0; channel < channels; ++channel)
+                    destination[static_cast<std::size_t>(frame) * channels + channel] = mixed;
+            } else {
+                for (UInt32 channel = 0;
+                     channel < channels && channel < buffers.mNumberBuffers; ++channel) {
+                    if (buffers.mBuffers[channel].mData == nullptr)
+                        return kAudioUnitErr_InvalidPropertyValue;
+                    auto* destination =
+                        static_cast<float*>(buffers.mBuffers[channel].mData);
+                    destination[frame] = mixed;
+                }
+            }
+        }
+
+        // Convert event offsets to the next render slice/callback's local frame domain.
+        for (auto& voice : voices_) {
+            if (!voice.occupied) continue;
+            voice.startFrame = voice.startFrame > frameCount
+                ? voice.startFrame - frameCount : 0;
+            if (voice.releasing) {
+                voice.releaseFrame = voice.releaseFrame > frameCount
+                    ? voice.releaseFrame - frameCount : 0;
+            }
+        }
+
+        if (!anySound) actionFlags |= kAudioUnitRenderAction_OutputIsSilence;
+        else actionFlags &= ~kAudioUnitRenderAction_OutputIsSilence;
+        return noErr;
+    }
+
+private:
+    std::array<Voice, kMaxVoices> voices_{};
+    UInt64 ageCounter_{};
+};
+
+AUSDK_COMPONENT_ENTRY(ausdk::AUMusicDeviceFactory, CS1xAudioUnit)

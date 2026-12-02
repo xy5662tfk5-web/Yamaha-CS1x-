@@ -1,0 +1,58 @@
+name: macOS Intel Audio Unit
+on:
+  push:
+    branches: [main, feature/cs1x-panel-binding, feature/cs1x-au-plugin]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-au-intel:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Show toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          cmake --version
+      - name: Configure core and Intel AUv2 target
+        run: >-
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          -DCS1X_BUILD_TESTS=ON
+          -DCS1X_BUILD_AU=ON
+          -DCMAKE_OSX_ARCHITECTURES=x86_64
+          -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+      - name: Build core, tests, Audio Unit and Cocoa editor
+        run: cmake --build build --parallel 2
+      - name: Run portable core tests
+        run: ctest --test-dir build --output-on-failure
+      - name: Verify Intel architecture and bundle metadata
+        run: |
+          test -d build/CS1x.component
+          test -f build/CS1x.component/Contents/MacOS/CS1xAU
+          test -f build/CS1x.component/Contents/Resources/CS1xAUView.bundle/Contents/MacOS/CS1xAUView
+          test -f build/CS1x.component/Contents/Resources/cs1x-hardware-panel.svg
+          test -f build/CS1x.component/Contents/Resources/AudioUnitSDK-Apache-2.0.txt
+          /usr/bin/lipo -archs build/CS1x.component/Contents/MacOS/CS1xAU | grep -q x86_64
+          /usr/bin/lipo -archs build/CS1x.component/Contents/Resources/CS1xAUView.bundle/Contents/MacOS/CS1xAUView | grep -q x86_64
+          /usr/bin/plutil -lint build/CS1x.component/Contents/Info.plist
+          /usr/bin/plutil -lint build/CS1x.component/Contents/Resources/CS1xAUView.bundle/Contents/Info.plist
+      - name: Ad-hoc sign local development bundle
+        run: |
+          /usr/bin/codesign --force --deep --sign - build/CS1x.component
+          /usr/bin/codesign --verify --deep --strict build/CS1x.component
+      - name: Package installable Audio Unit
+        run: |
+          cd build
+          /usr/bin/ditto -c -k --keepParent CS1x.component CS1x-AU-macos-intel.zip
+      - name: Upload Intel Audio Unit bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: CS1x-AU-macos-intel
+          path: build/CS1x-AU-macos-intel.zip
+          if-no-files-found: error
+          retention-days: 30
