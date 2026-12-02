@@ -1,5 +1,6 @@
 #include "cs1x/swp00_voice_dispatcher.hpp"
 #include "cs1x/swp00.hpp"
+#include "cs1x/swp00_performance_control_calibration.hpp"
 
 #include <algorithm>
 #include <array>
@@ -133,6 +134,37 @@ int main() {
     assert(missingControl.layers[0].status ==
            Swp00LayerDispatchStatus::MissingVoiceControlProfile);
     assert(dispatcher.heldNoteCount() == 0);
+
+    // Only an explicitly installed DumpVerified transfer curve may
+    // replace a baseline per-voice SWP00 control byte.
+    Swp00 calibratedSwp;
+    for (std::uint8_t channel = 0; channel < 32; ++channel) {
+        calibratedSwp.write_register(channelRegister(0x28, channel), 0x03);
+        calibratedSwp.write_register(channelRegister(0x29, channel), 0x10);
+    }
+    Swp00VoiceDispatcher calibratedDispatcher(calibratedSwp, voices, samples, bus);
+    Swp00PerformanceControlCalibration performanceCalibration;
+    std::array<std::uint8_t, 128> attackTransfer{};
+    attackTransfer.fill(0x44);
+    attackTransfer[0x40] = 0x5a;
+    std::string calibrationError;
+    assert(performanceCalibration.setCurve(
+        19, 6, attackTransfer, WaveMapEvidence::DumpVerified,
+        "synthetic fixture verifies routing only; not a measured Yamaha curve",
+        &calibrationError));
+    calibratedDispatcher.setPerformanceControlCalibration(&performanceCalibration);
+
+    auto calibratedPerformance = makePerformance(1);
+    calibratedPerformance.layers[0].ampEgAttackRaw = 0x40;
+    calibratedPerformance.layers[0].raw[19] = 0x40;
+    const auto calibratedStart = calibratedDispatcher.noteOn(
+        calibratedPerformance, 3, 60, 100, true);
+    assert(calibratedStart.status == Swp00NoteOnStatus::Started);
+    assert(calibratedStart.layers.size() == 1);
+    assert(calibratedStart.layers[0].calibratedPerformanceControlRegisterCount == 1);
+    assert(calibratedSwp.read_register(channelRegister(0x26, 0)) == 0x5a);
+    const std::array<std::uint8_t, 4> calibratedRelease{{0x20, 0, 0, 0}};
+    assert(calibratedDispatcher.noteOff(3, 60, calibratedRelease).releasedVoiceCount == 1);
 
     // Three Performance layers allocate distinct SWP00 channels.
     const auto first = dispatcher.noteOn(performance, 2, 60, 100, true);
