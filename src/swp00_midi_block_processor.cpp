@@ -166,6 +166,7 @@ static Swp00MidiBlockResult renderSwp00MultiPartMidiBlockImpl(
     Swp00MidiBlockResult result;
     Swp00NoteOnResult melodicNoteOnScratch;
     Swp00NoteOnResult drumNoteOnScratch;
+    Swp00NoteOffResult noteOffScratch;
     if (blockFrames == 0)
         return result;
     if (left == nullptr || right == nullptr) {
@@ -213,11 +214,11 @@ static Swp00MidiBlockResult renderSwp00MultiPartMidiBlockImpl(
             if (event.value == 0) {
                 // MIDI velocity-zero Note On is a Note Off for the combined
                 // melodic + Drum Setup voice group.
-                const auto dispatched = dispatcher.dispatchMidiNoteOnMultiPart(
-                    multi, event.midiChannel, event.note, 0,
-                    event.releaseSpeedByPart, allowHypothesis);
-                accepted = dispatched.noteOff.status == Swp00NoteOffStatus::Released ||
-                           dispatched.noteOff.status == Swp00NoteOffStatus::DeferredBySustain;
+                dispatcher.noteOffMultiPartInto(
+                    event.midiChannel, event.note, event.releaseSpeedByPart,
+                    noteOffScratch);
+                accepted = noteOffScratch.status == Swp00NoteOffStatus::Released ||
+                           noteOffScratch.status == Swp00NoteOffStatus::DeferredBySustain;
                 break;
             }
 
@@ -245,10 +246,11 @@ static Swp00MidiBlockResult renderSwp00MultiPartMidiBlockImpl(
             break;
         }
         case Swp00MidiEventType::NoteOff: {
-            const auto released = dispatcher.noteOffMultiPart(
-                event.midiChannel, event.note, event.releaseSpeedByPart);
-            accepted = released.status == Swp00NoteOffStatus::Released ||
-                       released.status == Swp00NoteOffStatus::DeferredBySustain;
+            dispatcher.noteOffMultiPartInto(
+                event.midiChannel, event.note, event.releaseSpeedByPart,
+                noteOffScratch);
+            accepted = noteOffScratch.status == Swp00NoteOffStatus::Released ||
+                       noteOffScratch.status == Swp00NoteOffStatus::DeferredBySustain;
             break;
         }
         case Swp00MidiEventType::SustainPedal: {
