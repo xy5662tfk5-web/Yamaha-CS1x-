@@ -796,11 +796,11 @@ int main() {
     const auto invalidLayerPlan = voices.prepareLayerNote(
         invalidLayerRequest, 32, samples, bus, true);
 
-    auto heapAuditMissingControlPerformance = makePerformance(1);
-    heapAuditMissingControlPerformance.layers[0].voiceNumberRaw = 3;
-    heapAuditMissingControlPerformance.layers[0].voiceNumber = 4;
+    auto heapAuditNoProfilePerformance = makePerformance(1);
+    heapAuditNoProfilePerformance.layers[0].voiceNumberRaw = 3;
+    heapAuditNoProfilePerformance.layers[0].voiceNumber = 4;
     allocationAuditDispatcher.noteOnInto(
-        heapAuditMissingControlPerformance, 0, 64, 100, allocationAuditNoteOn, true);
+        heapAuditNoProfilePerformance, 0, 64, 100, allocationAuditNoteOn, true);
     const bool missingControlRejected =
         allocationAuditNoteOn.status == Swp00NoteOnStatus::NoVoiceStarted &&
         allocationAuditNoteOn.layers.size() == 1 &&
