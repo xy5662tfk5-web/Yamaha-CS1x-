@@ -194,6 +194,14 @@ int main() {
     Swp00VoiceDispatcher dispatcher(swp, voices, samples, bus);
     const auto performance = makePerformance(3);
 
+    FixedCapacityVector<LayerNoteRequest, 4> fixedLayerRequests;
+    routePerformanceNoteOnInto(performance, 60, 100, fixedLayerRequests);
+    assert(fixedLayerRequests.size() == 3);
+    assert(fixedLayerRequests[0].layerIndex == 0);
+    assert(fixedLayerRequests[2].layerIndex == 2);
+    routePerformanceNoteOnInto(performance, 60, 0, fixedLayerRequests);
+    assert(fixedLayerRequests.empty());
+
     // Explicit setup-time reservation bounds internal held-note storage.
     // The second note is rejected before it can key on or consume a voice.
     Swp00 capacitySwp;
