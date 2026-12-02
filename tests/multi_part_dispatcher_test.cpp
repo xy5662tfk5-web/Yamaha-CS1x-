@@ -1,4 +1,5 @@
 #include "cs1x/swp00_voice_dispatcher.hpp"
+#include "cs1x/panel_binding.hpp"
 #include "cs1x/swp00.hpp"
 
 #include <array>
@@ -820,6 +821,18 @@ int main() {
            reverbMap[40]);
     assert(calibratedSwp.read_register(channelRegister(0x2d, calibratedChannel)) ==
            variationMap[0]);
+
+    // Direct panel Part edits refresh already-held Multi voices through the
+    // configured DumpVerified mixer curves.
+    DecodedPerformance panelPerformance{};
+    Cs1xPanelBinding multiPanel(panelPerformance, calibratedMulti);
+    multiPanel.attachVoiceDispatcher(&calibratedDispatcher);
+    multiPanel.setMode(Cs1xPanelMode::Multi);
+    assert(multiPanel.selectPart(0));
+    assert(multiPanel.setMidiChannel(0));
+    assert(multiPanel.setMultiPartParameter(0x0b, 70).applied());
+    assert(calibratedSwp.read_register(channelRegister(0x2e, calibratedChannel)) ==
+           volumeMap[70]);
 
     // CC7/CC10 refresh active voices. SysEx Dry/FX send edits are applied by
     // an explicit mixer refresh using the same provenance-verified curves.
