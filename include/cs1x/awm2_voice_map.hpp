@@ -100,6 +100,7 @@ struct Awm2VoicePlaybackPlan {
     std::int16_t detuneTenthsHz{}; // 0.1 Hz units; requires sample-rate context for pitch conversion
     // Exact source bytes are retained for future CS1x-specific control mapping.
     std::array<std::uint8_t, 0x29> rawLayerParameterBytes{};
+    std::array<std::uint8_t, 0x29> effectiveLayerParameterBytes{};
     PerformanceLayerControlOffsets controlOffsets{};
     PerformanceCommon commonParameters{};
     std::optional<Awm2VoiceControlBlock> swp00Controls;
