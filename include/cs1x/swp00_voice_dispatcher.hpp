@@ -2,6 +2,7 @@
 
 #include "cs1x/awm2_voice_map.hpp"
 #include "cs1x/fixed_capacity_vector.hpp"
+#include "cs1x/fixed_string.hpp"
 #include "cs1x/multi.hpp"
 #include "cs1x/swp00_mixer_calibration.hpp"
 #include "cs1x/swp00_portamento_calibration.hpp"
@@ -37,8 +38,8 @@ struct Swp00LayerDispatchResult {
     std::uint8_t calibratedPerformanceControlRegisterCount{};
     std::uint8_t calibratedMultiPartControlRegisterCount{};
     std::uint8_t drumSetupIndex{0xff};
-    std::string voiceZoneId;
-    std::string message;
+    FixedString<255> voiceZoneId;
+    FixedString<255> message;
 };
 
 enum class Swp00NoteOnStatus : std::uint8_t {
@@ -88,7 +89,7 @@ struct Swp00LayerReleaseResult {
     std::uint8_t layerIndex{};
     std::uint8_t channel{};
     Swp00LayerReleaseStatus status{Swp00LayerReleaseStatus::Failed};
-    std::string message;
+    FixedString<255> message;
 };
 
 enum class Swp00NoteOffStatus : std::uint8_t {
