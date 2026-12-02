@@ -237,6 +237,50 @@ int main() {
     assert(queue.popNextEventInBlock(8999, 2, event));
     assert(event.type == Swp00MidiEventType::NoteOn);
 
+    // SPSC ingress is a separate FIFO for a producer thread. Peek does not
+    // consume, backpressure is explicit, and repeated wrap preserves FIFO.
+    Swp00MidiEventSpscQueue ingress;
+    assert(ingress.emptyApprox());
+    Swp00ScheduledMidiEvent ingressEvent{};
+    ingressEvent.type = Swp00MidiEventType::NoteOn;
+    ingressEvent.midiChannel = 2;
+    ingressEvent.note = 48;
+    ingressEvent.value = 90;
+    for (std::size_t i = 0; i < Swp00MidiEventSpscQueue::kCapacity; ++i) {
+        ingressEvent.absoluteFrame = 500 + i;
+        ingressEvent.note = static_cast<std::uint8_t>(i % 128);
+        assert(ingress.enqueue(ingressEvent));
+    }
+    assert(ingress.sizeApprox() == Swp00MidiEventSpscQueue::kCapacity);
+    assert(!ingress.enqueue(ingressEvent)); // producer sees full ring
+    assert(ingress.peek(event));
+    assert(event.absoluteFrame == 500 && event.note == 0);
+    assert(ingress.sizeApprox() == Swp00MidiEventSpscQueue::kCapacity);
+
+    for (std::size_t i = 0; i < 128; ++i) {
+        assert(ingress.dequeue(event));
+        assert(event.absoluteFrame == 500 + i);
+        assert(event.note == i % 128);
+    }
+    for (std::size_t i = 0; i < 128; ++i) {
+        ingressEvent.absoluteFrame = 1000 + i;
+        ingressEvent.note = static_cast<std::uint8_t>((i + 17) % 128);
+        assert(ingress.enqueue(ingressEvent));
+    }
+    assert(ingress.sizeApprox() == Swp00MidiEventSpscQueue::kCapacity);
+    for (std::size_t i = 128; i < 256; ++i) {
+        assert(ingress.dequeue(event));
+        assert(event.absoluteFrame == 500 + i);
+        assert(event.note == i % 128);
+    }
+    for (std::size_t i = 0; i < 128; ++i) {
+        assert(ingress.dequeue(event));
+        assert(event.absoluteFrame == 1000 + i);
+        assert(event.note == (i + 17) % 128);
+    }
+    assert(ingress.emptyApprox());
+    assert(!ingress.dequeue(event));
+
     std::cout << "SWP00 MIDI event queue tests passed.\n";
     return 0;
 }
