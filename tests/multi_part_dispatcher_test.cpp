@@ -1585,15 +1585,21 @@ int main() {
     assert(mixedDrumMulti.applyXgParameterChange(
         xgDrumSetup(0, 60, 0x0a, {0x01})).applied());
 
+    // One active-group slot plus one prepared scratch slot lets Drum Setup
+    // merge into the active melodic group without allocating another group.
+    assert(drumDispatcher.prepareRealtimeCapacity(1, 2));
+    assert(drumDispatcher.availablePreparedHeldNoteSlots() == 2);
     const auto mixedMelodic = drumDispatcher.noteOnMultiPart(
         mixedDrumMulti, 9, 60, 100, true);
     assert(mixedMelodic.status == Swp00NoteOnStatus::Started);
     assert(drumDispatcher.heldNoteCount() == 1);
+    assert(drumDispatcher.availablePreparedHeldNoteSlots() == 1);
     const auto mixedDrum = drumDispatcher.noteOnDrumSetup(
         mixedDrumMulti, 9, 60, 100, true, true);
     assert(mixedDrum.status == Swp00NoteOnStatus::Started);
     assert(mixedDrum.layers[0].drumSetupIndex == 0);
     assert(drumDispatcher.heldNoteCount() == 1); // merged, not a second key group
+    assert(drumDispatcher.availablePreparedHeldNoteSlots() == 1); // scratch returned
 
     const auto mixedDrumOff = drumDispatcher.noteOffMultiPart(
         9, 60, releaseSpeeds);
@@ -1601,6 +1607,7 @@ int main() {
     assert(mixedDrumOff.releasedVoiceCount == 2);
     assert(mixedDrumOff.ignoredByDrumNoteOffVoiceCount == 0);
     assert(drumDispatcher.heldNoteCount() == 0);
+    assert(drumDispatcher.availablePreparedHeldNoteSlots() == 2);
     assertEnvelopeMode(drumSwp, mixedMelodic.layers[0].channel, 2);
     assertEnvelopeMode(drumSwp, mixedDrum.layers[0].channel, 2);
 
