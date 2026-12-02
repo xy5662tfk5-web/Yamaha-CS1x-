@@ -107,12 +107,17 @@ static Swp00MidiBlockResult renderSwp00MidiBlockImpl(
             accepted = allOff.status == Swp00AllNotesOffStatus::Completed;
             break;
         }
-        case Swp00MidiEventType::PitchBend:
+        case Swp00MidiEventType::PitchBend: {
+            const auto update = dispatcher.dispatchPerformancePitchBend(
+                performance, event.midiChannel, event.valueLsb, event.value);
+            accepted = update.accepted;
+            break;
+        }
         case Swp00MidiEventType::ChannelAftertouch:
         case Swp00MidiEventType::KeyAftertouch:
         case Swp00MidiEventType::ControlChange:
         case Swp00MidiEventType::ProgramChange:
-            accepted = false; // Multi-only events are handled by the Multi block path.
+            accepted = false; // Not yet mapped to verified Performance controls.
             break;
         case Swp00MidiEventType::PanelControl:
             accepted = panel && applyQueuedPanelControl(*panel, event);
