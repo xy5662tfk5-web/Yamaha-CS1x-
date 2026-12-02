@@ -352,9 +352,10 @@ public:
     std::size_t heldNoteCount() const noexcept { return heldNotes_.size(); }
 
     // Call on the control/setup thread before starting the audio callback.
-    // This reserves the dispatcher's internal held-note vectors up front.
-    // It does not make result vectors, route preparation or string copies
-    // allocation-free; those require the fixed-result/prepared-plan API.
+    // This reserves the active-group vector and prepares reusable HeldNote
+    // slots (each with voice/snapshot vector capacity). One extra scratch slot
+    // supports Drum Setup groups merged into the last active group.
+    // Result vectors, playback plans and dynamic strings can still allocate.
     bool prepareRealtimeCapacity(
         std::size_t maxHeldNoteGroups,
         std::size_t maxVoicesPerGroup) noexcept;
@@ -367,7 +368,7 @@ public:
     std::size_t preparedVoicesPerGroupCapacity() const noexcept {
         return preparedVoicesPerGroup_;
     }
-    std::size_t availablePreparedHeldNoteGroups() const noexcept {
+    std::size_t availablePreparedHeldNoteSlots() const noexcept {
         return freeHeldNoteSlots_.size();
     }
 
