@@ -702,11 +702,10 @@ Swp00MidiBlockResult renderSwp00RealtimePanelModeBlock(
 
         case Swp00MidiEventType::ControlChange: {
             if (event.controller == 120) {
-                // Current CC120 implementation is Part-owner scoped.
-                const auto allSoundOff =
-                    dispatcher.allSoundsOffMultiPart(event.midiChannel);
+                // CC120 is immediate for every voice owner. This includes a
+                // Performance note that remains held across a panel mode switch.
+                const auto allSoundOff = dispatcher.allSoundsOff(event.midiChannel);
                 accepted =
-                    panel.audioMode() == Cs1xPanelMode::Multi &&
                     event.value == 0 &&
                     allSoundOff.status == Swp00AllSoundOffStatus::Completed;
                 break;
