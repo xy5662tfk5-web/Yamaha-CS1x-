@@ -311,16 +311,25 @@ one Note Off result, including velocity-zero Note On. This removes the
 per-event by-value result construction from the Note On/Off paths that the
 block renderers call.
 
-This reduces result-container churn but does not make Note On/Off allocation-
-free: individual result strings can still allocate on first assignment,
-route preparation and playback-plan IDs copy dynamic strings, and
-clearing/reusing lease elements destroys their owned string objects. Other
+The playback-plan identifier path is now bounded as well:
+`Awm2VoicePlaybackPlan.zoneId`, `sampleId` and
+`Awm2VoiceControlBlock.sourceNote` use `FixedString<255>`. These owning
+inline buffers copy with the plan/VoiceLease without heap allocation.
+`Awm2VoiceMap::addZone()` rejects zone/sample IDs above 255 bytes and rejects
+overflowed control-provenance strings; values are never silently truncated.
+The source `Awm2VoiceZone` and `Awm2SampleRecord` tables keep their full
+setup-time `std::string` identifiers.
+
+Note On/Off is still not allocation-free or certified real-time safe.
+Diagnostic `voiceZoneId/message` fields and error messages remain
+`std::string` (caller-owned block scratch results can reuse their capacity),
+Performance route preparation still returns a dynamic vector, and other
 aggregate results such as All Notes Off/Sustain still contain dynamic result
-lists, and lower-level voice preparation still copies dynamic strings. The
-block renderer therefore remains a reference integration until fixed-string/
-prebuilt playback plans and a complete allocation audit are in place. Hosts
-that do not call `prepareRealtimeCapacity()` retain the existing dynamically
-growing held-note behavior.
+lists. Some failure paths construct explanatory strings. The block renderer
+therefore remains a reference integration until routing/results use
+caller-owned bounded storage and a complete allocation audit is in place.
+Hosts that do not call `prepareRealtimeCapacity()` retain the existing
+dynamically growing held-note behavior.
 
 
 ## Performance-mode Pitch Bend
