@@ -260,6 +260,22 @@ int main() {
     assertEnvelopeMode(swp, 0, 2);
     assert(dispatcher.heldNoteCount() == 0);
 
+    // Multi block rendering uses a summary-only CC123 path with no diagnostic
+    // vector of Note Off objects.
+    Swp00 realtimeAllOffSwp;
+    Swp00VoiceDispatcher realtimeAllOffDispatcher(
+        realtimeAllOffSwp, voices, samples, bus);
+    assert(realtimeAllOffDispatcher.noteOnMultiPart(
+        multi, 2, 61, 100, true).status == Swp00NoteOnStatus::Started);
+    assert(realtimeAllOffDispatcher.noteOnMultiPart(
+        multi, 2, 62, 100, true).status == Swp00NoteOnStatus::Started);
+    const auto realtimeMultiAllOff =
+        realtimeAllOffDispatcher.allNotesOffMultiPartRealtime(2, releaseSpeeds);
+    assert(realtimeMultiAllOff.status == Swp00AllNotesOffStatus::Completed);
+    assert(realtimeMultiAllOff.noteGroupsReleased == 2);
+    assert(realtimeMultiAllOff.releasedVoiceCount == 2);
+    assert(realtimeAllOffDispatcher.heldNoteCount() == 0);
+
     // Mono Parts reuse their one active SWP00 channel for each new key.
     // A stale Note Off for a superseded key must not release the latest note.
     Swp00 monoSwp;
