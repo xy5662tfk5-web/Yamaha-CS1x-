@@ -8,6 +8,41 @@
 namespace cs1x {
 namespace {
 
+bool decodePanelControlName(
+    std::string_view name, Swp00PanelControl& control) noexcept {
+    if (name == "master_volume") control = Swp00PanelControl::OutputVolume;
+    else if (name == "attack") control = Swp00PanelControl::Attack;
+    else if (name == "release") control = Swp00PanelControl::Release;
+    else if (name == "assign1") control = Swp00PanelControl::Assign1;
+    else if (name == "cutoff") control = Swp00PanelControl::Cutoff;
+    else if (name == "resonance") control = Swp00PanelControl::Resonance;
+    else if (name == "assign2") control = Swp00PanelControl::Assign2;
+    else if (name == "scene") control = Swp00PanelControl::Scene;
+    else if (name == "mode") control = Swp00PanelControl::Mode;
+    else if (name == "layer") control = Swp00PanelControl::Layer;
+    else if (name == "part") control = Swp00PanelControl::Part;
+    else return false;
+    return true;
+}
+
+bool validPanelControlValue(
+    Swp00PanelControl control, std::uint8_t value) noexcept {
+    switch (control) {
+    case Swp00PanelControl::Scene:
+    case Swp00PanelControl::Mode: return value <= 2;
+    case Swp00PanelControl::Layer: return value < 4;
+    case Swp00PanelControl::Part: return value < MultiModeState::partCount;
+    case Swp00PanelControl::OutputVolume:
+    case Swp00PanelControl::Attack:
+    case Swp00PanelControl::Release:
+    case Swp00PanelControl::Assign1:
+    case Swp00PanelControl::Cutoff:
+    case Swp00PanelControl::Resonance:
+    case Swp00PanelControl::Assign2: return value <= 127;
+    }
+    return false;
+}
+
 std::uint8_t clampNoteShift(int value) noexcept {
     return static_cast<std::uint8_t>(std::clamp(value, 0x28, 0x58));
 }
@@ -616,6 +651,21 @@ bool Cs1xPanelBinding::queuePanelNote(
                         releaseSpeedByLayer, releaseSpeedByPart);
 }
 
+bool Cs1xPanelBinding::queuePanelControl(
+    Swp00MidiEventQueue& queue, std::uint64_t frame,
+    std::string_view controlName, std::uint8_t value) const noexcept {
+    Swp00PanelControl control{};
+    if (!decodePanelControlName(controlName, control) ||
+        !validPanelControlValue(control, value))
+        return false;
+    Swp00ScheduledMidiEvent event{};
+    event.type = Swp00MidiEventType::PanelControl;
+    event.absoluteFrame = frame;
+    event.panelControl = control;
+    event.value = value;
+    return queue.enqueue(event);
+}
+
 bool Cs1xPanelBinding::queuePanelPitchBend(
     Swp00MidiEventQueue& queue, std::uint64_t frame,
     std::uint16_t value14) const noexcept {
@@ -738,6 +788,21 @@ bool Cs1xPanelBinding::queuePanelNote(
                            releaseSpeedByLayer, releaseSpeedByPart);
     return queueNoteOff(queue, frame, note,
                         releaseSpeedByLayer, releaseSpeedByPart);
+}
+
+bool Cs1xPanelBinding::queuePanelControl(
+    Swp00MidiEventSpscQueue& queue, std::uint64_t frame,
+    std::string_view controlName, std::uint8_t value) const noexcept {
+    Swp00PanelControl control{};
+    if (!decodePanelControlName(controlName, control) ||
+        !validPanelControlValue(control, value))
+        return false;
+    Swp00ScheduledMidiEvent event{};
+    event.type = Swp00MidiEventType::PanelControl;
+    event.absoluteFrame = frame;
+    event.panelControl = control;
+    event.value = value;
+    return queue.enqueue(event);
 }
 
 bool Cs1xPanelBinding::queuePanelPitchBend(
