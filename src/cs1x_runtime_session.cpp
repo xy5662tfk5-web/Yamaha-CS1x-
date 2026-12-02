@@ -589,6 +589,14 @@ Swp00HostInputStatus Cs1xRuntimeSession::enqueueMidiAtFrameOffset(
     return host_->enqueueMidiAtFrameOffset(status, data1, data2, frameOffset);
 }
 
+Swp00HostInputStatus Cs1xRuntimeSession::enqueueMidiAtFrameOffsetNonBlocking(
+    std::uint8_t status, std::uint8_t data1, std::uint8_t data2,
+    std::uint32_t frameOffset) noexcept {
+    if (!ready_ || !host_) return Swp00HostInputStatus::InvalidMessage;
+    return host_->enqueueMidiAtFrameOffsetNonBlocking(
+        status, data1, data2, frameOffset);
+}
+
 Swp00HostInputStatus Cs1xRuntimeSession::enqueuePanelControl(
     const char* control, std::uint8_t value) noexcept {
     if (!ready_ || !host_) return Swp00HostInputStatus::InvalidMessage;
