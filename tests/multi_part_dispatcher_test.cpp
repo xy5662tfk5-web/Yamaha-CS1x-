@@ -342,8 +342,25 @@ static int runMultiPartDispatcherTestSuite() {
         allocationAuditMultiSwp, voices, samples, bus);
     MultiModeState allocationAuditMulti;
     clearElementReserves(allocationAuditMulti);
+    MultiModeState allocationAuditDrumMulti;
+    clearElementReserves(allocationAuditDrumMulti);
+    assert(allocationAuditDrumMulti.applyXgParameterChange(
+        xgPart(9, 0x04, {0x09})).applied());
+    assert(allocationAuditDrumMulti.applyXgParameterChange(
+        xgPart(9, 0x07, {0x02})).applied());
+    assert(allocationAuditDrumMulti.applyXgParameterChange(
+        xgPart(9, 0x01, {0x7f})).applied());
+    assert(allocationAuditDrumMulti.applyXgParameterChange(
+        xgPart(9, 0x02, {0x00})).applied());
+    assert(allocationAuditDrumMulti.applyXgParameterChange(
+        xgPart(9, 0x03, {0x00})).applied());
+    assert(allocationAuditDrumMulti.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x09, {0x01})).applied());
+    assert(allocationAuditDrumMulti.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x0a, {0x01})).applied());
     assert(allocationAuditMultiDispatcher.prepareRealtimeCapacity(4, 16));
     Swp00NoteOnResult allocationAuditMultiNoteOn;
+    Swp00NoteOnResult allocationAuditDrumNoteOn;
     Swp00NoteOffResult allocationAuditMultiNoteOff;
     const std::array<std::uint8_t, 16> allocationAuditMultiRelease{};
     trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
@@ -377,6 +394,16 @@ static int runMultiPartDispatcherTestSuite() {
         allocationAuditMultiDispatcher.allNotesOffMultiPartRealtime(
             3, allocationAuditMultiRelease);
 
+    allocationAuditMultiDispatcher.noteOnDrumSetupInto(
+        allocationAuditDrumMulti, 9, 60, 100,
+        allocationAuditDrumNoteOn, true);
+    const bool allocationAuditDrumStarted =
+        allocationAuditDrumNoteOn.status == Swp00NoteOnStatus::Started;
+    allocationAuditMultiDispatcher.noteOffMultiPartInto(
+        9, 60, allocationAuditMultiRelease, allocationAuditMultiNoteOff);
+    const bool allocationAuditDrumReleased =
+        allocationAuditMultiNoteOff.status == Swp00NoteOffStatus::Released;
+
     trackHeapAllocations.store(false, std::memory_order_relaxed);
     const auto trackedMultiAllocations =
         trackedHeapAllocationCount.load(std::memory_order_relaxed);
@@ -387,6 +414,7 @@ static int runMultiPartDispatcherTestSuite() {
     assert(allocationAuditMultiSustainUp.releasedNoteGroups == 1);
     assert(allocationAuditMultiAllOff.status == Swp00AllNotesOffStatus::Completed);
     assert(allocationAuditMultiAllOff.noteGroupsReleased == 2);
+    assert(allocationAuditDrumStarted && allocationAuditDrumReleased);
     assert(allocationAuditMultiDispatcher.heldNoteCount() == 0);
     assert(trackedMultiAllocations == 0);
 
