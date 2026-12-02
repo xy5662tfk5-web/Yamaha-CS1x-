@@ -122,6 +122,24 @@ Swp00MidiBlockResult renderSwp00RealtimePanelMultiPartMidiBlock(
     std::size_t blockFrames,
     bool allowHypothesis = false);
 
+// Unified panel/audio path. Panel Mode events change the target renderer at
+// their exact sample boundary; later events in the same block are routed to
+// the selected Performance or Multi engine. Note Off falls back to the other
+// engine when it closes a note held across a mode transition.
+Swp00MidiBlockResult renderSwp00RealtimePanelModeBlock(
+    Swp00& swp,
+    Swp00VoiceDispatcher& dispatcher,
+    Swp00MidiEventSpscQueue& ingress,
+    Swp00MidiEventQueue& audioTimeline,
+    const DecodedPerformance& performance,
+    MultiModeState& multi,
+    Cs1xPanelBinding& panel,
+    std::uint64_t blockStartFrame,
+    float* left,
+    float* right,
+    std::size_t blockFrames,
+    bool allowHypothesis = false);
+
 // Panel-aware wrappers apply Master Output Volume after the SWP00 float render.
 // The binding and the passed Performance/Multi state must refer to the same
 // live models. These retain the same partial real-time certification boundary
