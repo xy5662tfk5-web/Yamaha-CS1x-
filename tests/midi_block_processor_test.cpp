@@ -456,6 +456,32 @@ void assertPreparedSpscMultiBlockHasNoHeapAllocations() {
     sostenutoUp.releaseSpeedByPart = release;
     assert(ingress.enqueue(sostenutoUp));
 
+    Swp00ScheduledMidiEvent allSoundNote{};
+    allSoundNote.type = Swp00MidiEventType::NoteOn;
+    allSoundNote.absoluteFrame = 58;
+    allSoundNote.midiChannel = 0;
+    allSoundNote.note = 62;
+    allSoundNote.value = 100;
+    allSoundNote.releaseSpeedByPart = release;
+    assert(ingress.enqueue(allSoundNote));
+
+    Swp00ScheduledMidiEvent allSoundOff{};
+    allSoundOff.type = Swp00MidiEventType::ControlChange;
+    allSoundOff.absoluteFrame = 60;
+    allSoundOff.midiChannel = 0;
+    allSoundOff.controller = 120;
+    allSoundOff.value = 0;
+    allSoundOff.releaseSpeedByPart = release;
+    assert(ingress.enqueue(allSoundOff));
+
+    Swp00ScheduledMidiEvent allSoundNoteOff{};
+    allSoundNoteOff.type = Swp00MidiEventType::NoteOff;
+    allSoundNoteOff.absoluteFrame = 62;
+    allSoundNoteOff.midiChannel = 0;
+    allSoundNoteOff.note = 62;
+    allSoundNoteOff.releaseSpeedByPart = release;
+    assert(ingress.enqueue(allSoundNoteOff));
+
     std::array<float, 64> left{};
     std::array<float, 64> right{};
     trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
@@ -466,8 +492,8 @@ void assertPreparedSpscMultiBlockHasNoHeapAllocations() {
     trackHeapAllocations.store(false, std::memory_order_relaxed);
 
     assert(rendered.status == Swp00MidiBlockStatus::Rendered);
-    assert(rendered.eventsProcessed == 8);
-    assert(rendered.ingressEventsTransferred == 8);
+    assert(rendered.eventsProcessed == 11);
+    assert(rendered.ingressEventsTransferred == 11);
     assert(!rendered.ingressBackpressured);
     assert(rendered.rejectedEvents == 0);
     assert(ingress.emptyApprox());
