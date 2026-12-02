@@ -1031,12 +1031,12 @@ int main() {
     assert(fullUp.updatedVoiceCount == 1);
     assert(readBendPitch(1) == *fullUpExpected);
 
-    bendPerformance.common.pitchBendControl = 0x28; // -24 semitones.
+    bendPerformance.common.pitchBendControl = 0x28; // -24 semitones: inverted wheel direction.
     const auto fullDownExpected = transposeSwp00PitchWordWithRpnTuning(
         *note64Base, 0, 0, -2400);
     assert(fullDownExpected);
     const auto fullDown = bendDispatcher.dispatchPerformancePitchBend(
-        bendPerformance, 0, 0, 0);
+        bendPerformance, 0, 127, 127);
     assert(fullDown.accepted);
     assert(fullDown.bendCents == -2400);
     assert(fullDown.updatedVoiceCount == 1);
@@ -1045,7 +1045,7 @@ int main() {
     // Invalid Common Bend Pitch Control values must not mutate wheel state.
     bendPerformance.common.pitchBendControl = 0x59;
     const auto invalidBendRange = bendDispatcher.dispatchPerformancePitchBend(
-        bendPerformance, 0, 127, 127);
+        bendPerformance, 0, 0, 0);
     assert(!invalidBendRange.accepted);
     assert(readBendPitch(1) == *fullDownExpected);
 
