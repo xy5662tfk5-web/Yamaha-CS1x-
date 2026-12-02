@@ -840,7 +840,7 @@ Swp00MultiPartMixerUpdateResult Swp00VoiceDispatcher::refreshMultiPartMixer(
     return result;
 }
 
-Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup((
+Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
     const MultiModeState& multi,
     std::uint8_t midiChannel,
     std::uint8_t note,
@@ -861,7 +861,7 @@ void Swp00VoiceDispatcher::noteOnDrumSetupInto(
     Swp00NoteOnResult& result,
     bool allowHypothesis,
     bool mergeWithPreviousGroup) {
-result.status = Swp00NoteOnStatus::NoVoiceStarted;
+    result.status = Swp00NoteOnStatus::NoVoiceStarted;
     result.midiChannel = midiChannel;
     result.note = note;
     result.velocity = velocity;
@@ -1121,7 +1121,7 @@ void Swp00VoiceDispatcher::noteOnMultiPartInto(
     std::uint8_t velocity,
     Swp00NoteOnResult& result,
     bool allowHypothesis) {
-result.status = Swp00NoteOnStatus::NoVoiceStarted;
+    result.status = Swp00NoteOnStatus::NoVoiceStarted;
     result.midiChannel = midiChannel;
     result.note = note;
     result.velocity = velocity;
