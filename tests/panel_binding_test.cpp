@@ -164,6 +164,27 @@ int main() {
     assert(event.type == Swp00MidiEventType::PitchBend && event.sampleOffset == 32);
     assert(event.valueLsb == 1 && event.value == 65);
 
+    // The 61-key bed runs from C1 (MIDI 36) through C6 (MIDI 96).
+    Swp00MidiEventQueue keybedQueue;
+    assert(panel.queueNoteOn(keybedQueue, 256, 36, 96, layerRelease, partRelease));
+    assert(panel.queueNoteOff(keybedQueue, 272, 36, layerRelease, partRelease));
+    assert(panel.queueNoteOn(keybedQueue, 288, 96, 96, layerRelease, partRelease));
+    assert(panel.queueNoteOff(keybedQueue, 304, 96, layerRelease, partRelease));
+    assert(keybedQueue.size() == 4);
+    assert(keybedQueue.popNextEventInBlock(256, 64, event));
+    assert(event.type == Swp00MidiEventType::NoteOn && event.note == 36);
+    assert(event.sampleOffset == 0);
+    assert(keybedQueue.popNextEventInBlock(256, 64, event));
+    assert(event.type == Swp00MidiEventType::NoteOff && event.note == 36);
+    assert(event.sampleOffset == 16);
+    assert(keybedQueue.popNextEventInBlock(256, 64, event));
+    assert(event.type == Swp00MidiEventType::NoteOn && event.note == 96);
+    assert(event.sampleOffset == 32);
+    assert(keybedQueue.popNextEventInBlock(256, 64, event));
+    assert(event.type == Swp00MidiEventType::NoteOff && event.note == 96);
+    assert(event.sampleOffset == 48);
+    assert(keybedQueue.empty());
+
     std::cout << "CS1x panel binding tests passed.\n";
     return 0;
 }
