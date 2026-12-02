@@ -130,13 +130,13 @@ int main() {
     assert(host.isPrepared());
 
     assert(host.enqueueMidi(0x90, 60, 100) == Swp00HostInputStatus::Accepted);
-    std::array<float, 64 * 2> output{};
-    const auto on = host.renderInterleaved(output.data(), 64);
+    std::array<float, 32 * 2> output{};
+    const auto on = host.renderInterleaved(output.data(), 32);
     assert(on.status == Swp00MidiBlockStatus::Rendered);
-    assert(on.outputFrames == 64);
+    assert(on.outputFrames == 32);
     assert(on.eventsProcessed == 1);
     assert(on.rejectedEvents == 0);
-    assert(host.renderedFrameCount() == 64);
+    assert(host.renderedFrameCount() == 32);
 
     bool leftAudible = false;
     bool rightAudible = false;
@@ -151,7 +151,7 @@ int main() {
     assert(off.status == Swp00MidiBlockStatus::Rendered);
     assert(off.eventsProcessed == 1);
     assert(off.rejectedEvents == 0);
-    assert(host.renderedFrameCount() == 128);
+    assert(host.renderedFrameCount() == 64);
 
     // Host buffer sizes larger than the fixed scratch chunk are rendered as
     // independent SWP00 blocks without callback-time allocation.
@@ -161,7 +161,7 @@ int main() {
     assert(next.status == Swp00MidiBlockStatus::Rendered);
     assert(next.outputFrames == large.size() / 2);
     assert(host.renderedFrameCount() ==
-           128 + Cs1xSwp00AudioHost::maxRenderChunkFrames + 37);
+           64 + Cs1xSwp00AudioHost::maxRenderChunkFrames + 37);
 
     // Events which the current Performance block processor does not map are
     // rejected at ingress rather than counted later as silent/unhandled CCs.

@@ -161,6 +161,10 @@ Swp00MidiBlockResult Cs1xSwp00AudioHost::renderInterleaved(
         total.status = Swp00MidiBlockStatus::InvalidBuffer;
         return total;
     }
+    if (frameCount > std::numeric_limits<std::size_t>::max() / 2) {
+        total.status = Swp00MidiBlockStatus::FrameRangeOverflow;
+        return total;
+    }
     if (!prepared_) {
         std::fill_n(output, frameCount * 2, 0.0f);
         total.status = Swp00MidiBlockStatus::InvalidBuffer;
@@ -175,6 +179,12 @@ Swp00MidiBlockResult Cs1xSwp00AudioHost::renderInterleaved(
         const auto chunk = std::min(
             maxRenderChunkFrames, frameCount - rendered);
         const auto blockStart = frameCursor_.load(std::memory_order_relaxed);
+        if (chunk > std::numeric_limits<std::uint64_t>::max() - blockStart) {
+            std::fill_n(output + rendered * 2,
+                        (frameCount - rendered) * 2, 0.0f);
+            total.status = Swp00MidiBlockStatus::FrameRangeOverflow;
+            return total;
+        }
 
         const auto result = renderSwp00RealtimePanelModeBlock(
             swp_, dispatcher_, ingress_, audioTimeline_,
