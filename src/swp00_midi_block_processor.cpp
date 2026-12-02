@@ -102,13 +102,13 @@ static Swp00MidiBlockResult renderSwp00MidiBlockImpl(
             break;
         }
         case Swp00MidiEventType::SustainPedal: {
-            const auto sustain = dispatcher.setSustainPedal(
+            const auto sustain = dispatcher.setSustainPedalRealtime(
                 event.midiChannel, event.value);
             accepted = sustain.status != Swp00SustainStatus::InvalidMidiChannel;
             break;
         }
         case Swp00MidiEventType::AllNotesOff: {
-            const auto allOff = dispatcher.allNotesOff(
+            const auto allOff = dispatcher.allNotesOffRealtime(
                 event.midiChannel, event.releaseSpeedByLayer);
             accepted = allOff.status == Swp00AllNotesOffStatus::Completed;
             break;
@@ -263,7 +263,7 @@ static Swp00MidiBlockResult renderSwp00MultiPartMidiBlockImpl(
             break;
         }
         case Swp00MidiEventType::AllNotesOff: {
-            const auto allOff = dispatcher.allNotesOffMultiPart(
+            const auto allOff = dispatcher.allNotesOffMultiPartRealtime(
                 event.midiChannel, event.releaseSpeedByPart);
             accepted = allOff.status == Swp00AllNotesOffStatus::Completed;
             break;
@@ -334,7 +334,7 @@ static Swp00MidiBlockResult renderSwp00MultiPartMidiBlockImpl(
                 if (event.value != 0) {
                     accepted = false;
                 } else {
-                    const auto allOff = dispatcher.allNotesOffMultiPart(
+                    const auto allOff = dispatcher.allNotesOffMultiPartRealtime(
                         event.midiChannel, event.releaseSpeedByPart);
                     accepted = allOff.status == Swp00AllNotesOffStatus::Completed;
                 }
