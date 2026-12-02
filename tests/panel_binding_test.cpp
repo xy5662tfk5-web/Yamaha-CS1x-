@@ -185,6 +185,29 @@ int main() {
     assert(event.sampleOffset == 48);
     assert(keybedQueue.empty());
 
+    Swp00MidiEventQueue wheelQueue;
+    assert(panel.queuePanelPitchBend(wheelQueue, 320, 0));
+    assert(panel.queuePanelPitchBend(wheelQueue, 336, 8192));
+    assert(panel.queuePanelPitchBend(wheelQueue, 352, 16383));
+    assert(!panel.queuePanelPitchBend(wheelQueue, 368, 16384));
+    assert(panel.queuePanelModulation(wheelQueue, 384, 0));
+    assert(panel.queuePanelModulation(wheelQueue, 400, 127));
+    assert(!panel.queuePanelModulation(wheelQueue, 416, 128));
+    assert(wheelQueue.size() == 5);
+    assert(wheelQueue.popNextEventInBlock(320, 128, event));
+    assert(event.type == Swp00MidiEventType::PitchBend);
+    assert(event.valueLsb == 0 && event.value == 0);
+    assert(wheelQueue.popNextEventInBlock(320, 128, event));
+    assert(event.valueLsb == 0 && event.value == 64); // MIDI center
+    assert(wheelQueue.popNextEventInBlock(320, 128, event));
+    assert(event.valueLsb == 127 && event.value == 127); // positive maximum
+    assert(wheelQueue.popNextEventInBlock(320, 128, event));
+    assert(event.type == Swp00MidiEventType::ControlChange);
+    assert(event.controller == 1 && event.value == 0);
+    assert(wheelQueue.popNextEventInBlock(320, 128, event));
+    assert(event.controller == 1 && event.value == 127);
+    assert(wheelQueue.empty());
+
     std::cout << "CS1x panel binding tests passed.\n";
     return 0;
 }
