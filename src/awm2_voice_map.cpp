@@ -331,7 +331,7 @@ bool applySwp00PitchRegisterWrite(
 }
 
 template <typename ErrorString>
-applySwp00PlaybackRegistersImpl(
+bool applySwp00PlaybackRegistersImpl(
     Swp00& swp,
     const Awm2VoicePlaybackPlan& plan,
     ErrorString* error) {
@@ -431,7 +431,7 @@ std::optional<Swp00KeyOnCommand> swp00KeyOnCommand(std::uint8_t channel) noexcep
 }
 
 template <typename ErrorString>
-triggerSwp00VoiceKeyOnImpl(
+bool triggerSwp00VoiceKeyOnImpl(
     Swp00& swp, std::uint8_t channel, ErrorString* error) {
     if (error) error->clear();
     const auto command = swp00KeyOnCommand(channel);
@@ -456,7 +456,7 @@ bool triggerSwp00VoiceKeyOn(
 
 
 template <typename ErrorString>
-readSwp00VoiceEnvelopeStatusImpl(
+bool readSwp00VoiceEnvelopeStatusImpl(
     Swp00& swp, std::uint8_t channel, Swp00EnvelopeStatus& status,
     ErrorString* error) {
     if (error) error->clear();
@@ -490,7 +490,7 @@ bool readSwp00VoiceEnvelopeStatus(
 }
 
 template <typename ErrorString>
-std::optional<std::findFirstInactiveSwp00VoiceImpl(
+std::optional<std::uint8_t> findFirstInactiveSwp00VoiceImpl(
     Swp00& swp, ErrorString* error) {
     if (error) error->clear();
     for (std::uint8_t channel = 0; channel < 32; ++channel) {
@@ -515,7 +515,7 @@ std::optional<std::uint8_t> findFirstInactiveSwp00Voice(
 }
 
 template <typename ErrorString>
-triggerSwp00VoiceReleaseImpl(
+bool triggerSwp00VoiceReleaseImpl(
     Swp00& swp, std::uint8_t channel, std::uint8_t releaseSpeed,
     ErrorString* error) {
     if (error) error->clear();
@@ -608,13 +608,13 @@ bool applySwp00VoiceControlRegisters(
 }
 
 template <typename ErrorString>
-applySwp00CompletePlaybackAndKeyOnImpl(
+bool applySwp00CompletePlaybackAndKeyOnImpl(
     Swp00& swp, const Awm2VoicePlaybackPlan& plan,
     bool allowHypothesis, ErrorString* error) {
     if (error) error->clear();
-    if (!validateVoiceControlBlock(plan, allowHypothesis, error))
+    if (!validateVoiceControlBlockImpl(plan, allowHypothesis, error))
         return false;
-    if (!applySwp00PlaybackRegisters(swp, plan, error))
+    if (!applySwp00PlaybackRegistersImpl(swp, plan, error))
         return false;
 
     for (std::uint8_t i = 0; i < 16; ++i) {
@@ -623,7 +623,7 @@ applySwp00CompletePlaybackAndKeyOnImpl(
             ((reg & 0x3eU) << 5U) | (reg & 1U) | ((plan.channel & 0x1fU) << 1U));
         swp.write_register(address, plan.swp00Controls->registers[i]);
     }
-    return triggerSwp00VoiceKeyOn(swp, plan.channel, error);
+    return triggerSwp00VoiceKeyOnImpl(swp, plan.channel, error);
 
 }
 
