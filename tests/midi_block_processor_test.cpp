@@ -1,4 +1,5 @@
 #include "cs1x/swp00_midi_block_processor.hpp"
+#include "cs1x/panel_binding.hpp"
 
 #include <algorithm>
 #include <array>
@@ -441,8 +442,14 @@ int main() {
 
     std::array<float, 32> multiLeft{};
     std::array<float, 32> multiRight{};
-    const auto multiRendered = renderSwp00MultiPartMidiBlock(
-        multiSwp, multiDispatcher, multiQueue, multi, 0,
+    DecodedPerformance unusedPerformanceForMultiPanel{};
+    Cs1xPanelBinding multiPanelBinding(unusedPerformanceForMultiPanel, multi);
+    multiPanelBinding.setMode(Cs1xPanelMode::Multi);
+    multiPanelBinding.attachVoiceDispatcher(&multiDispatcher);
+    assert(multiPanelBinding.setKnob(Cs1xPanelKnob::OutputVolume, 80) ==
+           Cs1xPanelStatus::Applied);
+    const auto multiRendered = renderSwp00PanelMultiPartMidiBlock(
+        multiSwp, multiDispatcher, multiQueue, multi, multiPanelBinding, 0,
         multiLeft.data(), multiRight.data(), multiLeft.size(), true);
     assert(multiRendered.status == Swp00MidiBlockStatus::Rendered);
     assert(multiRendered.outputFrames == 32);
