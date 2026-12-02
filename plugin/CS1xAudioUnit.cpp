@@ -1,3 +1,5 @@
+#include "cs1x/cs1x_runtime_session.hpp"
+
 #include <AudioUnitSDK/AUBase.h>
 #include <AudioUnitSDK/AUPlugInDispatch.h>
 #include <AudioUnitSDK/MusicDeviceBase.h>
@@ -12,6 +14,8 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <cstdio>
+#include <memory>
 #include <string>
 
 extern "C" void* CS1xAudioUnitFactory(const AudioComponentDescription*);
@@ -80,6 +84,17 @@ public:
         Globals()->SetParameter(kAttack, 12.0f);
         Globals()->SetParameter(kRelease, 48.0f);
         Globals()->SetParameter(kWaveform, 0.0f);
+
+        const auto bundleDirectory = cs1x::defaultCs1xRuntimeBundleDirectory();
+        if (!bundleDirectory.empty()) {
+            runtimeSession_ = std::make_unique<cs1x::Cs1xRuntimeSession>();
+            std::string loadError;
+            if (!runtimeSession_->loadBundleDirectory(bundleDirectory, false, &loadError)) {
+                std::fprintf(stderr, "CS1x AU: runtime bundle not activated: %s\n",
+                             loadError.c_str());
+                runtimeSession_.reset();
+            }
+        }
     }
 
     OSStatus GetParameterInfo(
@@ -157,6 +172,12 @@ public:
     OSStatus HandleNoteOn(
         UInt8 channel, UInt8 note, UInt8 velocity, UInt32 startFrame)
         AUSDK_RTSAFE override {
+        if (runtimeSession_ && runtimeSession_->ready()) {
+            const auto queued = runtimeSession_->enqueueMidiAtFrameOffset(
+                static_cast<std::uint8_t>(0x90U | channel), note, velocity, startFrame);
+            return queued == cs1x::Swp00HostInputStatus::Accepted
+                ? noErr : kAudioUnitErr_InvalidPropertyValue;
+        }
         if (note > 127 || velocity == 0) return noErr;
 
         Voice* selected = nullptr;
@@ -188,6 +209,12 @@ public:
     OSStatus HandleNoteOff(
         UInt8 channel, UInt8 note, UInt8, UInt32 startFrame)
         AUSDK_RTSAFE override {
+        if (runtimeSession_ && runtimeSession_->ready()) {
+            const auto queued = runtimeSession_->enqueueMidiAtFrameOffset(
+                static_cast<std::uint8_t>(0x80U | channel), note, 0, startFrame);
+            return queued == cs1x::Swp00HostInputStatus::Accepted
+                ? noErr : kAudioUnitErr_InvalidPropertyValue;
+        }
         for (auto& voice : voices_) {
             if (voice.occupied && voice.channel == channel &&
                 voice.note == note && !voice.releasing) {
@@ -200,8 +227,14 @@ public:
     }
 
     OSStatus HandleControlChange(
-        UInt8 channel, UInt8 controller, UInt8, UInt32 startFrame)
+        UInt8 channel, UInt8 controller, UInt8 value, UInt32 startFrame)
         AUSDK_RTSAFE override {
+        if (runtimeSession_ && runtimeSession_->ready()) {
+            const auto queued = runtimeSession_->enqueueMidiAtFrameOffset(
+                static_cast<std::uint8_t>(0xb0U | channel), controller, value, startFrame);
+            return queued == cs1x::Swp00HostInputStatus::Accepted
+                ? noErr : kAudioUnitErr_InvalidPropertyValue;
+        }
         if (controller == 120) {
             for (auto& voice : voices_)
                 if (voice.occupied && voice.channel == channel) voice = {};
@@ -219,6 +252,9 @@ public:
     OSStatus Render(
         AudioUnitRenderActionFlags& actionFlags,
         const AudioTimeStamp&, UInt32 frameCount) AUSDK_RTSAFE override {
+        if (runtimeSession_ && runtimeSession_->ready())
+            return RenderRuntime(actionFlags, frameCount);
+
         auto& output = GetOutput0();
         auto& buffers = output.GetBufferList();
         const auto& format = output.GetStreamFormat();
@@ -304,6 +340,93 @@ public:
     }
 
 private:
+    OSStatus RenderRuntime(
+        AudioUnitRenderActionFlags& actionFlags,
+        UInt32 frameCount) AUSDK_RTSAFE {
+        auto& output = GetOutput0();
+        auto& buffers = output.GetBufferList();
+        const auto& format = output.GetStreamFormat();
+        const UInt32 channels = format.mChannelsPerFrame;
+        const bool interleaved =
+            (format.mFormatFlags & kAudioFormatFlagIsNonInterleaved) == 0;
+
+        // SWP00 currently renders at its native 44.1 kHz rate and emits float32.
+        if (std::abs(format.mSampleRate -
+                     static_cast<double>(cs1x::Swp00::sample_rate)) > 0.5 ||
+            (format.mFormatFlags & kAudioFormatFlagIsFloat) == 0 ||
+            format.mBitsPerChannel != 32 ||
+            channels == 0 || channels > 2)
+            return kAudioUnitErr_FormatNotSupported;
+
+        if (interleaved) {
+            const auto required = static_cast<std::size_t>(frameCount) *
+                                  channels * sizeof(float);
+            if (buffers.mNumberBuffers == 0 ||
+                buffers.mBuffers[0].mData == nullptr ||
+                buffers.mBuffers[0].mDataByteSize < required)
+                return kAudioUnitErr_InvalidPropertyValue;
+        } else {
+            if (buffers.mNumberBuffers < channels)
+                return kAudioUnitErr_InvalidPropertyValue;
+            for (UInt32 channel = 0; channel < channels; ++channel) {
+                if (buffers.mBuffers[channel].mData == nullptr ||
+                    buffers.mBuffers[channel].mDataByteSize <
+                        static_cast<std::size_t>(frameCount) * sizeof(float))
+                    return kAudioUnitErr_InvalidPropertyValue;
+            }
+        }
+
+        std::array<float, cs1x::Cs1xSwp00AudioHost::maxRenderChunkFrames * 2> block{};
+        UInt32 rendered = 0;
+        bool audible = false;
+        while (rendered < frameCount) {
+            const auto chunk = std::min<UInt32>(
+                static_cast<UInt32>(cs1x::Cs1xSwp00AudioHost::maxRenderChunkFrames),
+                frameCount - rendered);
+            const auto result =
+                runtimeSession_->renderInterleaved(block.data(), chunk);
+            if (result.status != cs1x::Swp00MidiBlockStatus::Rendered)
+                return kAudioUnitErr_InvalidPropertyValue;
+
+            if (interleaved) {
+                auto* destination =
+                    static_cast<float*>(buffers.mBuffers[0].mData) +
+                    static_cast<std::size_t>(rendered) * channels;
+                for (UInt32 frame = 0; frame < chunk; ++frame) {
+                    const float left = block[frame * 2];
+                    const float right = block[frame * 2 + 1];
+                    audible = audible || std::abs(left) > 0.000001f ||
+                              std::abs(right) > 0.000001f;
+                    if (channels == 1)
+                        destination[frame] = (left + right) * 0.5f;
+                    else {
+                        destination[frame * 2] = left;
+                        destination[frame * 2 + 1] = right;
+                    }
+                }
+            } else {
+                auto* left = static_cast<float*>(buffers.mBuffers[0].mData) + rendered;
+                auto* right = channels > 1
+                    ? static_cast<float*>(buffers.mBuffers[1].mData) + rendered
+                    : nullptr;
+                for (UInt32 frame = 0; frame < chunk; ++frame) {
+                    const float l = block[frame * 2];
+                    const float r = block[frame * 2 + 1];
+                    audible = audible || std::abs(l) > 0.000001f ||
+                              std::abs(r) > 0.000001f;
+                    left[frame] = channels == 1 ? (l + r) * 0.5f : l;
+                    if (right != nullptr) right[frame] = r;
+                }
+            }
+            rendered += chunk;
+        }
+
+        if (!audible) actionFlags |= kAudioUnitRenderAction_OutputIsSilence;
+        else actionFlags &= ~kAudioUnitRenderAction_OutputIsSilence;
+        return noErr;
+    }
+
+    std::unique_ptr<cs1x::Cs1xRuntimeSession> runtimeSession_;
     std::array<Voice, kMaxVoices> voices_{};
     UInt64 ageCounter_{};
 };

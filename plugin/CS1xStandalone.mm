@@ -3,12 +3,15 @@
 #import <AudioToolbox/AudioToolbox.h>
 #import <CoreMIDI/CoreMIDI.h>
 
+#include "cs1x/cs1x_runtime_session.hpp"
+
 #include <algorithm>
 #include <array>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <string>
 
 namespace {
 constexpr std::size_t kVoiceCount = 32;
@@ -29,11 +32,40 @@ public:
     StandaloneEngine() {
         const float defaults[9] = {96,12,48,0,64,0,64,64,0};
         for (std::size_t i=0;i<9;++i) parameters_[i].store(defaults[i]);
+
+        const auto bundleDirectory = cs1x::defaultCs1xRuntimeBundleDirectory();
+        if (!bundleDirectory.empty()) {
+            runtime_ = std::make_unique<cs1x::Cs1xRuntimeSession>();
+            std::string loadError;
+            if (!runtime_->loadBundleDirectory(bundleDirectory, false, &loadError)) {
+                NSLog(@"CS1x Standalone: runtime bundle not activated: %s",
+                      loadError.c_str());
+                runtime_.reset();
+            }
+        }
     }
     void setParameter(UInt32 id,float value) noexcept {
-        if(id<parameters_.size())parameters_[id].store(std::clamp(value,0.0f,127.0f),std::memory_order_relaxed);
+        const auto clamped = std::clamp(value, 0.0f, 127.0f);
+        if (runtime_ && runtime_->ready()) {
+            const auto panelValue = static_cast<std::uint8_t>(clamped);
+            switch (id) {
+            case 0: (void)runtime_->enqueuePanelControl("master_volume", panelValue); break;
+            case 1: (void)runtime_->enqueuePanelControl("attack", panelValue); break;
+            case 2: (void)runtime_->enqueuePanelControl("release", panelValue); break;
+            case 4: (void)runtime_->enqueuePanelControl("cutoff", panelValue); break;
+            case 5: (void)runtime_->enqueuePanelControl("resonance", panelValue); break;
+            case 6: (void)runtime_->enqueuePanelControl("assign1", panelValue); break;
+            case 7: (void)runtime_->enqueuePanelControl("assign2", panelValue); break;
+            default: break; // Assign parameter selector is not mapped to a DSP register yet.
+            }
+        }
+        if(id<parameters_.size())parameters_[id].store(clamped,std::memory_order_relaxed);
     }
     void enqueueMIDI(UInt8 status,UInt8 d1,UInt8 d2) noexcept {
+        if (runtime_ && runtime_->ready()) {
+            (void)runtime_->enqueueMidi(status, d1, d2);
+            return;
+        }
         while(queueProducerLock_.test_and_set(std::memory_order_acquire)) {}
         const auto write=writeIndex_.load(std::memory_order_relaxed),next=(write+1)%kQueueSize;
         if(next==readIndex_.load(std::memory_order_acquire)) { queueProducerLock_.clear(std::memory_order_release); return; }
@@ -43,6 +75,11 @@ public:
     OSStatus render(AudioBufferList* output,UInt32 frames) noexcept {
         if(!output||output->mNumberBuffers==0||!output->mBuffers[0].mData)return kAudio_ParamError;
         auto* samples=static_cast<float*>(output->mBuffers[0].mData);
+        if (runtime_ && runtime_->ready()) {
+            const auto result = runtime_->renderInterleaved(samples, frames);
+            return result.status == cs1x::Swp00MidiBlockStatus::Rendered
+                ? noErr : kAudio_ParamError;
+        }
         const double rate=44100.0;
         const float master=parameters_[0].load(std::memory_order_relaxed)/127.0f;
         const float attack=parameters_[1].load(std::memory_order_relaxed),release=parameters_[2].load(std::memory_order_relaxed);
@@ -88,6 +125,7 @@ private:
         else if(command==0xB0&&d1==120){for(auto& v:voices_)if(v.active&&v.channel==channel)v={};}
         else if(command==0xB0&&d1==123){for(auto& v:voices_)if(v.active&&v.channel==channel)v.releasing=true;}
     }
+    std::unique_ptr<cs1x::Cs1xRuntimeSession> runtime_;
     std::array<std::atomic<float>,9> parameters_{};
     std::array<MidiEvent,kQueueSize> queue_{};
     std::atomic_flag queueProducerLock_ = ATOMIC_FLAG_INIT;

@@ -93,3 +93,16 @@ The native AU/Standalone wrappers are not switched to this session yet. Their ex
 ## Current hardware limitation
 
 The CS1x service manual establishes the SWP00's MA0–MA23 / MD0–MD7 pin widths and lists two physical waveform ROMs plus external decode logic. It does not yet establish the complete chip-select/address wiring in a form suitable for a production wave_windows.psv. The repository therefore contains no ready-made runtime bundle and no built-in Wave ROM bus profile.
+
+
+## How the native hosts locate a bundle
+
+Both native hosts consult the same location during initialization:
+
+1. If the environment variable CS1X_RUNTIME_BUNDLE is set, its value is used as the bundle directory.
+2. Otherwise, the standard per-user directory is:
+   ~/Library/Application Support/Yamaha CS1x/RuntimeBundle
+
+Copy the verified files into that directory (or point CS1X_RUNTIME_BUNDLE at another directory) before launching the DAW or Standalone app. The AU and Standalone pass the same production evidence policy to the loader: hypothesis-only records are never accepted. When no valid bundle exists, the current development Audition Tone remains available.
+
+The current SWP00 renderer is fixed at its native 44.1 kHz sample rate. The AU runtime path currently requires a float32 44.1 kHz stream format; a 48 kHz project requires a future verified rate-conversion stage before runtime activation can be considered production-ready.
