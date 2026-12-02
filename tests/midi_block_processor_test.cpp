@@ -692,6 +692,26 @@ void assertPanelModeSwitchRoutesWithinOneAudioBlock() {
     utilityPageOff.releaseSpeedByPart = partRelease;
     assert(ingress.enqueue(utilityPageOff));
 
+    Swp00ScheduledMidiEvent monoMode{};
+    monoMode.type = Swp00MidiEventType::ControlChange;
+    monoMode.absoluteFrame = 44;
+    monoMode.midiChannel = 0;
+    monoMode.controller = 126;
+    monoMode.value = 0;
+    monoMode.releaseSpeedByLayer = layerRelease;
+    monoMode.releaseSpeedByPart = partRelease;
+    assert(ingress.enqueue(monoMode));
+
+    Swp00ScheduledMidiEvent polyMode{};
+    polyMode.type = Swp00MidiEventType::ControlChange;
+    polyMode.absoluteFrame = 46;
+    polyMode.midiChannel = 0;
+    polyMode.controller = 127;
+    polyMode.value = 0;
+    polyMode.releaseSpeedByLayer = layerRelease;
+    polyMode.releaseSpeedByPart = partRelease;
+    assert(ingress.enqueue(polyMode));
+
     std::array<float, 48> left{};
     std::array<float, 48> right{};
     trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
@@ -702,8 +722,8 @@ void assertPanelModeSwitchRoutesWithinOneAudioBlock() {
     trackHeapAllocations.store(false, std::memory_order_relaxed);
 
     assert(rendered.status == Swp00MidiBlockStatus::Rendered);
-    assert(rendered.eventsProcessed == 12);
-    assert(rendered.ingressEventsTransferred == 12);
+    assert(rendered.eventsProcessed == 14);
+    assert(rendered.ingressEventsTransferred == 14);
     assert(!rendered.ingressBackpressured);
     assert(rendered.rejectedEvents == 0);
     assert(ingress.emptyApprox());
@@ -711,6 +731,7 @@ void assertPanelModeSwitchRoutesWithinOneAudioBlock() {
     assert(dispatcher.heldNoteCount() == 0);
     assert(panel.mode() == Cs1xPanelMode::Utility);
     assert(panel.audioMode() == Cs1xPanelMode::Performance);
+    assert(multi.findPart(0)->raw()[0x05] == 0x01);
     assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
 }
 
