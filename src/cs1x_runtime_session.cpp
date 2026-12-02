@@ -474,8 +474,11 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
     if (ec || !fs::is_directory(root))
         return fail(error, "Runtime bundle directory does not exist or is not a directory");
 
+    fs::path manifestPath;
+    if (!resolveBundleFile(root, "runtime.ini", manifestPath, error))
+        return false;
     std::map<std::string, std::string> manifest;
-    if (!readManifest(root / "runtime.ini", manifest, error)) return false;
+    if (!readManifest(manifestPath, manifest, error)) return false;
 
     const auto getPath = [&manifest](const char* key) -> const std::string& {
         return manifest.at(key);

@@ -241,6 +241,25 @@ int main() {
     assert(!pathSession.ready());
     assert(error.find("..") != std::string::npos);
 
+    // A symlinked manifest that resolves outside the selected bundle is also
+    // rejected before the loader trusts any manifest-controlled paths.
+    const auto externalManifest =
+        fs::temp_directory_path() / "cs1x-runtime-session-external.ini";
+    writeText(externalManifest,
+        "format=CS1X_RUNTIME_BUNDLE_V1\\n"
+        "wave_rom_1=wave1.bin\\n");
+    fs::remove(manifest, ec);
+    ec.clear();
+    fs::create_symlink(externalManifest, manifest, ec);
+    if (!ec) {
+        Cs1xRuntimeSession symlinkSession;
+        assert(!symlinkSession.loadBundleDirectory(root.string(), true, &error));
+        assert(!symlinkSession.ready());
+        assert(error.find("outside") != std::string::npos);
+        fs::remove(manifest, ec);
+    }
+    fs::remove(externalManifest, ec);
+
     fs::remove_all(root, ec);
     std::cout << "CS1x runtime bundle loader tests passed.\n";
     return 0;
