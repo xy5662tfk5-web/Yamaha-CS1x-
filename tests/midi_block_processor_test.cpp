@@ -918,6 +918,90 @@ int main() {
     assert(!glideDispatcher.hasActiveMultiPartPortamento());
     assert(readGlidePitch(glideDestinationChannel) == *glideTargetWord);
 
+    // Producer-to-audio SPSC ingress bridge. Events are transferred into the
+    // audio-owned sorted timeline and still reach the exact SWP00 sample frames.
+    auto realtimeSwp = std::make_unique<Swp00>();
+    std::vector<std::uint8_t> realtimeRom(256, 0xff);
+    for (std::size_t sampleIndex = 0; sampleIndex < 128; ++sampleIndex) {
+        const std::int16_t sample = (sampleIndex & 8U) ? 12000 : -12000;
+        const auto address = sampleIndex * 2;
+        realtimeRom[address] = static_cast<std::uint8_t>(sample & 0xff);
+        realtimeRom[address + 1] = static_cast<std::uint8_t>(
+            (static_cast<std::uint16_t>(sample) >> 8) & 0xff);
+    }
+    realtimeSwp->set_wave_rom(std::move(realtimeRom));
+    realtimeSwp->write_register(0x200 + 0xbe * 2, 0x00);
+    realtimeSwp->write_register(0x200 + 0xbe * 2 + 1, 0x80);
+    realtimeSwp->write_register(0x200 + 0x01 * 2, 0x00);
+    realtimeSwp->write_register(0x200 + 0x01 * 2 + 1, 0x80);
+    Swp00VoiceDispatcher realtimeDispatcher(*realtimeSwp, voices, samples, bus);
+    Swp00MidiEventSpscQueue producerIngress;
+    Swp00MidiEventQueue audioTimeline;
+
+    Swp00ScheduledMidiEvent realtimeOn{};
+    realtimeOn.type = Swp00MidiEventType::NoteOn;
+    realtimeOn.absoluteFrame = 4;
+    realtimeOn.midiChannel = 0;
+    realtimeOn.note = 60;
+    realtimeOn.value = 100;
+    realtimeOn.releaseSpeedByLayer = release;
+    assert(producerIngress.enqueue(realtimeOn));
+
+    Swp00ScheduledMidiEvent realtimeOff{};
+    realtimeOff.type = Swp00MidiEventType::NoteOff;
+    realtimeOff.absoluteFrame = 20;
+    realtimeOff.midiChannel = 0;
+    realtimeOff.note = 60;
+    realtimeOff.releaseSpeedByLayer = release;
+    assert(producerIngress.enqueue(realtimeOff));
+
+    std::array<float, 32> realtimeLeft{};
+    std::array<float, 32> realtimeRight{};
+    const auto realtimeRendered = renderSwp00RealtimeMidiBlock(
+        *realtimeSwp, realtimeDispatcher, producerIngress, audioTimeline,
+        performance(), 0, realtimeLeft.data(), realtimeRight.data(),
+        realtimeLeft.size(), true);
+    assert(realtimeRendered.status == Swp00MidiBlockStatus::Rendered);
+    assert(realtimeRendered.ingressEventsTransferred == 2);
+    assert(!realtimeRendered.ingressBackpressured);
+    assert(realtimeRendered.eventsProcessed == 2);
+    assert(realtimeRendered.rejectedEvents == 0);
+    assert(producerIngress.emptyApprox());
+    assert(audioTimeline.empty());
+    float realtimePeak = 0.0f;
+    for (std::size_t frame = 4; frame < 20; ++frame)
+        realtimePeak = std::max(realtimePeak,
+            realtimeLeft[frame] < 0.0f
+                ? -realtimeLeft[frame] : realtimeLeft[frame]);
+    assert(realtimePeak > 0.001f);
+    assert(realtimeDispatcher.heldNoteCount() == 0);
+
+    // If the audio timeline is full, the consumer leaves the next ingress
+    // packet untouched for a later block instead of dropping it.
+    Swp00MidiEventSpscQueue backpressureIngress;
+    Swp00MidiEventQueue fullAudioTimeline;
+    Swp00ScheduledMidiEvent futureEvent{};
+    futureEvent.type = Swp00MidiEventType::NoteOn;
+    futureEvent.midiChannel = 0;
+    futureEvent.note = 60;
+    futureEvent.value = 100;
+    for (std::size_t i = 0; i < Swp00MidiEventQueue::kCapacity; ++i) {
+        futureEvent.absoluteFrame = 1000 + i;
+        assert(fullAudioTimeline.enqueue(futureEvent));
+    }
+    futureEvent.absoluteFrame = 2000;
+    assert(backpressureIngress.enqueue(futureEvent));
+    std::array<float, 8> backpressureLeft{};
+    std::array<float, 8> backpressureRight{};
+    const auto backpressured = renderSwp00RealtimeMidiBlock(
+        *realtimeSwp, realtimeDispatcher, backpressureIngress,
+        fullAudioTimeline, performance(), 100, backpressureLeft.data(),
+        backpressureRight.data(), backpressureLeft.size(), true);
+    assert(backpressured.status == Swp00MidiBlockStatus::Rendered);
+    assert(backpressured.ingressEventsTransferred == 0);
+    assert(backpressured.ingressBackpressured);
+    assert(backpressureIngress.sizeApprox() == 1);
+
     std::cout << "SWP00 MIDI block processor tests passed.\n";
     return 0;
 }
