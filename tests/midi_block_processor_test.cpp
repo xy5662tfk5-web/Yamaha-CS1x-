@@ -218,6 +218,74 @@ void assertPreparedPerformanceBlockHasNoHeapAllocations() {
     assert(blockDispatcher.heldNoteCount() == 0);
     assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
 }
+
+void assertPreparedMultiBlockHasNoHeapAllocations() {
+    Awm2SampleMap blockSamples;
+    Swp00WaveBusMap blockBus;
+    addSample(blockSamples, blockBus);
+    Awm2VoiceMap blockVoices;
+    addZone(blockVoices, 1);
+    addZone(blockVoices, 2);
+
+    std::vector<std::uint8_t> rom(256, 0xff);
+    for (std::size_t i = 0; i < 128; ++i) {
+        const std::int16_t sample = (i & 8U) ? 12000 : -12000;
+        const auto address = i * 2;
+        rom[address] = static_cast<std::uint8_t>(sample & 0xff);
+        rom[address + 1] = static_cast<std::uint8_t>(
+            (static_cast<std::uint16_t>(sample) >> 8) & 0xff);
+    }
+
+    Swp00 blockSwp;
+    blockSwp.set_wave_rom(std::move(rom));
+    blockSwp.write_register(0x200 + 0xbe * 2, 0x00);
+    blockSwp.write_register(0x200 + 0xbe * 2 + 1, 0x80);
+    blockSwp.write_register(0x200 + 0x01 * 2, 0x00);
+    blockSwp.write_register(0x200 + 0x01 * 2 + 1, 0x80);
+
+    Swp00VoiceDispatcher blockDispatcher(
+        blockSwp, blockVoices, blockSamples, blockBus);
+    MultiModeState multi;
+    assert(multi.applyXgParameterChange(xgPart(0, 0x01, {63})).applied());
+    assert(multi.applyXgParameterChange(xgPart(0, 0x03, {1})).applied());
+    assert(blockDispatcher.prepareRealtimeCapacity(2, 16));
+
+    Swp00MidiEventQueue blockQueue;
+    std::array<std::uint8_t, 16> release{};
+    release[0] = 0x35;
+    Swp00ScheduledMidiEvent on{};
+    on.type = Swp00MidiEventType::NoteOn;
+    on.absoluteFrame = 8;
+    on.midiChannel = 0;
+    on.note = 60;
+    on.value = 100;
+    on.releaseSpeedByPart = release;
+    assert(blockQueue.enqueue(on));
+
+    Swp00ScheduledMidiEvent off{};
+    off.type = Swp00MidiEventType::NoteOff;
+    off.absoluteFrame = 24;
+    off.midiChannel = 0;
+    off.note = 60;
+    off.releaseSpeedByPart = release;
+    assert(blockQueue.enqueue(off));
+
+    std::array<float, 32> left{};
+    std::array<float, 32> right{};
+    trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
+    const auto rendered = renderSwp00MultiPartMidiBlock(
+        blockSwp, blockDispatcher, blockQueue, multi, 0,
+        left.data(), right.data(), left.size(), true);
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+
+    assert(rendered.status == Swp00MidiBlockStatus::Rendered);
+    assert(rendered.eventsProcessed == 2);
+    assert(rendered.rejectedEvents == 0);
+    assert(blockQueue.empty());
+    assert(blockDispatcher.heldNoteCount() == 0);
+    assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
+}
 } // namespace
 
 int main() {
@@ -1295,6 +1363,7 @@ int main() {
     assert(backpressureIngress.sizeApprox() == 1);
 
     assertPreparedPerformanceBlockHasNoHeapAllocations();
+    assertPreparedMultiBlockHasNoHeapAllocations();
 
     std::cout << "SWP00 MIDI block processor tests passed.\n";
     return 0;
