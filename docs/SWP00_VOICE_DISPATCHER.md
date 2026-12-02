@@ -274,14 +274,17 @@ Before starting the audio callback, the host may call
 control/setup thread. The supported bounds are 1..2048 held-note groups and
 1..32 voice leases per group. The 2048-group ceiling is a conservative storage
 guard, not a limit on distinct MIDI keys: repeated Note Ons for the same
-channel/key are separate held groups and each consumes a slot. On success, the outer held-note
-vector and the voice/snapshot vectors of existing and subsequently created
-groups are reserved to those limits. A Note On that would exceed either bound
-returns `CapacityExceeded` before any Key On write. Drum notes merged into an
-existing group are checked against the same per-group lease limit.
+channel/key are separate held groups and each consumes a slot. On success,
+the outer held-note vector is reserved on the setup thread, and inner vectors
+of groups already held at setup time are also reserved. A later Note On still
+creates its local voice/snapshot vectors and reserves them in the dispatch
+path; this currently may allocate on the audio thread. A Note On that would
+exceed either configured bound returns `CapacityExceeded` before any Key On
+write. Drum notes merged into an existing group are checked against the same
+per-group lease limit.
 
-This is a preparatory allocation reduction for internal note bookkeeping, not
-a real-time-safety certification. The current by-value result objects still
+This is a bounded-capacity guard and an outer-container allocation reduction,
+not a guarantee that Note On is allocation-free or real-time safe. The current by-value result objects still
 contain dynamic vectors and strings; route preparation and playback-plan IDs
 also copy dynamic strings. The block renderer therefore remains a reference
 integration until fixed-capacity result types, prebuilt playback plans and a
