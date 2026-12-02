@@ -98,9 +98,12 @@ SWP00 envelope is in Release after the second event.
 
 This block processor is a deterministic integration/reference path, not yet a
 real-time-safe AU/VST callback implementation: the dispatcher currently uses
-dynamic result and held-note containers. The queue itself is fixed-capacity and
-allocation-free, but the complete dispatcher still needs a preallocated voice
-state/result API before it can be certified callback-safe.
+dynamic result and held-note containers. The SPSC ingress and audio timeline
+queues are fixed-capacity and allocation-free, and the audio-side event transfer
+uses peek/commit so timeline backpressure does not discard producer events.
+The complete dispatcher still needs a preallocated voice-state/result API and
+an audit of all voice preparation/string copies before callback safety can be
+claimed.
 
 
 ## XG Multi Part Pitch Bend and Aftertouch
