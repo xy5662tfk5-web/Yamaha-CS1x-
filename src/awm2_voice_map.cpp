@@ -210,6 +210,7 @@ Awm2VoiceMapResult Awm2VoiceMap::prepareNote(
     plan.detuneTenthsHz = request.detuneTenthsHz;
     plan.rawLayerParameterBytes = request.rawLayerParameterBytes;
     plan.effectiveLayerParameterBytes = request.effectiveLayerParameterBytes;
+    plan.effectiveMultiPartParameterBytes = request.effectiveMultiPartParameterBytes;
     plan.controlOffsets = request.controlOffsets;
     plan.commonParameters = request.commonParameters;
     plan.swp00Controls = selected->swp00Controls;
