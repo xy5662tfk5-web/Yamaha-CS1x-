@@ -62,7 +62,7 @@ struct Awm2VoiceZone {
 };
 
 struct Awm2VoicePlaybackPlan {
-    FixedString<255> zoneId;
+    FixedString<96> zoneId;
     FixedString<255> sampleId;
     Awm2VoiceZoneKind kind{Awm2VoiceZoneKind::Melodic};
     std::uint8_t drumSetupIndex{0xff};
