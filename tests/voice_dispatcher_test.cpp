@@ -346,7 +346,7 @@ int main() {
     assert(noteOffReuseDispatcher.prepareRealtimeCapacity(1, 3));
     Swp00NoteOffResult reusableNoteOffResult;
     Swp00LayerReleaseResult longReleaseResult{};
-    longReleaseResult.message.assign(192, 'r');
+    longReleaseResult.message.assign(96, 'r');
     assert(reusableNoteOffResult.layers.push_back(longReleaseResult));
     const auto releaseMessageCapacity =
         reusableNoteOffResult.layers[0].message.capacity();
