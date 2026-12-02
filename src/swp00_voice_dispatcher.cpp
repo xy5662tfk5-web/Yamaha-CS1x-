@@ -2374,6 +2374,65 @@ Swp00VoiceDispatcher::allNotesOffMultiPartRealtime(
     return result;
 }
 
+Swp00AllSoundOffResult Swp00VoiceDispatcher::allSoundsOff(
+    std::uint8_t midiChannel) {
+    Swp00AllSoundOffResult result;
+    result.midiChannel = midiChannel;
+    if (midiChannel > 15) {
+        result.status = Swp00AllSoundOffStatus::InvalidMidiChannel;
+        return result;
+    }
+
+    for (std::size_t index = 0; index < voiceOwners_.size(); ++index) {
+        auto& owner = voiceOwners_[index];
+        if (owner.kind == VoiceOwnerKind::None ||
+            owner.midiChannel != midiChannel)
+            continue;
+
+        Swp00EnvelopeStatus envelope{};
+        FixedString<255> error;
+        if (!readSwp00VoiceEnvelopeStatus(
+                swp_, static_cast<std::uint8_t>(index), envelope, &error)) {
+            result.status = Swp00AllSoundOffStatus::RegisterReadFailed;
+            result.message = error.view();
+            return result;
+        }
+
+        if (!envelope.active) {
+            owner = {};
+            ++result.alreadyInactiveVoiceCount;
+            continue;
+        }
+
+        // This is deliberately not Note Off. SWP00 enters its terminal
+        // envelope state immediately; no release ramp, sustain deferral or
+        // Sostenuto/Hold1 deferral is performed. The host HeldNote group and
+        // Part controller latches remain intact so later Note Off still
+        // consumes the original MIDI key state.
+        if (!swp_.silence_voice_immediately(static_cast<std::uint8_t>(index))) {
+            result.status = Swp00AllSoundOffStatus::RegisterWriteFailed;
+            result.message = "SWP00 rejected an immediate voice-silence request";
+            return result;
+        }
+
+        owner = {};
+        ++result.silencedVoiceCount;
+    }
+
+    // CC120 is an immediate sound stop, not a key-release event. Keep host
+    // held-key groups so later Note Offs are consumed normally, but discard
+    // suspended Mono fallback snapshots for this input channel: no older
+    // key may be re-keyed after All Sound Off.
+    for (auto& held : heldNotes_) {
+        if (held.multiPart && held.midiChannel == midiChannel)
+            held.monoPartVoices.clear();
+    }
+
+    result.status = Swp00AllSoundOffStatus::Completed;
+    return result;
+
+}
+
 Swp00AllSoundOffResult Swp00VoiceDispatcher::allSoundsOffMultiPart(
     std::uint8_t midiChannel) {
     Swp00AllSoundOffResult result;
