@@ -295,15 +295,25 @@ within its configured limits. The per-note `Swp00NoteOnResult.layers` and
 `Swp00NoteOffResult.layers` lists also now use `FixedCapacityVector<T, 32>`,
 matching the 32 physical SWP00 voice channels; their backing arrays are part
 of the result object and `clear()` retains nested string capacities for reuse.
+The Performance dispatcher also exposes `noteOnInto(..., result)`. A host
+can retain one `Swp00NoteOnResult` object and pass it repeatedly; the fixed
+layer-result slots remain alive and their string capacities can be reused.
+The existing by-value `noteOn()` remains as a compatibility wrapper. The
+Performance block renderer now keeps one scratch Note On result for the
+duration of each block and reuses it for all non-zero-velocity Note On events
+inside that block.
+
 This does not yet make the by-value Note On/Off APIs allocation-free: result
 layer strings can still allocate on first assignment, route preparation and
 playback-plan IDs copy dynamic strings, and clearing/reusing lease elements
 destroys their owned string objects. Other aggregate results such as
-All Notes Off/Sustain still contain dynamic result lists. The block renderer
-therefore remains a reference integration until caller-owned reusable result
-objects, prebuilt/fixed-string playback plans and a complete allocation audit
-are in place. Hosts that do not call `prepareRealtimeCapacity()` retain the
-existing dynamically growing held-note behavior.
+All Notes Off/Sustain still contain dynamic result lists. The Multi Part and
+Drum Setup Note On APIs still use their by-value result path. The block
+renderer therefore remains a reference integration until persistent
+caller-owned results are used throughout Performance and Multi, prebuilt/
+fixed-string playback plans exist, and a complete allocation audit is in
+place. Hosts that do not call `prepareRealtimeCapacity()` retain the existing
+dynamically growing held-note behavior.
 
 
 ## Performance-mode Pitch Bend
