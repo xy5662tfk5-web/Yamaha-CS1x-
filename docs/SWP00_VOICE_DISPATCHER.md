@@ -111,13 +111,20 @@ Automated heap-counter tests verify zero allocations for prepared Performance
 and XG Multi sample-frame blocks, including SPSC ingress-to-timeline transfer.
 
 The verified tests also cover live Performance Pitch Bend; Multi Part CC7/CC10,
-Pitch Bend and Channel/Key Aftertouch on held voices; Drum Setup Note On/Off;
-timestamped panel Attack edits and Master Output Volume changes; and bounded
-invalid SWP00/AWM2 error paths. The SWP00 core renderer uses fixed per-voice
-state and fixed `std::array` Reverb/Chorus/Variation delay memories; waveform
-ROM vector storage is installed outside rendering. The zero-allocation block
-tests execute the SWP00 sample render under the heap counter as part of the
-end-to-end path.
+Pitch Bend and Channel/Key Aftertouch on held voices; XG Part Hold1 CC64 and
+Sostenuto CC66 down/up release; Drum Setup Note On/Off; timestamped panel
+Attack edits and Master Output Volume changes; bounded invalid SWP00/AWM2
+error paths; and exact-match/missing-profile MEG image application.
+
+A separate direct `Swp00::render()` heap audit keeps an AWM2 voice active and
+renders four consecutive 32-frame blocks with MEG Variation control modes
+`0x00`, `0x40`, `0x80` and `0xc0`. All four PCM/effects branches complete
+with zero calls to `operator new`. The SWP00 core renderer uses fixed
+per-voice state and fixed `std::array` Reverb/Chorus/Variation delay memories;
+waveform ROM vector storage is installed before rendering and read through
+the fixed ROM-cache pointer. A separate MEG profile test checks bounded
+no-match diagnostics and exact-match writes to the 64 offset and 192 constant
+register bytes without heap allocation.
 
 The SPSC ingress and audio timeline queues are fixed-capacity and
 allocation-free; audio-side transfer uses peek/commit so timeline backpressure
@@ -148,8 +155,8 @@ Swp00MidiEventQueue additionally carries 14-bit Pitch Bend (valueLsb + value/MSB
 The prepared Multi block path has zero-heap-allocation tests for mapped
 Note On/Off blocks and SPSC ingress → audio timeline → 16-Part render. The
 shared dispatcher also has zero-heap tests for prepared Multi Part and Drum
-Setup Note On/Off, Sustain-up, Multi All Notes Off, live Volume/Pan/Pitch Bend/
-Aftertouch updates, and invalid bounded-diagnostic cases. Calls remain
+Setup Note On/Off, Sustain-up, XG Part Hold1 CC64, Sostenuto CC66,
+Multi All Notes Off, live Volume/Pan/Pitch Bend/Aftertouch updates, and invalid bounded-diagnostic cases. Calls remain
 serialized against SWP00 register/render access. Channel/Key Aftertouch Pitch
 Control is implemented here; their filter/amp/LFO destinations are not yet
 translated to SWP00 controls. Exact firmware scheduling and real CS1x output
