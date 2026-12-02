@@ -66,6 +66,8 @@ private:
     MultiModeState multi_{};
     Cs1xPanelBinding panel_;
     Swp00VoiceDispatcher dispatcher_;
+    std::array<std::uint8_t, 4> releaseByLayer_{};
+    std::array<std::uint8_t, 16> releaseByPart_{};
     std::unique_ptr<Cs1xSwp00AudioHost> host_;
     bool ready_{};
 };
