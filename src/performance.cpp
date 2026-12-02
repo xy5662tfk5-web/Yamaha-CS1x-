@@ -107,6 +107,53 @@ PerformanceLayerControlOffsets PerformanceLayer::controlOffsets() const noexcept
     };
 }
 
+std::array<std::uint8_t, 0x29>
+PerformanceLayer::effectiveParameterBytes() const noexcept {
+    auto bytes = raw;
+    bytes[0] = voiceBankMsb;
+    bytes[1] = voiceBankLsb;
+    bytes[2] = voiceNumberRaw;
+    bytes[3] = playModeRaw;
+    bytes[4] = noteShiftRaw;
+    bytes[5] = detuneRaw[0];
+    bytes[6] = detuneRaw[1];
+    bytes[7] = volume;
+    bytes[8] = velocitySensitivityDepth;
+    bytes[9] = velocitySensitivityOffsetRaw;
+    bytes[10] = panRaw;
+    bytes[11] = noteLimitLow;
+    bytes[12] = noteLimitHigh;
+    bytes[13] = chorusSend;
+    bytes[14] = reverbSend;
+    bytes[15] = variationSend;
+    bytes[16] = lfoKeySync;
+    bytes[17] = filterCutoffRaw;
+    bytes[18] = filterResonanceRaw;
+    bytes[19] = ampEgAttackRaw;
+    bytes[20] = ampEgDecayRaw;
+    bytes[21] = ampEgReleaseRaw;
+    bytes[22] = receiveNoteMuteRaw;
+    bytes[23] = pitchEgInitialLevelRaw;
+    bytes[24] = pitchEgAttackTimeRaw;
+    bytes[25] = pitchEgReleaseTimeRaw;
+    bytes[26] = pitchEgReleaseLevelRaw;
+    bytes[27] = velocityLimitLow;
+    bytes[28] = velocityLimitHigh;
+    bytes[29] = ampEgSustainLevelRaw;
+    bytes[30] = lfoSpeedRaw;
+    bytes[31] = lfoWave;
+    bytes[32] = lfoAmplitudeDepthRaw;
+    bytes[33] = lfoPitchDepthRaw;
+    bytes[34] = lfoFilterDepthRaw;
+    bytes[35] = filterEgAttackRaw;
+    bytes[36] = filterEgDecayRaw;
+    bytes[37] = filterEgSustainRaw;
+    bytes[38] = filterEgReleaseRaw;
+    bytes[39] = pitchEgAttackLevelRaw;
+    bytes[40] = pitchEgDecayTimeRaw;
+    return bytes;
+}
+
 bool PerformanceLayer::panIsRandom() const noexcept { return panRaw == 0; }
 bool PerformanceLayer::receivesNotes() const noexcept { return receiveNoteMuteRaw != 0; }
 
@@ -323,6 +370,7 @@ std::vector<LayerNoteRequest> routePerformanceNoteOn(
         request.detuneRaw = layer.detuneRaw;
         request.detuneTenthsHz = static_cast<std::int16_t>(layer.detuneTenthsHz());
         request.rawLayerParameterBytes = layer.raw;
+        request.effectiveLayerParameterBytes = layer.effectiveParameterBytes();
         request.controlOffsets = layer.controlOffsets();
         request.commonParameters = performance.common;
         requests.push_back(request);
