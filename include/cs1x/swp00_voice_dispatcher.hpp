@@ -39,7 +39,7 @@ struct Swp00LayerDispatchResult {
     std::uint8_t calibratedMultiPartControlRegisterCount{};
     std::uint8_t drumSetupIndex{0xff};
     FixedString<255> voiceZoneId;
-    FixedString<255> message;
+    FixedString<112> message;
 };
 
 enum class Swp00NoteOnStatus : std::uint8_t {
@@ -89,7 +89,7 @@ struct Swp00LayerReleaseResult {
     std::uint8_t layerIndex{};
     std::uint8_t channel{};
     Swp00LayerReleaseStatus status{Swp00LayerReleaseStatus::Failed};
-    FixedString<255> message;
+    FixedString<112> message;
 };
 
 enum class Swp00NoteOffStatus : std::uint8_t {
