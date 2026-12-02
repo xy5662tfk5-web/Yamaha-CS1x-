@@ -419,6 +419,12 @@ static int runMultiPartDispatcherTestSuite() {
     const bool allocationAuditDrumReleased =
         allocationAuditMultiNoteOff.status == Swp00NoteOffStatus::Released;
 
+    Swp00MegEffectCalibration noVerifiedMegProfiles;
+    FixedString<255> allocationAuditMegError;
+    const bool allocationAuditMissingMegProfile =
+        allocationAuditMultiDispatcher.applyMultiPartSystemEffect1(
+            allocationAuditMulti, noVerifiedMegProfiles, &allocationAuditMegError);
+
     trackHeapAllocations.store(false, std::memory_order_relaxed);
     const auto trackedMultiAllocations =
         trackedHeapAllocationCount.load(std::memory_order_relaxed);
@@ -435,6 +441,8 @@ static int runMultiPartDispatcherTestSuite() {
     assert(allocationAuditMultiAllOff.status == Swp00AllNotesOffStatus::Completed);
     assert(allocationAuditMultiAllOff.noteGroupsReleased == 2);
     assert(allocationAuditDrumStarted && allocationAuditDrumReleased);
+    assert(!allocationAuditMissingMegProfile);
+    assert(!allocationAuditMegError.empty());
     assert(allocationAuditMultiDispatcher.heldNoteCount() == 0);
     assert(trackedMultiAllocations == 0);
 
