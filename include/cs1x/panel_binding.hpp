@@ -113,6 +113,10 @@ public:
                         std::uint8_t note, bool pressed, std::uint8_t velocity,
                         const std::array<std::uint8_t, 4>& releaseSpeedByLayer,
                         const std::array<std::uint8_t, 16>& releaseSpeedByPart) const noexcept;
+    bool queuePanelPitchBend(Swp00MidiEventQueue& queue, std::uint64_t frame,
+                             std::uint16_t value14) const noexcept;
+    bool queuePanelModulation(Swp00MidiEventQueue& queue, std::uint64_t frame,
+                              std::uint8_t value) const noexcept;
     bool queueNoteOn(Swp00MidiEventQueue& queue, std::uint64_t frame,
                      std::uint8_t note, std::uint8_t velocity,
                      const std::array<std::uint8_t, 4>& releaseSpeedByLayer,
