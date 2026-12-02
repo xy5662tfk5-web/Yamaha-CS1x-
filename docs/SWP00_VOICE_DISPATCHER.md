@@ -272,8 +272,9 @@ CC120 All Sound Off silences current channel voices immediately, then clears sus
 Before starting the audio callback, the host may call
 `prepareRealtimeCapacity(maxHeldNoteGroups, maxVoicesPerGroup)` on the
 control/setup thread. The supported bounds are 1..2048 held-note groups and
-1..32 voice leases per group, matching the 16×128 MIDI channel/key address
-space and the shared 32-channel SWP00 pool. On success, the outer held-note
+1..32 voice leases per group. The 2048-group ceiling is a conservative storage
+guard, not a limit on distinct MIDI keys: repeated Note Ons for the same
+channel/key are separate held groups and each consumes a slot. On success, the outer held-note
 vector and the voice/snapshot vectors of existing and subsequently created
 groups are reserved to those limits. A Note On that would exceed either bound
 returns `CapacityExceeded` before any Key On write. Drum notes merged into an
