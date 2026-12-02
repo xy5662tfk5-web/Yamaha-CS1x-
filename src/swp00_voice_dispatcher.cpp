@@ -350,10 +350,9 @@ Swp00VoiceDispatcher::dispatchPerformancePitchBend(
                 continue;
 
             auto& plan = lease.performancePlaybackPlan;
-            plan.pitchBendCents = static_cast<std::int16_t>(result.bendCents);
             const int totalModulation = std::clamp(
                 static_cast<int>(plan.pitchModulationCents) +
-                    static_cast<int>(plan.pitchBendCents),
+                    result.bendCents,
                 -7200, 7200);
             const auto pitchWord = transposeSwp00PitchWordWithRpnTuning(
                 lease.pitchBaseRegisterWord,
@@ -369,7 +368,8 @@ Swp00VoiceDispatcher::dispatchPerformancePitchBend(
                                 static_cast<std::uint8_t>(*pitchWord >> 8U));
             swp_.write_register(channelRegister(0x35, lease.channel),
                                 static_cast<std::uint8_t>(*pitchWord));
-            lease.performancePlaybackPlan.pitchRegisterWord = *pitchWord;
+            plan.pitchBendCents = static_cast<std::int16_t>(result.bendCents);
+            plan.pitchRegisterWord = *pitchWord;
             ++result.updatedVoiceCount;
         }
     }
