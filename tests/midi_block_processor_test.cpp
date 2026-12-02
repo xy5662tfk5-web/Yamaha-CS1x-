@@ -425,6 +425,44 @@ void assertPreparedSpscMultiBlockHasNoHeapAllocations() {
     assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
 }
 
+void assertPreparedMegEffectApplyHasNoHeapAllocations() {
+    MultiModeState multi;
+    Swp00MegEffectCalibration calibration;
+    Swp00MegEffectImage image;
+    image.control = 0x80;
+    for (std::size_t i = 0; i < image.offsetBytes.size(); ++i)
+        image.offsetBytes[i] = static_cast<std::uint8_t>(i * 3U);
+    for (std::size_t i = 0; i < image.constantBytes.size(); ++i)
+        image.constantBytes[i] = static_cast<std::uint8_t>(i * 5U);
+
+    std::string setupError;
+    assert(calibration.addProfile(
+        multi.effect1(), image, WaveMapEvidence::DumpVerified,
+        "synthetic MEG register image for bounded-write test", &setupError));
+    assert(setupError.empty());
+
+    Swp00MegEffectCalibration emptyCalibration;
+    Swp00 swp;
+    FixedString<255> boundedError;
+    trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
+    const bool missingProfileApplied =
+        emptyCalibration.apply(multi.effect1(), swp, &boundedError);
+    const bool matchedProfileApplied =
+        calibration.apply(multi.effect1(), swp, &boundedError);
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+
+    assert(!missingProfileApplied);
+    assert(matchedProfileApplied);
+    assert(boundedError.empty());
+    assert(swp.read_register(0x04) == image.control);
+    assert(swp.read_register(0x180) == image.offsetBytes[0]);
+    assert(swp.read_register(0x1ff) == image.offsetBytes.back());
+    assert(swp.read_register(0x200) == image.constantBytes[0]);
+    assert(swp.read_register(0x37f) == image.constantBytes.back());
+    assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
+}
+
 void assertSwp00RenderEffectsHaveNoHeapAllocations() {
     Awm2SampleMap samples;
     Swp00WaveBusMap bus;
@@ -1563,6 +1601,7 @@ int main() {
     assertPreparedMultiBlockHasNoHeapAllocations();
     assertPreparedSpscPerformanceBlockHasNoHeapAllocations();
     assertPreparedSpscMultiBlockHasNoHeapAllocations();
+    assertPreparedMegEffectApplyHasNoHeapAllocations();
     assertSwp00RenderEffectsHaveNoHeapAllocations();
 
     std::cout << "SWP00 MIDI block processor tests passed.\n";
