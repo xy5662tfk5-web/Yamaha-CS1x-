@@ -281,6 +281,61 @@ static int runMultiPartDispatcherTestSuite() {
     assert(realtimeMultiAllOff.noteGroupsReleased == 2);
     assert(realtimeMultiAllOff.releasedVoiceCount == 2);
     assert(realtimeAllOffDispatcher.heldNoteCount() == 0);
+    // Allocation audit for the prepared XG Multi event path. All setup,
+    // maps, Part state and fixed result buffers exist before tracking starts.
+    Swp00 allocationAuditMultiSwp;
+    Swp00VoiceDispatcher allocationAuditMultiDispatcher(
+        allocationAuditMultiSwp, voices, samples, bus);
+    MultiModeState allocationAuditMulti;
+    clearElementReserves(allocationAuditMulti);
+    assert(allocationAuditMultiDispatcher.prepareRealtimeCapacity(4, 16));
+    Swp00NoteOnResult allocationAuditMultiNoteOn;
+    Swp00NoteOffResult allocationAuditMultiNoteOff;
+    const std::array<std::uint8_t, 16> allocationAuditMultiRelease{};
+    trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
+
+    allocationAuditMultiDispatcher.noteOnMultiPartInto(
+        allocationAuditMulti, 3, 70, 100, allocationAuditMultiNoteOn, true);
+    const bool allocationAuditMultiStarted =
+        allocationAuditMultiNoteOn.status == Swp00NoteOnStatus::Started;
+    allocationAuditMultiDispatcher.noteOffMultiPartInto(
+        3, 70, allocationAuditMultiRelease, allocationAuditMultiNoteOff);
+    const bool allocationAuditMultiReleased =
+        allocationAuditMultiNoteOff.status == Swp00NoteOffStatus::Released;
+
+    const auto allocationAuditMultiSustainDown =
+        allocationAuditMultiDispatcher.setSustainPedalRealtime(3, 127);
+    allocationAuditMultiDispatcher.noteOnMultiPartInto(
+        allocationAuditMulti, 3, 71, 100, allocationAuditMultiNoteOn, true);
+    allocationAuditMultiDispatcher.noteOffMultiPartInto(
+        3, 71, allocationAuditMultiRelease, allocationAuditMultiNoteOff);
+    const bool allocationAuditMultiDeferred =
+        allocationAuditMultiNoteOff.status == Swp00NoteOffStatus::DeferredBySustain;
+    const auto allocationAuditMultiSustainUp =
+        allocationAuditMultiDispatcher.setSustainPedalRealtime(3, 0);
+
+    allocationAuditMultiDispatcher.noteOnMultiPartInto(
+        allocationAuditMulti, 3, 72, 100, allocationAuditMultiNoteOn, true);
+    allocationAuditMultiDispatcher.noteOnMultiPartInto(
+        allocationAuditMulti, 3, 73, 100, allocationAuditMultiNoteOn, true);
+    const auto allocationAuditMultiAllOff =
+        allocationAuditMultiDispatcher.allNotesOffMultiPartRealtime(
+            3, allocationAuditMultiRelease);
+
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+    const auto trackedMultiAllocations =
+        trackedHeapAllocationCount.load(std::memory_order_relaxed);
+    assert(allocationAuditMultiStarted && allocationAuditMultiReleased);
+    assert(allocationAuditMultiSustainDown.status == Swp00SustainStatus::Updated);
+    assert(allocationAuditMultiDeferred);
+    assert(allocationAuditMultiSustainUp.status == Swp00SustainStatus::Updated);
+    assert(allocationAuditMultiSustainUp.releasedNoteGroups == 1);
+    assert(allocationAuditMultiAllOff.status == Swp00AllNotesOffStatus::Completed);
+    assert(allocationAuditMultiAllOff.noteGroupsReleased == 2);
+    assert(allocationAuditMultiDispatcher.heldNoteCount() == 0);
+    assert(trackedMultiAllocations == 0);
+
     // Mono Parts reuse their one active SWP00 channel for each new key.
     // A stale Note Off for a superseded key must not release the latest note.
     Swp00 monoSwp;
