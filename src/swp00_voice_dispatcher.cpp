@@ -179,7 +179,7 @@ void Swp00VoiceDispatcher::recycleAndEraseHeldNote(
 
 std::uint8_t Swp00VoiceDispatcher::findInactiveVoiceForMultiPart(
     const MultiModeState& multi, std::uint8_t requestedPart,
-    std::string& error, bool& blockedByElementReserve) {
+    FixedString<255>& error, bool& blockedByElementReserve) {
     blockedByElementReserve = false;
     if (requestedPart >= MultiModeState::partCount) {
         error = "Multi Part index is outside 0..15";
@@ -303,12 +303,12 @@ void Swp00VoiceDispatcher::noteOnInto(
         layerResult.receivedVelocity = request.inputVelocity;
         layerResult.appliedVelocity = request.inputVelocity;
 
-        std::string error;
+        FixedString<255> error;
         const auto channel = findFirstInactiveSwp00Voice(swp_, &error);
         if (!channel) {
             if (!error.empty()) {
                 layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
-                layerResult.message = std::move(error);
+                layerResult.message = error.view();
             } else {
                 layerResult.status = Swp00LayerDispatchStatus::NoIdleVoice;
                 layerResult.message = "All 32 SWP00 envelope channels are active";
@@ -393,7 +393,7 @@ void Swp00VoiceDispatcher::noteOnInto(
         if (!applySwp00CompletePlaybackAndKeyOn(
                 swp_, playbackPlan, allowHypothesis, &error)) {
             layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
-            layerResult.message = std::move(error);
+            layerResult.message = error.view();
             result.layers.push_back(std::move(layerResult));
             continue;
         }
@@ -595,7 +595,7 @@ Swp00VoiceDispatcher::refreshHeldMultiPartToneControls(
                 continue;
 
             Swp00EnvelopeStatus envelope{};
-            std::string error;
+            FixedString<255> error;
             if (!readSwp00VoiceEnvelopeStatus(
                     swp_, lease.channel, envelope, &error) || !envelope.active)
                 continue;
@@ -818,10 +818,10 @@ Swp00MultiPartMixerUpdateResult Swp00VoiceDispatcher::refreshMultiPartMixer(
             }
 
             Swp00EnvelopeStatus envelope{};
-            std::string error;
+            FixedString<255> error;
             if (!readSwp00VoiceEnvelopeStatus(swp_, lease.channel, envelope, &error)) {
                 ++result.failedVoiceCount;
-                result.message = std::move(error);
+                result.message = error.view();
                 continue;
             }
             if (!envelope.active)
@@ -979,14 +979,14 @@ void Swp00VoiceDispatcher::noteOnDrumSetupInto(
         layerResult.appliedVelocity = drum.outputVelocity;
         layerResult.drumSetupIndex = drum.setupIndex;
 
-        std::string error;
+        FixedString<255> error;
         bool blockedByElementReserve = false;
         const auto channel = findInactiveVoiceForMultiPart(
             multi, drum.partIndex, error, blockedByElementReserve);
         if (channel == 0xff) {
             if (!error.empty()) {
                 layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
-                layerResult.message = std::move(error);
+                layerResult.message = error.view();
             } else if (blockedByElementReserve) {
                 layerResult.status = Swp00LayerDispatchStatus::NoVoiceDueToElementReserve;
                 layerResult.message = "Idle SWP00 elements are protected by other Multi Parts' Element Reserve";
@@ -1045,7 +1045,7 @@ void Swp00VoiceDispatcher::noteOnDrumSetupInto(
         if (!applySwp00CompletePlaybackAndKeyOn(
                 swp_, prepared.plan, allowHypothesis, &error)) {
             layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
-            layerResult.message = std::move(error);
+            layerResult.message = error.view();
             result.layers.push_back(std::move(layerResult));
             continue;
         }
@@ -1199,7 +1199,7 @@ void Swp00VoiceDispatcher::noteOnMultiPartInto(
         layerResult.receivedVelocity = part.velocity;
         layerResult.appliedVelocity = part.outputVelocity;
 
-        std::string error;
+        FixedString<255> error;
         bool blockedByElementReserve = false;
         const bool monoPart = part.rawParameters[0x05] == 0x00;
         const bool sameNoteSingleVoice = part.rawParameters[0x06] == 0x00;
@@ -1269,7 +1269,7 @@ void Swp00VoiceDispatcher::noteOnMultiPartInto(
         if (channel == 0xff) {
             if (!error.empty()) {
                 layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
-                layerResult.message = std::move(error);
+                layerResult.message = error.view();
             } else if (blockedByElementReserve) {
                 layerResult.status = Swp00LayerDispatchStatus::NoVoiceDueToElementReserve;
                 layerResult.message = "Idle SWP00 elements are protected by other Multi Parts' Element Reserve";
@@ -1366,7 +1366,7 @@ void Swp00VoiceDispatcher::noteOnMultiPartInto(
         if (!applySwp00CompletePlaybackAndKeyOn(
                 swp_, prepared.plan, allowHypothesis, &error)) {
             layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
-            layerResult.message = std::move(error);
+            layerResult.message = error.view();
             result.layers.push_back(std::move(layerResult));
             continue;
         }
@@ -1391,7 +1391,7 @@ void Swp00VoiceDispatcher::noteOnMultiPartInto(
              victimIndex < monoSupersededCount; ++victimIndex) {
             const auto victim = monoSupersededChannels[victimIndex];
             Swp00EnvelopeStatus envelope{};
-            std::string silenceError;
+            FixedString<255> silenceError;
             if (!readSwp00VoiceEnvelopeStatus(
                     swp_, victim, envelope, &silenceError)) {
                 layerResult.message =
@@ -1476,10 +1476,10 @@ Swp00LayerReleaseResult Swp00VoiceDispatcher::releaseHeldVoice(
     layerResult.channel = lease.channel;
 
     Swp00EnvelopeStatus envelope{};
-    std::string error;
+    FixedString<255> error;
     if (!readSwp00VoiceEnvelopeStatus(swp_, lease.channel, envelope, &error)) {
         layerResult.status = Swp00LayerReleaseStatus::Failed;
-        layerResult.message = std::move(error);
+        layerResult.message = error.view();
         return layerResult;
     }
     if (!envelope.active) {
@@ -1494,7 +1494,7 @@ Swp00LayerReleaseResult Swp00VoiceDispatcher::releaseHeldVoice(
     const auto priorDecayLevel = swp_.read_register(decayLevelAddress);
     if (!triggerSwp00VoiceRelease(swp_, lease.channel, releaseSpeed, &error)) {
         layerResult.status = Swp00LayerReleaseStatus::Failed;
-        layerResult.message = std::move(error);
+        layerResult.message = error.view();
         return layerResult;
     }
 
@@ -1702,7 +1702,7 @@ bool Swp00VoiceDispatcher::restoreMonophonicPartFallback(
         if (snapshot == candidate->monoPartVoices.end())
             continue;
 
-        std::string error;
+        FixedString<255> error;
         if (!applySwp00CompletePlaybackAndKeyOn(
                 swp_, snapshot->plan, snapshot->allowHypothesis, &error))
             return false;
@@ -1933,10 +1933,10 @@ Swp00MultiPartPitchUpdateResult Swp00VoiceDispatcher::updateHeldMultiPartPitch(
             }
 
             Swp00EnvelopeStatus envelope{};
-            std::string error;
+            FixedString<255> error;
             if (!readSwp00VoiceEnvelopeStatus(swp_, lease.channel, envelope, &error)) {
                 ++result.failedVoiceCount;
-                result.message = std::move(error);
+                result.message = error.view();
                 continue;
             }
             if (!envelope.active)
@@ -2383,11 +2383,11 @@ Swp00AllSoundOffResult Swp00VoiceDispatcher::allSoundsOffMultiPart(
             continue;
 
         Swp00EnvelopeStatus envelope{};
-        std::string error;
+        FixedString<255> error;
         if (!readSwp00VoiceEnvelopeStatus(
                 swp_, static_cast<std::uint8_t>(index), envelope, &error)) {
             result.status = Swp00AllSoundOffStatus::RegisterReadFailed;
-            result.message = std::move(error);
+            result.message = error.view();
             return result;
         }
 
