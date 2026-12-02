@@ -653,7 +653,8 @@ Swp00MidiBlockResult renderSwp00RealtimePanelModeBlock(
                 event.releaseSpeedByPart);
             accepted =
                 performanceSustain.status != Swp00SustainStatus::InvalidMidiChannel &&
-                multiSustain.accepted();
+                (multiSustain.accepted() ||
+                 multiSustain.midiState.status == MultiPartMidiUpdateStatus::NoMatchingParts);
             break;
         }
 
@@ -678,7 +679,8 @@ Swp00MidiBlockResult renderSwp00RealtimePanelModeBlock(
                 multi, event.midiChannel, event.valueLsb, event.value);
             accepted = performanceBend.accepted ||
                 multiBend.midiState.status == MultiPartMidiUpdateStatus::Applied ||
-                multiBend.midiState.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch;
+                multiBend.midiState.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch ||
+                multiBend.midiState.status == MultiPartMidiUpdateStatus::NoMatchingParts;
             break;
         }
 
@@ -687,7 +689,8 @@ Swp00MidiBlockResult renderSwp00RealtimePanelModeBlock(
                 multi, event.midiChannel, event.value);
             accepted =
                 update.midiState.status == MultiPartMidiUpdateStatus::Applied ||
-                update.midiState.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch;
+                update.midiState.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch ||
+                update.midiState.status == MultiPartMidiUpdateStatus::NoMatchingParts;
             break;
         }
 
@@ -696,7 +699,8 @@ Swp00MidiBlockResult renderSwp00RealtimePanelModeBlock(
                 multi, event.midiChannel, event.note, event.value);
             accepted =
                 update.midiState.status == MultiPartMidiUpdateStatus::Applied ||
-                update.midiState.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch;
+                update.midiState.status == MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch ||
+                update.midiState.status == MultiPartMidiUpdateStatus::NoMatchingParts;
             break;
         }
 
