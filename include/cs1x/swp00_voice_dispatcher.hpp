@@ -407,6 +407,8 @@ public:
 
     // Immediate CC120 semantics: silence current Multi Part voices without
     // synthesizing Note Off, clearing held-note groups or resetting pedals.
+    Swp00AllSoundOffResult allSoundsOff(
+        std::uint8_t midiChannel);
     Swp00AllSoundOffResult allSoundsOffMultiPart(
         std::uint8_t midiChannel);
 
