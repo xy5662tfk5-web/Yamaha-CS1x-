@@ -367,6 +367,9 @@ public:
     std::size_t preparedVoicesPerGroupCapacity() const noexcept {
         return preparedVoicesPerGroup_;
     }
+    std::size_t availablePreparedHeldNoteGroups() const noexcept {
+        return freeHeldNoteSlots_.size();
+    }
 
 private:
     enum class VoiceOwnerKind : std::uint8_t {
@@ -445,9 +448,9 @@ private:
     const Swp00MultiPartControlCalibration* multiPartControlCalibration_{};
     const Swp00PortamentoCalibration* portamentoCalibration_{};
     std::vector<HeldNote> heldNotes_;
-    // Non-zero only after setup-time reservation of heldNotes_' outer vector.
-    // Existing inner vectors are reserved then; newly-created groups still
-    // reserve their own inner vectors in the current dynamic dispatch path.
+    // Prepared inactive slots retain their inner vector buffers across Note
+    // On/Off cycles. Both outer vectors are reserved during setup.
+    std::vector<HeldNote> freeHeldNoteSlots_;
     std::size_t preparedHeldNoteGroups_{};
     std::size_t preparedVoicesPerGroup_{};
     std::array<EnvelopeBaseline, 32> envelopeBaselines_{};
@@ -461,6 +464,9 @@ private:
     bool canAddHeldNoteGroup(std::size_t voiceCount) const noexcept;
     bool canAppendToLastHeldNoteGroup(std::size_t additionalVoiceCount) const noexcept;
     void reserveHeldNoteStorage(HeldNote& held, std::size_t minimumVoices);
+    bool acquireHeldNoteStorage(HeldNote& held, std::size_t minimumVoices);
+    void recycleUnusedHeldNote(HeldNote&& held) noexcept;
+    void recycleAndEraseHeldNote(std::vector<HeldNote>::iterator held);
 
     std::uint8_t findInactiveVoiceForMultiPart(
         const MultiModeState& multi, std::uint8_t requestedPart,
