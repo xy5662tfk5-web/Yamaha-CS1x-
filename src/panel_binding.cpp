@@ -78,6 +78,13 @@ Cs1xPanelBinding::Cs1xPanelBinding(
     refreshPerformanceBase();
 }
 
+void Cs1xPanelBinding::setMode(Cs1xPanelMode mode) noexcept {
+    mode_ = mode;
+    if (mode == Cs1xPanelMode::Performance ||
+        mode == Cs1xPanelMode::Multi)
+        audioMode_ = mode;
+}
+
 std::uint8_t Cs1xPanelBinding::clamp7(int value) noexcept {
     return static_cast<std::uint8_t>(std::clamp(value, 0, 127));
 }
