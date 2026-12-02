@@ -6,9 +6,8 @@
   const knobIds = ["master_volume", "attack", "release", "assign1",
                    "cutoff", "resonance", "assign2"];
 
-  function emit(control, value) {
-    const message = { type: "cs1x-panel-control", control, value: clamp(value) };
-    window.dispatchEvent(new CustomEvent("cs1x-panel-control", { detail: message }));
+  function postMessage(message, eventName) {
+    window.dispatchEvent(new CustomEvent(eventName, { detail: message }));
     if (window.cs1xNativeBridge &&
         typeof window.cs1xNativeBridge.postMessage === "function") {
       window.cs1xNativeBridge.postMessage(JSON.stringify(message));
@@ -17,6 +16,23 @@
         window.webkit.messageHandlers.cs1xPanel) {
       window.webkit.messageHandlers.cs1xPanel.postMessage(message);
     }
+  }
+
+  function emit(control, value) {
+    postMessage(
+      { type: "cs1x-panel-control", control, value: clamp(value) },
+      "cs1x-panel-control"
+    );
+  }
+
+  function emitNote(note, pressed, velocity = 96) {
+    const message = {
+      type: "cs1x-panel-note",
+      note: clamp(note),
+      pressed: Boolean(pressed),
+      velocity: clamp(velocity)
+    };
+    postMessage(message, "cs1x-panel-note");
   }
 
   function pointerValue(event, target) {
@@ -63,6 +79,75 @@
 
   document.querySelectorAll("[data-kind='knob']").forEach(bindKnob);
 
+  function pointerVelocity(event) {
+    if (event.pointerType === "pen" && event.pressure > 0)
+      return clamp(16 + event.pressure * 111);
+    return 96;
+  }
+
+  function bindKey(target) {
+    const note = Number(target.dataset.midiNote);
+    if (!Number.isInteger(note) || note < 36 || note > 96) return;
+
+    const activePointers = new Set();
+    let keyboardDown = false;
+    let pressed = false;
+
+    const press = (velocity) => {
+      if (pressed) return;
+      pressed = true;
+      target.setAttribute("aria-pressed", "true");
+      emitNote(note, true, velocity);
+    };
+    const releaseIfIdle = () => {
+      if (!pressed || activePointers.size !== 0 || keyboardDown) return;
+      pressed = false;
+      target.setAttribute("aria-pressed", "false");
+      emitNote(note, false, 0);
+    };
+
+    target.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      target.focus({ preventScroll: true });
+      target.setPointerCapture(event.pointerId);
+      if (activePointers.has(event.pointerId)) return;
+      activePointers.add(event.pointerId);
+      press(pointerVelocity(event));
+    });
+    target.addEventListener("pointerup", (event) => {
+      activePointers.delete(event.pointerId);
+      releaseIfIdle();
+    });
+    target.addEventListener("pointercancel", (event) => {
+      activePointers.delete(event.pointerId);
+      releaseIfIdle();
+    });
+    target.addEventListener("lostpointercapture", (event) => {
+      activePointers.delete(event.pointerId);
+      releaseIfIdle();
+    });
+    target.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      if (event.repeat || keyboardDown) return;
+      keyboardDown = true;
+      press(96);
+    });
+    target.addEventListener("keyup", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      keyboardDown = false;
+      releaseIfIdle();
+    });
+    target.addEventListener("blur", () => {
+      keyboardDown = false;
+      activePointers.clear();
+      releaseIfIdle();
+    });
+  }
+
+  document.querySelectorAll("[data-kind='key']").forEach(bindKey);
+
   let sceneCycle = -1;
   document.querySelectorAll("[data-kind='button']").forEach((target) => {
     target.addEventListener("click", () => {
@@ -100,6 +185,7 @@
       target.setAttribute("aria-valuenow", String(clamp(value)));
       return true;
     },
-    emit
+    emit,
+    emitNote
   };
 })();
