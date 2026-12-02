@@ -119,7 +119,7 @@ public:
         const void* labels[] = {CFSTR("Sine"), CFSTR("Saw"), CFSTR("Square")};
         *outStrings = CFArrayCreate(
             kCFAllocatorDefault, labels, 3, &kCFTypeArrayCallBacks);
-        return *outStrings != nullptr ? noErr : memFullErr;
+        return *outStrings != nullptr ? noErr : kAudioUnitErr_InvalidPropertyValue;
     }
 
     OSStatus GetPropertyInfo(
