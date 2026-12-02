@@ -329,6 +329,27 @@ static Swp00MidiBlockResult renderSwp00MultiPartMidiBlockImpl(
 
             // CS1x Channel Mode: All Notes Off and both Omni Mode changes
             // perform the same note-release action. They bypass Rcv CC.
+            if (event.controller == 126 || event.controller == 127) {
+                const bool validModeData =
+                    event.controller == 126 ? event.value <= 16
+                                            : event.value == 0;
+                if (!validModeData) {
+                    accepted = false;
+                } else {
+                    // CS1x Mono/Poly Channel Mode performs immediate All
+                    // Sounds Off before changing the receiving Part states.
+                    const auto allSoundOff = dispatcher.allSoundsOff(
+                        event.midiChannel);
+                    const auto modeUpdate = multi.applyMidiControlChange(
+                        event.midiChannel, event.controller, event.value);
+                    accepted =
+                        allSoundOff.status == Swp00AllSoundOffStatus::Completed &&
+                        (modeUpdate.status == MultiPartMidiUpdateStatus::Applied ||
+                         modeUpdate.status == MultiPartMidiUpdateStatus::NoMatchingParts);
+                }
+                break;
+            }
+
             if (event.controller == 123 || event.controller == 124 ||
                 event.controller == 125) {
                 if (event.value != 0) {
