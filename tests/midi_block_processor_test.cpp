@@ -921,6 +921,99 @@ int main() {
     assert(!glideDispatcher.hasActiveMultiPartPortamento());
     assert(readGlidePitch(glideDestinationChannel) == *glideTargetWord);
 
+    // Performance Pitch Bend uses the Yamaha Common Bend Pitch Control value.
+    // The fixture uses +2 semitones (raw 0x42): the first note starts neutral,
+    // the wheel bends it at frame 8, and a later note inherits the held wheel.
+    auto bendSwp = std::make_unique<Swp00>();
+    std::vector<std::uint8_t> bendRom(256, 0xff);
+    for (std::size_t sampleIndex = 0; sampleIndex < 128; ++sampleIndex) {
+        const std::int16_t sample = (sampleIndex & 8U) ? 12000 : -12000;
+        const auto address = sampleIndex * 2;
+        bendRom[address] = static_cast<std::uint8_t>(sample & 0xff);
+        bendRom[address + 1] = static_cast<std::uint8_t>(
+            (static_cast<std::uint16_t>(sample) >> 8) & 0xff);
+    }
+    bendSwp->set_wave_rom(std::move(bendRom));
+    bendSwp->write_register(0x200 + 0xbe * 2, 0x00);
+    bendSwp->write_register(0x200 + 0xbe * 2 + 1, 0x80);
+    bendSwp->write_register(0x200 + 0x01 * 2, 0x00);
+    bendSwp->write_register(0x200 + 0x01 * 2 + 1, 0x80);
+    Swp00VoiceDispatcher bendDispatcher(*bendSwp, voices, samples, bus);
+    auto bendPerformance = performance();
+    bendPerformance.common.pitchBendControl = 0x42;
+    Swp00MidiEventQueue bendQueue;
+    Swp00ScheduledMidiEvent bendOn{};
+    bendOn.type = Swp00MidiEventType::NoteOn;
+    bendOn.absoluteFrame = 0;
+    bendOn.midiChannel = 0;
+    bendOn.note = 60;
+    bendOn.value = 100;
+    bendOn.releaseSpeedByLayer = release;
+    assert(bendQueue.enqueue(bendOn));
+    Swp00ScheduledMidiEvent bendWheel{};
+    bendWheel.type = Swp00MidiEventType::PitchBend;
+    bendWheel.absoluteFrame = 8;
+    bendWheel.midiChannel = 0;
+    bendWheel.valueLsb = 127;
+    bendWheel.value = 127;
+    assert(bendQueue.enqueue(bendWheel));
+    Swp00ScheduledMidiEvent bendOff{};
+    bendOff.type = Swp00MidiEventType::NoteOff;
+    bendOff.absoluteFrame = 24;
+    bendOff.midiChannel = 0;
+    bendOff.note = 60;
+    bendOff.releaseSpeedByLayer = release;
+    assert(bendQueue.enqueue(bendOff));
+    std::array<float, 32> bendLeft{};
+    std::array<float, 32> bendRight{};
+    const auto bendBlock = renderSwp00MidiBlock(
+        *bendSwp, bendDispatcher, bendQueue, bendPerformance, 0,
+        bendLeft.data(), bendRight.data(), bendLeft.size(), true);
+    assert(bendBlock.status == Swp00MidiBlockStatus::Rendered);
+    assert(bendBlock.eventsProcessed == 3);
+    assert(bendBlock.rejectedEvents == 0);
+    const auto readBendPitch = [&](std::uint8_t channel) {
+        return static_cast<std::uint16_t>(
+            (static_cast<std::uint16_t>(bendSwp->read_register(
+                channelRegister(0x34, channel))) << 8U) |
+            bendSwp->read_register(channelRegister(0x35, channel)));
+    };
+    const auto plusTwoSemitones =
+        transposeSwp00PitchWordWithRpnTuning(0x0f00, 0, 0, 200);
+    assert(plusTwoSemitones);
+    assert(readBendPitch(0) == *plusTwoSemitones);
+
+    // The stored wheel position also affects a note started after the event.
+    Swp00ScheduledMidiEvent bentNextNote = bendOn;
+    bentNextNote.absoluteFrame = 32;
+    bentNextNote.note = 64;
+    assert(bendQueue.enqueue(bentNextNote));
+    std::array<float, 1> bentNextLeft{};
+    std::array<float, 1> bentNextRight{};
+    const auto bentNextBlock = renderSwp00MidiBlock(
+        *bendSwp, bendDispatcher, bendQueue, bendPerformance, 32,
+        bentNextLeft.data(), bentNextRight.data(), 1, true);
+    assert(bentNextBlock.eventsProcessed == 1);
+    assert(bentNextBlock.rejectedEvents == 0);
+    assert(readBendPitch(1) == *plusTwoSemitones);
+
+    // Returning the wheel to centre updates the currently held note only.
+    Swp00ScheduledMidiEvent bendCentre{};
+    bendCentre.type = Swp00MidiEventType::PitchBend;
+    bendCentre.absoluteFrame = 33;
+    bendCentre.midiChannel = 0;
+    bendCentre.valueLsb = 0;
+    bendCentre.value = 64;
+    assert(bendQueue.enqueue(bendCentre));
+    std::array<float, 1> centreLeft{};
+    std::array<float, 1> centreRight{};
+    const auto centreBlock = renderSwp00MidiBlock(
+        *bendSwp, bendDispatcher, bendQueue, bendPerformance, 33,
+        centreLeft.data(), centreRight.data(), 1, true);
+    assert(centreBlock.eventsProcessed == 1);
+    assert(centreBlock.rejectedEvents == 0);
+    assert(readBendPitch(1) == 0x0f00);
+
     // Producer-to-audio SPSC ingress bridge. Events are transferred into the
     // audio-owned sorted timeline and still reach the exact SWP00 sample frames.
     auto realtimeSwp = std::make_unique<Swp00>();
