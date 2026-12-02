@@ -209,6 +209,26 @@ int main() {
            event.controller == 1 && event.value == 127);
     assert(panelIngress.emptyApprox());
 
+    // UI knob/mode/selection edits use the same ordered SPSC ingress.
+    assert(panel.queuePanelControl(panelIngress, 572, "attack", 80));
+    assert(panel.queuePanelControl(panelIngress, 576, "master_volume", 90));
+    assert(panel.queuePanelControl(panelIngress, 580, "mode", 0));
+    assert(panel.queuePanelControl(panelIngress, 584, "part", 15));
+    assert(!panel.queuePanelControl(panelIngress, 588, "unknown", 1));
+    assert(!panel.queuePanelControl(panelIngress, 592, "scene", 3));
+    assert(!panel.queuePanelControl(panelIngress, 596, "layer", 4));
+    assert(panelIngress.sizeApprox() == 4);
+    assert(panelIngress.dequeue(event));
+    assert(event.type == Swp00MidiEventType::PanelControl &&
+           event.panelControl == Swp00PanelControl::Attack && event.value == 80);
+    assert(panelIngress.dequeue(event));
+    assert(event.panelControl == Swp00PanelControl::OutputVolume && event.value == 90);
+    assert(panelIngress.dequeue(event));
+    assert(event.panelControl == Swp00PanelControl::Mode && event.value == 0);
+    assert(panelIngress.dequeue(event));
+    assert(event.panelControl == Swp00PanelControl::Part && event.value == 15);
+    assert(panelIngress.emptyApprox());
+
     Swp00MidiEventQueue wheelQueue;
     assert(panel.queuePanelPitchBend(wheelQueue, 320, 0));
     assert(panel.queuePanelPitchBend(wheelQueue, 336, 8192));
