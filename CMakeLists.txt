@@ -241,7 +241,7 @@ if(CS1X_BUILD_AU)
         OUTPUT_NAME "CS1xAU" OSX_ARCHITECTURES "${CMAKE_OSX_ARCHITECTURES}")
     target_include_directories(CS1xAU PRIVATE "${CS1X_AUDIO_UNIT_SDK_DIR}/include")
     target_compile_features(CS1xAU PRIVATE cxx_std_23)
-    target_link_libraries(CS1xAU PRIVATE cs1x_audio_unit_sdk)
+    target_link_libraries(CS1xAU PRIVATE cs1x_audio_unit_sdk cs1x_core)
     add_dependencies(CS1xAU CS1xAUView)
     add_custom_command(TARGET CS1xAU POST_BUILD
         COMMAND "${CMAKE_COMMAND}" -E make_directory
@@ -294,6 +294,7 @@ if(CS1X_BUILD_STANDALONE)
         "${STANDALONE_COREAUDIO_FRAMEWORK}"
         "${STANDALONE_COREMIDI_FRAMEWORK}"
         "${STANDALONE_COREFOUNDATION_FRAMEWORK}"
+        cs1x_core
     )
 
     set(CS1X_STANDALONE_APP "${CMAKE_BINARY_DIR}/Yamaha CS1x Standalone.app")
