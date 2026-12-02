@@ -290,3 +290,23 @@ also copy dynamic strings. The block renderer therefore remains a reference
 integration until fixed-capacity result types, prebuilt playback plans and a
 complete allocation audit are in place. Hosts that do not call
 `prepareRealtimeCapacity()` retain the existing dynamically growing behavior.
+
+
+## Performance-mode Pitch Bend
+
+The Performance block renderer routes MIDI Pitch Bend through
+`dispatchPerformancePitchBend()`. The 14-bit wheel value is retained per
+input MIDI channel (centre 8192), and the active voice pitch registers are
+rewritten at the event's sample boundary. New notes inherit the current wheel
+position. The range comes from Common parameter `Bend Pitch Control` at
+address `60 00 53`: valid raw values are `0x28..0x58`, with `0x40` as
+zero and the documented default `0x42` as +2 semitones. The bend is composed
+with the playback plan's base pitch, RPN tuning and other stored pitch
+modulation rather than accumulating from the last output word.
+
+Performance Modulation Wheel (CC1), Channel Aftertouch, and Key Aftertouch
+remain unimplemented in the sound path. The CS1x Common block exposes MW pitch
+LFO depth, filter LFO depth and filter cutoff control, but no production
+SWP00 transfer calibration for those live destinations is installed. The
+Performance block therefore continues to reject these events rather than
+pretending that visual wheel movement produces a verified audible result.
