@@ -840,7 +840,7 @@ Swp00MultiPartMixerUpdateResult Swp00VoiceDispatcher::refreshMultiPartMixer(
     return result;
 }
 
-Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
+Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup((
     const MultiModeState& multi,
     std::uint8_t midiChannel,
     std::uint8_t note,
@@ -848,25 +848,45 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
     bool allowHypothesis,
     bool mergeWithPreviousGroup) {
     Swp00NoteOnResult result;
+    noteOnDrumSetupInto(multi, midiChannel, note, velocity, result,
+                        allowHypothesis, mergeWithPreviousGroup);
+    return result;
+}
+
+void Swp00VoiceDispatcher::noteOnDrumSetupInto(
+    const MultiModeState& multi,
+    std::uint8_t midiChannel,
+    std::uint8_t note,
+    std::uint8_t velocity,
+    Swp00NoteOnResult& result,
+    bool allowHypothesis,
+    bool mergeWithPreviousGroup) {
+result.status = Swp00NoteOnStatus::NoVoiceStarted;
     result.midiChannel = midiChannel;
     result.note = note;
     result.velocity = velocity;
+    result.startedVoiceCount = 0;
+    result.skippedUnsupportedParts = 0;
+    result.shiftedOutOfRangeParts = 0;
+    result.reserveBlockedPartCount = 0;
+    result.layers.clear();
+
 
     const auto routed = multi.routeDrumNoteOn(midiChannel, note, velocity);
     result.skippedUnsupportedParts = routed.skippedNonDrumParts;
     switch (routed.status) {
     case XgDrumNoteRouteStatus::InvalidMidiChannel:
         result.status = Swp00NoteOnStatus::InvalidMidiChannel;
-        return result;
+        return;
     case XgDrumNoteRouteStatus::InvalidNote:
         result.status = Swp00NoteOnStatus::InvalidNote;
-        return result;
+        return;
     case XgDrumNoteRouteStatus::InvalidVelocity:
         result.status = Swp00NoteOnStatus::InvalidVelocity;
-        return result;
+        return;
     case XgDrumNoteRouteStatus::NoMatchingParts:
         result.status = Swp00NoteOnStatus::NoMatchingLayers;
-        return result;
+        return;
     case XgDrumNoteRouteStatus::Routed:
         break;
     }
@@ -881,13 +901,13 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
         : canAddHeldNoteGroup(routed.requestCount);
     if (!hasCapacity) {
         result.status = Swp00NoteOnStatus::CapacityExceeded;
-        return result;
+        return;
     }
 
     HeldNote held;
     if (!acquireHeldNoteStorage(held, routed.requestCount)) {
         result.status = Swp00NoteOnStatus::CapacityExceeded;
-        return result;
+        return;
     }
     held.midiChannel = midiChannel;
     held.note = note;
@@ -1057,7 +1077,7 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
     if (held.voices.empty()) {
         recycleUnusedHeldNote(std::move(held));
         result.status = Swp00NoteOnStatus::NoVoiceStarted;
-        return result;
+        return;
     }
 
     bool mergedWithMelodicGroup = false;
@@ -1080,7 +1100,7 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
     result.status = result.startedVoiceCount == routed.requestCount
         ? Swp00NoteOnStatus::Started
         : Swp00NoteOnStatus::PartiallyStarted;
-    return result;
+    return;
 }
 
 Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
@@ -1090,9 +1110,27 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
     std::uint8_t velocity,
     bool allowHypothesis) {
     Swp00NoteOnResult result;
+    noteOnMultiPartInto(multi, midiChannel, note, velocity, result, allowHypothesis);
+    return result;
+}
+
+void Swp00VoiceDispatcher::noteOnMultiPartInto(
+    const MultiModeState& multi,
+    std::uint8_t midiChannel,
+    std::uint8_t note,
+    std::uint8_t velocity,
+    Swp00NoteOnResult& result,
+    bool allowHypothesis) {
+result.status = Swp00NoteOnStatus::NoVoiceStarted;
     result.midiChannel = midiChannel;
     result.note = note;
     result.velocity = velocity;
+    result.startedVoiceCount = 0;
+    result.skippedUnsupportedParts = 0;
+    result.shiftedOutOfRangeParts = 0;
+    result.reserveBlockedPartCount = 0;
+    result.layers.clear();
+
 
     const auto routed = multi.routeNoteOn(midiChannel, note, velocity);
     result.skippedUnsupportedParts = routed.unsupportedPartModeCount;
@@ -1100,29 +1138,29 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
     switch (routed.status) {
     case MultiPartNoteRouteStatus::InvalidMidiChannel:
         result.status = Swp00NoteOnStatus::InvalidMidiChannel;
-        return result;
+        return;
     case MultiPartNoteRouteStatus::InvalidNote:
         result.status = Swp00NoteOnStatus::InvalidNote;
-        return result;
+        return;
     case MultiPartNoteRouteStatus::InvalidVelocity:
         result.status = Swp00NoteOnStatus::InvalidVelocity;
-        return result;
+        return;
     case MultiPartNoteRouteStatus::NoMatchingParts:
         result.status = Swp00NoteOnStatus::NoMatchingLayers;
-        return result;
+        return;
     case MultiPartNoteRouteStatus::Routed:
         break;
     }
 
     if (!canAddHeldNoteGroup(routed.requestCount)) {
         result.status = Swp00NoteOnStatus::CapacityExceeded;
-        return result;
+        return;
     }
 
     HeldNote held;
     if (!acquireHeldNoteStorage(held, routed.requestCount)) {
         result.status = Swp00NoteOnStatus::CapacityExceeded;
-        return result;
+        return;
     }
     held.midiChannel = midiChannel;
     held.note = note;
@@ -1420,14 +1458,14 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
     if (held.voices.empty()) {
         recycleUnusedHeldNote(std::move(held));
         result.status = Swp00NoteOnStatus::NoVoiceStarted;
-        return result;
+        return;
     }
 
     heldNotes_.push_back(std::move(held));
     result.status = result.startedVoiceCount == routed.requestCount
         ? Swp00NoteOnStatus::Started
         : Swp00NoteOnStatus::PartiallyStarted;
-    return result;
+    return;
 }
 
 Swp00LayerReleaseResult Swp00VoiceDispatcher::releaseHeldVoice(
