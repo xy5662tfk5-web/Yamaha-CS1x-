@@ -21,6 +21,61 @@ Swp00VoiceDispatcher::Swp00VoiceDispatcher(
     const Swp00WaveBusMap& busMap) noexcept
     : swp_(swp), voices_(voices), samples_(samples), busMap_(busMap) {}
 
+bool Swp00VoiceDispatcher::prepareRealtimeCapacity(
+    std::size_t maxHeldNoteGroups,
+    std::size_t maxVoicesPerGroup) noexcept {
+    // One group per channel/key pair is the natural MIDI 1.0 upper bound.
+    // The shared SWP00 pool itself has only 32 physical voice channels.
+    if (maxHeldNoteGroups == 0 || maxHeldNoteGroups > 16U * 128U ||
+        maxVoicesPerGroup == 0 || maxVoicesPerGroup > 32U ||
+        heldNotes_.size() > maxHeldNoteGroups)
+        return false;
+
+    try {
+        heldNotes_.reserve(maxHeldNoteGroups);
+        for (auto& held : heldNotes_) {
+            if (held.voices.size() > maxVoicesPerGroup ||
+                held.monoPartVoices.size() > maxVoicesPerGroup)
+                return false;
+            held.voices.reserve(maxVoicesPerGroup);
+            held.monoPartVoices.reserve(maxVoicesPerGroup);
+        }
+    } catch (...) {
+        return false;
+    }
+
+    preparedHeldNoteGroups_ = maxHeldNoteGroups;
+    preparedVoicesPerGroup_ = maxVoicesPerGroup;
+    return true;
+}
+
+bool Swp00VoiceDispatcher::canAddHeldNoteGroup(
+    std::size_t voiceCount) const noexcept {
+    if (!hasPreparedRealtimeCapacity())
+        return true;
+    return heldNotes_.size() < preparedHeldNoteGroups_ &&
+           voiceCount <= preparedVoicesPerGroup_;
+}
+
+bool Swp00VoiceDispatcher::canAppendToLastHeldNoteGroup(
+    std::size_t additionalVoiceCount) const noexcept {
+    if (!hasPreparedRealtimeCapacity())
+        return true;
+    if (heldNotes_.empty() ||
+        heldNotes_.back().voices.size() > preparedVoicesPerGroup_)
+        return false;
+    return additionalVoiceCount <=
+           preparedVoicesPerGroup_ - heldNotes_.back().voices.size();
+}
+
+void Swp00VoiceDispatcher::reserveHeldNoteStorage(
+    HeldNote& held, std::size_t minimumVoices) {
+    const auto target = hasPreparedRealtimeCapacity()
+        ? preparedVoicesPerGroup_ : minimumVoices;
+    held.voices.reserve(target);
+    held.monoPartVoices.reserve(target);
+}
+
 std::uint8_t Swp00VoiceDispatcher::findInactiveVoiceForMultiPart(
     const MultiModeState& multi, std::uint8_t requestedPart,
     std::string& error, bool& blockedByElementReserve) {
@@ -109,12 +164,16 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
         result.status = Swp00NoteOnStatus::NoMatchingLayers;
         return result;
     }
+    if (!canAddHeldNoteGroup(requests.size())) {
+        result.status = Swp00NoteOnStatus::CapacityExceeded;
+        return result;
+    }
 
     HeldNote held;
     held.midiChannel = midiChannel;
     held.note = note;
     result.layers.reserve(requests.size());
-    held.voices.reserve(requests.size());
+    reserveHeldNoteStorage(held, requests.size());
 
     for (const auto& request : requests) {
         Swp00LayerDispatchResult layerResult;
@@ -612,12 +671,25 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
         break;
     }
 
+    const bool mergeCandidate =
+        mergeWithPreviousGroup && !heldNotes_.empty() &&
+        heldNotes_.back().multiPart && !heldNotes_.back().pendingRelease &&
+        heldNotes_.back().midiChannel == midiChannel &&
+        heldNotes_.back().note == note;
+    const bool hasCapacity = mergeCandidate
+        ? canAppendToLastHeldNoteGroup(routed.requestCount)
+        : canAddHeldNoteGroup(routed.requestCount);
+    if (!hasCapacity) {
+        result.status = Swp00NoteOnStatus::CapacityExceeded;
+        return result;
+    }
+
     HeldNote held;
     held.midiChannel = midiChannel;
     held.note = note;
     held.multiPart = true;
     result.layers.reserve(routed.requestCount);
-    held.voices.reserve(routed.requestCount);
+    reserveHeldNoteStorage(held, routed.requestCount);
 
     for (std::size_t i = 0; i < routed.requestCount; ++i) {
         const auto& drum = routed.requests[i];
@@ -836,12 +908,17 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnMultiPart(
         break;
     }
 
+    if (!canAddHeldNoteGroup(routed.requestCount)) {
+        result.status = Swp00NoteOnStatus::CapacityExceeded;
+        return result;
+    }
+
     HeldNote held;
     held.midiChannel = midiChannel;
     held.note = note;
     held.multiPart = true;
     result.layers.reserve(routed.requestCount);
-    held.voices.reserve(routed.requestCount);
+    reserveHeldNoteStorage(held, routed.requestCount);
 
     for (std::size_t i = 0; i < routed.requestCount; ++i) {
         const auto& part = routed.requests[i];
