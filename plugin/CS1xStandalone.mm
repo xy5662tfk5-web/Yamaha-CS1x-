@@ -116,7 +116,7 @@ public:
     ~StandaloneAudioHost(){stop();}
     OSStatus start(){
         AudioComponentDescription desc{};desc.componentType=kAudioUnitType_Output;desc.componentSubType=kAudioUnitSubType_DefaultOutput;desc.componentManufacturer=kAudioUnitManufacturer_Apple;
-        AudioComponent component=AudioComponentFindNext(nullptr,&desc);if(!component)return kAudioUnitErr_ComponentNotFound;
+        AudioComponent component=AudioComponentFindNext(nullptr,&desc);if(!component)return kAudio_ParamError;
         OSStatus status=AudioComponentInstanceNew(component,&unit_);if(status!=noErr)return status;
         AudioStreamBasicDescription fmt{};fmt.mSampleRate=44100;fmt.mFormatID=kAudioFormatLinearPCM;fmt.mFormatFlags=kAudioFormatFlagsNativeFloatPacked;
         fmt.mBytesPerPacket=sizeof(float)*2;fmt.mFramesPerPacket=1;fmt.mBytesPerFrame=sizeof(float)*2;fmt.mChannelsPerFrame=2;fmt.mBitsPerChannel=32;
