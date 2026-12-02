@@ -8,6 +8,22 @@
 
 namespace cs1x {
 namespace {
+int performanceBendCents(
+    std::uint8_t rangeRaw, std::uint16_t wheelValue) noexcept {
+    if (rangeRaw < 0x28 || rangeRaw > 0x58 || wheelValue > 0x3fff)
+        return 0;
+    const int rangeSemitones = static_cast<int>(rangeRaw) - 0x40;
+    const int delta = static_cast<int>(wheelValue) - 8192;
+    if (delta == 0 || rangeSemitones == 0)
+        return 0;
+
+    const int denominator = delta < 0 ? 8192 : 8191;
+    const int numerator = delta * rangeSemitones * 100;
+    return numerator >= 0
+        ? (numerator + denominator / 2) / denominator
+        : (numerator - denominator / 2) / denominator;
+}
+
 std::uint16_t channelRegister(std::uint8_t reg, std::uint8_t channel) noexcept {
     return static_cast<std::uint16_t>(
         ((reg & 0x3eU) << 5U) | (reg & 1U) | ((channel & 0x1fU) << 1U));
@@ -19,7 +35,9 @@ Swp00VoiceDispatcher::Swp00VoiceDispatcher(
     const Awm2VoiceMap& voices,
     const Awm2SampleMap& samples,
     const Swp00WaveBusMap& busMap) noexcept
-    : swp_(swp), voices_(voices), samples_(samples), busMap_(busMap) {}
+    : swp_(swp), voices_(voices), samples_(samples), busMap_(busMap) {
+    performancePitchBend_.fill(8192);
+}
 
 bool Swp00VoiceDispatcher::prepareRealtimeCapacity(
     std::size_t maxHeldNoteGroups,
@@ -240,6 +258,27 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
         }
 
         auto playbackPlan = prepared.plan;
+        const auto bendCents = performanceBendCents(
+            performance.common.pitchBendControl,
+            performancePitchBend_[midiChannel]);
+        if (bendCents != 0) {
+            const auto pitchWord = transposeSwp00PitchWordWithRpnTuning(
+                playbackPlan.pitchBaseRegisterWord,
+                playbackPlan.rpnCoarseTuneSemitones,
+                playbackPlan.rpnFineTuneDelta,
+                static_cast<std::int16_t>(std::clamp(
+                    static_cast<int>(playbackPlan.pitchModulationCents) +
+                        bendCents,
+                    -7200, 7200)));
+            if (!pitchWord) {
+                layerResult.status = Swp00LayerDispatchStatus::VoiceMapRejected;
+                layerResult.message =
+                    "Performance Pitch Bend exceeds the SWP00 pitch range";
+                result.layers.push_back(std::move(layerResult));
+                continue;
+            }
+            playbackPlan.pitchRegisterWord = *pitchWord;
+        }
         if (performanceControlCalibration_) {
             layerResult.calibratedPerformanceControlRegisterCount =
                 static_cast<std::uint8_t>(performanceControlCalibration_->apply(
@@ -262,6 +301,7 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
         VoiceLease lease;
         lease.layerIndex = request.layerIndex;
         lease.channel = *channel;
+        lease.pitchBaseRegisterWord = playbackPlan.pitchBaseRegisterWord;
         lease.performancePlaybackPlan = playbackPlan;
         lease.hasPerformancePlaybackPlan = true;
         held.voices.push_back(std::move(lease));
@@ -277,6 +317,60 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
     result.status = result.startedVoiceCount == requests.size()
         ? Swp00NoteOnStatus::Started
         : Swp00NoteOnStatus::PartiallyStarted;
+    return result;
+}
+
+Swp00PerformancePitchUpdateResult
+Swp00VoiceDispatcher::dispatchPerformancePitchBend(
+    const DecodedPerformance& performance,
+    std::uint8_t midiChannel,
+    std::uint8_t lsb,
+    std::uint8_t msb) noexcept {
+    Swp00PerformancePitchUpdateResult result;
+    if (midiChannel > 15 || lsb > 127 || msb > 127 ||
+        performance.common.pitchBendControl < 0x28 ||
+        performance.common.pitchBendControl > 0x58)
+        return result;
+
+    const auto wheelValue = static_cast<std::uint16_t>(
+        (static_cast<std::uint16_t>(msb) << 7U) | lsb);
+    performancePitchBend_[midiChannel] = wheelValue;
+    result.bendCents = performanceBendCents(
+        performance.common.pitchBendControl, wheelValue);
+    result.accepted = true;
+
+    for (auto& held : heldNotes_) {
+        if (held.multiPart || held.midiChannel != midiChannel)
+            continue;
+        for (auto& lease : held.voices) {
+            if (!lease.hasPerformancePlaybackPlan ||
+                lease.channel >= 32 ||
+                lease.pitchBaseRegisterWord == 0)
+                continue;
+
+            const auto& plan = lease.performancePlaybackPlan;
+            const int totalModulation = std::clamp(
+                static_cast<int>(plan.pitchModulationCents) +
+                    result.bendCents,
+                -7200, 7200);
+            const auto pitchWord = transposeSwp00PitchWordWithRpnTuning(
+                lease.pitchBaseRegisterWord,
+                plan.rpnCoarseTuneSemitones,
+                plan.rpnFineTuneDelta,
+                static_cast<std::int16_t>(totalModulation));
+            if (!pitchWord) {
+                ++result.failedVoiceCount;
+                continue;
+            }
+
+            swp_.write_register(channelRegister(0x34, lease.channel),
+                                static_cast<std::uint8_t>(*pitchWord >> 8U));
+            swp_.write_register(channelRegister(0x35, lease.channel),
+                                static_cast<std::uint8_t>(*pitchWord));
+            lease.performancePlaybackPlan.pitchRegisterWord = *pitchWord;
+            ++result.updatedVoiceCount;
+        }
+    }
     return result;
 }
 
