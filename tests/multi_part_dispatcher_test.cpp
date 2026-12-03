@@ -718,6 +718,55 @@ static int runMultiPartDispatcherTestSuite() {
     assertEnvelopeMode(groupedPolyToMonoSwp, groupedPolyUpper0, 2);
     assertEnvelopeMode(groupedPolyToMonoSwp, groupedPolyUpper1, 2);
 
+    // Poly + Same-Note Single also keeps both physical element channels
+    // when the same MIDI key is retriggered. The first FIFO Note Off removes
+    // only the older key bookkeeping; the second releases both active elements.
+    Swp00 groupedSameNoteSingleSwp;
+    Swp00VoiceDispatcher groupedSameNoteSingleDispatcher(
+        groupedSameNoteSingleSwp, multiElementVoices, samples, bus);
+    assert(groupedSameNoteSingleDispatcher.prepareRealtimeCapacity(4, 4));
+    MultiModeState groupedSameNoteSingleMulti;
+    clearElementReserves(groupedSameNoteSingleMulti);
+    assert(groupedSameNoteSingleMulti.applyXgParameterChange(
+        xgPart(0, 0x05, {0x01})).applied()); // Poly
+    assert(groupedSameNoteSingleMulti.applyXgParameterChange(
+        xgPart(0, 0x06, {0x00})).applied()); // Same Note Single
+    const auto groupedSameNoteFirst =
+        groupedSameNoteSingleDispatcher.noteOnMultiPart(
+            groupedSameNoteSingleMulti, 0, 60, 100, true);
+    const auto groupedSameNoteSecond =
+        groupedSameNoteSingleDispatcher.noteOnMultiPart(
+            groupedSameNoteSingleMulti, 0, 60, 110, true);
+    assert(groupedSameNoteFirst.status == Swp00NoteOnStatus::Started);
+    assert(groupedSameNoteSecond.status == Swp00NoteOnStatus::Started);
+    assert(groupedSameNoteFirst.startedVoiceCount == 2);
+    assert(groupedSameNoteSecond.startedVoiceCount == 2);
+    assert(groupedSameNoteSecond.layers[0].elementChannels[0] ==
+           groupedSameNoteFirst.layers[0].elementChannels[0]);
+    assert(groupedSameNoteSecond.layers[0].elementChannels[1] ==
+           groupedSameNoteFirst.layers[0].elementChannels[1]);
+    assert(groupedSameNoteSingleDispatcher.heldNoteCount() == 2);
+    const auto groupedSameNoteOffFirst =
+        groupedSameNoteSingleDispatcher.noteOffMultiPart(
+            0, 60, releaseSpeeds);
+    assert(groupedSameNoteOffFirst.status == Swp00NoteOffStatus::Released);
+    assert(groupedSameNoteOffFirst.releasedVoiceCount == 0);
+    assert(groupedSameNoteSingleDispatcher.heldNoteCount() == 1);
+    assertEnvelopeMode(groupedSameNoteSingleSwp,
+        groupedSameNoteFirst.layers[0].elementChannels[0], 0);
+    assertEnvelopeMode(groupedSameNoteSingleSwp,
+        groupedSameNoteFirst.layers[0].elementChannels[1], 0);
+    const auto groupedSameNoteOffSecond =
+        groupedSameNoteSingleDispatcher.noteOffMultiPart(
+            0, 60, releaseSpeeds);
+    assert(groupedSameNoteOffSecond.status == Swp00NoteOffStatus::Released);
+    assert(groupedSameNoteOffSecond.releasedVoiceCount == 2);
+    assert(groupedSameNoteSingleDispatcher.heldNoteCount() == 0);
+    assertEnvelopeMode(groupedSameNoteSingleSwp,
+        groupedSameNoteFirst.layers[0].elementChannels[0], 2);
+    assertEnvelopeMode(groupedSameNoteSingleSwp,
+        groupedSameNoteFirst.layers[0].elementChannels[1], 2);
+
     // Mono Parts reuse their one active SWP00 channel for each new key.
     // A stale Note Off for a superseded key must not release the latest note.
     Swp00 monoSwp;
