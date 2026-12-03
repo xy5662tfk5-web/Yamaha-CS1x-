@@ -440,15 +440,17 @@ int main() {
 
     // A single Performance layer with two simultaneous AWM2 elements
     // allocates two SWP00 channels and retains both in one held-note group.
-    Awm2VoiceZone secondElement = voices.zones().front();
+    Awm2VoiceMap multiElementVoices;
+    addProgramZone(multiElementVoices, 1);
+    Awm2VoiceZone secondElement = multiElementVoices.zones().front();
     secondElement.id = "dispatcher-program-1-element-1";
     secondElement.elementIndex = 1;
     secondElement.sourceNote = "synthetic second-element fixture only";
-    assert(voices.addZone(secondElement) == Awm2VoiceMapStatus::Prepared);
+    assert(multiElementVoices.addZone(secondElement) == Awm2VoiceMapStatus::Prepared);
 
     Swp00 multiElementSwp;
     Swp00VoiceDispatcher multiElementDispatcher(
-        multiElementSwp, voices, samples, bus);
+        multiElementSwp, multiElementVoices, samples, bus);
     assert(multiElementDispatcher.prepareRealtimeCapacity(1, 4));
     auto multiElementPerformance = makePerformance(1);
     multiElementPerformance.common.pitchBendControl = 0x40;
