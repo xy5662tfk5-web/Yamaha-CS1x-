@@ -81,7 +81,7 @@ Cs1xRuntimeSession::loadBundleDirectory(path, false, &error) is the production/d
 The load sequence is:
 
 1. Verify the bundle directory and every referenced path.
-2. Read both physical ROM images, enforce their exact chip capacities and compare each loaded image's CRC32 with the required runtime.ini fingerprint.
+2. Check both physical ROM file sizes from filesystem metadata before allocating or reading the full images; then load the ROMs and compare each loaded image's CRC32 with the required runtime.ini fingerprint.
 3. Parse one checksum-valid seven-packet Performance SysEx and decode its layer selectors.
 4. Parse and validate non-overlapping, evidence-tagged physical-to-SWP00 bus windows.
 5. Validate all AWM2 sample spans against those bus windows.
