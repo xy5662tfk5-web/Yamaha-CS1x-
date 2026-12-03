@@ -12,18 +12,21 @@ The June 1996 Yamaha CS1x Service Manual lists two separate waveform ROM devices
 
 The Main ROM is separate and is not part of this Wave ROM set. The DM circuit diagram (ManualsLib page 52/61) labels these two Wave ROM blocks IC20 and IC22, respectively, and shows Decoder IC9 nearby. This designator identification does not reveal the full decoder truth table or the SWP00 bus address windows.
 
-## Decoder parts known from the service manual
+## Decoder parts and DM reference designators
 
-The IC block-diagram page (ManualsLib page 17/61) identifies these decoder families:
-- SN74HC138NSR / Yamaha XD835A00: 3-to-8 demultiplexer.
-- TC74HC139AF-TP1 / Yamaha XE462A00: dual 2-to-4 demultiplexer.
+The DM-board component list on ManualsLib page 53/61 (printed page 63) explicitly identifies:
+- **IC9: TC74HC139AF-TP1 / Yamaha XE462A00** — dual 2-to-4 demultiplexer.
+- **IC12: SN74HC138NSR / Yamaha XD835A00** — 3-to-8 demultiplexer.
 
-The electrical parts list (ManualsLib page 60/61) lists quantity 02 for each decoder family. The DM schematic labels a decoder at IC9, but neither the extracted parts list nor the IC block-diagram page cross-references IC9 to one of those two part numbers. Therefore both families remain candidates; the exact IC9 population cannot be selected from these pages alone. Do not derive chip-select polarity or a ROM window from this list.
+This resolves the previous IC9 ambiguity. The IC block-diagram page also lists both decoder families, and the electrical parts list (ManualsLib page 60/61) reports quantity 02 for each family. The per-reference DM list is the source for assigning IC9 and IC12; the generic parts inventory alone cannot do that.
+
+Identifying the IC9 package does **not** yet reveal which of its two decoder sections is used for ROM selection, its input/enable net names, the output connected to IC20/IC22, output enable state, or the SWP00 bus address window. The TC74HC139 has active-low decoded outputs as a device property, but that alone does not establish the polarity or logic path at the ROM chip-select pins.
 
 Sources:
-- Yamaha CS1x Service Manual, IC Block Diagram: https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=17
-- Yamaha CS1x Service Manual, electrical parts list: https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=60
-- Yamaha CS1x Service Manual, DM circuit diagram: https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=52
+- Yamaha CS1x Service Manual, DM circuit diagram 1/2: https://www.manualslib.com/manual/4081037/Yamaha-Cs1x.html?page=52
+- Yamaha CS1x Service Manual, DM component list / circuit diagram 2/2: https://www.manualslib.com/manual/4081037/Yamaha-Cs1x.html?page=53
+- Yamaha CS1x Service Manual, IC Block Diagram: https://www.manualslib.com/manual/4081037/Yamaha-Cs1x.html?page=17
+- Yamaha CS1x Service Manual, electrical parts list: https://www.manualslib.com/manual/4081037/Yamaha-Cs1x.html?page=60
 
 ## Cross-model hardware reference: Yamaha QY700
 
