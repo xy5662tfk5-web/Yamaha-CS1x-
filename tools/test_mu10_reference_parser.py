@@ -18,9 +18,19 @@ from tools.mu10_reference_parser import (
     NORMAL_VOICE_COUNT,
     PROGRAM_BANK_OFFSET,
     BANK_LIST_OFFSET,
+    DRUM_BANK_OFFSET,
+    DRUM_VOICE_OFFSET,
+    DRUM_VOICE_COUNT,
+    DRUM_KIT_OFFSET,
+    DRUM_KIT_COUNT,
+    SFX_VOICE_REFERENCE_OFFSET,
     parse_normal_voice_records,
     parse_program_banks,
     parse_bank_lists,
+    parse_drum_voice_record,
+    parse_drum_bank_selectors,
+    parse_drum_kit_records,
+    parse_sfx_voice_references,
     parse_sample_descriptor,
     parse_firmware,
     word_swap_16,
@@ -173,6 +183,82 @@ class Mu10ReferenceParserTests(unittest.TestCase):
         self.assertEqual(resolved["voice_name"], "CS1XREF")
         self.assertEqual(resolved["voice_firmware_offset"], NORMAL_VOICE_OFFSET)
 
+    def test_drum_voice_embedded_sample_and_sfx_reference_layout(self) -> None:
+        record = bytearray(30)
+        record[0] = 60
+        record[1] = 70
+        record[2] = 96
+        record[3] = 5
+        record[4] = 64
+        record[8] = 1
+        record[9] = 1
+        record[10] = 1
+        record[16:18] = (0xFFFF).to_bytes(2, "big")
+        record[18] = 68
+        record[19:21] = (0x0123).to_bytes(2, "big")
+        record[22:24] = (0x0456).to_bytes(2, "big")
+        record[24:27] = bytes([0x92, 0x34, 0x56])
+        record[27] = 0xD2  # DPCM, scale code 4, offset code 2
+        record[28] = 0xFE
+        record[29] = 0x03
+
+        parsed = parse_drum_voice_record(bytes(record), 7)
+        self.assertEqual(parsed["drum_voice_index"], 7)
+        self.assertEqual(parsed["pitch_coarse_note"], 60)
+        self.assertEqual(parsed["pitch_fine_cents"], 6)
+        self.assertEqual(parsed["alternate_group"], 5)
+        self.assertTrue(parsed["uses_embedded_drum_sample"])
+        self.assertIsNone(parsed["sfx_voice_reference_index"])
+        sample = parsed["embedded_sample"]
+        self.assertEqual(sample["attack_length_samples"], 0x0123)
+        self.assertEqual(sample["loop_length_samples"], 0x0456)
+        self.assertEqual(sample["loop_point_address_raw_24bit"], 0x923456)
+        self.assertEqual(sample["loop_point_address_22bit"], 0x123456)
+        self.assertEqual(sample["sample_format"], "dpcm")
+        self.assertEqual(sample["dpcm_scale_code"], 4)
+        self.assertEqual(sample["dpcm_offset_code"], 2)
+        self.assertEqual(sample["pitch_fine_signed"], -2)
+        self.assertEqual(sample["pitch_coarse_signed"], 3)
+
+        record[16:18] = (12).to_bytes(2, "big")
+        sfx_parsed = parse_drum_voice_record(bytes(record), 8)
+        self.assertFalse(sfx_parsed["uses_embedded_drum_sample"])
+        self.assertEqual(sfx_parsed["sfx_voice_reference_index"], 12)
+        self.assertIsNone(sfx_parsed["embedded_sample"])
+
+    def test_drum_bank_program_and_kit_note_resolve_drum_voice(self) -> None:
+        data = bytearray(DRUM_KIT_OFFSET + DRUM_KIT_COUNT * 128 * 2)
+        program = 5
+        xg_family = 1
+        kit_index = 11
+        voice_index = 7
+        data[DRUM_BANK_OFFSET + xg_family * 128 + program] = kit_index
+        kit_entry = DRUM_KIT_OFFSET + (kit_index * 128 + 60) * 2
+        data[kit_entry:kit_entry + 2] = (voice_index * 30).to_bytes(2, "big")
+
+        banks = parse_drum_bank_selectors(bytes(data))
+        kits = parse_drum_kit_records(bytes(data))
+        bank_entry = banks[xg_family]["programs"][program]
+        note_entry = kits[kit_index]["notes"][60]
+        self.assertEqual(banks[xg_family]["family"], "XG")
+        self.assertEqual(bank_entry["drum_kit_index"], kit_index)
+        self.assertEqual(bank_entry["drum_kit_name"], "XG Room Kit")
+        self.assertEqual(note_entry["raw_drum_voice_offset"], voice_index * 30)
+        self.assertEqual(note_entry["drum_voice_index"], voice_index)
+
+    def test_sfx_voice_reference_resolves_to_normal_voice_record(self) -> None:
+        data = bytearray(SFX_VOICE_REFERENCE_OFFSET + 87 * 4)
+        sfx_index = 3
+        relative_voice_offset = 90
+        absolute_voice_offset = NORMAL_VOICE_OFFSET + relative_voice_offset
+        offset = SFX_VOICE_REFERENCE_OFFSET + sfx_index * 4
+        data[offset:offset + 4] = absolute_voice_offset.to_bytes(4, "big")
+        references = parse_sfx_voice_references(bytes(data), {relative_voice_offset: 1})
+        result = references[sfx_index]
+        self.assertEqual(result["raw_normal_voice_firmware_address"], absolute_voice_offset)
+        self.assertEqual(result["normal_voice_table_relative_offset"], relative_voice_offset)
+        self.assertEqual(result["normal_voice_record_index"], 1)
+
     def test_parse_firmware_outputs_mu10_only_scope_and_table_counts(self) -> None:
         firmware = bytearray(MU10_FIRMWARE_BYTES)
         report = parse_firmware(bytes(firmware), include_records=False)
@@ -181,6 +267,9 @@ class Mu10ReferenceParserTests(unittest.TestCase):
         self.assertIn("not asserted to be CS1x", report["applicability"])
         self.assertEqual(report["tables"]["sample_descriptors"]["count"], 1141)
         self.assertEqual(report["tables"]["sample_set_references"]["count"], 247)
+        self.assertEqual(report["tables"]["drum_voices"]["count"], DRUM_VOICE_COUNT)
+        self.assertEqual(report["tables"]["drum_kits"]["count"], DRUM_KIT_COUNT)
+        self.assertEqual(report["tables"]["sfx_voice_references"]["count"], 87)
         self.assertEqual(report["sample_descriptor_records"], [])
         self.assertEqual(report["sample_set_reference_records"], [])
 
