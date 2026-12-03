@@ -111,6 +111,7 @@ def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict
             f"({MU10_FIRMWARE_BYTES}); got {len(raw_firmware)}"
         )
 
+    raw_digest = digest(raw_firmware)
     normalized = word_swap_16(raw_firmware)
     sample_end = SAMPLE_DESCRIPTOR_OFFSET + SAMPLE_DESCRIPTOR_COUNT * SAMPLE_DESCRIPTOR_BYTES
     set_end = SAMPLE_SET_REFERENCE_OFFSET + SAMPLE_SET_REFERENCE_COUNT * SAMPLE_SET_REFERENCE_BYTES
@@ -143,14 +144,14 @@ def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict
             "record semantics; they are not asserted to be CS1x firmware offsets "
             "or CS1x sample-directory contents."
         ),
-        "raw_firmware": digest(raw_firmware),
+        "raw_firmware": raw_digest,
         "mame_reference": {
             "filename": "xs289a0.ic07",
             "size_bytes": MU10_FIRMWARE_BYTES,
             "crc32": MU10_REFERENCE_CRC32,
             "sha1": MU10_REFERENCE_SHA1,
-            "matches_crc32": digest(raw_firmware)["crc32"] == MU10_REFERENCE_CRC32,
-            "matches_sha1": digest(raw_firmware)["sha1"] == MU10_REFERENCE_SHA1,
+            "matches_crc32": raw_digest["crc32"] == MU10_REFERENCE_CRC32,
+            "matches_sha1": raw_digest["sha1"] == MU10_REFERENCE_SHA1,
         },
         "normalization": "byte swap each 16-bit word before table parsing",
         "tables": {
@@ -221,7 +222,7 @@ def main() -> int:
             if not args.json_report.parent.exists():
                 parser.error(f"JSON report directory does not exist: {args.json_report.parent}")
             args.json_report.write_text(
-                json.dumps(report, indent=2, sort_keys=True) + "\\n",
+                json.dumps(report, indent=2, sort_keys=True) + "\n",
                 encoding="utf-8",
             )
         except OSError as exc:
