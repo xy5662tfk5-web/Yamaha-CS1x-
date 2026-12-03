@@ -1556,47 +1556,146 @@ void Swp00VoiceDispatcher::noteOnMultiPartInto(
 
         if (requiredChannels > 1) {
             layerResult.voiceMapStatus = partProbes[i].status;
-            if (prioritySingleVoice) {
-                layerResult.voiceMapStatus =
-                    Awm2VoiceMapStatus::MultipleMatchingElements;
-                layerResult.status = Swp00LayerDispatchStatus::VoiceMapRejected;
-                layerResult.message =
-                    "Multi-element Mono/Same-Note Single Part assignment is not yet supported";
-                result.layers.push_back(std::move(layerResult));
-                continue;
-            }
-
             std::array<std::uint8_t, kMaxAwm2ElementsPerVoice> assignedChannels{{
                 0xff, 0xff, 0xff, 0xff
             }};
-            const auto foundChannels = findInactiveVoiceChannelsForMultiPart(
-                multi, part.partIndex, requiredChannels,
-                assignedChannels, error, blockedByElementReserve);
-            if (foundChannels != requiredChannels) {
-                if (!error.empty()) {
-                    layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
-                    layerResult.message = error.view();
-                } else if (blockedByElementReserve) {
-                    layerResult.status = Swp00LayerDispatchStatus::NoVoiceDueToElementReserve;
-                    layerResult.message =
-                        "Idle SWP00 elements are protected by other Multi Parts' Element Reserve";
-                    ++result.reserveBlockedPartCount;
-                } else {
-                    layerResult.status = Swp00LayerDispatchStatus::NoIdleVoice;
-                    layerResult.message =
-                        "Not enough idle SWP00 channels for every matching AWM2 element";
+            std::array<std::uint8_t, kMaxAwm2ElementsPerVoice> startedChannels{{
+                0xff, 0xff, 0xff, 0xff
+            }};
+            std::array<std::uint8_t, 32> monoSupersededChannels{};
+            std::array<bool, 32> monoSupersededSilenced{};
+            std::size_t monoSupersededCount = 0;
+            FixedString<255> error;
+
+            // For Mono and Same-Note Single, retain one live channel per
+            // element index. Never map element N onto another element's
+            // channel merely to make a grouped voice fit.
+            if (prioritySingleVoice) {
+                for (std::size_t element = 0;
+                     element < requiredChannels; ++element) {
+                    const auto elementIndex =
+                        partProbes[i].plans[element].elementIndex;
+                    for (auto previous = heldNotes_.rbegin();
+                         previous != heldNotes_.rend(); ++previous) {
+                        if (!previous->multiPart ||
+                            previous->midiChannel != midiChannel ||
+                            (!monoPart && previous->note != note))
+                            continue;
+
+                        for (auto lease = previous->voices.rbegin();
+                             lease != previous->voices.rend(); ++lease) {
+                            if (lease->layerIndex != part.partIndex ||
+                                lease->drumSetupVoice ||
+                                !lease->hasMultiPartPlaybackPlan ||
+                                lease->multiPartPlaybackPlan.elementIndex != elementIndex)
+                                continue;
+
+                            Swp00EnvelopeStatus envelope{};
+                            if (!readSwp00VoiceEnvelopeStatus(
+                                    swp_, lease->channel, envelope, &error))
+                                break;
+                            if (envelope.active) {
+                                assignedChannels[element] = lease->channel;
+                                break;
+                            }
+                            voiceOwners_[lease->channel] = {};
+                        }
+                        if (assignedChannels[element] != 0xff || !error.empty())
+                            break;
+                    }
+                    if (!error.empty())
+                        break;
                 }
+
+                if (error.empty()) {
+                    // Any older key in this Part's priority domain that is
+                    // not reused by the incoming element set is superseded.
+                    for (const auto& previous : heldNotes_) {
+                        if (!previous.multiPart ||
+                            previous.midiChannel != midiChannel ||
+                            (!monoPart && previous.note != note))
+                            continue;
+                        for (const auto& lease : previous.voices) {
+                            if (lease.layerIndex != part.partIndex ||
+                                lease.drumSetupVoice)
+                                continue;
+                            bool reused = false;
+                            for (std::size_t element = 0;
+                                 element < requiredChannels; ++element)
+                                reused = reused ||
+                                    assignedChannels[element] == lease.channel;
+                            if (reused)
+                                continue;
+
+                            const auto victimsEnd = monoSupersededChannels.begin() +
+                                static_cast<std::ptrdiff_t>(monoSupersededCount);
+                            if (std::find(monoSupersededChannels.begin(),
+                                          victimsEnd, lease.channel) == victimsEnd &&
+                                monoSupersededCount < monoSupersededChannels.size()) {
+                                monoSupersededChannels[monoSupersededCount++] =
+                                    lease.channel;
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (!error.empty()) {
+                layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
+                layerResult.message = error.view();
                 result.layers.push_back(std::move(layerResult));
                 continue;
             }
 
-            for (std::size_t element = 0; element < requiredChannels; ++element) {
+            std::uint8_t missingChannels = 0;
+            for (std::size_t element = 0;
+                 element < requiredChannels; ++element)
+                if (assignedChannels[element] == 0xff)
+                    ++missingChannels;
+
+            if (missingChannels != 0) {
+                std::array<std::uint8_t, kMaxAwm2ElementsPerVoice> idleChannels{{
+                    0xff, 0xff, 0xff, 0xff
+                }};
+                bool blockedByElementReserve = false;
+                const auto foundIdle = findInactiveVoiceChannelsForMultiPart(
+                    multi, part.partIndex, missingChannels,
+                    idleChannels, error, blockedByElementReserve);
+                if (foundIdle != missingChannels) {
+                    if (!error.empty()) {
+                        layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
+                        layerResult.message = error.view();
+                    } else if (blockedByElementReserve) {
+                        layerResult.status = Swp00LayerDispatchStatus::NoVoiceDueToElementReserve;
+                        layerResult.message =
+                            "Idle SWP00 elements are protected by other Multi Parts' Element Reserve";
+                        ++result.reserveBlockedPartCount;
+                    } else {
+                        layerResult.status = Swp00LayerDispatchStatus::NoIdleVoice;
+                        layerResult.message =
+                            "Not enough idle SWP00 channels for every matching AWM2 element";
+                    }
+                    result.layers.push_back(std::move(layerResult));
+                    continue;
+                }
+
+                std::size_t idleIndex = 0;
+                for (std::size_t element = 0;
+                     element < requiredChannels; ++element)
+                    if (assignedChannels[element] == 0xff)
+                        assignedChannels[element] = idleChannels[idleIndex++];
+            }
+
+            for (std::size_t element = 0;
+                 element < requiredChannels; ++element) {
                 const auto channel = assignedChannels[element];
                 auto& baseline = envelopeBaselines_[channel];
                 if (!baseline.valid)
                     continue;
-                swp_.write_register(channelRegister(0x29, channel), baseline.decayLevel);
-                swp_.write_register(channelRegister(0x28, channel), baseline.decaySpeed);
+                swp_.write_register(channelRegister(0x29, channel),
+                                    baseline.decayLevel);
+                swp_.write_register(channelRegister(0x28, channel),
+                                    baseline.decaySpeed);
                 baseline.valid = false;
             }
 
@@ -1615,7 +1714,8 @@ void Swp00VoiceDispatcher::noteOnMultiPartInto(
             std::array<PortamentoRamp, kMaxAwm2ElementsPerVoice> ramps{};
             std::array<std::uint16_t, kMaxAwm2ElementsPerVoice> rampStartWords{};
             bool controlsValid = true;
-            for (std::size_t element = 0; element < prepared.plans.size(); ++element) {
+            for (std::size_t element = 0;
+                 element < prepared.plans.size(); ++element) {
                 plans[element] = prepared.plans[element];
                 auto& playbackPlan = plans[element];
                 if (!playbackPlan.swp00Controls) {
@@ -1701,7 +1801,8 @@ void Swp00VoiceDispatcher::noteOnMultiPartInto(
             layerResult.elementCount = requiredChannels;
             std::uint8_t startedElementsInPart = 0;
             bool allElementsStarted = true;
-            for (std::size_t element = 0; element < prepared.plans.size(); ++element) {
+            for (std::size_t element = 0;
+                 element < prepared.plans.size(); ++element) {
                 auto& playbackPlan = plans[element];
                 const auto channel = playbackPlan.channel;
                 if (!applySwp00CompletePlaybackAndKeyOn(
@@ -1718,6 +1819,7 @@ void Swp00VoiceDispatcher::noteOnMultiPartInto(
                         static_cast<std::uint8_t>(rampStartWords[element]));
                 }
 
+                startedChannels[startedElementsInPart] = channel;
                 layerResult.elementChannels[element] = channel;
                 layerResult.elementZoneIds[element] = playbackPlan.zoneId;
                 if (element == 0) {
@@ -1734,6 +1836,8 @@ void Swp00VoiceDispatcher::noteOnMultiPartInto(
                 lease.pitchBaseRegisterWord = playbackPlan.pitchBaseRegisterWord;
                 lease.receivesHold1 = part.receivesHold1;
                 lease.hold1Down = part.hold1Down;
+                lease.monophonicPartVoice = monoPart;
+                lease.sameNoteSingleVoice = sameNoteSingleVoice;
                 lease.portamento = ramps[element];
                 lease.multiPartPlaybackPlan = playbackPlan;
                 lease.hasMultiPartPlaybackPlan = true;
@@ -1745,6 +1849,60 @@ void Swp00VoiceDispatcher::noteOnMultiPartInto(
                 });
                 ++result.startedVoiceCount;
                 ++startedElementsInPart;
+            }
+
+            // Do not silence superseded voices until the complete replacement
+            // element set has started. This avoids turning a failed partial
+            // replacement into silence for an otherwise playable older note.
+            if (prioritySingleVoice && allElementsStarted) {
+                for (std::size_t victimIndex = 0;
+                     victimIndex < monoSupersededCount; ++victimIndex) {
+                    const auto victim = monoSupersededChannels[victimIndex];
+                    Swp00EnvelopeStatus envelope{};
+                    FixedString<255> silenceError;
+                    if (!readSwp00VoiceEnvelopeStatus(
+                            swp_, victim, envelope, &silenceError)) {
+                        layerResult.message =
+                            "Grouped Mono Part started, but an older voice status could not be read";
+                        continue;
+                    }
+                    if (!envelope.active) {
+                        voiceOwners_[victim] = {};
+                        monoSupersededSilenced[victimIndex] = true;
+                        continue;
+                    }
+                    if (!swp_.silence_voice_immediately(victim)) {
+                        layerResult.message =
+                            "Grouped Mono Part started, but an older voice could not be silenced";
+                    } else {
+                        voiceOwners_[victim] = {};
+                        monoSupersededSilenced[victimIndex] = true;
+                    }
+                }
+            }
+
+            // Every successfully overwritten channel must be detached from
+            // its former key group. Other superseded channels are detached
+            // only if their immediate silence operation succeeded.
+            for (auto& previous : heldNotes_) {
+                auto& leases = previous.voices;
+                leases.erase(
+                    std::remove_if(leases.begin(), leases.end(),
+                        [&](const VoiceLease& lease) {
+                            for (std::size_t started = 0;
+                                 started < startedElementsInPart; ++started)
+                                if (startedChannels[started] == lease.channel)
+                                    return true;
+                            if (prioritySingleVoice && allElementsStarted) {
+                                for (std::size_t victim = 0;
+                                     victim < monoSupersededCount; ++victim)
+                                    if (monoSupersededChannels[victim] == lease.channel &&
+                                        monoSupersededSilenced[victim])
+                                        return true;
+                            }
+                            return false;
+                        }),
+                    leases.end());
             }
 
             if (allElementsStarted) {
