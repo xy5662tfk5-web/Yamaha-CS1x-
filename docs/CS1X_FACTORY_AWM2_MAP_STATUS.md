@@ -57,6 +57,12 @@ Consequently, bank/program names and PRE12 note assignments cannot be converted 
 
 The local `tools/mu10_reference_parser.py` extracts a complete MU10-only reference chain: bank family → program → normal voice record → element key/velocity zone → Wave ID → sample-set reference. It also extracts MU10 drum voices, kits and SFX links. This is valuable for understanding Yamaha/SWP00 data structures, but those offsets and records remain `MU10_REFERENCE_ONLY`; they must not be copied into the CS1x production bundle without a CS1x-specific dump or independent corroboration.
 
+## Multi-element runtime status
+
+The Data List EL field is now exposed as `VoiceResolution::elementCount` for XG Normal Bank 0. The in-memory `Awm2VoiceZone` / `Awm2VoicePlaybackPlan` model also records a zero-based `elementIndex`, and overlapping key/velocity regions are only permitted across different elements. The legacy single-element preparation method now returns `MultipleMatchingElements` when more than one element matches, instead of silently dropping the additional element.
+
+This is a safety boundary, not completed multielement playback: the native voice dispatcher still needs a grouped multi-channel Note On/Off allocator, and Runtime Bundle V2's current `voices.psv` schema has no element-index column (loaded zones default to element 0). No real factory sample/element zones are present yet.
+
 ## Reconstruction plan
 
 1. Complete the DM board pin-to-net trace for SWP00 MA/MD, IC9 decode, IC20 BYTE/CE/OE and IC21 address/CE/OE.
