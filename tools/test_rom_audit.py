@@ -30,6 +30,7 @@ class RomAuditTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         self.assertIn("Wave ROM 1", result.stdout)
         self.assertIn("XR709A00", result.stdout)
+        self.assertIn("IC20", result.stdout)
         self.assertIn("MX23C3210MC-12", result.stdout)
         self.assertIn("CS1x physical ROM size check: PASS", result.stdout)
         self.assertIn("does not establish chip-select wiring", result.stdout)
@@ -43,6 +44,7 @@ class RomAuditTests(unittest.TestCase):
         self.assertIn("Wave ROM 2", result.stdout)
         self.assertIn("XS291A00", result.stdout)
         self.assertIn("MSM534021B", result.stdout)
+        self.assertIn("IC22", result.stdout)
         self.assertIn("CS1x physical ROM size check: PASS", result.stdout)
 
     def test_wrong_capacity_fails_even_when_filename_looks_right(self) -> None:
@@ -94,6 +96,7 @@ class RomAuditTests(unittest.TestCase):
         self.assertEqual(report["format"], "CS1X_ROM_AUDIT_V1")
         self.assertEqual(report["profile"]["slot"], "wave1")
         self.assertEqual(report["profile"]["yamaha_part_number"], "XR709A00")
+        self.assertEqual(report["profile"]["dm_reference_designator"], "IC20")
         self.assertEqual(report["actual"]["size_bytes"], 0x400000)
         self.assertEqual(len(report["actual"]["sha256"]), 64)
         self.assertFalse(report["reference"]["proves_cs1x_board_provenance"])
