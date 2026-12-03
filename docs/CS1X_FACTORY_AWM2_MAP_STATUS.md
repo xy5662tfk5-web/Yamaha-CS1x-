@@ -19,7 +19,9 @@ The official Yamaha CS1x Data List lists:
 - PRE00–PRE11 use Bank MSB 63 (0x3F), Bank LSB 0–11 and Program numbers 1–128;
 - PRE12 uses MSB 63, LSB 12 and six named factory drum kits at Programs 1–6;
 - XG Normal Bank 0 and named alternative banks with 1-based Program numbers;
-- XG Normal Bank 0 also publishes an `EL` field for all 128 Program numbers; the catalog now records 76 one-element and 52 two-element voices.
+- XG Normal Bank 0 publishes an `EL` field for all 128 Program numbers; the catalog records 76 one-element and 52 two-element voices.
+- The Data List also publishes independent `EL` values for named alternative entries in the Bank 0–24, 25–40 and 41–71 tables; the project now transcribes and tests every alternative selector currently represented in its named-voice catalog. The complete alternative-bank table matrix is still broader than the current C++ name catalog.
+- PRE00–PRE12 do not publish the XG `EL` field. PRE layer counts are not AWM2 element counts and are not used as substitutes.
 - the PRE12 drum assignment table, including the Capital drum-note names and kit-specific substitutions;
 - the XG and TG300B drum voice/kit lists.
 
@@ -59,7 +61,7 @@ The local `tools/mu10_reference_parser.py` extracts a complete MU10-only referen
 
 ## Multi-element runtime status
 
-The Data List EL field is now exposed as `VoiceResolution::elementCount` for XG Normal Bank 0. The in-memory `Awm2VoiceZone` / `Awm2VoicePlaybackPlan` model also records a zero-based `elementIndex`, and overlapping key/velocity regions are only permitted across different elements. The legacy single-element preparation method now returns `MultipleMatchingElements` when more than one element matches, instead of silently dropping the additional element.
+The Data List EL field is now exposed as `VoiceResolution::elementCount` for XG Normal Bank 0 and for all alternative selectors currently present in the named-voice catalog. The PRE performance selector tables have no corresponding XG EL field. The in-memory `Awm2VoiceZone` / `Awm2VoicePlaybackPlan` model also records a zero-based `elementIndex`, and overlapping key/velocity regions are only permitted across different elements. The legacy single-element preparation method now returns `MultipleMatchingElements` when more than one element matches, instead of silently dropping the additional element.
 
 This is a safety boundary, not completed multielement playback: the native voice dispatcher still needs a grouped multi-channel Note On/Off allocator, and Runtime Bundle V2's current `voices.psv` schema has no element-index column (loaded zones default to element 0). No real factory sample/element zones are present yet.
 
