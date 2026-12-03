@@ -31,6 +31,10 @@ Offsets below refer to that normalized firmware buffer:
 | Drum voice records | `0x42A12` | 353 | 30 bytes | — |
 | Sample descriptors | `0x46A70` | 1,141 | 16 bytes | `0x4B1C0` |
 | Sample-set reference words | `0x4B1C0` | 247 | 2 bytes | `0x4B3AE` |
+| Drum bank selectors | `0x42890` | 3 × 128 | 1 byte | `0x42A10` |
+| Drum voice records | `0x42A12` | 353 | 30 bytes | `0x45370` |
+| Drum kits | `0x45370` | 23 × 128 | 2 bytes/note | `0x46A70` |
+| SFX voice references | `0x4E324` | 87 | 4 bytes | `0x4E480` |
 
 The sample-descriptor table ends exactly where the sample-set reference words begin. The reference words are emitted as raw big-endian 16-bit values. Their final semantic relationship to Wave IDs is not inferred by this parser.
 
@@ -41,7 +45,16 @@ The bank lookup chain is also decoded from the MU10 firmware layout:
 - Three bank-family lists at `0x41D00`: 128 program-to-program-bank selectors for each of TG300B, XG and SFX.
 - For each family/program pair, the parser resolves the selected program-bank entry against each parsed voice's table-relative offset, then reports the absolute firmware location separately.
 
-Each parsed voice element is linked to its Wave ID's raw 16-bit sample-set reference word. This preserves the MU10 relationship **family → program → normal voice → element → Wave ID → sample-set reference**, without assuming the reference word is a CS1x sample index. Drum records are still preserved as an unparsed MU10 table in this initial parser.
+Each parsed voice element is linked to its Wave ID's raw 16-bit sample-set reference word. This preserves the MU10 relationship **family → program → normal voice → element → Wave ID → sample-set reference**, without assuming the reference word is a CS1x sample index.
+
+The MU10 drum tables are also decoded separately:
+- Three drum-bank selector maps (TG300B, XG, SFX) each contain 128 Program → Drum Kit selectors.
+- The 23 Drum Kit records each contain 128 big-endian note references. The parser preserves the raw drum-voice offset and emits a **candidate** record index only when the value is an in-range multiple of the 30-byte drum-voice record size; the raw offset is the authoritative field.
+- Each 30-byte Drum Voice record contains pitch, level, Alternate Group, pan/effect sends, Key Assign, Receive Note On/Off, filter/amp-EG controls and an SFX voice number. SFX number `0xFFFF` selects the embedded drum sample block; values 0..86 reference the 87-entry SFX table.
+- Embedded drum sample metadata contains Attack length, Loop length, a 22-bit-effective Wave ROM address (the top two bits are masked by MUTable's extractor), format/loop-fraction or DPCM controls, and pitch fine/coarse values.
+- The 87 SFX table entries store absolute normal-voice firmware addresses; the parser resolves them to normal voice records when the address is inside the known MU10 normal-voice table.
+
+This is MU10 structure only. The drum-kit note offsets and SFX voice mapping are not asserted to match the CS1x Drum Setup tables or its factory kits.
 
 
 ## MU10 sample descriptor (16 bytes)
@@ -85,7 +98,7 @@ The tool:
 - calculates CRC32, SHA-1 and SHA-256 on the raw input;
 - compares CRC32/SHA-1 with the published MAME MU10 firmware identity;
 - performs the same 16-bit word swap as MUTable for table parsing;
-- exports all 743 variable-length normal voices, 71 program banks, three bank-family maps, 1,141 sample descriptors and 247 raw sample-set reference words;
+- exports 743 variable-length normal voices, 71 program banks, three melodic bank-family maps, three drum-bank maps, 23 drum kits, 353 drum voices, 87 SFX voice references, 1,141 sample descriptors and 247 raw sample-set reference words;
 - resolves MU10 bank/program entries to normal voices, then maps each voice element's Wave ID to its sample-set reference word;
 - records the model scope as `MU10_REFERENCE_ONLY` and leaves the target model unset;
 - refuses to overwrite the source firmware, including when the report path is the same file.
