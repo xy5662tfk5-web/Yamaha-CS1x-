@@ -127,6 +127,7 @@ def main() -> int:
             "capacity_bytes": profile["capacity_bytes"],
         }
         print(f"CS1x slot: {profile['logical_name']}")
+        print(f"DM reference designator: {profile['dm_reference_designator']}")
         print(f"Yamaha part number: {profile['yamaha_part_number']}")
         print(f"Physical marking: {profile['physical_marking']}")
         print(f"Documented capacity: {profile['capacity_bits']} bits")
