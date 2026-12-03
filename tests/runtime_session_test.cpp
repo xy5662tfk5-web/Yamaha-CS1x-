@@ -291,6 +291,14 @@ int main() {
     assert(error.find("IC22") != std::string::npos);
     assert(error.find("CRC32 mismatch") != std::string::npos);
 
+    // Reject an oversized file using filesystem metadata before reading it.
+    fs::resize_file(root / "wave1.bin", Cs1xWaveRomSet::waveRom1Bytes + 1);
+    Cs1xRuntimeSession oversizedWave1Session;
+    assert(!oversizedWave1Session.loadBundleDirectory(root.string(), true, &error));
+    assert(!oversizedWave1Session.ready());
+    assert(error.find("IC20") != std::string::npos);
+    assert(error.find("file size mismatch") != std::string::npos);
+
     // A symlinked manifest that resolves outside the selected bundle is also
     // rejected before the loader trusts any manifest-controlled paths.
     const auto externalManifest =
