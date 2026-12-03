@@ -87,6 +87,10 @@ The DM circuit-diagram page (ManualsLib page 52/61) labels the two Wave ROM bloc
 
 **What this establishes:** the existing 24-bit/8-bit SWP00 software bus model matches the documented pin widths; the board has two distinct physical Wave ROM devices; and the decoder IC9's part identity is TC74HC139AF-TP1. This is a dual 2-to-4 decoder, so there are two internal decoder sections with separate enable inputs.
 
+The LSI pin-description table explicitly names SWP00 pins MA0..MA23 as the **Wave memory address bus** and MD0..MD7 as the **Wave memory data bus** (Yamaha CS1x Service Manual, ManualsLib page 15/61, printed page 15). This independently confirms the 24-bit address and 8-bit data interface widths used in `Cs1xWaveRomSet`. It does not identify which MA bits feed IC9, which bits connect directly to the ROM address pins, or the address-window boundaries.
+
+Source: https://www.manualslib.com/manual/4081037/Yamaha-Cs1x.html?page=15
+
 **What it does not establish:** which IC9 decoder section is used for ROM selection, the exact enable/input/output net names, which active-low output (if any) reaches each ROM's chip-select, MA-to-ROM address-line wiring, any address-line swaps or mirroring, or the base address of either chip in SWP00's 24-bit view. Therefore no production WaveRomWindow has been added and no contiguous ROM concatenation is assumed.
 
 Next schematic-trace target: follow the two IC9 select inputs/enable pins and outputs, then trace SWP00 MA upper bits and each ROM's CE/OE/address pins. Only after those nets are unambiguous can linear WaveRomWindow entries be marked SchematicVerified. If the wiring swaps or aliases address lines, extend the map abstraction before adding a production profile.
