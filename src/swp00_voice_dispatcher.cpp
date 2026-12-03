@@ -2426,21 +2426,37 @@ bool Swp00VoiceDispatcher::restoreMonophonicPartFallback(
             (!activeLease.monophonicPartVoice && candidate->note != current->note))
             continue;
 
+        const auto activeElementIndex =
+            activeLease.hasMultiPartPlaybackPlan
+                ? activeLease.multiPartPlaybackPlan.elementIndex
+                : std::uint8_t{0};
         const auto snapshot = std::find_if(
             candidate->monoPartVoices.begin(), candidate->monoPartVoices.end(),
             [&](const MonoPartVoiceSnapshot& item) {
                 return item.partIndex == activeLease.layerIndex &&
-                       item.lease.channel == activeLease.channel;
+                       item.lease.hasMultiPartPlaybackPlan &&
+                       item.lease.multiPartPlaybackPlan.elementIndex ==
+                           activeElementIndex;
             });
         if (snapshot == candidate->monoPartVoices.end())
             continue;
 
+        // A Poly->Mono collapse may have silenced the older note's original
+        // channel. Restore its element image onto the currently active channel
+        // for the same element index, so every element in the fallback group
+        // remains aligned on the physical channel set now owned by Mono.
+        auto restoredPlan = snapshot->plan;
+        restoredPlan.channel = activeLease.channel;
         FixedString<255> error;
         if (!applySwp00CompletePlaybackAndKeyOn(
-                swp_, snapshot->plan, snapshot->allowHypothesis, &error))
+                swp_, restoredPlan, snapshot->allowHypothesis, &error))
             return false;
 
         auto resumed = snapshot->lease;
+        resumed.channel = activeLease.channel;
+        resumed.pitchBaseRegisterWord = restoredPlan.pitchBaseRegisterWord;
+        resumed.multiPartPlaybackPlan = restoredPlan;
+        resumed.hasMultiPartPlaybackPlan = true;
         resumed.portamento = {}; // restored snapshot is its destination pitch
         resumed.monophonicPartVoice = activeLease.monophonicPartVoice;
         resumed.sameNoteSingleVoice = activeLease.sameNoteSingleVoice;
