@@ -301,5 +301,22 @@ int main() {
 
     assert(awm2VoiceMapStatusName(Awm2VoiceMapStatus::Prepared) == "prepared");
     std::cout << "AWM2 voice-zone map and Performance-to-sample preparation tests passed.\n";
-    return 0;
+        // Two elements may deliberately overlap in key/velocity and must not be
+    // collapsed into a single sample zone by the legacy one-channel API.
+    auto simultaneousElement = zone;
+    simultaneousElement.id = "simultaneous-element-1";
+    simultaneousElement.elementIndex = 1;
+    assert(voices.addZone(simultaneousElement).valid());
+    const auto multiElementResult =
+        voices.prepareLayerNote(request, 12, samples, bus, true);
+    assert(multiElementResult.status ==
+           cs1x::Awm2VoiceMapStatus::MultipleMatchingElements);
+
+    auto sameElementOverlap = zone;
+    sameElementOverlap.id = "same-element-overlap";
+    sameElementOverlap.elementIndex = zone.elementIndex;
+    assert(voices.addZone(sameElementOverlap).status ==
+           cs1x::Awm2VoiceMapStatus::OverlappingZones);
+
+return 0;
 }
