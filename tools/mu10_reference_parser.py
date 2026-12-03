@@ -33,6 +33,21 @@ FORMAT_NAMES = {
     3: "dpcm",
 }
 
+NORMAL_VOICE_OFFSET = 0x246FA
+NORMAL_VOICE_COUNT = 743
+NORMAL_VOICE_HEADER_BYTES = 10
+NORMAL_VOICE_ELEMENT_BYTES = 80
+
+PROGRAM_BANK_OFFSET = 0x3D600
+PROGRAM_BANK_COUNT = 71
+PROGRAM_BANK_PROGRAM_COUNT = 128
+PROGRAM_BANK_ENTRY_BYTES = 2
+
+BANK_LIST_OFFSET = 0x41D00
+BANK_LIST_FAMILY_COUNT = 3
+BANK_LIST_PROGRAM_COUNT = 128
+BANK_FAMILY_NAMES = ("TG300B", "XG", "SFX")
+
 
 def word_swap_16(data: bytes) -> bytes:
     """Apply the per-16-bit-word byte swap used by MUTable when reading MU10 firmware."""
@@ -78,7 +93,7 @@ def parse_sample_descriptor(record: bytes, index: int) -> dict[str, object]:
         "pitch_coarse_signed": s8(record[1]),
         "pitch_fine_signed_cents": s8(record[2]),
         "reserved_03": record[3],
-        "attack_preloop_samples": u16be(record, 4),
+        "attack_length_samples": u16be(record, 4),
         "reserved_06": record[6],
         "loop_length_samples": u16be(record, 7),
         "loop_point_address_24bit": loop_point,
@@ -86,12 +101,145 @@ def parse_sample_descriptor(record: bytes, index: int) -> dict[str, object]:
         "sample_format_code": format_code,
         "sample_format": FORMAT_NAMES[format_code],
         "format_fraction_or_dpcm_parameters": control & 0x3F,
+        "loop_fraction_6bit": (control & 0x3F) if format_code in (1, 2) else None,
+        "dpcm_scale_code": ((control >> 2) & 0x07) if format_code == 3 else None,
+        "dpcm_offset_code": (control & 0x03) if format_code == 3 else None,
         "unknown_13": record[13],
         "note_limit_low": record[14],
         "note_limit_high_raw": record[15],
         "note_limit_high_is_all_notes_sentinel": record[15] == 0xFF,
         "loop_point_within_4mib_wave_region": loop_point < 0x400000,
     }
+
+
+def parse_normal_voice_records(
+    data: bytes,
+    *,
+    offset: int = NORMAL_VOICE_OFFSET,
+    count: int = NORMAL_VOICE_COUNT,
+    next_table_offset: int = PROGRAM_BANK_OFFSET,
+) -> tuple[list[dict[str, object]], dict[int, int]]:
+    """Parse MUTable's variable-length MU10 normal-voice records."""
+    records: list[dict[str, object]] = []
+    offset_to_index: dict[int, int] = {}
+    cursor = offset
+    for voice_index in range(count):
+        if cursor + NORMAL_VOICE_HEADER_BYTES > min(len(data), next_table_offset):
+            raise ValueError(f"normal voice {voice_index} header exceeds the MU10 voice-table region")
+        header = data[cursor:cursor + NORMAL_VOICE_HEADER_BYTES]
+        element_flags = header[1]
+        element_count = element_flags.bit_length() or 1
+        if element_count > 2:
+            raise ValueError(
+                f"normal voice {voice_index} has unsupported element-switch value 0x{element_flags:02X}"
+            )
+        record_bytes = NORMAL_VOICE_HEADER_BYTES + element_count * NORMAL_VOICE_ELEMENT_BYTES
+        record_end = cursor + record_bytes
+        if record_end > min(len(data), next_table_offset):
+            raise ValueError(f"normal voice {voice_index} elements exceed the MU10 voice-table region")
+
+        name_bytes = header[2:10]
+        elements = []
+        for element_index in range(element_count):
+            element_offset = cursor + NORMAL_VOICE_HEADER_BYTES + element_index * NORMAL_VOICE_ELEMENT_BYTES
+            element = data[element_offset:element_offset + NORMAL_VOICE_ELEMENT_BYTES]
+            wave_id_msb, wave_id_lsb = element[0], element[1]
+            wave_id = (wave_id_msb << 7) | wave_id_lsb
+            elements.append({
+                "element_index": element_index,
+                "firmware_offset": element_offset,
+                "wave_id_msb": wave_id_msb,
+                "wave_id_lsb": wave_id_lsb,
+                "wave_id": wave_id,
+                "note_limit_low": element[2],
+                "note_limit_high": element[3],
+                "velocity_limit_low": element[4],
+                "velocity_limit_high": element[5],
+                "filter_eg_velocity_curve_raw": element[6],
+                "lfo_wave_raw": element[7],
+                "lfo_phase_init_raw": element[8],
+                "lfo_speed_raw": element[9],
+                "vibrato_delay_raw": element[10],
+                "vibrato_fade_raw": element[11],
+                "lfo_pitch_mod_depth_raw": element[12],
+                "lfo_filter_mod_depth_raw": element[13],
+                "lfo_amp_mod_depth_raw": element[14],
+                "note_shift_semitones": element[15] - 64,
+                "detune_cents": element[16] - 64,
+                "raw_element_prefix_hex": element[:17].hex().upper(),
+            })
+
+        records.append({
+            "voice_index": voice_index,
+            "firmware_offset": cursor,
+            "record_bytes": record_bytes,
+            "voice_level_raw": header[0],
+            "element_switch_raw": element_flags,
+            "element_count": element_count,
+            "name": name_bytes.decode("ascii", errors="replace").rstrip(" \\x00"),
+            "name_raw_hex": name_bytes.hex().upper(),
+            "elements": elements,
+        })
+        offset_to_index[cursor] = voice_index
+        cursor = record_end
+
+    if cursor > next_table_offset:
+        raise ValueError("normal voice table overlaps the MU10 program-bank table")
+    return records, offset_to_index
+
+
+def parse_program_banks(
+    data: bytes,
+    voice_offset_to_index: dict[int, int],
+) -> list[dict[str, object]]:
+    end = PROGRAM_BANK_OFFSET + PROGRAM_BANK_COUNT * PROGRAM_BANK_PROGRAM_COUNT * PROGRAM_BANK_ENTRY_BYTES
+    if end > len(data):
+        raise ValueError("MU10 program-bank table range exceeds firmware image")
+    banks = []
+    for bank_index in range(PROGRAM_BANK_COUNT):
+        entries = []
+        base = PROGRAM_BANK_OFFSET + bank_index * PROGRAM_BANK_PROGRAM_COUNT * PROGRAM_BANK_ENTRY_BYTES
+        for program in range(PROGRAM_BANK_PROGRAM_COUNT):
+            raw_word = u16be(data, base + program * PROGRAM_BANK_ENTRY_BYTES)
+            voice_offset = raw_word << 1
+            entries.append({
+                "program": program,
+                "raw_voice_offset_word": raw_word,
+                "voice_firmware_offset": voice_offset,
+                "voice_record_index": voice_offset_to_index.get(voice_offset),
+            })
+        banks.append({"program_bank_index": bank_index, "entries": entries})
+    return banks
+
+
+def parse_bank_lists(
+    data: bytes,
+    program_banks: list[dict[str, object]],
+) -> list[dict[str, object]]:
+    end = BANK_LIST_OFFSET + BANK_LIST_FAMILY_COUNT * BANK_LIST_PROGRAM_COUNT
+    if end > len(data):
+        raise ValueError("MU10 bank-list table range exceeds firmware image")
+    families = []
+    for family_index, family_name in enumerate(BANK_FAMILY_NAMES):
+        base = BANK_LIST_OFFSET + family_index * BANK_LIST_PROGRAM_COUNT
+        programs = []
+        for program in range(BANK_LIST_PROGRAM_COUNT):
+            bank_index = data[base + program]
+            voice_entry = None
+            if bank_index < len(program_banks):
+                voice_entry = program_banks[bank_index]["entries"][program]
+            programs.append({
+                "program": program,
+                "program_bank_index": bank_index,
+                "voice_firmware_offset": voice_entry["voice_firmware_offset"] if voice_entry else None,
+                "voice_record_index": voice_entry["voice_record_index"] if voice_entry else None,
+            })
+        families.append({
+            "family_index": family_index,
+            "family": family_name,
+            "programs": programs,
+        })
+    return families
 
 
 def parse_sample_set_reference(data: bytes, index: int) -> dict[str, object]:
@@ -135,6 +283,17 @@ def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict
         )
     ]
 
+    normal_voice_records, voice_offset_to_index = parse_normal_voice_records(normalized)
+    for voice in normal_voice_records:
+        for element in voice["elements"]:
+            wave_id = element["wave_id"]
+            element["sample_set_reference_word"] = (
+                sample_set_records[wave_id]["raw_reference_word"]
+                if wave_id < len(sample_set_records) else None
+            )
+    program_bank_records = parse_program_banks(normalized, voice_offset_to_index)
+    bank_list_records = parse_bank_lists(normalized, program_bank_records)
+
     report: dict[str, object] = {
         "format": "MU10_AWM2_REFERENCE_TABLE_AUDIT_V1",
         "source_model": "Yamaha MU10",
@@ -155,6 +314,28 @@ def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict
         },
         "normalization": "byte swap each 16-bit word before table parsing",
         "tables": {
+            "normal_voices": {
+                "offset": NORMAL_VOICE_OFFSET,
+                "offset_hex": f"0x{NORMAL_VOICE_OFFSET:05X}",
+                "count": NORMAL_VOICE_COUNT,
+                "record_layout": "10-byte header + one or two 80-byte elements",
+                "end_of_parsed_records_exclusive": normal_voice_records[-1]["firmware_offset"] + normal_voice_records[-1]["record_bytes"],
+            },
+            "program_banks": {
+                "offset": PROGRAM_BANK_OFFSET,
+                "offset_hex": f"0x{PROGRAM_BANK_OFFSET:05X}",
+                "bank_count": PROGRAM_BANK_COUNT,
+                "programs_per_bank": PROGRAM_BANK_PROGRAM_COUNT,
+                "record_bytes": PROGRAM_BANK_PROGRAM_COUNT * PROGRAM_BANK_ENTRY_BYTES,
+                "end_exclusive": PROGRAM_BANK_OFFSET + PROGRAM_BANK_COUNT * PROGRAM_BANK_PROGRAM_COUNT * PROGRAM_BANK_ENTRY_BYTES,
+            },
+            "bank_lists": {
+                "offset": BANK_LIST_OFFSET,
+                "offset_hex": f"0x{BANK_LIST_OFFSET:05X}",
+                "families": list(BANK_FAMILY_NAMES),
+                "programs_per_family": BANK_LIST_PROGRAM_COUNT,
+                "end_exclusive": BANK_LIST_OFFSET + BANK_LIST_FAMILY_COUNT * BANK_LIST_PROGRAM_COUNT,
+            },
             "sample_descriptors": {
                 "offset": SAMPLE_DESCRIPTOR_OFFSET,
                 "offset_hex": f"0x{SAMPLE_DESCRIPTOR_OFFSET:05X}",
@@ -172,6 +353,9 @@ def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict
                 "end_exclusive_hex": f"0x{set_end:05X}",
             },
         },
+        "normal_voice_records": normal_voice_records if include_records else [],
+        "program_bank_records": program_bank_records if include_records else [],
+        "bank_list_records": bank_list_records if include_records else [],
         "sample_descriptor_records": sample_records if include_records else [],
         "sample_set_reference_records": sample_set_records if include_records else [],
     }
