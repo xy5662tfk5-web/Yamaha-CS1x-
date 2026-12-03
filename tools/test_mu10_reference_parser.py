@@ -64,6 +64,16 @@ class Mu10ReferenceParserTests(unittest.TestCase):
             0x4B3AE,
         )
 
+    def test_format_code_mapping_is_explicit_and_keeps_raw_control(self) -> None:
+        base = bytearray(16)
+        for code, expected in ((0, "unknown"), (1, "pcm12"), (2, "pcm8"), (3, "dpcm")):
+            base[12] = (code << 6) | 0x15
+            parsed = parse_sample_descriptor(bytes(base), code)
+            self.assertEqual(parsed["sample_format_code"], code)
+            self.assertEqual(parsed["sample_format"], expected)
+            self.assertEqual(parsed["format_fraction_or_dpcm_parameters"], 0x15)
+            self.assertEqual(parsed["sample_control_raw"], (code << 6) | 0x15)
+
     def test_parse_firmware_outputs_mu10_only_scope_and_table_counts(self) -> None:
         firmware = bytearray(MU10_FIRMWARE_BYTES)
         report = parse_firmware(bytes(firmware), include_records=False)
