@@ -174,6 +174,13 @@ The source datasheet labels the control pins with paired active-level variants (
 
 The service manual identifies IC22 as MSM534021B, a 524,288 × 8 (512-KiB) device, corresponding to 19 logical address bits. Its exact package/pin assignment and the net mapping to SWP00 remain unverified. Do not infer that five specific MA bits feed its decoder, or assign an address window from the capacity alone.
 
+A related-part lead exists, but is **not** promoted to an exact IC22 pin map: the OKI July 1999 memory databook lists MSM534021B as the 4-Mbit mask-ROM counterpart for the 27C401-compatible family, whose package options include 32-pin DIP/SOP/TSOP. The related OKI MSM534031E datasheet shows a 32-pin 524,288 × 8 family member and a 27C401-style pin assignment. This suggests the standard 32-pin 27C401 pinout as a comparison candidate, but exact MSM534021B package suffix/pinout and the CS1x board net connections still require direct confirmation. The C++ inventory deliberately contains no IC22 pin numbers yet.
+
+Related references:
+- OKI 1999 Memory Databook: https://en.wikichip.org/w/images/3/3e/OKI_Datasheet_%28July%2C_1999%29.pdf#page=62
+- Related OKI MSM534031E 512K × 8 datasheet: https://www.alldatasheet.com/datasheet-pdf/view/11210/OKI/MSM534031E.html
+
+
 Datasheet/source references:
 - Macronix MX23C3210 datasheet, 44-pin SOP pinout, Byte Mode and pin description: https://www.mxic.com.tw/Lists/Datasheet/Attachments/8195/MX23C3210%2C%205V%2C%2032Mb%2C%20v3.5.pdf
 - Yamaha CS1x Service Manual, DM schematic and component list: https://www.manualslib.com/manual/4081037/Yamaha-Cs1x.html?page=52 and https://www.manualslib.com/manual/4081037/Yamaha-Cs1x.html?page=53
