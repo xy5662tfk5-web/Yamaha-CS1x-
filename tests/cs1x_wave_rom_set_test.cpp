@@ -1,6 +1,7 @@
 #include "cs1x/cs1x_wave_rom_set.hpp"
 #include "cs1x/cs1x_board_decoder.hpp"
 
+#include <array>
 #include <cassert>
 #include <cstdint>
 #include <iostream>
@@ -53,6 +54,18 @@ int main() {
     assert(ic9->kind == cs1x::Cs1xDecoderKind::Dual2To4);
     assert(ic9->sections == 2 && ic9->selectInputsPerSection == 2 &&
            ic9->outputsPerSection == 4);
+
+    const auto& ic9Section1 = cs1x::kCs1xIc9SectionPins[0];
+    assert(ic9Section1.activeLowEnablePin == 1);
+    assert(ic9Section1.selectAPin == 2 && ic9Section1.selectBPin == 3);
+    assert((ic9Section1.activeLowOutputPins ==
+            std::array<std::uint8_t, 4>{{4, 5, 6, 7}}));
+
+    const auto& ic9Section2 = cs1x::kCs1xIc9SectionPins[1];
+    assert(ic9Section2.activeLowEnablePin == 15);
+    assert(ic9Section2.selectAPin == 14 && ic9Section2.selectBPin == 13);
+    assert((ic9Section2.activeLowOutputPins ==
+            std::array<std::uint8_t, 4>{{12, 11, 10, 9}}));
 
     const auto* ic12 = cs1x::findCs1xBoardDecoder("IC12");
     assert(ic12 != nullptr);
