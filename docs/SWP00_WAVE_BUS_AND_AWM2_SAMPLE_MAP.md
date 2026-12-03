@@ -114,6 +114,29 @@ Device references:
 - Toshiba TC74HC139AF datasheet: https://toshiba-semicon-storage.com/info/TC74HC139AF_datasheet_en_20140301.pdf
 - TI SN74HC139 pin configuration and function table: https://www.ti.com/lit/ds/symlink/sn74hc139.pdf
 
+### IC12 pin-level reference (device pinout, not board net mapping)
+
+The DM component list identifies IC12 as SN74HC138NSR / Yamaha XD835A00. TI's SN74HC138 16-pin pinout gives:
+
+| Signal | Pin | Signal | Pin |
+|---|---:|---|---:|
+| A | 1 | VCC | 16 |
+| B | 2 | Y0 (active low) | 15 |
+| C | 3 | Y1 (active low) | 14 |
+| G2A (active low) | 4 | Y2 (active low) | 13 |
+| G2B (active low) | 5 | Y3 (active low) | 12 |
+| G1 (active high) | 6 | Y4 (active low) | 11 |
+| Y7 (active low) | 7 | Y5 (active low) | 10 |
+| GND | 8 | Y6 (active low) | 9 |
+
+The decoder is enabled only when G1=HIGH and G2A=G2B=LOW. When enabled, exactly one Y output is LOW; otherwise all eight outputs are HIGH. A/B/C select Y0..Y7 as a binary value with A least-significant. The C++ model records this physical pinout in `kCs1xIc12Pins`, and `sn74hc138HighOutputMask()` plus compile-time tests cover all eight selections and each disabled-enable condition.
+
+This is the IC12 device pinout and truth table only. It does not claim which DM nets feed A/B/C/G1/G2A/G2B, or whether any output selects IC20/IC22. Those board-net connections remain a separate tracing task.
+
+Device reference:
+- TI SNx4HC138 datasheet, pin configuration and function table: https://www.ti.com/lit/ds/symlink/sn74hc138.pdf#page=3
+- TI SNx4HC138 datasheet, operation/truth table: https://www.ti.com/lit/ds/symlink/sn74hc138.pdf#page=9
+
 
 ### QY700 same-chip hardware reference
 
