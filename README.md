@@ -23,9 +23,9 @@ The June 1996 CS1x Service Manual confirms that the CS1x uses the same `TC170C12
 ```text
 include/cs1x/     Public C++ interfaces
 src/              SysEx, Performance, voice-map, physical ROM inventory and SWP00 DSP core
-tests/            Smoke tests
+tests/            Core, host, MIDI, ROM, decoder and parser tests
 roms/             Local ROM dump location; binaries are ignored by Git
-tools/            ROM hash/size audit utility
+tools/            ROM hash/size audit and MU10 reference parser
 docs/             Hardware, ROM, DSP and research notes
 ```
 
@@ -39,7 +39,7 @@ cmake --build build --config Release
 ctest --test-dir build --output-on-failure
 ```
 
-On an Intel Mac, use an x86_64 terminal/toolchain. The portable SWP00 core renders 44.1 kHz stereo float audio when supplied waveform bytes and valid SWP00 register programming. A separate physical Wave ROM inventory now accepts CS1x Wave ROM 1 (4 MiB) and Wave ROM 2 (512 KiB), validates each chip's exact size and keeps their address spaces independent. The repository now decodes documented CS1x Performance/Common/Layer parameters, normalizes layer program numbers correctly (raw SysEx 0..127 to Data List 1..128), resolves PRE00–PRE12 and XG/SFX bank families, with populated PRE01–PRE11 and XG Normal voice names and routes MIDI note-ons through the four layer key/velocity windows. It does not yet translate those high-level controls into the exact SWP00 voice/sample addresses and native register curves, recover the physical-to-SWP00 bus/address mapping, or contain verified CS1x Wave ROM dumps; it is therefore not yet a usable CS1x instrument and does not yet build an AU/VST3/Standalone plugin. See [the portable SWP00 migration note](docs/PORTABLE_SWP00_CORE.md).
+The repository now decodes documented CS1x Performance/Common/Layer parameters, normalizes layer program numbers correctly (raw SysEx 0..127 to Data List 1..128), resolves PRE00–PRE12 and XG/SFX bank families with populated PRE01–PRE11 and XG Normal voice names, and routes MIDI note-ons through the four layer key/velocity windows. On `feature/cs1x-au-plugin`, Intel macOS AUv2 and Standalone hosts are integrated with the shared `Cs1xRuntimeSession` and SWP00 renderer, and both build in CI. The hosts use a clearly labelled Audition Tone fallback unless a validated runtime bundle is supplied. The project still does not translate all high-level controls into exact SWP00 voice/sample addresses and native register curves, and it does not contain verified CS1x Wave ROM dumps or a production chip-select/bus map; therefore factory CS1x presets are not yet confirmed audible and this is not yet a complete CS1x instrument. VST3 is not claimed as a verified build target in the current branch. See [the portable SWP00 migration note](docs/PORTABLE_SWP00_CORE.md).
 
 ## Inspect a ROM dump
 
