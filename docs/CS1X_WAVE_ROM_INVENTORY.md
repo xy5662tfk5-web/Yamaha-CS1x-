@@ -107,6 +107,17 @@ The profiles enforce only the service-manual physical capacities and report the 
 The command prints CRC32, SHA-1 and SHA-256. The optional MU10 comparison reports both CRC32 (`4261C0BC`) and SHA-1 (`5286b933976f9e3a9ca82523b8d591b616cf9479`) against the MUTable MU10 Wave ROM 1 candidate. Matching both fingerprints establishes identical file content to that reference image, but does not prove that the image came from a physical CS1x. Size and hashes alone cannot establish ROM authenticity or the board's chip-select/address mapping. The audit never modifies, patches, combines or redistributes ROM images.
 
 
+## MU10 cross-model parser
+
+The repository now includes `tools/mu10_reference_parser.py`, a local-only parser for the MU10 512-KiB firmware layout. It walks 743 variable-length normal voices, resolves the three TG300B/XG/SFX bank-family maps through 71 program banks, decodes 80-byte voice elements and their Wave IDs, and links each Wave ID to the raw 16-bit sample-set reference. It also exports 1,141 16-byte sample descriptors and all 247 sample-set words. The report is always tagged MU10-only; no MU10 offsets are installed as CS1x production metadata.
+
+See [MU10 XG/AWM2 reference](MU10_XG_AWM2_REFERENCE.md) and run:
+
+```sh
+python3 tools/mu10_reference_parser.py /path/to/xs289a0.ic07 --json-report ./mu10-reference.json
+python3 -m unittest tools/test_mu10_reference_parser.py -v
+```
+
 ## MU10/MU50 cross-model source notes
 
 The open-source TaleTN/MUTable parsers provide inspectable Yamaha XG voice/sample-table references, but they are not recovered CS1x firmware maps.
