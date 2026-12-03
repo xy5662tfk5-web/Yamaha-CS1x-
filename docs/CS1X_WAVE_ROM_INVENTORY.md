@@ -99,6 +99,39 @@ Sources:
 - Yamaha CS1x Service Manual: IC22 is listed as MSM534021B / ROM 4M (WAVE2): https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=60
 
 
+### Higher-confidence 5 V, 32-pin comparison for IC22
+
+A closer electrical-family comparison is now available: the OKI MSM534001E is a 524,288-word × 8-bit mask ROM specified for a single 5.0 V supply and TTL-compatible I/O. Its datasheet lists 32-pin DIP, SOP and TSOP packages and explicitly states 4-Mbit 32-pin EPROM pin compatibility. The page-2 DIP/SOP drawing gives the following pin assignment:
+
+| Pin | MSM534001E signal | Pin | MSM534001E signal |
+|---:|---|---:|---|
+| 1 | NC | 17 | D3 |
+| 2 | A16 | 18 | D4 |
+| 3 | A15 | 19 | D5 |
+| 4 | A12 | 20 | D6 |
+| 5 | A7 | 21 | D7 |
+| 6 | A6 | 22 | CE |
+| 7 | A5 | 23 | A10 |
+| 8 | A4 | 24 | OE |
+| 9 | A3 | 25 | A11 |
+| 10 | A2 | 26 | A9 |
+| 11 | A1 | 27 | A8 |
+| 12 | A0 | 28 | A13 |
+| 13 | D0 | 29 | A14 |
+| 14 | D1 | 30 | A17 |
+| 15 | D2 | 31 | A18 |
+| 16 | VSS | 32 | VCC |
+
+An indexed OKI description for the exact CS1x part MSM534021B identifies it as a 524,288-word × 8-bit mask ROM using a single 5.0 V supply with TTL-compatible I/O. This makes the 5-V MSM534001E pinout a stronger comparison candidate than the 3-V MSM534031E. However, **the MSM534001E diagram is evidence for MSM534001E only**; no source located so far explicitly confirms that MSM534021B has the identical package and pin assignment. The exact 021B datasheet/package suffix still needs confirmation, or the physical IC22 package and its continuity to DM-board nets need inspection, before assigning any IC22 pin number in production C++ metadata.
+
+The board-level chip-select, address-line and SWP00 MA-to-IC22 mapping remains unresolved even after a future package pinout confirmation. A chip pinout alone does not identify the PCB net connected to each pin.
+
+Sources:
+- OKI MSM534001E datasheet, power, organization, packages and 32-pin EPROM compatibility: https://www.alldatasheet.com/datasheet-pdf/pdf/11207/OKI/MSM534001E.html
+- OKI MSM534001E, page 2, DIP/SOP pin diagram: https://www.alldatasheet.com/html-pdf/11207/OKI/MSM534001E/103/2/MSM534001E.html
+- Datasheet Archive indexed description of the exact MSM534021B: https://www.datasheetarchive.com/?q=4031b
+
+
 CRC32 is a file-integrity identifier, not proof that a dump is genuine or correctly wired. No original Yamaha ROM content is included in the tests; the tests generate synthetic patterns only to verify sizes and independent address spaces.
 
 ## SWP00 address-map and sample-map layer
