@@ -177,7 +177,11 @@ The source datasheet labels the control pins with paired active-level variants (
 
 The service manual identifies IC21 as MSM534021B, a 524,288 × 8 (512-KiB) device, corresponding to 19 logical address bits. Its exact package/pin assignment and the net mapping to SWP00 remain unverified. Do not infer that five specific MA bits feed its decoder, or assign an address window from the capacity alone.
 
-A related-part lead exists, but is **not** promoted to an exact IC21 pin map: the OKI July 1999 memory databook lists MSM534021B as the 4-Mbit mask-ROM counterpart for the 27C401-compatible family, whose package options include 32-pin DIP/SOP/TSOP. The related OKI MSM534031E datasheet shows a 32-pin 524,288 × 8 family member and a 27C401-style pin assignment. This suggests the standard 32-pin 27C401 pinout as a comparison candidate, but exact MSM534021B package suffix/pinout and the CS1x board net connections still require direct confirmation. The C++ inventory deliberately contains no IC21 pin numbers yet.
+A related-part lead exists, but is **not** promoted to an exact IC21 pin map. The 5-V OKI MSM534001E datasheet provides a 32-pin DIP/SOP drawing for a 512K × 8 mask ROM with 27C401-family pin compatibility. The complete comparison table is transcribed in `include/cs1x/cs1x_ic21_pinout_candidate.hpp` and checked by `cs1x_ic21_pinout_candidate_test`. That C++ type deliberately records `evidence=RelatedPartOnly` and `exactTargetPartPinoutVerified=false`; the target remains MSM534021B / XS291A00. A 3.0/3.3-V related-family MSM534031E drawing is also catalogued as a comparison source, not as the exact chip pinout. No related-part table is used by the production ROM loader or to activate a physical bus window.
+
+
+
+The new candidate table records the related MSM534001E package signals: address A0..A18 on 19 pins, D0..D7 on eight pins, CE pin 22, OE pin 24, VSS pin 16 and VCC pin 32. It does not connect those pins to SWP00 MA/MD bits. The exact IC21 package option and suffix need an authoritative MSM534021B primary datasheet or physical package/continuity inspection.
 
 Related references:
 - OKI 1999 Memory Databook: https://en.wikichip.org/w/images/3/3e/OKI_Datasheet_%28July%2C_1999%29.pdf#page=62
