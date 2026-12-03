@@ -169,6 +169,14 @@ class Mu10ReferenceParserTests(unittest.TestCase):
         sample_ref = SAMPLE_SET_REFERENCE_OFFSET + 3 * 2
         normalized[sample_ref:sample_ref + 2] = (12).to_bytes(2, "big")
 
+        # Voice record 1 has a name and is referenced by one SFX table entry.
+        second_voice = NORMAL_VOICE_OFFSET + 90
+        normalized[second_voice + 2:second_voice + 10] = b"ALIAS   "
+        sfx_ref = SFX_VOICE_REFERENCE_OFFSET + 3 * 4
+        normalized[sfx_ref:sfx_ref + 4] = second_voice.to_bytes(4, "big")
+        drum_voice_offset = DRUM_VOICE_OFFSET + 7 * 30
+        normalized[drum_voice_offset + 16:drum_voice_offset + 18] = (3).to_bytes(2, "big")
+
         raw = word_swap_16(bytes(normalized))
         report = parse_firmware(raw)
         self.assertEqual(len(report["normal_voice_records"]), NORMAL_VOICE_COUNT)
@@ -180,6 +188,9 @@ class Mu10ReferenceParserTests(unittest.TestCase):
         self.assertEqual(voice["elements"][0]["sample_set_reference_word"], 12)
         resolved = report["bank_list_records"][1]["programs"][10]
         self.assertEqual(resolved["voice_record_index"], 0)
+        self.assertEqual(report["sfx_voice_reference_records"][3]["normal_voice_name"], "ALIAS")
+        self.assertEqual(report["drum_voice_records"][7]["resolved_sfx_normal_voice_record_index"], 1)
+        self.assertEqual(report["drum_voice_records"][7]["resolved_sfx_normal_voice_name"], "ALIAS")
         self.assertEqual(resolved["voice_name"], "CS1XREF")
         self.assertEqual(resolved["voice_firmware_offset"], NORMAL_VOICE_OFFSET)
 
