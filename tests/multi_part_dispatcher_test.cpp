@@ -377,6 +377,34 @@ static int runMultiPartDispatcherTestSuite() {
     assertEnvelopeMode(multiElementPartSwp, 0, 2);
     assertEnvelopeMode(multiElementPartSwp, 1, 2);
 
+    // The grouped Multi Part hot path must retain the existing zero-allocation
+    // guarantee when channel/result storage is prepared before audio starts.
+    Swp00 multiElementAuditSwp;
+    Swp00VoiceDispatcher multiElementAuditDispatcher(
+        multiElementAuditSwp, multiElementVoices, samples, bus);
+    assert(multiElementAuditDispatcher.prepareRealtimeCapacity(2, 4));
+    MultiModeState multiElementAuditState;
+    clearElementReserves(multiElementAuditState);
+    assert(multiElementAuditState.applyXgParameterChange(
+        xgPart(0, 0x05, {0x01})).applied());
+    assert(multiElementAuditState.applyXgParameterChange(
+        xgPart(0, 0x06, {0x01})).applied());
+    Swp00NoteOnResult multiElementAuditOn;
+    Swp00NoteOffResult multiElementAuditOff;
+    trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
+    multiElementAuditDispatcher.noteOnMultiPartInto(
+        multiElementAuditState, 0, 65, 100, multiElementAuditOn, true);
+    multiElementAuditDispatcher.noteOffMultiPartInto(
+        0, 65, releaseSpeeds, multiElementAuditOff);
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+    assert(multiElementAuditOn.status == Swp00NoteOnStatus::Started);
+    assert(multiElementAuditOn.startedVoiceCount == 2);
+    assert(multiElementAuditOff.status == Swp00NoteOffStatus::Released);
+    assert(multiElementAuditOff.releasedVoiceCount == 2);
+    assert(multiElementAuditDispatcher.heldNoteCount() == 0);
+    assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
+
     // Multi block rendering uses a summary-only CC123 path with no diagnostic
     // vector of Note Off objects.
     Swp00 realtimeAllOffSwp;
