@@ -278,6 +278,12 @@ int main() {
     assert(error.find("IC20") != std::string::npos);
     assert(error.find("CRC32 mismatch") != std::string::npos);
 
+    // CRC failure occurs before live-state commit; the same session can retry
+    // successfully once the manifest is corrected.
+    writeText(manifest, makeRuntimeIni("wave1.bin", wave1Crc, wave2Crc));
+    assert(wrongWave1ChecksumSession.loadBundleDirectory(root.string(), true, &error));
+    assert(wrongWave1ChecksumSession.ready());
+
     writeText(manifest, makeRuntimeIni("wave1.bin", wave1Crc, wave2Crc ^ 1u));
     Cs1xRuntimeSession wrongWave2ChecksumSession;
     assert(!wrongWave2ChecksumSession.loadBundleDirectory(root.string(), true, &error));
