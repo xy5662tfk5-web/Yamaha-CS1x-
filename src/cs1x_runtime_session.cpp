@@ -143,8 +143,8 @@ bool readManifest(const fs::path& path,
     }
     if (values.find("release_by_part") == values.end())
         return fail(error, "Missing required runtime.ini key: release_by_part");
-    if (values["format"] != "CS1X_RUNTIME_BUNDLE_V1")
-        return fail(error, "Unsupported runtime bundle format; expected CS1X_RUNTIME_BUNDLE_V1");
+    if (values["format"] != "CS1X_RUNTIME_BUNDLE_V2")
+        return fail(error, "Unsupported runtime bundle format; expected CS1X_RUNTIME_BUNDLE_V2 (per-ROM CRC32 fields are required)");
     return true;
 }
 
