@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -116,6 +117,23 @@ class RomAuditTests(unittest.TestCase):
             report = json.loads(report_path.read_text(encoding="utf-8"))
         self.assertFalse(report["checks"]["size"]["passed"])
         self.assertFalse(report["checks"]["overall_passed"])
+
+    def test_json_report_cannot_overwrite_source_rom_through_hard_link(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            image = pathlib.Path(directory) / "wave2.bin"
+            hard_link = pathlib.Path(directory) / "wave2-audit.json"
+            payload = bytes([0x6B]) * 0x080000
+            image.write_bytes(payload)
+            try:
+                os.link(image, hard_link)
+            except OSError as exc:
+                self.skipTest(f"hard links unavailable on this filesystem: {exc}")
+            result = self.run_audit(
+                image, "--cs1x-chip", "wave2", "--json-report", str(hard_link)
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(image.read_bytes(), payload)
+            self.assertEqual(hard_link.read_bytes(), payload)
 
     def test_json_report_cannot_overwrite_source_rom(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
