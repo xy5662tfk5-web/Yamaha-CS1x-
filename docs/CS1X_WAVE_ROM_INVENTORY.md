@@ -66,6 +66,39 @@ Source: Macronix MX23C3210 datasheet, 44-pin SOP / Byte Mode: https://www.mxic.c
 
 The MSM534021B datasheet specifies a 524,288-word × 8-bit mask ROM, consistent with the service-manual 4-Mbit (512-KiB) Wave ROM 2 capacity. This confirms the chip organization, not the waveform content.
 
+### IC22 related-family pinout candidate (not production wiring)
+
+The exact MSM534021B package pinout is still not established. A useful comparison is the OKI MSM534031E datasheet: it documents a 524,288-word × 8-bit mask ROM, 32-pin DIP/SOP/TSOP package options, and pin compatibility with 4-Mbit EPROMs. Its 32-pin DIP/SOP drawing gives this candidate assignment:
+
+| Pin | Related MSM534031E signal | Pin | Related MSM534031E signal |
+|---:|---|---:|---|
+| 1 | NC | 17 | D3 |
+| 2 | A16 | 18 | D4 |
+| 3 | A15 | 19 | D5 |
+| 4 | A12 | 20 | D6 |
+| 5 | A7 | 21 | D7 |
+| 6 | A6 | 22 | CE |
+| 7 | A5 | 23 | A10 |
+| 8 | A4 | 24 | OE |
+| 9 | A3 | 25 | A11 |
+| 10 | A2 | 26 | A9 |
+| 11 | A1 | 27 | A8 |
+| 12 | A0 | 28 | A13 |
+| 13 | D0 | 29 | A14 |
+| 14 | D1 | 30 | A17 |
+| 15 | D2 | 31 | A18 |
+| 16 | VSS | 32 | VCC |
+
+This table belongs to **MSM534031E only**. It is a related-family candidate, not an asserted pinout for the CS1x's MSM534021B. The E datasheet specifies 3.0/3.3-V operation, whereas the CS1x parts list identifies the B variant; suffix, supply, timing and package differences must be checked against an exact MSM534021B primary datasheet or a legible marking/package inspection before transferring any pin assignment. The TSOP drawing is a separate top-view assignment and must not be confused with the DIP/SOP numbering above.
+
+The repository intentionally continues to leave IC22 pin numbers unmodeled. The next evidence needed is an exact MSM534021B datasheet/package code or a clear photograph of the physical IC22 top marking and package orientation, followed by a continuity trace from IC22 pins to DM-board nets. Even a confirmed chip pinout would not by itself reveal which SWP00 MA signals drive the address inputs or which decoder output drives CE/OE.
+
+Sources:
+- OKI MSM534031E datasheet, page 1: organization, package options and EPROM compatibility: https://www.alldatasheet.com/html-pdf/11210/OKI/MSM534031E/49/1/MSM534031E.html
+- OKI MSM534031E datasheet, page 2: DIP/SOP and TSOP pin diagrams: https://www.alldatasheet.com/html-pdf/11210/OKI/MSM534031E/103/2/MSM534031E.html
+- Yamaha CS1x Service Manual: IC22 is listed as MSM534021B / ROM 4M (WAVE2): https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=60
+
+
 CRC32 is a file-integrity identifier, not proof that a dump is genuine or correctly wired. No original Yamaha ROM content is included in the tests; the tests generate synthetic patterns only to verify sizes and independent address spaces.
 
 ## SWP00 address-map and sample-map layer
