@@ -62,6 +62,34 @@ jobs:
           /usr/bin/codesign --verify --deep --strict build/CS1x.component
           /usr/bin/codesign --force --deep --sign - "build/Yamaha CS1x Standalone.app"
           /usr/bin/codesign --verify --deep --strict "build/Yamaha CS1x Standalone.app"
+      - name: Smoke launch Standalone app
+        run: |
+          APP_EXE="build/Yamaha CS1x Standalone.app/Contents/MacOS/Yamaha CS1x Standalone"
+          LOG="${RUNNER_TEMP}/cs1x-standalone-smoke.log"
+          "$APP_EXE" > "$LOG" 2>&1 &
+          APP_PID=$!
+          cleanup() {
+            if kill -0 "$APP_PID" 2>/dev/null; then
+              kill -TERM "$APP_PID" 2>/dev/null || true
+            fi
+            wait "$APP_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          for attempt in 1 2 3 4 5 6 7 8; do
+            if ! kill -0 "$APP_PID" 2>/dev/null; then
+              cat "$LOG"
+              echo "Standalone exited during its startup smoke test"
+              exit 1
+            fi
+            STATE=$(ps -p "$APP_PID" -o stat= | tr -d ' ')
+            if [[ "$STATE" == Z* ]]; then
+              cat "$LOG"
+              echo "Standalone terminated during its startup smoke test"
+              exit 1
+            fi
+            sleep 1
+          done
+          echo "Standalone process remained active through the startup smoke window"
       - name: Package installable Audio Unit
         run: |
           cd build
