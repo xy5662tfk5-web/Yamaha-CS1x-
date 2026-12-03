@@ -12,6 +12,19 @@ The June 1996 Yamaha CS1x Service Manual lists two separate waveform ROM devices
 
 The Main ROM is separate and is not part of this Wave ROM set. The DM circuit diagram (ManualsLib page 52/61) labels these two Wave ROM blocks IC20 and IC22, respectively, and shows Decoder IC9 nearby. This designator identification does not reveal the full decoder truth table or the SWP00 bus address windows.
 
+## Decoder parts known from the service manual
+
+The IC block-diagram page (ManualsLib page 17/61) identifies these decoder families:
+- SN74HC138NSR / Yamaha XD835A00: 3-to-8 demultiplexer.
+- TC74HC139AF-TP1 / Yamaha XE462A00: dual 2-to-4 demultiplexer.
+
+The electrical parts list (ManualsLib page 60/61) lists quantity 02 for each decoder family. The DM schematic labels a decoder at IC9, but neither the extracted parts list nor the IC block-diagram page cross-references IC9 to one of those two part numbers. Therefore both families remain candidates; the exact IC9 population cannot be selected from these pages alone. Do not derive chip-select polarity or a ROM window from this list.
+
+Sources:
+- Yamaha CS1x Service Manual, IC Block Diagram: https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=17
+- Yamaha CS1x Service Manual, electrical parts list: https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=60
+- Yamaha CS1x Service Manual, DM circuit diagram: https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=52
+
 ## Cross-model hardware reference: Yamaha QY700
 
 The QY700 Service Manual identifies:
