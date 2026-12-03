@@ -244,7 +244,8 @@ class Mu10ReferenceParserTests(unittest.TestCase):
         self.assertEqual(bank_entry["drum_kit_index"], kit_index)
         self.assertEqual(bank_entry["drum_kit_name"], "XG Room Kit")
         self.assertEqual(note_entry["raw_drum_voice_offset"], voice_index * 30)
-        self.assertEqual(note_entry["drum_voice_index"], voice_index)
+        self.assertEqual(note_entry["drum_voice_index_candidate"], voice_index)
+        self.assertIsNone(parse_drum_kit_records(bytes(data))[kit_index]["notes"][61]["drum_voice_index_candidate"])
 
     def test_sfx_voice_reference_resolves_to_normal_voice_record(self) -> None:
         data = bytearray(SFX_VOICE_REFERENCE_OFFSET + 87 * 4)
