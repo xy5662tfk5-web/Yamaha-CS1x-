@@ -129,6 +129,25 @@ void writeText(const fs::path& path, const std::string& text) {
     assert(out.good());
 }
 
+std::string makeRuntimeIni(const std::string& wave1Path,
+                           std::uint32_t wave1Crc,
+                           std::uint32_t wave2Crc) {
+    std::ostringstream out;
+    out << "format=CS1X_RUNTIME_BUNDLE_V1\n"
+        << "wave_rom_1=" << wave1Path << "\n"
+        << "wave_rom_1_crc32=" << wave1Crc << "\n"
+        << "wave_rom_2=wave2.bin\n"
+        << "wave_rom_2_crc32=" << wave2Crc << "\n"
+        << "performance=performance.syx\n"
+        << "wave_windows=wave_windows.psv\n"
+        << "samples=samples.psv\n"
+        << "voices=voices.psv\n"
+        << "release_by_layer=0x35,0x35,0x35,0x35\n"
+        << "release_by_part=0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,"
+           "0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35\n";
+    return out.str();
+}
+
 std::string makeVoiceRecord() {
     std::ostringstream line;
     line << "synthetic-test-zone|63|0|1|0|127|1|127|60|0|0x0f00|"
@@ -157,17 +176,9 @@ void createBundle(const fs::path& root) {
     writeBytes(root / "wave2.bin", wave2);
     writeBytes(root / "performance.syx", makePerformanceSysEx());
 
-    writeText(root / "runtime.ini",
-        "format=CS1X_RUNTIME_BUNDLE_V1\n"
-        "wave_rom_1=wave1.bin\n"
-        "wave_rom_2=wave2.bin\n"
-        "performance=performance.syx\n"
-        "wave_windows=wave_windows.psv\n"
-        "samples=samples.psv\n"
-        "voices=voices.psv\n"
-        "release_by_layer=0x35,0x35,0x35,0x35\n"
-        "release_by_part=0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,"
-        "0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35\n");
+    const auto wave1Crc = RomImage::fromBytes(wave1).crc32();
+    const auto wave2Crc = RomImage::fromBytes(wave2).crc32();
+    writeText(root / "runtime.ini", makeRuntimeIni("wave1.bin", wave1Crc, wave2Crc));
 
     writeText(root / "wave_windows.psv",
         "# chip|bus base|chip offset|length|evidence|source note\n"
@@ -225,21 +236,28 @@ int main() {
 
     // A bundle file path may not escape the selected directory.
     const auto manifest = fs::path(root) / "runtime.ini";
-    writeText(manifest,
-        "format=CS1X_RUNTIME_BUNDLE_V1\n"
-        "wave_rom_1=../wave1.bin\n"
-        "wave_rom_2=wave2.bin\n"
-        "performance=performance.syx\n"
-        "wave_windows=wave_windows.psv\n"
-        "samples=samples.psv\n"
-        "voices=voices.psv\n"
-        "release_by_layer=0x35,0x35,0x35,0x35\n"
-        "release_by_part=0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,"
-        "0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35\n");
+    const auto wave1Crc = RomImage::load((root / "wave1.bin").string()).crc32();
+    const auto wave2Crc = RomImage::load((root / "wave2.bin").string()).crc32();
+    writeText(manifest, makeRuntimeIni("../wave1.bin", wave1Crc, wave2Crc));
     Cs1xRuntimeSession pathSession;
     assert(!pathSession.loadBundleDirectory(root.string(), true, &error));
     assert(!pathSession.ready());
     assert(error.find("..") != std::string::npos);
+
+    // ROMs with valid capacities but mismatched audit fingerprints are refused.
+    writeText(manifest, makeRuntimeIni("wave1.bin", wave1Crc ^ 1u, wave2Crc));
+    Cs1xRuntimeSession wrongWave1ChecksumSession;
+    assert(!wrongWave1ChecksumSession.loadBundleDirectory(root.string(), true, &error));
+    assert(!wrongWave1ChecksumSession.ready());
+    assert(error.find("IC20") != std::string::npos);
+    assert(error.find("CRC32 mismatch") != std::string::npos);
+
+    writeText(manifest, makeRuntimeIni("wave1.bin", wave1Crc, wave2Crc ^ 1u));
+    Cs1xRuntimeSession wrongWave2ChecksumSession;
+    assert(!wrongWave2ChecksumSession.loadBundleDirectory(root.string(), true, &error));
+    assert(!wrongWave2ChecksumSession.ready());
+    assert(error.find("IC22") != std::string::npos);
+    assert(error.find("CRC32 mismatch") != std::string::npos);
 
     // A symlinked manifest that resolves outside the selected bundle is also
     // rejected before the loader trusts any manifest-controlled paths.
