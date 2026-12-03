@@ -37,6 +37,10 @@ class Cs1xWaveRomSet {
 public:
     static constexpr std::size_t waveRom1Bytes = 0x400000; // 32 Mbit = 4 MiB
     static constexpr std::size_t waveRom2Bytes = 0x080000; // 4 Mbit = 512 KiB
+    // Yamaha CS1x Service Manual LSI pin description (printed page 15)
+    // explicitly labels MA0..MA23 as the Wave memory address bus and
+    // MD0..MD7 as the Wave memory data bus. This records bus width only;
+    // physical ROM chip-select and address wiring remain separately unverified.
     static constexpr unsigned swp00WaveAddressBits = 24;
     static constexpr unsigned swp00WaveDataBits = 8;
     static constexpr std::size_t swp00WaveAddressSpaceBytes = 0x1000000;
