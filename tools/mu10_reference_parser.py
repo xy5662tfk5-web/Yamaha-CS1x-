@@ -221,6 +221,7 @@ def parse_program_banks(
 def parse_bank_lists(
     data: bytes,
     program_banks: list[dict[str, object]],
+    normal_voice_records: list[dict[str, object]] | None = None,
 ) -> list[dict[str, object]]:
     end = BANK_LIST_OFFSET + BANK_LIST_FAMILY_COUNT * BANK_LIST_PROGRAM_COUNT
     if end > len(data):
@@ -234,12 +235,19 @@ def parse_bank_lists(
             voice_entry = None
             if bank_index < len(program_banks):
                 voice_entry = program_banks[bank_index]["entries"][program]
+            voice_index = voice_entry["voice_record_index"] if voice_entry else None
+            voice_name = (
+                normal_voice_records[voice_index]["name"]
+                if normal_voice_records is not None and voice_index is not None
+                else None
+            )
             programs.append({
                 "program": program,
                 "program_bank_index": bank_index,
                 "voice_table_relative_offset": voice_entry["voice_table_relative_offset"] if voice_entry else None,
                 "voice_firmware_offset": voice_entry["voice_firmware_offset"] if voice_entry else None,
-                "voice_record_index": voice_entry["voice_record_index"] if voice_entry else None,
+                "voice_record_index": voice_index,
+                "voice_name": voice_name,
             })
         families.append({
             "family_index": family_index,
@@ -299,7 +307,7 @@ def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict
                 if wave_id < len(sample_set_records) else None
             )
     program_bank_records = parse_program_banks(normalized, voice_offset_to_index)
-    bank_list_records = parse_bank_lists(normalized, program_bank_records)
+    bank_list_records = parse_bank_lists(normalized, program_bank_records, normal_voice_records)
 
     report: dict[str, object] = {
         "format": "MU10_AWM2_REFERENCE_TABLE_AUDIT_V1",
