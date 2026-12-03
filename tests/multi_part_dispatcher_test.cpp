@@ -403,7 +403,12 @@ static int runMultiPartDispatcherTestSuite() {
     assert(multiElementAuditOff.status == Swp00NoteOffStatus::Released);
     assert(multiElementAuditOff.releasedVoiceCount == 2);
     assert(multiElementAuditDispatcher.heldNoteCount() == 0);
-    assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
+    assert(groupedMonoAllocLower == 0);
+    assert(groupedMonoAllocUpper == 0);
+    assert(groupedMonoAllocTakeover == 0);
+    assert(groupedMonoAllocFallbackUpper == 0);
+    assert(groupedMonoAllocFallbackLower == 0);
+    assert(groupedMonoAllocRelease == 0);
 
     // Multi block rendering uses a summary-only CC123 path with no diagnostic
     // vector of Note Off objects.
@@ -740,11 +745,15 @@ static int runMultiPartDispatcherTestSuite() {
     groupedPolyMonoAuditDispatcher.noteOnMultiPartInto(
         groupedPolyMonoAuditMulti, 0, 60, 100, groupedPolyMonoAuditLower, true);
     trackHeapAllocations.store(false, std::memory_order_relaxed);
+    const auto groupedMonoAllocLower =
+        trackedHeapAllocationCount.exchange(0, std::memory_order_relaxed);
 
     trackHeapAllocations.store(true, std::memory_order_relaxed);
     groupedPolyMonoAuditDispatcher.noteOnMultiPartInto(
         groupedPolyMonoAuditMulti, 0, 64, 100, groupedPolyMonoAuditUpper, true);
     trackHeapAllocations.store(false, std::memory_order_relaxed);
+    const auto groupedMonoAllocUpper =
+        trackedHeapAllocationCount.exchange(0, std::memory_order_relaxed);
 
     // XG Part parameter parsing/configuration is outside the audio dispatcher
     // hot path measured by this audit.
@@ -754,13 +763,37 @@ static int runMultiPartDispatcherTestSuite() {
     trackHeapAllocations.store(true, std::memory_order_relaxed);
     groupedPolyMonoAuditDispatcher.noteOnMultiPartInto(
         groupedPolyMonoAuditMulti, 0, 67, 100, groupedPolyMonoAuditTop, true);
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+    const auto groupedMonoAllocTakeover =
+        trackedHeapAllocationCount.exchange(0, std::memory_order_relaxed);
+
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
     groupedPolyMonoAuditDispatcher.noteOffMultiPartInto(
         0, 67, releaseSpeeds, groupedPolyMonoAuditTopOff);
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+    const auto groupedMonoAllocFallbackUpper =
+        trackedHeapAllocationCount.exchange(0, std::memory_order_relaxed);
+
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
     groupedPolyMonoAuditDispatcher.noteOffMultiPartInto(
         0, 64, releaseSpeeds, groupedPolyMonoAuditUpperOff);
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+    const auto groupedMonoAllocFallbackLower =
+        trackedHeapAllocationCount.exchange(0, std::memory_order_relaxed);
+
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
     groupedPolyMonoAuditDispatcher.noteOffMultiPartInto(
         0, 60, releaseSpeeds, groupedPolyMonoAuditLowerOff);
     trackHeapAllocations.store(false, std::memory_order_relaxed);
+    const auto groupedMonoAllocRelease =
+        trackedHeapAllocationCount.exchange(0, std::memory_order_relaxed);
+
+    std::cerr << "Grouped Mono allocation counts: lower="
+              << groupedMonoAllocLower << " upper=" << groupedMonoAllocUpper
+              << " takeover=" << groupedMonoAllocTakeover
+              << " fallbackUpper=" << groupedMonoAllocFallbackUpper
+              << " fallbackLower=" << groupedMonoAllocFallbackLower
+              << " release=" << groupedMonoAllocRelease << '\\n';
     assert(groupedPolyMonoAuditLower.status == Swp00NoteOnStatus::Started);
     assert(groupedPolyMonoAuditUpper.status == Swp00NoteOnStatus::Started);
     assert(groupedPolyMonoAuditTop.status == Swp00NoteOnStatus::Started);
