@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import pathlib
 import zlib
 
@@ -55,6 +56,11 @@ def main() -> int:
         action="store_true",
         help="compare CRC32 and SHA-1 with the MU10 XR709A00 Wave ROM 1 candidate (not an authenticity test)",
     )
+    parser.add_argument(
+        "--json-report",
+        type=pathlib.Path,
+        help="write a machine-readable audit report to this path (never overwrites the input ROM)",
+    )
     args = parser.parse_args()
 
     if args.compare_mu10_wave1_candidate and args.cs1x_chip != "wave1":
@@ -79,6 +85,25 @@ def main() -> int:
     print(f"SHA1:   {sha1}")
     print(f"SHA256: {sha256}")
 
+    report: dict[str, object] = {
+        "format": "CS1X_ROM_AUDIT_V1",
+        "file": args.image.name,
+        "actual": {
+            "size_bytes": len(data),
+            "crc32": crc,
+            "sha1": sha1,
+            "sha256": sha256,
+        },
+        "profile": None,
+        "checks": {},
+        "reference": None,
+        "interpretation": (
+            "This report records file size and cryptographic fingerprints only. "
+            "It does not prove physical-board provenance, chip-select wiring, "
+            "SWP00 address mapping, or sample-directory semantics."
+        ),
+    }
+
     ok = True
     expected_size = args.expect_size
     if args.cs1x_chip is not None:
@@ -90,6 +115,14 @@ def main() -> int:
                 f"profile ({profile_size} bytes)"
             )
         expected_size = profile_size
+        report["profile"] = {
+            "slot": args.cs1x_chip,
+            "logical_name": profile["logical_name"],
+            "yamaha_part_number": profile["yamaha_part_number"],
+            "physical_marking": profile["physical_marking"],
+            "capacity_bits": profile["capacity_bits"],
+            "capacity_bytes": profile["capacity_bytes"],
+        }
         print(f"CS1x slot: {profile['logical_name']}")
         print(f"Yamaha part number: {profile['yamaha_part_number']}")
         print(f"Physical marking: {profile['physical_marking']}")
@@ -99,17 +132,34 @@ def main() -> int:
         size_ok = len(data) == expected_size
         label = "CS1x physical ROM size check" if args.cs1x_chip else "Size check"
         print(f"{label}: {'PASS' if size_ok else 'FAIL'} (expected {expected_size} bytes)")
+        report["checks"]["size"] = {
+            "passed": size_ok,
+            "expected_bytes": expected_size,
+        }
         ok &= size_ok
 
     if args.expect_crc32:
         expected = args.expect_crc32.upper().removeprefix("0X")
         crc_ok = crc == expected
         print(f"CRC32 check: {'PASS' if crc_ok else 'FAIL'} (expected {expected})")
+        report["checks"]["crc32"] = {
+            "passed": crc_ok,
+            "expected": expected,
+        }
         ok &= crc_ok
 
     if args.compare_mu10_wave1_candidate:
         crc_match = crc == MU10_XR709A00_REFERENCE_CRC32
         sha1_match = sha1 == MU10_XR709A00_REFERENCE_SHA1
+        report["reference"] = {
+            "name": "MAME MU10 XR709A00 Wave ROM 1 candidate",
+            "crc32": MU10_XR709A00_REFERENCE_CRC32,
+            "sha1": MU10_XR709A00_REFERENCE_SHA1,
+            "crc32_match": crc_match,
+            "sha1_match": sha1_match,
+            "both_match": crc_match and sha1_match,
+            "proves_cs1x_board_provenance": False,
+        }
         print(
             "MAME MU10 XR709A00 candidate CRC32: "
             f"{'MATCH' if crc_match else 'DIFFERENT'} "
@@ -133,6 +183,21 @@ def main() -> int:
         )
     else:
         print("Identity is not established by a filename or size alone.")
+
+    report["checks"]["overall_passed"] = ok
+    if args.json_report is not None:
+        try:
+            if args.json_report.resolve() == args.image.resolve():
+                parser.error("--json-report must not overwrite the input ROM image")
+            if not args.json_report.parent.exists():
+                parser.error(f"JSON report directory does not exist: {args.json_report.parent}")
+            args.json_report.write_text(
+                json.dumps(report, indent=2, sort_keys=True) + "\\n",
+                encoding="utf-8",
+            )
+        except OSError as exc:
+            parser.error(f"unable to write JSON report {args.json_report}: {exc}")
+        print(f"JSON report: {args.json_report}")
     return 0 if ok else 2
 
 
