@@ -55,6 +55,15 @@ The C++ inventory header `cs1x_board_decoder.hpp` records IC9 = TC74HC139AF-TP1 
 
 The CS1x Service Manual pin table confirms that the SWP00 exposes a 24-bit Wave Memory Address Bus (MA0–MA23) and an 8-bit Wave Memory Data Bus (MD0–MD7). The code now records these interface widths. This is a physical-ROM inventory and bounded byte-access layer, **not yet the SWP00 chip-select/address map**. It deliberately does not concatenate Wave ROM 1 and Wave ROM 2, choose a chip-select boundary, reorder bytes, or infer how the H8/SWP00 address lines reach the chips. Those transformations must be recovered from the detailed DM-board schematic, verified dumps and/or CPU firmware traces.
 
+### IC20 exact 44-pin SOP pinout
+
+The Macronix MX23C3210MC-12 datasheet identifies the IC20 package as 44-pin SOP. In its 4M × 8 Byte Mode it uses 22 address inputs: the special D15/A-1 pin plus A0..A20. BYTE=HIGH selects Byte Mode and D0..D7 are active. The component pinout and power/control pins are encoded and tested in `cs1x_wave_rom_pinout.hpp` / `cs1x_wave_rom_pinout_test`.
+
+This shows that the 24-bit SWP00 MA bus is wider than IC20's 22 physical address inputs. Two SWP00 address signals must be decoded elsewhere or remain unused; this fact does not identify which lines they are, nor the ROM address window. IC22 is a 512K × 8 device (19 logical address bits), but its exact package pin assignment remains unverified. Neither ROM's address pins have been connected to software bus bits until the DM schematic nets are explicitly traced.
+
+Source: Macronix MX23C3210 datasheet, 44-pin SOP / Byte Mode: https://www.mxic.com.tw/Lists/Datasheet/Attachments/8195/MX23C3210%2C%205V%2C%2032Mb%2C%20v3.5.pdf
+
+
 The MSM534021B datasheet specifies a 524,288-word × 8-bit mask ROM, consistent with the service-manual 4-Mbit (512-KiB) Wave ROM 2 capacity. This confirms the chip organization, not the waveform content.
 
 CRC32 is a file-integrity identifier, not proof that a dump is genuine or correctly wired. No original Yamaha ROM content is included in the tests; the tests generate synthetic patterns only to verify sizes and independent address spaces.
