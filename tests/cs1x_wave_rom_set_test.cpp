@@ -27,10 +27,12 @@ int main() {
     const auto& spec1 = Cs1xWaveRomSet::spec(WaveRomChip::WaveRom1_32Mbit);
     const auto& spec2 = Cs1xWaveRomSet::spec(WaveRomChip::WaveRom2_4Mbit);
     assert(spec1.capacityBits == 32u * 1024u * 1024u);
+    assert(spec1.boardReferenceDesignator == "IC20");
     assert(spec1.capacityBytes == 0x400000);
     assert(spec1.partMarking == "MX23C3210MC-12");
     assert(spec1.yamahaPartNumber == "XR709A00");
     assert(spec2.capacityBits == 4u * 1024u * 1024u);
+    assert(spec2.boardReferenceDesignator == "IC22");
     assert(spec2.capacityBytes == 0x080000);
     assert(spec2.partMarking == "MSM534021B");
     assert(spec2.yamahaPartNumber == "XS291A00");
@@ -74,7 +76,9 @@ int main() {
 
     const auto audit = set.auditAll();
     assert(audit[0].loaded && audit[0].actualBytes == 0x400000 && audit[0].crc32 != 0);
+    assert(audit[0].spec.boardReferenceDesignator == "IC20");
     assert(audit[1].loaded && audit[1].actualBytes == 0x080000 && audit[1].crc32 != 0);
+    assert(audit[1].spec.boardReferenceDesignator == "IC22");
     assert(audit[0].spec.partMarking == "MX23C3210MC-12");
     assert(audit[0].spec.yamahaPartNumber == "XR709A00");
     assert(audit[1].spec.partMarking == "MSM534021B");
