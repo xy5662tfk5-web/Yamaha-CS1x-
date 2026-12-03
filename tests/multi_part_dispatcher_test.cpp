@@ -347,13 +347,13 @@ static int runMultiPartDispatcherTestSuite() {
         std::cerr << "Multi-element Multi Part start failed: status="
                   << static_cast<unsigned>(multiElementPartStart.status)
                   << " started=" << multiElementPartStart.startedVoiceCount
-                  << " layers=" << multiElementPartStart.layers.size() << '\\n';
+                  << " layers=" << multiElementPartStart.layers.size() << '\n';
         for (const auto& layer : multiElementPartStart.layers) {
             std::cerr << "  part=" << static_cast<unsigned>(layer.layerIndex)
                       << " dispatch=" << static_cast<unsigned>(layer.status)
                       << " map=" << static_cast<unsigned>(layer.voiceMapStatus)
                       << " elements=" << static_cast<unsigned>(layer.elementCount)
-                      << " message=" << layer.message.view() << '\\n';
+                      << " message=" << layer.message.view() << '\n';
         }
     }
     assert(multiElementPartStart.status == Swp00NoteOnStatus::Started);
@@ -403,12 +403,7 @@ static int runMultiPartDispatcherTestSuite() {
     assert(multiElementAuditOff.status == Swp00NoteOffStatus::Released);
     assert(multiElementAuditOff.releasedVoiceCount == 2);
     assert(multiElementAuditDispatcher.heldNoteCount() == 0);
-    assert(groupedMonoAllocLower == 0);
-    assert(groupedMonoAllocUpper == 0);
-    assert(groupedMonoAllocTakeover == 0);
-    assert(groupedMonoAllocFallbackUpper == 0);
-    assert(groupedMonoAllocFallbackLower == 0);
-    assert(groupedMonoAllocRelease == 0);
+    assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
 
     // Multi block rendering uses a summary-only CC123 path with no diagnostic
     // vector of Note Off objects.
@@ -793,7 +788,7 @@ static int runMultiPartDispatcherTestSuite() {
               << " takeover=" << groupedMonoAllocTakeover
               << " fallbackUpper=" << groupedMonoAllocFallbackUpper
               << " fallbackLower=" << groupedMonoAllocFallbackLower
-              << " release=" << groupedMonoAllocRelease << '\\n';
+              << " release=" << groupedMonoAllocRelease << '\n';
     assert(groupedPolyMonoAuditLower.status == Swp00NoteOnStatus::Started);
     assert(groupedPolyMonoAuditUpper.status == Swp00NoteOnStatus::Started);
     assert(groupedPolyMonoAuditTop.status == Swp00NoteOnStatus::Started);
@@ -801,7 +796,12 @@ static int runMultiPartDispatcherTestSuite() {
     assert(groupedPolyMonoAuditUpperOff.resumedMonophonicVoiceCount == 2);
     assert(groupedPolyMonoAuditLowerOff.releasedVoiceCount == 2);
     assert(groupedPolyMonoAuditDispatcher.heldNoteCount() == 0);
-    assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
+    assert(groupedMonoAllocLower == 0);
+    assert(groupedMonoAllocUpper == 0);
+    assert(groupedMonoAllocTakeover == 0);
+    assert(groupedMonoAllocFallbackUpper == 0);
+    assert(groupedMonoAllocFallbackLower == 0);
+    assert(groupedMonoAllocRelease == 0);
 
     // Poly + Same-Note Single also keeps both physical element channels
     // when the same MIDI key is retriggered. The first FIFO Note Off removes
