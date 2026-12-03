@@ -10,7 +10,7 @@ The June 1996 Yamaha CS1x Service Manual lists two separate waveform ROM devices
 | Wave ROM 2 | IC22 | XS291A00 | MSM534021B | 4 Mbit | 524,288 (512 KiB) |
 | Total | — | — | — | 36 Mbit | 4,718,592 (4.5 MiB) |
 
-The Main ROM is separate and is not part of this Wave ROM set. The DM circuit diagram (printed page 52) labels these two Wave ROM blocks IC20 and IC22, respectively, and shows Decoder IC9 nearby. This designator identification does not reveal the full decoder truth table or the SWP00 bus address windows.
+The Main ROM is separate and is not part of this Wave ROM set. The DM circuit diagram (ManualsLib page 52/61) labels these two Wave ROM blocks IC20 and IC22, respectively, and shows Decoder IC9 nearby. This designator identification does not reveal the full decoder truth table or the SWP00 bus address windows.
 
 ## Cross-model hardware reference: Yamaha QY700
 
