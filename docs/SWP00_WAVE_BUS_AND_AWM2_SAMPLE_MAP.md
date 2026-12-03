@@ -97,6 +97,23 @@ Primary source: Yamaha CS1x Service Manual, LSI pin description (printed page 15
 - https://www.manualslib.com/manual/4081037/Yamaha-Cs1x.html?page=53
 - https://www.manualslib.com/manual/4081037/Yamaha-Cs1x.html?page=60
 
+### IC9 pin-level reference (device pinout, not board net mapping)
+
+The Toshiba TC74HC139AF datasheet describes the device as two independent 2-to-4 decoders. Each section has an active-low enable; when disabled, all four outputs are high, and when enabled, exactly the selected output is low. The standard 16-pin HC139 pin assignment used for the IC9 reference model is:
+
+| Section | Active-low enable | Select A | Select B | Active-low outputs Y0, Y1, Y2, Y3 |
+|---|---:|---:|---:|---|
+| 1 | 1G̅ pin 1 | 1A pin 2 | 1B pin 3 | pins 4, 5, 6, 7 |
+| 2 | 2G̅ pin 15 | 2A pin 14 | 2B pin 13 | pins 12, 11, 10, 9 |
+
+Power: VCC pin 16; GND pin 8. The C++ board inventory records these two section pin groups in `kCs1xIc9SectionPins` and tests them. The Toshiba part datasheet and TI HC139 pin-function reference support the device-level truth table and 16-pin assignment.
+
+This still does not identify which section or output the CS1x DM board uses for IC20/IC22. The next trace has to label the actual wire on every IC9 input, enable and output pin, then match those wires to SWP00 MA pins and the Wave ROM CE/OE/address pins. No signal name or address-window boundary is inferred from the decoder truth table alone.
+
+Device references:
+- Toshiba TC74HC139AF datasheet: https://toshiba-semicon-storage.com/info/TC74HC139AF_datasheet_en_20140301.pdf
+- TI SN74HC139 pin configuration and function table: https://www.ti.com/lit/ds/symlink/sn74hc139.pdf
+
 
 ### QY700 same-chip hardware reference
 
