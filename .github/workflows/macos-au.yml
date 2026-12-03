@@ -49,8 +49,11 @@ jobs:
           grep -q 'viewBox="24.16 176.65 1035.2 358.9"' "$APP/Contents/Resources/cs1x-front-panel.svg"
           /usr/bin/lipo -archs "$APP/Contents/MacOS/Yamaha CS1x Standalone" | grep -q x86_64
           /usr/bin/plutil -lint "$APP/Contents/Info.plist"
+          /usr/bin/otool -l "$APP/Contents/MacOS/Yamaha CS1x Standalone" | grep -A5 'cmd LC_BUILD_VERSION' | grep -q 'minos 12.0'
           /usr/bin/lipo -archs build/CS1x.component/Contents/MacOS/CS1xAU | grep -q x86_64
           /usr/bin/lipo -archs build/CS1x.component/Contents/Resources/CS1xAUView.bundle/Contents/MacOS/CS1xAUView | grep -q x86_64
+          /usr/bin/otool -l build/CS1x.component/Contents/MacOS/CS1xAU | grep -A5 'cmd LC_BUILD_VERSION' | grep -q 'minos 12.0'
+          /usr/bin/otool -l build/CS1x.component/Contents/Resources/CS1xAUView.bundle/Contents/MacOS/CS1xAUView | grep -A5 'cmd LC_BUILD_VERSION' | grep -q 'minos 12.0'
           /usr/bin/plutil -lint build/CS1x.component/Contents/Info.plist
           /usr/bin/plutil -lint build/CS1x.component/Contents/Resources/CS1xAUView.bundle/Contents/Info.plist
       - name: Ad-hoc sign local development bundle
