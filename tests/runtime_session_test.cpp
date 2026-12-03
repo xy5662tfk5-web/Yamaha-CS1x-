@@ -164,7 +164,14 @@ std::string makeVoiceRecord() {
 }
 
 std::string makeVoiceRecordV3(std::uint8_t elementIndex) {
-    return makeVoiceRecord() + "|" + std::to_string(elementIndex);
+    auto record = makeVoiceRecord();
+    if (elementIndex != 0) {
+        const auto idEnd = record.find('|');
+        assert(idEnd != std::string::npos);
+        record.replace(0, idEnd, "synthetic-test-zone-element-" +
+                                  std::to_string(elementIndex));
+    }
+    return record + "|" + std::to_string(elementIndex);
 }
 
 void createBundle(const fs::path& root, bool includeElementIndex = false) {
