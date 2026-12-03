@@ -1,4 +1,5 @@
 #include "cs1x/cs1x_wave_rom_set.hpp"
+#include "cs1x/cs1x_board_decoder.hpp"
 
 #include <cassert>
 #include <cstdint>
@@ -44,6 +45,23 @@ int main() {
     assert(spec2.capacityBytes == 0x080000);
     assert(spec2.partMarking == "MSM534021B");
     assert(spec2.yamahaPartNumber == "XS291A00");
+
+    const auto* ic9 = findCs1xBoardDecoder("IC9");
+    assert(ic9 != nullptr);
+    assert(ic9->partMarking == "TC74HC139AF-TP1");
+    assert(ic9->yamahaPartNumber == "XE462A00");
+    assert(ic9->kind == Cs1xDecoderKind::Dual2To4);
+    assert(ic9->sections == 2 && ic9->selectInputsPerSection == 2 &&
+           ic9->outputsPerSection == 4);
+
+    const auto* ic12 = cs1xBoardDecoderForReference("IC12");
+    assert(ic12 != nullptr);
+    assert(ic12->partMarking == "SN74HC138NSR");
+    assert(ic12->yamahaPartNumber == "XD835A00");
+    assert(ic12->kind == Cs1xDecoderKind::ThreeTo8);
+    assert(ic12->sections == 1 && ic12->selectInputsPerSection == 3 &&
+           ic12->outputsPerSection == 8);
+    assert(cs1xBoardDecoderForReference("IC10") == nullptr);
 
     Cs1xWaveRomSet set;
     assert(!set.hasWaveRom1() && !set.hasWaveRom2() && !set.complete());
