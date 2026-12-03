@@ -11,6 +11,21 @@ enum class Cs1xDecoderKind : std::uint8_t {
     ThreeTo8
 };
 
+struct Cs1xDemux2To4SectionPins {
+    std::uint8_t activeLowEnablePin{};
+    std::uint8_t selectAPin{};
+    std::uint8_t selectBPin{};
+    std::array<std::uint8_t, 4> activeLowOutputPins{};
+};
+
+// Standard TC74HC139AF / HC139 16-pin pinout. The section pin mapping comes
+// from the device datasheet; it does not assert which nets the CS1x PCB wires
+// to these pins.
+inline constexpr std::array<Cs1xDemux2To4SectionPins, 2> kCs1xIc9SectionPins{{
+    {1, 2, 3, {4, 5, 6, 7}},
+    {15, 14, 13, {12, 11, 10, 9}}
+}};
+
 struct Cs1xBoardDecoderSpec {
     std::string_view referenceDesignator{};
     std::string_view partMarking{};
