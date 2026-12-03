@@ -34,7 +34,15 @@ Offsets below refer to that normalized firmware buffer:
 
 The sample-descriptor table ends exactly where the sample-set reference words begin. The reference words are emitted as raw big-endian 16-bit values. Their final semantic relationship to Wave IDs is not inferred by this parser.
 
-MUTable documents normal voice records as a 10-byte header followed by one or two 80-byte elements. That layout is a MU10 reference; the new parser does not yet decode the variable-length normal-voice table or the drum records.
+MUTable documents normal voice records as a 10-byte header followed by one or two 80-byte elements. The parser now walks all 743 variable-length records, preserving the voice name/level and decoding each element's 7-bit Wave ID (MSB/LSB), key range, velocity range, selected LFO fields, note shift and detune.
+
+The bank lookup chain is also decoded from the MU10 firmware layout:
+- Program bank table at `0x3D600`: 71 banks × 128 programs × 2-byte big-endian voice reference. MUTable converts each reference to a byte offset by shifting it left one bit.
+- Three bank-family lists at `0x41D00`: 128 program-to-program-bank selectors for each of TG300B, XG and SFX.
+- For each family/program pair, the parser resolves the selected program-bank entry to a parsed normal-voice record when the absolute firmware offset matches.
+
+Each parsed voice element is linked to its Wave ID's raw 16-bit sample-set reference word. This preserves the MU10 relationship **family → program → normal voice → element → Wave ID → sample-set reference**, without assuming the reference word is a CS1x sample index. Drum records are still preserved as an unparsed MU10 table in this initial parser.
+
 
 ## MU10 sample descriptor (16 bytes)
 
@@ -46,7 +54,7 @@ The field layout transcribed from MUTable's `print_samples()` table is:
 | 1 | Pitch coarse | Signed 8-bit semitone offset |
 | 2 | Pitch fine | Signed 8-bit cent offset |
 | 3 | Reserved | Unused in the MU10 reference table |
-| 4–5 | Attack/pre-loop length | Big-endian sample count |
+| 4–5 | Attack length | Big-endian sample count |
 | 6 | Reserved | Unused in the MU10 reference table |
 | 7–8 | Loop length | Big-endian sample count |
 | 9–11 | Loop point address | Big-endian 24-bit address in the MU10 4-MiB Wave ROM |
@@ -55,7 +63,7 @@ The field layout transcribed from MUTable's `print_samples()` table is:
 | 14 | Note limit low | Raw lower key limit |
 | 15 | Note limit high | Raw upper key limit; MUTable notes 0xFF as an all-notes sentinel |
 
-The MU10 sample-control high bits are described as: 1 = 12-bit, 2 = 8-bit, 3 = DPCM. Code 0 is retained as unknown. The parser preserves the raw control byte and low six bits rather than trying to reinterpret the format-specific fractional loop or DPCM parameters.
+The MU10 sample-control high bits are described as: 1 = 12-bit, 2 = 8-bit, 3 = DPCM. Code 0 is retained as unknown. For PCM formats the low six bits are the loop fraction; for DPCM, bits 2–4 are the scale code and bits 0–1 the offset code. The parser preserves the raw byte and exports those subfields separately without pretending the same low-bit interpretation applies to all formats.
 
 The 24-bit loop point is a MU10 SWP00 waveform address. It is not automatically a CS1x SWP00 bus base or a CS1x IC22 chip-select address. Likewise, attack and loop lengths are sample counts; translating them into encoded byte spans requires the selected sample format.
 
@@ -77,7 +85,8 @@ The tool:
 - calculates CRC32, SHA-1 and SHA-256 on the raw input;
 - compares CRC32/SHA-1 with the published MAME MU10 firmware identity;
 - performs the same 16-bit word swap as MUTable for table parsing;
-- exports all 1,141 sample descriptor records and 247 raw sample-set reference words;
+- exports all 743 variable-length normal voices, 71 program banks, three bank-family maps, 1,141 sample descriptors and 247 raw sample-set reference words;
+- resolves MU10 bank/program entries to normal voices, then maps each voice element's Wave ID to its sample-set reference word;
 - records the model scope as `MU10_REFERENCE_ONLY` and leaves the target model unset;
 - refuses to overwrite the source firmware, including when the report path is the same file.
 
