@@ -82,7 +82,7 @@ class Mu10ReferenceParserTests(unittest.TestCase):
 
     def test_normal_voice_parser_handles_one_and_two_elements_and_zones(self) -> None:
         data = bytearray(512)
-        first = NORMAL_VOICE_OFFSET
+        first = 0x40
         data[first:first + 10] = bytes([100, 1]) + b"PIANO   "
         element = first + 10
         data[element:element + 80] = bytes(80)
@@ -111,29 +111,31 @@ class Mu10ReferenceParserTests(unittest.TestCase):
         self.assertEqual(records[0]["elements"][0]["detune_cents"], -4)
         self.assertEqual(records[1]["name"], "DUAL")
         self.assertEqual(records[1]["element_count"], 2)
-        self.assertEqual(offset_map[first], 0)
-        self.assertEqual(offset_map[second], 1)
+        self.assertEqual(offset_map[0], 0)
+        self.assertEqual(offset_map[second - first], 1)
 
     def test_program_bank_and_xg_bank_list_resolve_program_to_voice_offset(self) -> None:
         data = bytearray(0x43000)
-        voice_offset = 0x246FA
+        voice_table_offset = 0x100
+        voice_offset = NORMAL_VOICE_OFFSET + voice_table_offset
         bank_index = 2
         program = 4
         bank_entry_offset = PROGRAM_BANK_OFFSET + (
             bank_index * 128 + program
         ) * 2
         data[bank_entry_offset:bank_entry_offset + 2] = (
-            (voice_offset >> 1).to_bytes(2, "big")
+            (voice_table_offset >> 1).to_bytes(2, "big")
         )
         data[BANK_LIST_OFFSET + 1 * 128 + program] = bank_index
 
         voices = [{"voice_index": 17, "firmware_offset": voice_offset, "name": "TEST"}]
-        offset_map = {voice_offset: 17}
+        offset_map = {voice_table_offset: 17}
         program_banks = parse_program_banks(bytes(data), offset_map)
         families = parse_bank_lists(bytes(data), program_banks)
         result = families[1]["programs"][program]
         self.assertEqual(families[1]["family"], "XG")
         self.assertEqual(result["program_bank_index"], bank_index)
+        self.assertEqual(result["voice_table_relative_offset"], voice_table_offset)
         self.assertEqual(result["voice_firmware_offset"], voice_offset)
         self.assertEqual(result["voice_record_index"], 17)
 
@@ -149,7 +151,7 @@ class Mu10ReferenceParserTests(unittest.TestCase):
 
         # XG program 10 -> program bank 0 -> first normal voice record.
         bank_entry = PROGRAM_BANK_OFFSET + 10 * 2
-        normalized[bank_entry:bank_entry + 2] = (voice_offset >> 1).to_bytes(2, "big")
+        normalized[bank_entry:bank_entry + 2] = (0).to_bytes(2, "big")
         normalized[BANK_LIST_OFFSET + 128 + 10] = 0
 
         # MU10 Wave ID 3 has a raw sample-set reference value of 12.
@@ -185,7 +187,7 @@ class Mu10ReferenceParserTests(unittest.TestCase):
             root = pathlib.Path(directory)
             firmware = root / "mu10-firmware.bin"
             report_path = root / "mu10-report.json"
-            payload = bytes([0x12, 0x34]) * (MU10_FIRMWARE_BYTES // 2)
+            payload = word_swap_16(bytes(MU10_FIRMWARE_BYTES))
             firmware.write_bytes(payload)
             completed = subprocess.run(
                 [sys.executable, "tools/mu10_reference_parser.py",
@@ -202,7 +204,7 @@ class Mu10ReferenceParserTests(unittest.TestCase):
     def test_cli_refuses_to_overwrite_source_firmware(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             firmware = pathlib.Path(directory) / "mu10-firmware.bin"
-            payload = bytes([0xAB, 0xCD]) * (MU10_FIRMWARE_BYTES // 2)
+            payload = word_swap_16(bytes(MU10_FIRMWARE_BYTES))
             firmware.write_bytes(payload)
             completed = subprocess.run(
                 [sys.executable, "tools/mu10_reference_parser.py",
