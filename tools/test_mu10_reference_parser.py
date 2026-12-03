@@ -170,6 +170,7 @@ class Mu10ReferenceParserTests(unittest.TestCase):
         self.assertEqual(voice["elements"][0]["sample_set_reference_word"], 12)
         resolved = report["bank_list_records"][1]["programs"][10]
         self.assertEqual(resolved["voice_record_index"], 0)
+        self.assertEqual(resolved["voice_name"], "CS1XREF")
         self.assertEqual(resolved["voice_firmware_offset"], NORMAL_VOICE_OFFSET)
 
     def test_parse_firmware_outputs_mu10_only_scope_and_table_counts(self) -> None:
