@@ -54,14 +54,14 @@ int main() {
     assert(ic9->sections == 2 && ic9->selectInputsPerSection == 2 &&
            ic9->outputsPerSection == 4);
 
-    const auto* ic12 = cs1xBoardDecoderForReference("IC12");
+    const auto* ic12 = cs1x::findCs1xBoardDecoder("IC12");
     assert(ic12 != nullptr);
     assert(ic12->partMarking == "SN74HC138NSR");
     assert(ic12->yamahaPartNumber == "XD835A00");
     assert(ic12->kind == cs1x::Cs1xDecoderKind::ThreeTo8);
     assert(ic12->sections == 1 && ic12->selectInputsPerSection == 3 &&
            ic12->outputsPerSection == 8);
-    assert(cs1xBoardDecoderForReference("IC10") == nullptr);
+    assert(cs1x::findCs1xBoardDecoder("IC10") == nullptr);
 
     Cs1xWaveRomSet set;
     assert(!set.hasWaveRom1() && !set.hasWaveRom2() && !set.complete());
