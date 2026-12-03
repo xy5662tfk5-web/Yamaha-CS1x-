@@ -37,9 +37,9 @@ The sample-descriptor table ends exactly where the sample-set reference words be
 MUTable documents normal voice records as a 10-byte header followed by one or two 80-byte elements. The parser now walks all 743 variable-length records, preserving the voice name/level and decoding each element's 7-bit Wave ID (MSB/LSB), key range, velocity range, selected LFO fields, note shift and detune.
 
 The bank lookup chain is also decoded from the MU10 firmware layout:
-- Program bank table at `0x3D600`: 71 banks × 128 programs × 2-byte big-endian voice reference. MUTable converts each reference to a byte offset by shifting it left one bit.
+- Program bank table at `0x3D600`: 71 banks × 128 programs × 2-byte big-endian voice reference. MUTable shifts each word left one bit to form a byte offset **relative to the start of the normal-voice table**, not an absolute firmware address.
 - Three bank-family lists at `0x41D00`: 128 program-to-program-bank selectors for each of TG300B, XG and SFX.
-- For each family/program pair, the parser resolves the selected program-bank entry to a parsed normal-voice record when the absolute firmware offset matches.
+- For each family/program pair, the parser resolves the selected program-bank entry against each parsed voice's table-relative offset, then reports the absolute firmware location separately.
 
 Each parsed voice element is linked to its Wave ID's raw 16-bit sample-set reference word. This preserves the MU10 relationship **family → program → normal voice → element → Wave ID → sample-set reference**, without assuming the reference word is a CS1x sample index. Drum records are still preserved as an unparsed MU10 table in this initial parser.
 
