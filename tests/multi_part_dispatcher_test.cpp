@@ -336,6 +336,10 @@ static int runMultiPartDispatcherTestSuite() {
     assert(multiElementPartDispatcher.prepareRealtimeCapacity(2, 4));
     MultiModeState multiElementPartState;
     clearElementReserves(multiElementPartState);
+    assert(multiElementPartState.applyXgParameterChange(
+        xgPart(0, 0x05, {0x01})).applied()); // Poly
+    assert(multiElementPartState.applyXgParameterChange(
+        xgPart(0, 0x06, {0x01})).applied()); // Same Note Key On Assign: Multi
     const auto multiElementPartStart =
         multiElementPartDispatcher.noteOnMultiPart(
             multiElementPartState, 0, 60, 100, true);

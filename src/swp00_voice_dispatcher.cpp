@@ -317,8 +317,7 @@ std::size_t Swp00VoiceDispatcher::findInactiveVoiceChannelsForMultiPart(
 
     if (idleCount <= elementsStillReservedForOthers ||
         idleCount - elementsStillReservedForOthers < requiredCount) {
-        blockedByElementReserve = idleCount != 0 &&
-            idleCount <= elementsStillReservedForOthers + requiredCount;
+        blockedByElementReserve = elementsStillReservedForOthers != 0;
         return 0;
     }
 
@@ -1378,6 +1377,7 @@ void Swp00VoiceDispatcher::noteOnMultiPartInto(
     std::array<Awm2VoiceMapMultiResult, MultiModeState::partCount> partProbes{};
     std::array<std::uint8_t, MultiModeState::partCount> elementCounts{};
     std::size_t expectedVoiceCount = 0;
+    std::size_t rejectedPartCount = 0;
     for (std::size_t i = 0; i < routed.requestCount; ++i) {
         partRequests[i] = makeMultiPartLayerRequest(routed.requests[i]);
         partProbes[i] = voices_.prepareLayerNotes(
@@ -1388,7 +1388,16 @@ void Swp00VoiceDispatcher::noteOnMultiPartInto(
             elementCounts[i] =
                 static_cast<std::uint8_t>(partProbes[i].plans.size());
             expectedVoiceCount += elementCounts[i];
+        } else {
+            ++rejectedPartCount;
         }
+    }
+
+    // The sound generator has only 32 physical channels, regardless of how
+    // many Parts and elements request simultaneous allocation.
+    if (expectedVoiceCount > 32) {
+        result.status = Swp00NoteOnStatus::CapacityExceeded;
+        return;
     }
 
     if (expectedVoiceCount == 0) {
@@ -1589,6 +1598,7 @@ void Swp00VoiceDispatcher::noteOnMultiPartInto(
             }
 
             layerResult.elementCount = requiredChannels;
+            std::uint8_t startedElementsInPart = 0;
             bool allElementsStarted = true;
             for (std::size_t element = 0; element < prepared.plans.size(); ++element) {
                 auto& playbackPlan = plans[element];
@@ -1633,13 +1643,13 @@ void Swp00VoiceDispatcher::noteOnMultiPartInto(
                     part.partIndex, lease, fallbackPlan, allowHypothesis
                 });
                 ++result.startedVoiceCount;
+                ++startedElementsInPart;
             }
 
             if (allElementsStarted) {
                 layerResult.status = Swp00LayerDispatchStatus::Started;
             } else {
-                layerResult.elementCount = static_cast<std::uint8_t>(
-                    result.startedVoiceCount); // total physical voices already started
+                layerResult.elementCount = startedElementsInPart;
             }
             result.layers.push_back(std::move(layerResult));
             continue;
@@ -1904,7 +1914,8 @@ void Swp00VoiceDispatcher::noteOnMultiPartInto(
     }
 
     heldNotes_.push_back(std::move(held));
-    result.status = result.startedVoiceCount == expectedVoiceCount
+    result.status = result.startedVoiceCount == expectedVoiceCount &&
+                    rejectedPartCount == 0
         ? Swp00NoteOnStatus::Started
         : Swp00NoteOnStatus::PartiallyStarted;
     return;
