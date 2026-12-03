@@ -21,7 +21,7 @@ wave1.bin and wave2.bin are independent physical images. The loader checks their
 
 ## runtime.ini
 
-    format=CS1X_RUNTIME_BUNDLE_V2
+    format=CS1X_RUNTIME_BUNDLE_V3
     wave_rom_1=wave1.bin
     wave_rom_1_crc32=0x<CRC32 from rom_audit.py>
     wave_rom_2=wave2.bin
@@ -62,13 +62,16 @@ Formats are pcm16, pcm12, pcm8 or compressed8. The complete encoded span, includ
 
 ## voices.psv
 
-Exactly 32 fields:
+V2 uses exactly 32 pipe-separated fields. V3 adds a final mandatory `elementIndex` field (33 fields total), numbered 0–3. V2 records remain backward-compatible and imply element index 0.
 
-    id|bankMsb|bankLsb|programNumber|keyLow|keyHigh|velocityLow|velocityHigh|rootKey|fineTuneCents|rootPitchWord|sampleId|evidence|sourceNote|controlEvidence|controlSource|r0|r1|r2|r3|r4|r5|r6|r7|r8|r9|r10|r11|r12|r13|r14|r15
+The field order is:
+
+    id|bankMsb|bankLsb|programNumber|keyLow|keyHigh|velocityLow|velocityHigh|rootKey|fineTuneCents|rootPitchWord|sampleId|evidence|sourceNote|controlEvidence|controlSource|r0|r1|r2|r3|r4|r5|r6|r7|r8|r9|r10|r11|r12|r13|r14|r15[|elementIndex in V3]
 
 - Program number uses the CS1x Data List 1-based convention (1–128).
 - rootPitchWord must be the calibrated SWP00 pitch word for rootKey; MIDI note 60 or a generic unity value is not a substitute for a recovered record.
 - sampleId must identify a sample record in samples.psv.
+- In V3, elementIndex is the zero-based AWM2 element number (0..3). Multiple records may overlap in key/velocity only when elementIndex differs; same-element overlaps remain invalid. The dispatcher allocates one SWP00 channel per matching element and groups them under one MIDI Note On/Off.
 - r0..r15 are the raw 8-bit SWP00 channel control bytes for registers 0x20..0x2F, not the CS1x Performance envelope bytes. They must come from a measured or otherwise verified control profile. The loader rejects the release-trigger bit in the normal Decay Speed register.
 - controlEvidence and controlSource independently identify the evidence for the 16-register profile.
 

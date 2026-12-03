@@ -143,8 +143,9 @@ bool readManifest(const fs::path& path,
     }
     if (values.find("release_by_part") == values.end())
         return fail(error, "Missing required runtime.ini key: release_by_part");
-    if (values["format"] != "CS1X_RUNTIME_BUNDLE_V2")
-        return fail(error, "Unsupported runtime bundle format; expected CS1X_RUNTIME_BUNDLE_V2 (per-ROM CRC32 fields are required)");
+    if (values["format"] != "CS1X_RUNTIME_BUNDLE_V2" &&
+        values["format"] != "CS1X_RUNTIME_BUNDLE_V3")
+        return fail(error, "Unsupported runtime bundle format; expected CS1X_RUNTIME_BUNDLE_V2 or V3 (per-ROM CRC32 fields are required)");
     return true;
 }
 
@@ -330,6 +331,7 @@ bool parseVoiceZones(const fs::path& root,
                      Awm2VoiceMap& voices,
                      const Awm2SampleMap& samples,
                      bool allowHypothesis,
+                     bool hasElementIndex,
                      std::string* error) {
     std::vector<std::string> lines;
     if (!readBundleText(root, file, lines, error)) return false;
@@ -339,9 +341,11 @@ bool parseVoiceZones(const fs::path& root,
     for (const auto& line : lines) {
         ++lineNumber;
         const auto f = split(line, '|');
-        if (f.size() != 32)
+        const std::size_t expectedFieldCount = hasElementIndex ? 33 : 32;
+        if (f.size() != expectedFieldCount)
             return fail(error, file + " line " + std::to_string(lineNumber) +
-                               " must have 32 fields (zone, control metadata and 16 registers)");
+                               " must have " + std::to_string(expectedFieldCount) +
+                               " fields for the selected runtime bundle version");
 
         Awm2VoiceZone zone;
         zone.id = f[0];
@@ -367,6 +371,13 @@ bool parseVoiceZones(const fs::path& root,
         zone.bankMsb = static_cast<std::uint8_t>(numeric[0]);
         zone.bankLsb = static_cast<std::uint8_t>(numeric[1]);
         zone.programNumber = static_cast<std::uint8_t>(numeric[2]);
+        if (hasElementIndex) {
+            std::uint64_t elementIndex = 0;
+            if (!parseUnsigned(f[32], kMaxAwm2ElementsPerVoice - 1, elementIndex))
+                return fail(error, file + " line " + std::to_string(lineNumber) +
+                                   " has an invalid AWM2 element index (expected 0..3)");
+            zone.elementIndex = static_cast<std::uint8_t>(elementIndex);
+        }
         zone.keyLow = static_cast<std::uint8_t>(numeric[3]);
         zone.keyHigh = static_cast<std::uint8_t>(numeric[4]);
         zone.velocityLow = static_cast<std::uint8_t>(numeric[5]);
@@ -545,7 +556,7 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
                            std::to_string(expectedWave1Crc) + ", loaded " +
                            std::to_string(romAudit[0].crc32));
     if (romAudit[1].crc32 != static_cast<std::uint32_t>(expectedWave2Crc))
-        return fail(error, "Wave ROM 2 (IC22) CRC32 mismatch: runtime.ini expected " +
+        return fail(error, "Wave ROM 2 (IC21) CRC32 mismatch: runtime.ini expected "
                            std::to_string(expectedWave2Crc) + ", loaded " +
                            std::to_string(romAudit[1].crc32));
 
@@ -574,8 +585,11 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
                       nextBus, allowHypothesis, error))
         return false;
     Awm2VoiceMap nextVoices;
+    const bool bundleHasElementIndex =
+        manifest.at("format") == "CS1X_RUNTIME_BUNDLE_V3";
     if (!parseVoiceZones(root, getPath("voices"), nextVoices,
-                         nextSamples, allowHypothesis, error))
+                         nextSamples, allowHypothesis,
+                         bundleHasElementIndex, error))
         return false;
     if (!performanceHasVoiceZones(nextPerformance, nextVoices, error))
         return false;

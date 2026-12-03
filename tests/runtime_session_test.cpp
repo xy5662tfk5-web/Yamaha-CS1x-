@@ -131,9 +131,10 @@ void writeText(const fs::path& path, const std::string& text) {
 
 std::string makeRuntimeIni(const std::string& wave1Path,
                            std::uint32_t wave1Crc,
-                           std::uint32_t wave2Crc) {
+                           std::uint32_t wave2Crc,
+                           bool includeElementIndex = false) {
     std::ostringstream out;
-    out << "format=CS1X_RUNTIME_BUNDLE_V2\n"
+    out << "format=CS1X_RUNTIME_BUNDLE_" << (includeElementIndex ? "V3" : "V2") << "\n"
         << "wave_rom_1=" << wave1Path << "\n"
         << "wave_rom_1_crc32=" << wave1Crc << "\n"
         << "wave_rom_2=wave2.bin\n"
@@ -162,7 +163,11 @@ std::string makeVoiceRecord() {
     return line.str();
 }
 
-void createBundle(const fs::path& root) {
+std::string makeVoiceRecordV3(std::uint8_t elementIndex) {
+    return makeVoiceRecord() + "|" + std::to_string(elementIndex);
+}
+
+void createBundle(const fs::path& root, bool includeElementIndex = false) {
     fs::create_directories(root);
     std::vector<std::uint8_t> wave1(Cs1xWaveRomSet::waveRom1Bytes, 0xff);
     std::vector<std::uint8_t> wave2(Cs1xWaveRomSet::waveRom2Bytes, 0xff);
@@ -178,7 +183,8 @@ void createBundle(const fs::path& root) {
 
     const auto wave1Crc = RomImage::fromBytes(wave1).crc32();
     const auto wave2Crc = RomImage::fromBytes(wave2).crc32();
-    writeText(root / "runtime.ini", makeRuntimeIni("wave1.bin", wave1Crc, wave2Crc));
+    writeText(root / "runtime.ini",
+              makeRuntimeIni("wave1.bin", wave1Crc, wave2Crc, includeElementIndex));
 
     writeText(root / "wave_windows.psv",
         "# chip|bus base|chip offset|length|evidence|source note\n"
@@ -189,9 +195,14 @@ void createBundle(const fs::path& root) {
         "# id|name|data address|encoded bytes|anchor|pre-loop|loop|format|format byte|evidence|source\n"
         "synthetic-test-sample|Synthetic PCM test only|0x000000|0x100|0x80|64|0|pcm16|0x00|hypothesis|generated PCM bytes, not Yamaha ROM content\n");
 
+    std::string voiceRecords = makeVoiceRecord() + "\n";
+    if (includeElementIndex) {
+        voiceRecords = makeVoiceRecordV3(0) + "\n" +
+                       makeVoiceRecordV3(1) + "\n";
+    }
     writeText(root / "voices.psv",
-        "# id|bank MSB|bank LSB|program|key low|key high|velocity low|velocity high|root key|fine tune cents|root pitch|sample ID|zone evidence|zone source|control evidence|control source|16 raw SWP00 register bytes\n"
-        + makeVoiceRecord() + "\n");
+        "# id|bank MSB|bank LSB|program|key low|key high|velocity low|velocity high|root key|fine tune cents|root pitch|sample ID|zone evidence|zone source|control evidence|control source|16 raw SWP00 register bytes[|elementIndex in V3]\n"
+        + voiceRecords);
 }
 } // namespace
 
@@ -233,6 +244,44 @@ int main() {
     assert(noteOff.outputFrames == 64);
     assert(noteOff.eventsProcessed == 1);
     assert(noteOff.rejectedEvents == 0);
+
+    // Runtime Bundle V3 persists separate simultaneous AWM2 element records.
+    // The records overlap in key/velocity by design but have different indexes.
+    const auto v3Root = fs::temp_directory_path() / "cs1x-runtime-session-test-v3";
+    fs::remove_all(v3Root, ec);
+    createBundle(v3Root, true);
+    Cs1xRuntimeSession v3Session;
+    assert(v3Session.loadBundleDirectory(v3Root.string(), true, &error));
+    assert(v3Session.ready());
+    assert(v3Session.enqueueMidiAtFrameOffset(0x90, 60, 100, 8) ==
+           Swp00HostInputStatus::Accepted);
+    const auto v3NoteOn = v3Session.renderInterleaved(output.data(), 64);
+    assert(v3NoteOn.status == Swp00MidiBlockStatus::Rendered);
+    assert(v3NoteOn.eventsProcessed == 1);
+    assert(v3NoteOn.rejectedEvents == 0);
+    assert(v3Session.enqueueMidiAtFrameOffset(0x80, 60, 0, 12) ==
+           Swp00HostInputStatus::Accepted);
+    const auto v3NoteOff = v3Session.renderInterleaved(output.data(), 64);
+    assert(v3NoteOff.status == Swp00MidiBlockStatus::Rendered);
+    assert(v3NoteOff.eventsProcessed == 1);
+    assert(v3NoteOff.rejectedEvents == 0);
+
+    // An element index outside 0..3 is rejected instead of being truncated.
+    const auto v3VoicePath = v3Root / "voices.psv";
+    {
+        std::ifstream input(v3VoicePath);
+        std::string records((std::istreambuf_iterator<char>(input)),
+                            std::istreambuf_iterator<char>());
+        const auto lastPipe = records.rfind('|');
+        assert(lastPipe != std::string::npos);
+        const auto lineEnd = records.find('\n', lastPipe);
+        assert(lineEnd != std::string::npos);
+        records.replace(lastPipe + 1, lineEnd - lastPipe - 1, "4");
+        writeText(v3VoicePath, records);
+    }
+    Cs1xRuntimeSession invalidV3ElementSession;
+    assert(!invalidV3ElementSession.loadBundleDirectory(v3Root.string(), true, &error));
+    assert(error.find("element index") != std::string::npos);
 
     // A bundle file path may not escape the selected directory.
     const auto manifest = fs::path(root) / "runtime.ini";
@@ -288,7 +337,7 @@ int main() {
     Cs1xRuntimeSession wrongWave2ChecksumSession;
     assert(!wrongWave2ChecksumSession.loadBundleDirectory(root.string(), true, &error));
     assert(!wrongWave2ChecksumSession.ready());
-    assert(error.find("IC22") != std::string::npos);
+    assert(error.find("IC21") != std::string::npos);
     assert(error.find("CRC32 mismatch") != std::string::npos);
 
     // Reject an oversized file using filesystem metadata before reading it.
@@ -319,6 +368,7 @@ int main() {
     fs::remove(externalManifest, ec);
 
     fs::remove_all(root, ec);
+    fs::remove_all(v3Root, ec);
     std::cout << "CS1x runtime bundle loader tests passed.\n";
     return 0;
 }
