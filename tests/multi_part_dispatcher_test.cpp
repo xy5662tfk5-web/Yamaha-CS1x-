@@ -718,6 +718,49 @@ static int runMultiPartDispatcherTestSuite() {
     assertEnvelopeMode(groupedPolyToMonoSwp, groupedPolyUpper0, 2);
     assertEnvelopeMode(groupedPolyToMonoSwp, groupedPolyUpper1, 2);
 
+    // The complete grouped Poly->Mono takeover and two-stage fallback
+    // remains allocation-free when realtime storage is prepared in advance.
+    Swp00 groupedPolyMonoAuditSwp;
+    Swp00VoiceDispatcher groupedPolyMonoAuditDispatcher(
+        groupedPolyMonoAuditSwp, multiElementVoices, samples, bus);
+    assert(groupedPolyMonoAuditDispatcher.prepareRealtimeCapacity(4, 4));
+    MultiModeState groupedPolyMonoAuditMulti;
+    clearElementReserves(groupedPolyMonoAuditMulti);
+    assert(groupedPolyMonoAuditMulti.applyXgParameterChange(
+        xgPart(0, 0x05, {0x01})).applied());
+    assert(groupedPolyMonoAuditMulti.applyXgParameterChange(
+        xgPart(0, 0x06, {0x01})).applied());
+    Swp00NoteOnResult groupedPolyMonoAuditLower, groupedPolyMonoAuditUpper,
+        groupedPolyMonoAuditTop;
+    Swp00NoteOffResult groupedPolyMonoAuditTopOff,
+        groupedPolyMonoAuditUpperOff, groupedPolyMonoAuditLowerOff;
+    assert(groupedPolyMonoAuditMulti.findPart(0)->raw()[0x05] == 0x01);
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
+    trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
+    groupedPolyMonoAuditDispatcher.noteOnMultiPartInto(
+        groupedPolyMonoAuditMulti, 0, 60, 100, groupedPolyMonoAuditLower, true);
+    groupedPolyMonoAuditDispatcher.noteOnMultiPartInto(
+        groupedPolyMonoAuditMulti, 0, 64, 100, groupedPolyMonoAuditUpper, true);
+    groupedPolyMonoAuditMulti.applyXgParameterChange(
+        xgPart(0, 0x05, {0x00}));
+    groupedPolyMonoAuditDispatcher.noteOnMultiPartInto(
+        groupedPolyMonoAuditMulti, 0, 67, 100, groupedPolyMonoAuditTop, true);
+    groupedPolyMonoAuditDispatcher.noteOffMultiPartInto(
+        0, 67, releaseSpeeds, groupedPolyMonoAuditTopOff);
+    groupedPolyMonoAuditDispatcher.noteOffMultiPartInto(
+        0, 64, releaseSpeeds, groupedPolyMonoAuditUpperOff);
+    groupedPolyMonoAuditDispatcher.noteOffMultiPartInto(
+        0, 60, releaseSpeeds, groupedPolyMonoAuditLowerOff);
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+    assert(groupedPolyMonoAuditLower.status == Swp00NoteOnStatus::Started);
+    assert(groupedPolyMonoAuditUpper.status == Swp00NoteOnStatus::Started);
+    assert(groupedPolyMonoAuditTop.status == Swp00NoteOnStatus::Started);
+    assert(groupedPolyMonoAuditTopOff.resumedMonophonicVoiceCount == 2);
+    assert(groupedPolyMonoAuditUpperOff.resumedMonophonicVoiceCount == 2);
+    assert(groupedPolyMonoAuditLowerOff.releasedVoiceCount == 2);
+    assert(groupedPolyMonoAuditDispatcher.heldNoteCount() == 0);
+    assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
+
     // Poly + Same-Note Single also keeps both physical element channels
     // when the same MIDI key is retriggered. The first FIFO Note Off removes
     // only the older key bookkeeping; the second releases both active elements.
