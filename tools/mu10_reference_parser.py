@@ -387,7 +387,7 @@ def parse_drum_kit_records(data: bytes) -> list[dict[str, object]]:
             notes.append({
                 "midi_note": note,
                 "raw_drum_voice_offset": raw_offset,
-                "drum_voice_index": voice_index,
+                "drum_voice_index_candidate": voice_index,
             })
         kits.append({
             "drum_kit_index": kit_index,
