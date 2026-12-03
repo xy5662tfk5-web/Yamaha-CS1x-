@@ -106,7 +106,7 @@ The Toshiba TC74HC139AF datasheet describes the device as two independent 2-to-4
 | 1 | 1G̅ pin 1 | 1A pin 2 | 1B pin 3 | pins 4, 5, 6, 7 |
 | 2 | 2G̅ pin 15 | 2A pin 14 | 2B pin 13 | pins 12, 11, 10, 9 |
 
-Power: VCC pin 16; GND pin 8. The C++ board inventory records these two section pin groups in `kCs1xIc9SectionPins` and tests them. The Toshiba part datasheet and TI HC139 pin-function reference support the device-level truth table and 16-pin assignment.
+Power: VCC pin 16; GND pin 8. The C++ board inventory records these two section pin groups in `kCs1xIc9SectionPins` and tests them. The Toshiba part datasheet and TI HC139 pin-function reference support the device-level truth table and 16-pin assignment. The helper `tc74hc139HighOutputMask(enableHigh, selectA, selectB)` returns a four-bit output-level mask (1 = HIGH): disabled = `0x0F`; enabled selections A/B = 00, 10, 01, 11 produce `0x0E`, `0x0D`, `0x0B`, `0x07` respectively. Compile-time tests cover all five states. This models the IC's own logic only; it is not a ROM address decoder until actual PCB nets are attached to its pins.
 
 This still does not identify which section or output the CS1x DM board uses for IC20/IC22. The next trace has to label the actual wire on every IC9 input, enable and output pin, then match those wires to SWP00 MA pins and the Wave ROM CE/OE/address pins. No signal name or address-window boundary is inferred from the decoder truth table alone.
 
