@@ -400,6 +400,7 @@ def parse_drum_kit_records(data: bytes) -> list[dict[str, object]]:
 def parse_sfx_voice_references(
     data: bytes,
     voice_offset_to_index: dict[int, int],
+    normal_voice_records: list[dict[str, object]] | None = None,
 ) -> list[dict[str, object]]:
     end = SFX_VOICE_REFERENCE_OFFSET + SFX_VOICE_REFERENCE_COUNT * SFX_VOICE_REFERENCE_BYTES
     if end > len(data):
@@ -411,12 +412,18 @@ def parse_sfx_voice_references(
         raw_address = int.from_bytes(data[offset:offset + 4], "big")
         relative_offset = raw_address - NORMAL_VOICE_OFFSET
         voice_index = voice_offset_to_index.get(relative_offset)
+        voice_name = (
+            normal_voice_records[voice_index]["name"]
+            if normal_voice_records is not None and voice_index is not None
+            else None
+        )
         references.append({
             "sfx_voice_index": index,
             "firmware_offset": offset,
             "raw_normal_voice_firmware_address": raw_address,
             "normal_voice_table_relative_offset": relative_offset,
             "normal_voice_record_index": voice_index,
+            "normal_voice_name": voice_name,
         })
     return references
 
@@ -476,11 +483,15 @@ def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict
     drum_voice_records = parse_drum_voice_records(normalized)
     drum_bank_records = parse_drum_bank_selectors(normalized)
     drum_kit_records = parse_drum_kit_records(normalized)
-    sfx_voice_reference_records = parse_sfx_voice_references(normalized, voice_offset_to_index)
+    sfx_voice_reference_records = parse_sfx_voice_references(normalized, voice_offset_to_index, normal_voice_records)
     for drum_voice in drum_voice_records:
         sfx_index = drum_voice["sfx_voice_reference_index"]
         drum_voice["resolved_sfx_normal_voice_record_index"] = (
             sfx_voice_reference_records[sfx_index]["normal_voice_record_index"]
+            if sfx_index is not None else None
+        )
+        drum_voice["resolved_sfx_normal_voice_name"] = (
+            sfx_voice_reference_records[sfx_index]["normal_voice_name"]
             if sfx_index is not None else None
         )
 
