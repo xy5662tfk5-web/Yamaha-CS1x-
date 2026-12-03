@@ -25,6 +25,13 @@ int main() {
     static_assert(Cs1xWaveRomSet::swp00WaveDataBits == 8);
     static_assert(Cs1xWaveRomSet::swp00WaveAddressSpaceBytes == 0x1000000);
 
+    // CRC32 is the standard reflected IEEE polynomial used by zlib and the
+    // Python ROM audit utility, so runtime.ini fingerprints match cross-tool.
+    const std::vector<std::uint8_t> crcKnownVector{
+        '1', '2', '3', '4', '5', '6', '7', '8', '9'
+    };
+    assert(RomImage::fromBytes(crcKnownVector).crc32() == 0xcbf43926u);
+
     const auto& spec1 = Cs1xWaveRomSet::spec(WaveRomChip::WaveRom1_32Mbit);
     const auto& spec2 = Cs1xWaveRomSet::spec(WaveRomChip::WaveRom2_4Mbit);
     assert(spec1.capacityBits == 32u * 1024u * 1024u);
