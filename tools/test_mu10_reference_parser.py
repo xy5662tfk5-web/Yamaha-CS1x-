@@ -14,6 +14,12 @@ from tools.mu10_reference_parser import (
     SAMPLE_DESCRIPTOR_BYTES,
     SAMPLE_SET_REFERENCE_OFFSET,
     SAMPLE_SET_REFERENCE_COUNT,
+    NORMAL_VOICE_OFFSET,
+    PROGRAM_BANK_OFFSET,
+    BANK_LIST_OFFSET,
+    parse_normal_voice_records,
+    parse_program_banks,
+    parse_bank_lists,
     parse_sample_descriptor,
     parse_firmware,
     word_swap_16,
@@ -73,6 +79,95 @@ class Mu10ReferenceParserTests(unittest.TestCase):
             self.assertEqual(parsed["sample_format"], expected)
             self.assertEqual(parsed["format_fraction_or_dpcm_parameters"], 0x15)
             self.assertEqual(parsed["sample_control_raw"], (code << 6) | 0x15)
+
+    def test_normal_voice_parser_handles_one_and_two_elements_and_zones(self) -> None:
+        data = bytearray(512)
+        first = NORMAL_VOICE_OFFSET
+        data[first:first + 10] = bytes([100, 1]) + b"PIANO   "
+        element = first + 10
+        data[element:element + 80] = bytes(80)
+        data[element] = 1  # Wave ID MSB
+        data[element + 1] = 2  # Wave ID LSB => 130
+        data[element + 2:element + 6] = bytes([36, 84, 10, 120])
+        data[element + 15] = 68
+        data[element + 16] = 60
+
+        second = first + 10 + 80
+        data[second:second + 10] = bytes([90, 3]) + b"DUAL    "
+        data[second + 10:second + 10 + 160] = bytes(160)
+
+        records, offset_map = parse_normal_voice_records(
+            bytes(data), offset=first, count=2, next_table_offset=len(data)
+        )
+        self.assertEqual(len(records), 2)
+        self.assertEqual(records[0]["name"], "PIANO")
+        self.assertEqual(records[0]["element_count"], 1)
+        self.assertEqual(records[0]["elements"][0]["wave_id"], 130)
+        self.assertEqual(records[0]["elements"][0]["note_limit_low"], 36)
+        self.assertEqual(records[0]["elements"][0]["note_limit_high"], 84)
+        self.assertEqual(records[0]["elements"][0]["velocity_limit_low"], 10)
+        self.assertEqual(records[0]["elements"][0]["velocity_limit_high"], 120)
+        self.assertEqual(records[0]["elements"][0]["note_shift_semitones"], 4)
+        self.assertEqual(records[0]["elements"][0]["detune_cents"], -4)
+        self.assertEqual(records[1]["name"], "DUAL")
+        self.assertEqual(records[1]["element_count"], 2)
+        self.assertEqual(offset_map[first], 0)
+        self.assertEqual(offset_map[second], 1)
+
+    def test_program_bank_and_xg_bank_list_resolve_program_to_voice_offset(self) -> None:
+        data = bytearray(0x43000)
+        voice_offset = 0x246FA
+        bank_index = 2
+        program = 4
+        bank_entry_offset = PROGRAM_BANK_OFFSET + (
+            bank_index * 128 + program
+        ) * 2
+        data[bank_entry_offset:bank_entry_offset + 2] = (
+            (voice_offset >> 1).to_bytes(2, "big")
+        )
+        data[BANK_LIST_OFFSET + 1 * 128 + program] = bank_index
+
+        voices = [{"voice_index": 17, "firmware_offset": voice_offset, "name": "TEST"}]
+        offset_map = {voice_offset: 17}
+        program_banks = parse_program_banks(bytes(data), offset_map)
+        families = parse_bank_lists(bytes(data), program_banks)
+        result = families[1]["programs"][program]
+        self.assertEqual(families[1]["family"], "XG")
+        self.assertEqual(result["program_bank_index"], bank_index)
+        self.assertEqual(result["voice_firmware_offset"], voice_offset)
+        self.assertEqual(result["voice_record_index"], 17)
+
+    def test_full_report_connects_program_voice_wave_id_and_sample_reference(self) -> None:
+        normalized = bytearray(MU10_FIRMWARE_BYTES)
+        voice_offset = NORMAL_VOICE_OFFSET
+        normalized[voice_offset:voice_offset + 10] = bytes([96, 1]) + b"CS1XREF "
+        element = voice_offset + 10
+        normalized[element:element + 80] = bytes(80)
+        normalized[element] = 0
+        normalized[element + 1] = 3
+        normalized[element + 2:element + 6] = bytes([24, 96, 1, 127])
+
+        # XG program 10 -> program bank 0 -> first normal voice record.
+        bank_entry = PROGRAM_BANK_OFFSET + 10 * 2
+        normalized[bank_entry:bank_entry + 2] = (voice_offset >> 1).to_bytes(2, "big")
+        normalized[BANK_LIST_OFFSET + 128 + 10] = 0
+
+        # MU10 Wave ID 3 has a raw sample-set reference value of 12.
+        sample_ref = SAMPLE_SET_REFERENCE_OFFSET + 3 * 2
+        normalized[sample_ref:sample_ref + 2] = (12).to_bytes(2, "big")
+
+        raw = word_swap_16(bytes(normalized))
+        report = parse_firmware(raw)
+        self.assertEqual(len(report["normal_voice_records"]), NORMAL_VOICE_COUNT)
+        self.assertEqual(len(report["program_bank_records"]), 71)
+        self.assertEqual(len(report["bank_list_records"]), 3)
+        voice = report["normal_voice_records"][0]
+        self.assertEqual(voice["name"], "CS1XREF")
+        self.assertEqual(voice["elements"][0]["wave_id"], 3)
+        self.assertEqual(voice["elements"][0]["sample_set_reference_word"], 12)
+        resolved = report["bank_list_records"][1]["programs"][10]
+        self.assertEqual(resolved["voice_record_index"], 0)
+        self.assertEqual(resolved["voice_firmware_offset"], NORMAL_VOICE_OFFSET)
 
     def test_parse_firmware_outputs_mu10_only_scope_and_table_counts(self) -> None:
         firmware = bytearray(MU10_FIRMWARE_BYTES)
