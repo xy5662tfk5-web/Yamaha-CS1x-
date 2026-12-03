@@ -2,6 +2,7 @@
 
 #include "cs1x/awm2_sample_map.hpp"
 #include "cs1x/fixed_string.hpp"
+#include "cs1x/fixed_capacity_vector.hpp"
 #include "cs1x/swp00_pitch.hpp"
 #include "cs1x/performance.hpp"
 
@@ -20,6 +21,8 @@ enum class Awm2VoiceMapStatus : std::uint8_t {
     InvalidZone,
     DuplicateZoneId,
     OverlappingZones,
+    MultipleMatchingElements,
+    TooManyElements,
     NoMatchingZone,
     MissingSample,
     InvalidSample,
@@ -45,6 +48,7 @@ struct Awm2VoiceZone {
     std::uint8_t bankMsb{};
     std::uint8_t bankLsb{};
     std::uint8_t programNumber{}; // CS1x Data List convention: 1..128
+    std::uint8_t elementIndex{}; // zero-based AWM2 element within this Program
 
     std::uint8_t keyLow{};
     std::uint8_t keyHigh{127};
@@ -72,6 +76,7 @@ struct Awm2VoicePlaybackPlan {
     std::uint8_t bankMsb{};
     std::uint8_t bankLsb{};
     std::uint8_t programNumber{};
+    std::uint8_t elementIndex{};
 
     std::uint8_t inputNote{};
     std::uint8_t outputNote{};
@@ -122,6 +127,18 @@ struct Awm2VoiceMapResult {
     bool prepared() const noexcept { return status == Awm2VoiceMapStatus::Prepared; }
 };
 
+inline constexpr std::size_t kMaxAwm2ElementsPerVoice = 4;
+
+// Fixed-capacity multielement result. Each plan is one simultaneous AWM2
+// element and carries its own SWP00 channel and elementIndex.
+struct Awm2VoiceMapMultiResult {
+    Awm2VoiceMapStatus status{Awm2VoiceMapStatus::InvalidRequest};
+    FixedString<255> message;
+    FixedCapacityVector<Awm2VoicePlaybackPlan, kMaxAwm2ElementsPerVoice> plans;
+
+    bool prepared() const noexcept { return status == Awm2VoiceMapStatus::Prepared; }
+};
+
 class Awm2VoiceMap {
 public:
     Awm2VoiceMapStatus addZone(const Awm2VoiceZone& zone,
@@ -141,6 +158,22 @@ public:
         const Swp00WaveBusMap& busMap,
         bool allowHypothesis = false) const;
 
+    // Prepares every zone/element that matches this note. channels[elementIndex]
+    // assigns the physical SWP00 channel for each simultaneous element.
+    Awm2VoiceMapMultiResult prepareLayerNotes(
+        const LayerNoteRequest& request,
+        const std::array<std::uint8_t, kMaxAwm2ElementsPerVoice>& channels,
+        const Awm2SampleMap& samples,
+        const Swp00WaveBusMap& busMap,
+        bool allowHypothesis = false) const;
+    Awm2VoiceMapMultiResult prepareDrumNotes(
+        const LayerNoteRequest& request,
+        std::uint8_t drumSetupIndex,
+        const std::array<std::uint8_t, kMaxAwm2ElementsPerVoice>& channels,
+        const Awm2SampleMap& samples,
+        const Swp00WaveBusMap& busMap,
+        bool allowHypothesis = false) const;
+
     const std::vector<Awm2VoiceZone>& zones() const noexcept { return zones_; }
     void clear() noexcept { zones_.clear(); }
 
@@ -148,6 +181,15 @@ private:
     Awm2VoiceMapResult prepareNote(
         const LayerNoteRequest& request,
         std::uint8_t channel,
+        const Awm2SampleMap& samples,
+        const Swp00WaveBusMap& busMap,
+        Awm2VoiceZoneKind kind,
+        std::uint8_t drumSetupIndex,
+        bool allowHypothesis) const;
+
+    Awm2VoiceMapMultiResult prepareNotes(
+        const LayerNoteRequest& request,
+        const std::array<std::uint8_t, kMaxAwm2ElementsPerVoice>& channels,
         const Awm2SampleMap& samples,
         const Swp00WaveBusMap& busMap,
         Awm2VoiceZoneKind kind,
