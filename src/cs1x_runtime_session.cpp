@@ -628,7 +628,9 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
     host_ = std::make_unique<Cs1xSwp00AudioHost>(
         swp_, dispatcher_, performance_, multi_, panel_,
         releaseByLayer_, releaseByPart_, allowHypothesis);
-    if (!host_->prepare(64, 16)) {
+    // One Multi Part note may fan out across multiple AWM2 elements.
+    // Reserve the full physical SWP00 channel count for a single held group.
+    if (!host_->prepare(64, 32)) {
         host_.reset();
         return fail(error, "SWP00 dispatcher could not reserve its setup-time voice capacity");
     }
