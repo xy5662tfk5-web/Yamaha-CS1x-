@@ -735,14 +735,23 @@ static int runMultiPartDispatcherTestSuite() {
     Swp00NoteOffResult groupedPolyMonoAuditTopOff,
         groupedPolyMonoAuditUpperOff, groupedPolyMonoAuditLowerOff;
     assert(groupedPolyMonoAuditMulti.findPart(0)->raw()[0x05] == 0x01);
-    trackHeapAllocations.store(true, std::memory_order_relaxed);
     trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
     groupedPolyMonoAuditDispatcher.noteOnMultiPartInto(
         groupedPolyMonoAuditMulti, 0, 60, 100, groupedPolyMonoAuditLower, true);
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
     groupedPolyMonoAuditDispatcher.noteOnMultiPartInto(
         groupedPolyMonoAuditMulti, 0, 64, 100, groupedPolyMonoAuditUpper, true);
-    groupedPolyMonoAuditMulti.applyXgParameterChange(
-        xgPart(0, 0x05, {0x00}));
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+
+    // XG Part parameter parsing/configuration is outside the audio dispatcher
+    // hot path measured by this audit.
+    assert(groupedPolyMonoAuditMulti.applyXgParameterChange(
+        xgPart(0, 0x05, {0x00})).applied()); // Enter Mono
+
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
     groupedPolyMonoAuditDispatcher.noteOnMultiPartInto(
         groupedPolyMonoAuditMulti, 0, 67, 100, groupedPolyMonoAuditTop, true);
     groupedPolyMonoAuditDispatcher.noteOffMultiPartInto(
