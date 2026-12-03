@@ -2,7 +2,7 @@
 
 ## Scope
 
-The term “factory AWM2 map” has several distinct layers. The CS1x documentation provides the voice selectors and factory Performance assignments; it does not publish the physical Wave ROM sample directory. Keep these layers separate:
+The term “factory AWM2 map” has several distinct layers. The CS1x documentation provides the voice selectors and Performance catalogue. The Preset Performance List publishes layer counts, effects and knob assignments, but not every full per-layer voice assignment. The instrument can return a selected Current Performance through the documented Yamaha SysEx bulk-dump request (outside Multi Mode). Neither source publishes the physical Wave ROM sample directory. Keep these layers separate:
 
 1. **Voice selector catalogue:** Bank MSB/LSB, Program number, PRE voice names and XG bank names.
 2. **Performance layer assignment:** bank/program, note and velocity splits, note shift, detune and layer controls.
@@ -21,7 +21,8 @@ The official Yamaha CS1x Data List lists:
 - XG Normal Bank 0 and named alternative banks with 1-based Program numbers;
 - XG Normal Bank 0 publishes an `EL` field for all 128 Program numbers; the catalog records 76 one-element and 52 two-element voices.
 - The Data List also publishes independent `EL` values for named alternative entries in the Bank 0–24, 25–40 and 41–71 tables; the project now transcribes and tests every alternative selector currently represented in its named-voice catalog. The complete alternative-bank table matrix is still broader than the current C++ name catalog.
-- PRE00–PRE12 do not publish the XG `EL` field. PRE layer counts are not AWM2 element counts and are not used as substitutes.
+- PRE00–PRE12 do not publish the XG `EL` field. The Preset Performance List separately publishes a `Layers` count for each listed factory Performance; this is the number of Performance layers, **not** the number of AWM2 elements inside each selected voice. These fields are not interchangeable.
+- The MIDI Data Format documents a `CURRENT PERFORMANCE` bulk-dump request (Model ID 0x4B, address family 0x60 0x01). The unit transmits Current Performance Data when asked, and this data is ignored in Multi Mode. This gives a practical instrument-side capture path for recovering selected PRE Performance parameters/layer assignments: select one factory Performance, remain in Performance Mode, request its current-performance dump, and save the raw SysEx before parsing. The manual specifies the request frame and address/byte-count tables; the request must follow those tables rather than a guessed address.
 - the PRE12 drum assignment table, including the Capital drum-note names and kit-specific substitutions;
 - the XG and TG300B drum voice/kit lists.
 
@@ -70,7 +71,7 @@ This is a safety boundary, not completed multielement playback: the native voice
 1. Complete the DM board pin-to-net trace for SWP00 MA/MD, IC9 decode, IC20 BYTE/CE/OE and IC21 address/CE/OE.
 2. Obtain or create lawful, provenance-recorded binary reads of IC20 and IC21; record size, CRC32, SHA-1 and SHA-256 independently.
 3. Compare IC20 against the same-part-number MU10 XR709A00 reference before treating bytes as identical. Keep IC21 separate.
-4. Recover the CS1x host voice/sample directory from a lawful IC15 firmware dump or an instrument-side memory/trace capture; identify the parser structure through pointer bounds, repeated records and cross references, not by importing MU10 offsets.
+4. Capture the Current Performance SysEx dump for each required factory PRE Performance from the physical CS1x (Performance Mode, not Multi Mode) to recover its actual layer settings and bank/program assignments. Separately recover the CS1x host voice/sample directory from a lawful IC15 firmware dump or an instrument-side memory/trace capture; identify the parser structure through pointer bounds, repeated records and cross references, not by importing MU10 offsets.
 5. Resolve each CS1x voice element to Wave ID/sample offset, format, key/velocity zones, attack/loop span and root pitch; validate against the two physical ROM images and the explicit SWP00 bus map.
 6. Recover the SWP00 16-register voice profile and release behaviour for each required voice family; cross-check against original CS1x audio captures.
 7. Populate `runtime.ini`, `wave_windows.psv`, `samples.psv` and `voices.psv` only with `schematic_verified` or `dump_verified` evidence. Hypothesis-only profiles remain blocked by the normal runtime loader.
