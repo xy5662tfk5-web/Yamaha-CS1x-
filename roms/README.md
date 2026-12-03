@@ -24,3 +24,24 @@ To search Wave ROM 2 as a possible exact subimage of the MU10 reference without 
     python3 tools/compare_cs1x_wave1_reference.py --wave2 /path/to/CS1x_Wave2.bin --reference /path/to/MU10_xr709a0.ic11
 
 The tool does not download or redistribute ROM data. It reports hashes and byte-difference ranges; it never modifies the original images.
+
+## Machine-readable audit report
+
+The physical ROM audit can also write a JSON report containing the measured
+file size, CRC32, SHA-1 and SHA-256, the selected chip profile, and any
+reference comparison result. The JSON report stores only the input filename,
+not the ROM contents. It refuses to overwrite the source image.
+
+For Wave ROM 1:
+
+    python3 tools/rom_audit.py ./wave1.bin --cs1x-chip wave1 \
+      --compare-mu10-wave1-candidate --json-report ./wave1-audit.json
+
+For Wave ROM 2:
+
+    python3 tools/rom_audit.py ./wave2.bin --cs1x-chip wave2 \
+      --json-report ./wave2-audit.json
+
+A passing size check is not proof of chip identity or CS1x board provenance.
+Keep board revision, IC reference, chip marking, dump tool/read mode and
+transformation history in a separate provenance record.
