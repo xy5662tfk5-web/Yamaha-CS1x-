@@ -62,6 +62,17 @@ The CS1x Service Manual pin description confirms MA0–MA23 (24 address bits) an
 The same manual table gives the **ASIC package pin numbers**: MD0..MD7 are SWP00 inputs on pins 49, 51..57 (pin 50 is VSS, pin 58 is VDD); MA0..MA23 are SWP00 outputs on pins 59..65, 67..72, 74..79 and 81..85 (pins 66/80 are VSS, pin 73 is VDD). This package-level pinout is encoded in `include/cs1x/swp00_wave_memory_bus_pinout.hpp` and verified by `cs1x_swp00_wave_memory_bus_pinout_test`. It is a pin-to-bit map at the SWP00 package, **not** a trace of those package pins through the DM PCB to IC20 or IC21.
 
 
+## Capacity-compatible contiguous address hypothesis (not a production map)
+
+The repository now exposes `makeCs1xContiguousWaveRomHypothesisMap()` in `include/cs1x/cs1x_wave_bus_hypothesis.hpp` as a deliberately isolated test/diagnostic candidate:
+
+| Candidate chip | Proposed SWP00 base | Capacity | Proposed end (exclusive) | Evidence |
+|---|---:|---:|---:|---|
+| IC20 / Wave ROM 1 | 0x000000 | 0x400000 | 0x400000 | Hypothesis |
+| IC21 / Wave ROM 2 | 0x400000 | 0x080000 | 0x480000 | Hypothesis |
+
+This is the simplest contiguous layout consistent with the two physical capacities; it is **not** a claim that the DM board wires IC21 at 0x400000 or that the ROMs are directly connected to ascending MA bits. The decoder/CE/OE equations and address-pin wiring are still unknown. The helper assigns `WaveMapEvidence::Hypothesis` to both windows. `cs1x_wave_bus_hypothesis_test` checks the candidate ranges and confirms that the windows are invisible to the normal evidence policy; only an explicit `allowHypothesis=true` diagnostic/test call accepts them. The native AU and Standalone continue to load bundles with `allowHypothesis=false`.
+
 ## Tests
 
 The new CTest target uses synthetic ROM bytes and explicitly hypothetical mapping windows. It exercises:
