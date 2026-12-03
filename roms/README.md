@@ -45,3 +45,14 @@ For Wave ROM 2:
 A passing size check is not proof of chip identity or CS1x board provenance.
 Keep board revision, IC reference, chip marking, dump tool/read mode and
 transformation history in a separate provenance record.
+
+The runtime bundle V2 manifest also requires the CRC32 printed by this tool
+for each physical ROM:
+
+    wave_rom_1_crc32=0x<CRC32 from Wave ROM 1 audit>
+    wave_rom_2_crc32=0x<CRC32 from Wave ROM 2 audit>
+
+The loader compares those values with the bytes it actually reads. This catches
+an accidental ROM swap or changed file between audit and launch. CRC32 is an
+integrity fingerprint for this purpose, not a cryptographic authenticity proof.
+
