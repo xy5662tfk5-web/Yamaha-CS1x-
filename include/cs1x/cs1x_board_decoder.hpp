@@ -26,6 +26,34 @@ inline constexpr std::array<Cs1xDemux2To4SectionPins, 2> kCs1xIc9SectionPins{{
     {15, 14, 13, {12, 11, 10, 9}}
 }};
 
+// Standard 16-pin SN74HC138NSR pinout. This models device pins only, not
+// unverified DM-board net names or the IC12 output selected for a ROM.
+struct Cs1xDemux3To8Pins {
+    std::uint8_t selectAPin{};
+    std::uint8_t selectBPin{};
+    std::uint8_t selectCPin{};
+    std::uint8_t activeLowEnable1Pin{};
+    std::uint8_t activeLowEnable2Pin{};
+    std::uint8_t activeHighEnablePin{};
+    std::array<std::uint8_t, 8> activeLowOutputPins{};
+};
+
+inline constexpr Cs1xDemux3To8Pins kCs1xIc12Pins{
+    1, 2, 3, 4, 5, 6, {15, 14, 13, 12, 11, 10, 9, 7}
+};
+
+// Returns an eight-bit HIGH-level mask (1 = HIGH). The SN74HC138 is enabled
+// only when G1 is HIGH and both G2A/G2B are LOW. A, B, C are binary select
+// inputs with A as the least-significant bit; the selected Y output goes LOW.
+constexpr std::uint8_t sn74hc138HighOutputMask(
+    bool enableG1High, bool enableG2ALow, bool enableG2BLow,
+    bool selectA, bool selectB, bool selectC) noexcept {
+    if (!enableG1High || !enableG2ALow || !enableG2BLow) return 0xff;
+    const auto selected = static_cast<std::uint8_t>(
+        (selectC ? 4u : 0u) | (selectB ? 2u : 0u) | (selectA ? 1u : 0u));
+    return static_cast<std::uint8_t>(0xffu ^ (1u << selected));
+}
+
 // Returns a four-bit HIGH-level mask for one HC139 section. A set bit means
 // that output is HIGH; the selected output bit is cleared when /G is active.
 // selectB is the high-order address input, selectA is the low-order input.
