@@ -101,7 +101,7 @@ To inspect only the 512 KiB chip against the 4 MiB reference, omit `--wave1`; th
 
 See [the MU10 reference note](docs/CS1X_WAVE1_MU10_REFERENCE.md). ROM images are not included in this repository.
 
-A separate **MU10-only research parser** now extracts the XG/AWM2 and drum tables from a local 512-KiB MU10 firmware image. It resolves the TG300B/XG/SFX bank-family selector → Program Bank → normal voice name → element key/velocity zone → Wave ID → raw sample-set reference chain, and exports 1,141 sample descriptors, 353 drum voices, 23 drum kits, three drum-bank maps and 87 SFX-to-normal-voice references. This is a cross-model format reference, not CS1x factory data. See [MU10 XG/AWM2 table reference](docs/MU10_XG_AWM2_REFERENCE.md) and [the parser](tools/mu10_reference_parser.py).
+A separate **MU10-only research parser** now extracts the XG/AWM2 and drum tables from a local 512-KiB MU10 firmware image. It resolves the TG300B/XG/SFX bank-family selector → Program Bank → normal voice name → element key/velocity zone → Wave ID → raw sample-set reference chain, and exports 1,141 sample descriptors, 353 drum voices, 23 drum kits, three drum-bank maps and 87 SFX-to-normal-voice references with resolved record names where offsets match. This is a cross-model format reference, not CS1x factory data. See [MU10 XG/AWM2 table reference](docs/MU10_XG_AWM2_REFERENCE.md) and [the parser](tools/mu10_reference_parser.py).
 
 
 ## Sample-map and SWP00 integration layer
