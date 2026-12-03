@@ -491,6 +491,31 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
         !resolveBundleFile(root, getPath("performance"), performancePath, error))
         return false;
 
+    // Check ROM file sizes before allocating their complete contents. This
+    // prevents a wrongly selected multi-gigabyte file from being read merely
+    // to discover that it cannot be a physical CS1x Wave ROM.
+    const auto checkRomFileSize = [error](
+        const fs::path& path, const WaveRomChipSpec& spec) -> bool {
+        std::error_code sizeError;
+        const auto actualSize = fs::file_size(path, sizeError);
+        if (sizeError)
+            return fail(error, "Cannot determine file size for " +
+                               std::string(spec.boardReferenceDesignator) + " (" +
+                               std::string(spec.logicalName) + "): " +
+                               sizeError.message());
+        if (actualSize != spec.capacityBytes)
+            return fail(error, std::string(spec.boardReferenceDesignator) + " (" +
+                               std::string(spec.logicalName) + ") file size mismatch: expected " +
+                               std::to_string(spec.capacityBytes) + " bytes, got " +
+                               std::to_string(actualSize));
+        return true;
+    };
+    if (!checkRomFileSize(wave1Path,
+                          Cs1xWaveRomSet::spec(WaveRomChip::WaveRom1_32Mbit)) ||
+        !checkRomFileSize(wave2Path,
+                          Cs1xWaveRomSet::spec(WaveRomChip::WaveRom2_4Mbit)))
+        return false;
+
     // Parse and validate all assets into temporary objects first. A malformed
     // manifest cannot leave the live SWP00 renderer with a half-installed map.
     Cs1xWaveRomSet nextRoms;
