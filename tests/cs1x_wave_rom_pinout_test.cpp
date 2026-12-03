@@ -1,6 +1,7 @@
 #include "cs1x/cs1x_wave_rom_pinout.hpp"
 
 #include <array>
+#include <cstddef>
 #include <cassert>
 #include <cstdint>
 #include <string_view>
