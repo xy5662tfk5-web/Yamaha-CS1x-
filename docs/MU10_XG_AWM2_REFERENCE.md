@@ -1,0 +1,96 @@
+# MU10 XG/AWM2 table reference (cross-model only)
+
+## Purpose and evidence boundary
+
+The MU10 is a useful Yamaha SWP00 comparison platform because MAME maps a 4-MiB waveform image into its SWP00 region, and the MU10 Wave ROM 1 file is marked XR709A00, the same Yamaha part number listed for CS1x Wave ROM 1. The MU10 firmware and descriptor layout are **not** asserted to be the CS1x firmware format or the CS1x factory voice map.
+
+This note records a reproducible reference layout from the open-source TaleTN/MUTable source. The parser added to this repository accepts a local MU10 firmware image only, identifies it by fingerprints when it matches MAME, and exports the documented table records. It does not download, patch, or redistribute ROMs.
+
+## MU10 source files and identities
+
+The current MAME MU10 driver defines:
+- Main CPU firmware: `xs289a0.ic07`, 0x80000 bytes (512 KiB), CRC32 `6438C5A7`, SHA-1 `4C2BB0C53A756D64CF6315B85642CAB3B86E39FC`.
+- SWP00 waveform ROM: `xr709a0.ic11`, 0x400000 bytes (4 MiB), CRC32 `4261C0BC`, SHA-1 `5286B933976F9E3A9CA82523B8D591B616CF9479`.
+
+MAME labels the 4-MiB SWP00 image as data from the MU10 ROMs grouped into one ROM. The 4-MiB XR709A00 part identity is a direct comparison candidate for the CS1x IC20 chip; the separate 512-KiB MU10 firmware file is **not** the CS1x Wave ROM 2 (XS291A00 / IC22).
+
+Sources:
+- MAME MU10 ROM declarations: https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymmu10.cpp#L188-L196
+- TaleTN/MUTable MU10 table offsets and record layouts: https://github.com/TaleTN/MUTable/blob/main/mu10.cpp
+- TaleTN/MUTable overview and supported extraction model: https://github.com/TaleTN/MUTable/blob/main/Readme.md
+
+## Firmware normalization and fixed table locations
+
+MUTable's `read_firmware()` loads a 512-KiB MU10 firmware image and swaps bytes within each 16-bit word before inspecting its data tables. The parser in this repository performs that same word swap in memory; it never writes the normalized bytes back over the input.
+
+Offsets below refer to that normalized firmware buffer:
+
+| Table | Offset | Count | Record size | End (exclusive) |
+|---|---:|---:|---:|---:|
+| Normal voice records | `0x246FA` | 743 | Variable | — |
+| Drum voice records | `0x42A12` | 353 | 30 bytes | — |
+| Sample descriptors | `0x46A70` | 1,141 | 16 bytes | `0x4B1C0` |
+| Sample-set reference words | `0x4B1C0` | 247 | 2 bytes | `0x4B3AE` |
+
+The sample-descriptor table ends exactly where the sample-set reference words begin. The reference words are emitted as raw big-endian 16-bit values. Their final semantic relationship to Wave IDs is not inferred by this parser.
+
+MUTable documents normal voice records as a 10-byte header followed by one or two 80-byte elements. That layout is a MU10 reference; the new parser does not yet decode the variable-length normal-voice table or the drum records.
+
+## MU10 sample descriptor (16 bytes)
+
+The field layout transcribed from MUTable's `print_samples()` table is:
+
+| Byte(s) | Field | Interpretation |
+|---|---|---|
+| 0 | Attenuation | Raw attenuation parameter |
+| 1 | Pitch coarse | Signed 8-bit semitone offset |
+| 2 | Pitch fine | Signed 8-bit cent offset |
+| 3 | Reserved | Unused in the MU10 reference table |
+| 4–5 | Attack/pre-loop length | Big-endian sample count |
+| 6 | Reserved | Unused in the MU10 reference table |
+| 7–8 | Loop length | Big-endian sample count |
+| 9–11 | Loop point address | Big-endian 24-bit address in the MU10 4-MiB Wave ROM |
+| 12 | Sample control | Top two bits select format; lower six bits hold format-specific fraction/DPCM controls |
+| 13 | Unknown | Retained raw |
+| 14 | Note limit low | Raw lower key limit |
+| 15 | Note limit high | Raw upper key limit; MUTable notes 0xFF as an all-notes sentinel |
+
+The MU10 sample-control high bits are described as: 1 = 12-bit, 2 = 8-bit, 3 = DPCM. Code 0 is retained as unknown. The parser preserves the raw control byte and low six bits rather than trying to reinterpret the format-specific fractional loop or DPCM parameters.
+
+The 24-bit loop point is a MU10 SWP00 waveform address. It is not automatically a CS1x SWP00 bus base or a CS1x IC22 chip-select address. Likewise, attack and loop lengths are sample counts; translating them into encoded byte spans requires the selected sample format.
+
+## What the new local parser does
+
+Run with a locally obtained MU10 firmware file:
+
+```sh
+python3 tools/mu10_reference_parser.py /path/to/xs289a0.ic07 \
+  --json-report ./mu10-reference-tables.json
+
+# For a smaller report containing hashes and table layout only:
+python3 tools/mu10_reference_parser.py /path/to/xs289a0.ic07 \
+  --summary-only --json-report ./mu10-reference-summary.json
+```
+
+The tool:
+- requires exactly 512 KiB;
+- calculates CRC32, SHA-1 and SHA-256 on the raw input;
+- compares CRC32/SHA-1 with the published MAME MU10 firmware identity;
+- performs the same 16-bit word swap as MUTable for table parsing;
+- exports all 1,141 sample descriptor records and 247 raw sample-set reference words;
+- records the model scope as `MU10_REFERENCE_ONLY` and leaves the target model unset;
+- refuses to overwrite the source firmware, including when the report path is the same file.
+
+Regression coverage checks the word swap, big-endian fields, signed pitch, the four sample-format codes, table boundaries, output scope and input-file safety.
+
+## Applicability to CS1x
+
+This is a **format/semantics reference**, not a CS1x production asset:
+- It may help interpret the common Yamaha XG/SWP00 concepts of key zones, velocity zones, pitch offsets, sample attack lengths, loop lengths, 24-bit waveform addresses and format-specific sample data.
+- It may help build a future comparator if a lawful CS1x system firmware dump becomes available.
+- It does not establish that the CS1x firmware uses these MU10 offsets, that its normal voice records are 80-byte elements, that its sample descriptors number 1,141, or that its Wave ROM 2 is addressed like the MU10 firmware's Wave ROM.
+- The current production runtime still requires evidence-tagged CS1x bus windows, sample spans, voice zones and root-pitch/control records. MU10-only data must remain marked as cross-model reference/hypothesis until a CS1x dump or service evidence confirms it.
+
+For additional cross-model software table context, see:
+- SXG-Create (MU50/MU80 conversion and AWM2 table investigation): https://github.com/Soundshock/SXG-Create
+- Madaha (S-YXG50 TBL voice/sample metadata parser): https://github.com/madaha-dev/madaha
