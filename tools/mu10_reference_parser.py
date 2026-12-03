@@ -172,6 +172,7 @@ def parse_normal_voice_records(
         records.append({
             "voice_index": voice_index,
             "firmware_offset": cursor,
+            "voice_table_relative_offset": cursor - offset,
             "record_bytes": record_bytes,
             "voice_level_raw": header[0],
             "element_switch_raw": element_flags,
@@ -180,7 +181,7 @@ def parse_normal_voice_records(
             "name_raw_hex": name_bytes.hex().upper(),
             "elements": elements,
         })
-        offset_to_index[cursor] = voice_index
+        offset_to_index[cursor - offset] = voice_index
         cursor = record_end
 
     if cursor > next_table_offset:
@@ -201,12 +202,17 @@ def parse_program_banks(
         base = PROGRAM_BANK_OFFSET + bank_index * PROGRAM_BANK_PROGRAM_COUNT * PROGRAM_BANK_ENTRY_BYTES
         for program in range(PROGRAM_BANK_PROGRAM_COUNT):
             raw_word = u16be(data, base + program * PROGRAM_BANK_ENTRY_BYTES)
-            voice_offset = raw_word << 1
+            voice_table_offset = raw_word << 1
+            voice_index = voice_offset_to_index.get(voice_table_offset)
             entries.append({
                 "program": program,
                 "raw_voice_offset_word": raw_word,
-                "voice_firmware_offset": voice_offset,
-                "voice_record_index": voice_offset_to_index.get(voice_offset),
+                "voice_table_relative_offset": voice_table_offset,
+                "voice_firmware_offset": (
+                    NORMAL_VOICE_OFFSET + voice_table_offset
+                    if voice_index is not None else None
+                ),
+                "voice_record_index": voice_index,
             })
         banks.append({"program_bank_index": bank_index, "entries": entries})
     return banks
