@@ -7,8 +7,8 @@ namespace cs1x {
 namespace {
 
 constexpr std::array<WaveRomChipSpec, 2> kChipSpecs{{
-    {WaveRomChip::WaveRom1_32Mbit, "Wave ROM 1", "MX23C3210MC-12", "XR709A00", 32u * 1024u * 1024u, Cs1xWaveRomSet::waveRom1Bytes},
-    {WaveRomChip::WaveRom2_4Mbit, "Wave ROM 2", "MSM534021B", "XS291A00", 4u * 1024u * 1024u, Cs1xWaveRomSet::waveRom2Bytes}
+    {WaveRomChip::WaveRom1_32Mbit, "Wave ROM 1", "IC20", "MX23C3210MC-12", "XR709A00", 32u * 1024u * 1024u, Cs1xWaveRomSet::waveRom1Bytes},
+    {WaveRomChip::WaveRom2_4Mbit, "Wave ROM 2", "IC22", "MSM534021B", "XS291A00", 4u * 1024u * 1024u, Cs1xWaveRomSet::waveRom2Bytes}
 }};
 
 std::size_t chipIndex(WaveRomChip chip) {
@@ -52,7 +52,8 @@ void Cs1xWaveRomSet::setChip(WaveRomChip chip, RomImage image) {
     const auto& chipSpec = spec(chip);
     if (image.size() != chipSpec.capacityBytes) {
         throw std::invalid_argument(
-            std::string(chipSpec.logicalName) + " has invalid size: expected " +
+            std::string(chipSpec.boardReferenceDesignator) + " (" +
+            std::string(chipSpec.logicalName) + ") has invalid size: expected " +
             std::to_string(chipSpec.capacityBytes) + " bytes, got " +
             std::to_string(image.size()));
     }
