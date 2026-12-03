@@ -17,13 +17,15 @@ A runtime bundle is a directory containing:
       samples.psv
       voices.psv
 
-wave1.bin and wave2.bin are independent physical images. The loader checks their exact documented capacities: 4,194,304 bytes for XR709A00 Wave ROM 1 and 524,288 bytes for XS291A00 Wave ROM 2. It never concatenates the physical images.
+wave1.bin and wave2.bin are independent physical images. The loader checks their exact documented capacities: 4,194,304 bytes for XR709A00 Wave ROM 1 and 524,288 bytes for XS291A00 Wave ROM 2. It never concatenates the physical images. It also requires a CRC32 fingerprint for each image and compares it with the bytes actually loaded. Copy the values printed by `tools/rom_audit.py` into `runtime.ini`. These fingerprints bind the bundle to the audited files and catch accidental swaps/corruption; CRC32 is not a cryptographic authenticity proof and does not establish physical CS1x provenance.
 
 ## runtime.ini
 
     format=CS1X_RUNTIME_BUNDLE_V1
     wave_rom_1=wave1.bin
+    wave_rom_1_crc32=0x<CRC32 from rom_audit.py>
     wave_rom_2=wave2.bin
+    wave_rom_2_crc32=0x<CRC32 from rom_audit.py>
     performance=performance.syx
     wave_windows=wave_windows.psv
     samples=samples.psv
@@ -79,7 +81,7 @@ Cs1xRuntimeSession::loadBundleDirectory(path, false, &error) is the production/d
 The load sequence is:
 
 1. Verify the bundle directory and every referenced path.
-2. Read both physical ROM images and enforce their exact chip capacities.
+2. Read both physical ROM images, enforce their exact chip capacities and compare each loaded image's CRC32 with the required runtime.ini fingerprint.
 3. Parse one checksum-valid seven-packet Performance SysEx and decode its layer selectors.
 4. Parse and validate non-overlapping, evidence-tagged physical-to-SWP00 bus windows.
 5. Validate all AWM2 sample spans against those bus windows.
