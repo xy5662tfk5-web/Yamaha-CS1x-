@@ -74,6 +74,14 @@ int main() {
     assert(ic12->kind == cs1x::Cs1xDecoderKind::ThreeTo8);
     assert(ic12->sections == 1 && ic12->selectInputsPerSection == 3 &&
            ic12->outputsPerSection == 8);
+    assert(cs1x::kCs1xIc12Pins.selectAPin == 1);
+    assert(cs1x::kCs1xIc12Pins.selectBPin == 2);
+    assert(cs1x::kCs1xIc12Pins.selectCPin == 3);
+    assert(cs1x::kCs1xIc12Pins.activeLowEnable1Pin == 4);
+    assert(cs1x::kCs1xIc12Pins.activeLowEnable2Pin == 5);
+    assert(cs1x::kCs1xIc12Pins.activeHighEnablePin == 6);
+    assert((cs1x::kCs1xIc12Pins.activeLowOutputPins ==
+            std::array<std::uint8_t, 8>{{15, 14, 13, 12, 11, 10, 9, 7}}));
     assert(cs1x::findCs1xBoardDecoder("IC10") == nullptr);
 
     static_assert(cs1x::tc74hc139HighOutputMask(true, false, false) == 0x0f);
@@ -81,6 +89,18 @@ int main() {
     static_assert(cs1x::tc74hc139HighOutputMask(false, true,  false) == 0x0d);
     static_assert(cs1x::tc74hc139HighOutputMask(false, false, true ) == 0x0b);
     static_assert(cs1x::tc74hc139HighOutputMask(false, true,  true ) == 0x07);
+
+    static_assert(cs1x::sn74hc138HighOutputMask(false, true, true, false, false, false) == 0xff);
+    static_assert(cs1x::sn74hc138HighOutputMask(true, false, true, false, false, false) == 0xff);
+    static_assert(cs1x::sn74hc138HighOutputMask(true, true, false, false, false, false) == 0xff);
+    static_assert(cs1x::sn74hc138HighOutputMask(true, true, true, false, false, false) == 0xfe);
+    static_assert(cs1x::sn74hc138HighOutputMask(true, true, true, true,  false, false) == 0xfd);
+    static_assert(cs1x::sn74hc138HighOutputMask(true, true, true, false, true,  false) == 0xfb);
+    static_assert(cs1x::sn74hc138HighOutputMask(true, true, true, true,  true,  false) == 0xf7);
+    static_assert(cs1x::sn74hc138HighOutputMask(true, true, true, false, false, true ) == 0xef);
+    static_assert(cs1x::sn74hc138HighOutputMask(true, true, true, true,  false, true ) == 0xdf);
+    static_assert(cs1x::sn74hc138HighOutputMask(true, true, true, false, true,  true ) == 0xbf);
+    static_assert(cs1x::sn74hc138HighOutputMask(true, true, true, true,  true,  true ) == 0x7f);
 
     Cs1xWaveRomSet set;
     assert(!set.hasWaveRom1() && !set.hasWaveRom2() && !set.complete());
