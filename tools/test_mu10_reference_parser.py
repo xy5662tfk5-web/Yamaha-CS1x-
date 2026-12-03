@@ -15,6 +15,7 @@ from tools.mu10_reference_parser import (
     SAMPLE_SET_REFERENCE_OFFSET,
     SAMPLE_SET_REFERENCE_COUNT,
     NORMAL_VOICE_OFFSET,
+    NORMAL_VOICE_COUNT,
     PROGRAM_BANK_OFFSET,
     BANK_LIST_OFFSET,
     parse_normal_voice_records,
