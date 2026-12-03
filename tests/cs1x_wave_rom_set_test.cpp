@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <iostream>
 #include <stdexcept>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -60,12 +61,15 @@ int main() {
 
     // A size mismatch is rejected and cannot replace the previously loaded ROM.
     bool rejected = false;
+    std::string rejectionMessage;
     try {
         set.setWaveRom1(RomImage::fromBytes(filled(1024, 0xee)));
-    } catch (const std::invalid_argument&) {
+    } catch (const std::invalid_argument& error) {
         rejected = true;
+        rejectionMessage = error.what();
     }
     assert(rejected);
+    assert(rejectionMessage.find("IC20") != std::string::npos);
     assert(set.readByte(WaveRomChip::WaveRom1_32Mbit, 0, value) && value == 0x10);
 
     set.setWaveRom2(RomImage::fromBytes(std::move(wave2)));
