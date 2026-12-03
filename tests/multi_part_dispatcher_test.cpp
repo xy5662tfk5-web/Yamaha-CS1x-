@@ -1250,6 +1250,57 @@ static int runMultiPartDispatcherTestSuite() {
         0, 60, releaseSpeeds);
     assert(calibratedOff.releasedVoiceCount == 1);
 
+    // Drum Setup keys with multiple AWM2 elements use the same grouped
+    // channel model while preserving per-key Receive Note Off and setup index.
+    Awm2VoiceMap multiElementDrumVoices;
+    addXgDrumProgramZone(multiElementDrumVoices, 0, 127, 0, 1, 60, 60);
+    Awm2VoiceZone secondDrumElement = multiElementDrumVoices.zones().front();
+    secondDrumElement.id = "drum-setup-0-127-0-1-k60-element-1";
+    secondDrumElement.elementIndex = 1;
+    secondDrumElement.sourceNote = "synthetic second Drum Setup element";
+    assert(multiElementDrumVoices.addZone(secondDrumElement) ==
+           Awm2VoiceMapStatus::Prepared);
+    Swp00 multiElementDrumSwp;
+    Swp00VoiceDispatcher multiElementDrumDispatcher(
+        multiElementDrumSwp, multiElementDrumVoices, samples, bus);
+    assert(multiElementDrumDispatcher.prepareRealtimeCapacity(2, 4));
+    MultiModeState multiElementDrumState;
+    clearElementReserves(multiElementDrumState);
+    assert(multiElementDrumState.applyXgParameterChange(
+        xgPart(9, 0x04, {0x09})).applied());
+    assert(multiElementDrumState.applyXgParameterChange(
+        xgPart(9, 0x07, {0x02})).applied());
+    assert(multiElementDrumState.applyXgParameterChange(
+        xgPart(9, 0x01, {0x7f})).applied());
+    assert(multiElementDrumState.applyXgParameterChange(
+        xgPart(9, 0x02, {0x00})).applied());
+    assert(multiElementDrumState.applyXgParameterChange(
+        xgPart(9, 0x03, {0x00})).applied());
+    assert(multiElementDrumState.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x09, {0x01})).applied());
+    assert(multiElementDrumState.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x0a, {0x01})).applied());
+    const auto multiElementDrumStart =
+        multiElementDrumDispatcher.noteOnDrumSetup(
+            multiElementDrumState, 9, 60, 100, true);
+    assert(multiElementDrumStart.status == Swp00NoteOnStatus::Started);
+    assert(multiElementDrumStart.startedVoiceCount == 2);
+    assert(multiElementDrumStart.layers.size() == 1);
+    assert(multiElementDrumStart.layers[0].elementCount == 2);
+    assert(multiElementDrumStart.layers[0].drumSetupIndex == 0);
+    assert(multiElementDrumStart.layers[0].elementChannels[0] == 0);
+    assert(multiElementDrumStart.layers[0].elementChannels[1] == 1);
+    assertEnvelopeMode(multiElementDrumSwp, 0, 0);
+    assertEnvelopeMode(multiElementDrumSwp, 1, 0);
+    const auto multiElementDrumOff =
+        multiElementDrumDispatcher.noteOffMultiPart(
+            9, 60, releaseSpeeds);
+    assert(multiElementDrumOff.status == Swp00NoteOffStatus::Released);
+    assert(multiElementDrumOff.releasedVoiceCount == 2);
+    assert(multiElementDrumDispatcher.heldNoteCount() == 0);
+    assertEnvelopeMode(multiElementDrumSwp, 0, 2);
+    assertEnvelopeMode(multiElementDrumSwp, 1, 2);
+
     // The same DumpVerified calibration API applies per-key Drum Setup
     // Level/Pan/FX values to the active SWP00 voice. Synthetic tables here
     // verify register routing only, not authentic Yamaha transfer curves.
