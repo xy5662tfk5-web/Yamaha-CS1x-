@@ -107,4 +107,6 @@ Both native hosts consult the same location during initialization:
 
 Copy the verified files into that directory (or point CS1X_RUNTIME_BUNDLE at another directory) before launching the DAW or Standalone app. The AU and Standalone pass the same production evidence policy to the loader: hypothesis-only records are never accepted. When no valid bundle exists, the current development Audition Tone remains available.
 
+The Standalone application also provides **File → Load Verified Runtime Bundle…** (Shift-Command-O). Select the bundle directory directly; do not select individual files. Before replacing a running session it stops CoreAudio and disconnects CoreMIDI, validates the selected directory using the same production policy, and then installs the new session. A rejected bundle leaves the previous session active. The window title distinguishes “Verified Runtime” from “Audition Tone”. The AU continues to use the environment variable or standard Application Support directory because loading is configured when the Audio Unit instance is created.
+
 The current SWP00 renderer is fixed at its native 44.1 kHz sample rate. The AU runtime path currently requires a float32 44.1 kHz stream format; a 48 kHz project requires a future verified rate-conversion stage before runtime activation can be considered production-ready.
