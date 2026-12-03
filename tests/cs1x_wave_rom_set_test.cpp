@@ -55,6 +55,9 @@ int main() {
     assert(ic9->sections == 2 && ic9->selectInputsPerSection == 2 &&
            ic9->outputsPerSection == 4);
 
+    assert(cs1x::kCs1xIc9PowerPins.vccPin == 16);
+    assert(cs1x::kCs1xIc9PowerPins.groundPin == 8);
+
     const auto& ic9Section1 = cs1x::kCs1xIc9SectionPins[0];
     assert(ic9Section1.activeLowEnablePin == 1);
     assert(ic9Section1.selectAPin == 2 && ic9Section1.selectBPin == 3);
@@ -74,6 +77,8 @@ int main() {
     assert(ic12->kind == cs1x::Cs1xDecoderKind::ThreeTo8);
     assert(ic12->sections == 1 && ic12->selectInputsPerSection == 3 &&
            ic12->outputsPerSection == 8);
+    assert(cs1x::kCs1xIc12PowerPins.vccPin == 16);
+    assert(cs1x::kCs1xIc12PowerPins.groundPin == 8);
     assert(cs1x::kCs1xIc12Pins.selectAPin == 1);
     assert(cs1x::kCs1xIc12Pins.selectBPin == 2);
     assert(cs1x::kCs1xIc12Pins.selectCPin == 3);
