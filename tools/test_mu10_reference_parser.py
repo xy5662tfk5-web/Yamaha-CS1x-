@@ -183,6 +183,11 @@ class Mu10ReferenceParserTests(unittest.TestCase):
         self.assertEqual(resolved["voice_name"], "CS1XREF")
         self.assertEqual(resolved["voice_firmware_offset"], NORMAL_VOICE_OFFSET)
 
+        self.assertEqual(report["statistics"]["normal_voice_records"], NORMAL_VOICE_COUNT)
+        self.assertEqual(report["statistics"]["normal_voice_elements"], NORMAL_VOICE_COUNT)
+        self.assertGreater(report["statistics"]["normal_voice_program_links_resolved"], 0)
+        self.assertEqual(report["statistics"]["voice_element_wave_ids_outside_sample_set"], 0)
+
     def test_drum_voice_embedded_sample_and_sfx_reference_layout(self) -> None:
         record = bytearray(30)
         record[0] = 60
@@ -295,6 +300,8 @@ class Mu10ReferenceParserTests(unittest.TestCase):
             self.assertEqual(report["raw_firmware"]["size_bytes"], MU10_FIRMWARE_BYTES)
             self.assertEqual(report["tables"]["sample_descriptors"]["count"], 1141)
             self.assertIn("MU10 (cross-model reference only)", completed.stdout)
+            self.assertIn("Normal voices/elements:", completed.stdout)
+            self.assertIn("Sample formats:", completed.stdout)
             self.assertEqual(firmware.read_bytes(), payload)
 
     def test_cli_refuses_to_overwrite_source_firmware(self) -> None:
