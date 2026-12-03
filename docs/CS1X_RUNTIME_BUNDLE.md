@@ -21,7 +21,7 @@ wave1.bin and wave2.bin are independent physical images. The loader checks their
 
 ## runtime.ini
 
-    format=CS1X_RUNTIME_BUNDLE_V1
+    format=CS1X_RUNTIME_BUNDLE_V2
     wave_rom_1=wave1.bin
     wave_rom_1_crc32=0x<CRC32 from rom_audit.py>
     wave_rom_2=wave2.bin
