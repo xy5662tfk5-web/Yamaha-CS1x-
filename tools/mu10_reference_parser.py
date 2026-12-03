@@ -237,6 +237,7 @@ def parse_bank_lists(
             programs.append({
                 "program": program,
                 "program_bank_index": bank_index,
+                "voice_table_relative_offset": voice_entry["voice_table_relative_offset"] if voice_entry else None,
                 "voice_firmware_offset": voice_entry["voice_firmware_offset"] if voice_entry else None,
                 "voice_record_index": voice_entry["voice_record_index"] if voice_entry else None,
             })
