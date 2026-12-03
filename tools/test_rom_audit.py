@@ -146,6 +146,14 @@ class RomAuditTests(unittest.TestCase):
             self.assertEqual(result.returncode, 2)
             self.assertEqual(image.read_bytes(), payload)
 
+    def test_crc32_matches_standard_ieee_known_vector(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            image = pathlib.Path(directory) / "crc32-known-vector.bin"
+            image.write_bytes(b"123456789")
+            result = self.run_audit(image, "--expect-crc32", "CBF43926")
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertIn("CRC32 check: PASS (expected CBF43926)", result.stdout)
+
     def test_generic_mode_keeps_existing_expect_size_and_crc_checks(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             image = pathlib.Path(directory) / "test.bin"
