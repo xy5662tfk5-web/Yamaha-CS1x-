@@ -83,18 +83,19 @@ The CS1x Service Manual's TC170C120SF SWP00 pin table is more specific than the 
 - Wave-memory data inputs are MD0–MD7: MD0 at pin 49 and MD1–MD7 at pins 51–57.
 - SWP00 pin 23 is CSN, described in the CPU-interface pin group as the SWP00 chip-select input. It must not be mistaken for either of the external Wave ROM chip-selects.
 
-The DM circuit-diagram page (ManualsLib page 52/61) OCR labels two Wave ROM blocks, IC20 and IC22, and a nearby Decoder IC9. The parts list (page 60) confirms the physical chip markings and capacities: XR709A00 / MX23C3210MC-12 (32 Mbit, Wave 1) and XS291A00 / MSM534021B (4 Mbit, Wave 2). The manual's logic inventory lists both SN74HC138NSR (3-to-8 decoder) and TC74HC139AF-TP1 (dual 2-to-4 decoder); the OCR does not reliably associate one of them with IC9, so that identification is not asserted.
+The DM circuit-diagram page (ManualsLib page 52/61) labels the two Wave ROM blocks IC20 and IC22 and a nearby decoder IC9. The DM component list (ManualsLib page 53/61, printed page 63) explicitly identifies **IC9 as TC74HC139AF-TP1 / Yamaha XE462A00 (dual 2-to-4 demultiplexer)** and IC12 as SN74HC138NSR / Yamaha XD835A00 (3-to-8 demultiplexer). The electrical parts list (page 60/61) confirms the physical chip markings and capacities: XR709A00 / MX23C3210MC-12 (32 Mbit, Wave 1) and XS291A00 / MSM534021B (4 Mbit, Wave 2).
 
-**What this establishes:** the existing 24-bit/8-bit SWP00 software bus model matches the documented pin widths, and the board has two distinct physical Wave ROM devices plus external decode logic.
+**What this establishes:** the existing 24-bit/8-bit SWP00 software bus model matches the documented pin widths; the board has two distinct physical Wave ROM devices; and the decoder IC9's part identity is TC74HC139AF-TP1. This is a dual 2-to-4 decoder, so there are two internal decoder sections with separate enable inputs.
 
-**What it does not establish:** MA-to-ROM address-line wiring, the exact IC9 device and input/output net names, chip-select polarity/conditions, any address-line swaps or mirroring, or the base address of either chip in SWP00's 24-bit view. Therefore no production WaveRomWindow has been added and no contiguous ROM concatenation is assumed.
+**What it does not establish:** which IC9 decoder section is used for ROM selection, the exact enable/input/output net names, which active-low output (if any) reaches each ROM's chip-select, MA-to-ROM address-line wiring, any address-line swaps or mirroring, or the base address of either chip in SWP00's 24-bit view. Therefore no production WaveRomWindow has been added and no contiguous ROM concatenation is assumed.
 
-Next schematic-trace target: identify IC9 from the full-resolution DM sheet/board reference designators, then follow its select outputs and SWP00 MA upper bits to the chip-select/address pins of IC20 and IC22. Only after those nets are unambiguous can linear WaveRomWindow entries be marked SchematicVerified. If the wiring swaps or aliases address lines, extend the map abstraction before adding a production profile.
+Next schematic-trace target: follow the two IC9 select inputs/enable pins and outputs, then trace SWP00 MA upper bits and each ROM's CE/OE/address pins. Only after those nets are unambiguous can linear WaveRomWindow entries be marked SchematicVerified. If the wiring swaps or aliases address lines, extend the map abstraction before adding a production profile.
 
-Primary source: Yamaha CS1x Service Manual, LSI pin description (printed page 15), DM circuit diagram (ManualsLib page 52/61), and electrical parts list (printed page 60):
-- https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=15
-- https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=52
-- https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=60
+Primary source: Yamaha CS1x Service Manual, LSI pin description (printed page 15), DM circuit diagram (ManualsLib page 52/61), DM component list (ManualsLib page 53/61, printed page 63), and electrical parts list (printed page 60):
+- https://www.manualslib.com/manual/4081037/Yamaha-Cs1x.html?page=15
+- https://www.manualslib.com/manual/4081037/Yamaha-Cs1x.html?page=52
+- https://www.manualslib.com/manual/4081037/Yamaha-Cs1x.html?page=53
+- https://www.manualslib.com/manual/4081037/Yamaha-Cs1x.html?page=60
 
 
 ### QY700 same-chip hardware reference
