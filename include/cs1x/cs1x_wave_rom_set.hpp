@@ -24,6 +24,8 @@ struct WaveRomChipSpec {
     std::string_view yamahaPartNumber{};
     std::uint32_t capacityBits{};
     std::size_t capacityBytes{};
+    std::uint8_t addressBitsIn8BitOrganization{};
+    std::uint8_t dataBits{};
 };
 
 struct WaveRomChipAudit {
