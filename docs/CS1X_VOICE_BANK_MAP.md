@@ -72,3 +72,12 @@ This catalog is metadata only. It does not invent AWM2 waveform/sample start add
 
 - Yamaha CS1x Data List (official Yamaha PDF): https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf
 - Yamaha CS1x Owner's Manual / Data List PDF: https://data.yamaha.com/files/download/other_assets/6/333546/CS1xE1.pdf
+
+
+## Factory AWM2 structure: XG Bank 0 element counts
+
+The Yamaha CS1x Data List's XG Normal Voice List (printed page 6) provides an `EL` field for each Bank 0 Program 1–128. The project exposes this value as `VoiceResolution::elementCount` and stores all 128 documented values in `kXgBank0ElementCounts`. The current table contains 76 one-element and 52 two-element voices. This is a voice-element count, **not** a count of PCM samples, Wave IDs or ROM addresses.
+
+Element counts for alternative banks have their own `EL` columns in the Data List and are not yet transcribed. PRE00–PRE12 voice selector tables do not provide these XG `EL` fields, so their `elementCount` remains zero/unknown rather than inheriting a Bank 0 value.
+
+Sources: Yamaha CS1x Data List, XG Normal Voice List (printed page 6): https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf#page=6 and https://www.manualslib.com/manual/341072/Yamaha-Cs1x.html?page=6. Yamaha's related XG voice-list format labels the same field as “Element number”: https://data.yamaha.com/files/download/other_assets/5/324895/P250E3.pdf#page=6.

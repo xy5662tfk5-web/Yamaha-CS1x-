@@ -19,6 +19,7 @@ The official Yamaha CS1x Data List lists:
 - PRE00–PRE11 use Bank MSB 63 (0x3F), Bank LSB 0–11 and Program numbers 1–128;
 - PRE12 uses MSB 63, LSB 12 and six named factory drum kits at Programs 1–6;
 - XG Normal Bank 0 and named alternative banks with 1-based Program numbers;
+- XG Normal Bank 0 also publishes an `EL` field for all 128 Program numbers; the catalog now records 76 one-element and 52 two-element voices.
 - the PRE12 drum assignment table, including the Capital drum-note names and kit-specific substitutions;
 - the XG and TG300B drum voice/kit lists.
 
@@ -41,6 +42,7 @@ The component pinout of IC20 is exact from the Macronix MX23C3210 datasheet and 
 ## What is *not* in the Data List
 
 The Data List does **not** specify:
+- a mapping from those element counts to their actual Wave IDs; the Data List's `EL` value is not a Wave ID or a sample address;
 - a Wave ID-to-IC20/IC21 offset table;
 - per-element sample addresses or encoded byte lengths;
 - PCM16/PCM12/PCM8/compressed-8 choices for each factory voice element;

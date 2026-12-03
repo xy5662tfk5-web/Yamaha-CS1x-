@@ -73,6 +73,41 @@ int main() {
     assert(xgFirst.status == cs1x::VoiceResolveStatus::ResolvedWithName);
     assert(xgFirst.categoryCode == "Piano" && xgFirst.voiceName == "GrandPno");
     assert(xgFirst.programChange == 0);
+    assert(xgFirst.hasElementCount() && xgFirst.elementCount == 1);
+    const auto xgGrand = cs1x::resolveVoice(0, 0, 3);
+    assert(xgGrand.voiceName == "E.Grand");
+    assert(xgGrand.elementCount == 2);
+
+    constexpr std::array<std::uint8_t, 128> expectedBank0Elements{{
+1, 1, 2, 2, 2, 2, 1, 2, 1, 1, 2, 1, 1, 1, 1, 1,
+1, 1, 2, 2, 1, 2, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1,
+1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1,
+1, 1, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 1,
+1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1,
+2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 2, 1, 1,
+2, 2, 2, 1, 1, 2, 1, 1, 2, 2, 2, 2, 1, 1, 1, 1
+    }};
+    std::size_t oneElementVoices = 0;
+    std::size_t twoElementVoices = 0;
+    for (std::size_t index = 0; index < expectedBank0Elements.size(); ++index) {
+        const auto voice = cs1x::resolveVoice(
+            0, 0, static_cast<std::uint8_t>(index + 1));
+        assert(voice.status == cs1x::VoiceResolveStatus::ResolvedWithName);
+        assert(voice.hasElementCount());
+        assert(voice.elementCount == expectedBank0Elements[index]);
+        if (voice.elementCount == 1) ++oneElementVoices;
+        else if (voice.elementCount == 2) ++twoElementVoices;
+        else assert(false);
+    }
+    assert(oneElementVoices == 76);
+    assert(twoElementVoices == 52);
+
+    // PRE and alternative banks remain unknown until their own EL columns
+    // are transcribed; do not inherit an element count from Bank 0.
+    assert(!cs1x::resolveVoice(63, 0, 1).hasElementCount());
+    assert(!cs1x::resolveVoice(0, 1, 1).hasElementCount());
+
     const auto xgLast = cs1x::resolveVoice(0, 0, 128);
     assert(xgLast.status == cs1x::VoiceResolveStatus::ResolvedWithName);
     assert(xgLast.categoryCode == "Sound Effects" && xgLast.voiceName == "Gunshot");

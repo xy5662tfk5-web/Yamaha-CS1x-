@@ -1128,6 +1128,20 @@ constexpr std::array<VoiceName, 128> kXgBank0Names{{
     {"Sound Effects","Gunshot"}
 }};
 
+// Yamaha CS1x Data List, XG Normal Voice List (Bank 0–24), printed page 6.
+// EL is the published number of voice elements for each XG Bank 0 program.
+// It is not a sample count, Wave ID or ROM address.
+constexpr std::array<std::uint8_t, 128> kXgBank0ElementCounts{{
+1, 1, 2, 2, 2, 2, 1, 2, 1, 1, 2, 1, 1, 1, 1, 1,
+1, 1, 2, 2, 1, 2, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1,
+1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1,
+1, 1, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 1,
+1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1,
+2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 2, 1, 1,
+2, 2, 2, 1, 1, 2, 1, 1, 2, 2, 2, 2, 1, 1, 1, 1
+}};
+
 constexpr std::string_view kXgAlternativeVoiceRows = R"XGBANK(1|1|Piano|GrandPnoK
 1|2|Piano|BritePnoK
 1|3|Piano|EGrPnoK
@@ -1348,6 +1362,7 @@ VoiceResolution resolveVoice(std::uint8_t msb,
         VoiceName voice{};
         if (lsb == 0) {
             voice = kXgBank0Names[programNumber - 1];
+            result.elementCount = kXgBank0ElementCounts[programNumber - 1];
         } else if (!findXgAlternativeVoice(lsb, programNumber, voice)) {
             result.status = VoiceResolveStatus::ValidBankNameNotCatalogued;
             return result;
