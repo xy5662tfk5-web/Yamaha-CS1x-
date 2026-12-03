@@ -4,6 +4,7 @@
 #import <CoreMIDI/CoreMIDI.h>
 
 #include "cs1x/cs1x_runtime_session.hpp"
+#include "cs1x/midi1_byte_stream_parser.hpp"
 
 #include <algorithm>
 #include <array>
@@ -12,6 +13,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace {
 constexpr std::size_t kVoiceCount = 32;
@@ -137,15 +139,23 @@ private:
 static OSStatus outputRender(void* context,AudioUnitRenderActionFlags*,const AudioTimeStamp*,UInt32,UInt32 frames,AudioBufferList* ioData){
     auto* engine=static_cast<StandaloneEngine*>(context);return engine?engine->render(ioData,frames):kAudio_ParamError;
 }
-static void midiRead(const MIDIPacketList* packets,void* context,void*){
-    auto* engine=static_cast<StandaloneEngine*>(context);if(!engine||!packets)return;
-    const MIDIPacket* packet=&packets->packet[0];
-    for(UInt32 i=0;i<packets->numPackets;++i){
-        for(UInt16 offset=0;offset+2<packet->length;++offset){
-            const UInt8 status=packet->data[offset];
-            if(status>=0x80&&status<0xF0){engine->enqueueMIDI(status,packet->data[offset+1],packet->data[offset+2]);offset=static_cast<UInt16>(offset+2);}
-        }
-        packet=MIDIPacketNext(packet);
+struct MidiSourceContext {
+    StandaloneEngine* engine{};
+    cs1x::Midi1ByteStreamParser parser{};
+};
+
+static void midiRead(const MIDIPacketList* packets, void*, void* sourceContext) {
+    auto* source = static_cast<MidiSourceContext*>(sourceContext);
+    if (!source || !source->engine || !packets) return;
+
+    const MIDIPacket* packet = &packets->packet[0];
+    for (UInt32 i = 0; i < packets->numPackets; ++i) {
+        source->parser.consume(packet->data, packet->length,
+            [source](std::uint8_t status, std::uint8_t data1,
+                     std::uint8_t data2) noexcept {
+                source->engine->enqueueMIDI(status, data1, data2);
+            });
+        packet = MIDIPacketNext(packet);
     }
 }
 class StandaloneAudioHost {
@@ -166,17 +176,39 @@ public:
     }
     OSStatus startMIDI(){
         OSStatus status=MIDIClientCreate(CFSTR("Yamaha CS1x Standalone"),nullptr,nullptr,&client_);if(status!=noErr)return status;
-        status=MIDIInputPortCreate(client_,CFSTR("MIDI Input"),midiRead,&engine_,&input_);if(status!=noErr)return status;
-        for(ItemCount i=0;i<MIDIGetNumberOfSources();++i)MIDIPortConnectSource(input_,MIDIGetSource(i),nullptr);
+        status=MIDIInputPortCreate(client_, CFSTR("MIDI Input"), midiRead, nullptr, &input_);
+        if (status != noErr) return status;
+        for (ItemCount i = 0; i < MIDIGetNumberOfSources(); ++i) {
+            auto source = std::make_unique<MidiSourceContext>();
+            source->engine = &engine_;
+            auto* sourceContext = source.get();
+            sourceContexts_.push_back(std::move(source));
+            const OSStatus connectStatus =
+                MIDIPortConnectSource(input_, MIDIGetSource(i), sourceContext);
+            if (connectStatus != noErr) {
+                sourceContexts_.pop_back();
+                NSLog(@"CS1x Standalone: could not connect MIDI source %lu (%d)",
+                      static_cast<unsigned long>(i), static_cast<int>(connectStatus));
+            }
+        }
         return noErr;
     }
     void stop(){
         if(started_)AudioOutputUnitStop(unit_);if(initialized_)AudioUnitUninitialize(unit_);
         if(unit_)AudioComponentInstanceDispose(unit_);unit_=nullptr;started_=initialized_=false;
-        if(input_)MIDIPortDispose(input_);if(client_)MIDIClientDispose(client_);input_=0;client_=0;
+        if (input_) MIDIPortDispose(input_);
+        input_ = 0;
+        sourceContexts_.clear();
+        if (client_) MIDIClientDispose(client_);
+        client_ = 0;
     }
 private:
-    StandaloneEngine& engine_;AudioUnit unit_{};MIDIClientRef client_{};MIDIPortRef input_{};bool initialized_{},started_{};
+    StandaloneEngine& engine_;
+    AudioUnit unit_{};
+    MIDIClientRef client_{};
+    MIDIPortRef input_{};
+    std::vector<std::unique_ptr<MidiSourceContext>> sourceContexts_;
+    bool initialized_{}, started_{};
 };
 }
 
