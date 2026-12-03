@@ -24,7 +24,7 @@ CS1X_WAVE_ROM_PROFILES = {
     },
     "wave2": {
         "logical_name": "Wave ROM 2",
-        "dm_reference_designator": "IC22",
+        "dm_reference_designator": "IC21",
         "yamaha_part_number": "XS291A00",
         "physical_marking": "MSM534021B",
         "capacity_bits": 4 * 1024 * 1024,

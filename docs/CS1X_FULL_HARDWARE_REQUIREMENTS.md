@@ -24,7 +24,7 @@ The main CPU ROM, keyboard MCU's internal program and both physical Wave ROMs ar
 | Keyboard MCU memory | Integrated in HD63B05V0 family | Hitachi handbook: V0 family has 4 KiB ROM, 192-byte RAM, 31 I/O terminals and a synchronous serial interface; B-speed V0 family is specified up to 2 MHz | This is internal MCU ROM, not a separate socketed ROM chip; no CS1x-specific dump is present |
 | Tone generator | IC18, TC170C120SF-003, Yamaha XQ036A00, SWP00 | AWM tone generator / Standard Wave Processor; 32-note sound engine | Existing project SWP00 port is the reusable core |
 | Wave ROM 1 | IC20, XR709A00 / MX23C3210MC-12, 32 Mbit = 4 MiB | Main AWM2 waveform store | MAME MU10 xr709a0.ic11 is an exact part-number reference candidate; physical CS1x dump/hash comparison still required |
-| Wave ROM 2 | IC22, XS291A00 / MSM534021B, 4 Mbit = 512 KiB | Additional CS1x waveform content | DM circuit diagram (ManualsLib page 52/61) labels the second Wave ROM as IC22; no verified image/dump found in the repository |
+| Wave ROM 2 | IC21, XS291A00 / MSM534021B, 4 Mbit = 512 KiB | Additional CS1x waveform content | DM circuit diagram (ManualsLib page 52/61) labels the second Wave ROM as IC21; no verified image/dump found in the repository |
 | SWP00 working DRAM | IC28 in block diagram: DRAM 1M; parts list gives MB81C4256A-70PS and LH64256BZ-70 as 1-Mbit DRAM part options | SWP00 working memory | Runtime RAM, not a firmware/waveform dump; the fitted variant should be read from the board |
 | Audio DAC | UPD63200GS-E1, shown as D/A in the output path | Converts SWP00 digital audio to analog outputs | Not required for a plugin's digital float output; optional for hardware-output modelling |
 | LCD subsystem | LC board XR661B0; LC7985ND controller; custom LCD5853H and LED backlight | Display rendering and backlight | Needed only for a full panel/UI emulation |
@@ -56,7 +56,7 @@ The service manual's parts table identifies the HD63B05V0D73P as a CPU on the MK
 
 The Wave ROM capacities total 36 Mbit = 4.5 MiB, exactly matching the service-manual CS1x specification. The Main ROM is separate and must not be counted as waveform memory.
 
-**Reference-designator and decoder correction (2026-12-03):** the DM circuit diagram (ManualsLib page 52/61) labels Wave ROM 1 as IC20, Wave ROM 2 as IC22 and the nearby decoder as IC9. The DM component list (ManualsLib page 53/61, printed page 63) explicitly identifies IC9 as TC74HC139AF-TP1 / Yamaha XE462A00 (dual 2-to-4 demultiplexer), and IC12 as SN74HC138NSR / Yamaha XD835A00 (3-to-8 demultiplexer). This corrects the earlier draft that left IC9 as an unresolved choice between the two decoder families. The component identity is now established; the specific enable/input nets, used decoder section/output, ROM chip-select conditions and SWP00 bus base still require schematic-net tracing. Sources: https://www.manualslib.com/manual/4081037/Yamaha-Cs1x.html?page=52 and https://www.manualslib.com/manual/4081037/Yamaha-Cs1x.html?page=53.
+**Reference-designator and decoder correction (2026-12-03):** the DM circuit diagram (ManualsLib page 52/61) labels Wave ROM 1 as IC20, Wave ROM 2 as IC21 and the nearby decoder as IC9. The DM component list (ManualsLib page 53/61, printed page 63) explicitly identifies IC9 as TC74HC139AF-TP1 / Yamaha XE462A00 (dual 2-to-4 demultiplexer), and IC12 as SN74HC138NSR / Yamaha XD835A00 (3-to-8 demultiplexer). This corrects the earlier draft that left IC9 as an unresolved choice between the two decoder families. The component identity is now established; the specific enable/input nets, used decoder section/output, ROM chip-select conditions and SWP00 bus base still require schematic-net tracing. The same DM component list identifies IC22 as NJM78L05UA / XJ598A00 regulator; IC22 is not a Wave ROM. Sources: https://www.manualslib.com/manual/4081037/Yamaha-Cs1x.html?page=52 and https://www.manualslib.com/manual/4081037/Yamaha-Cs1x.html?page=53.
 
 Do not use the AN1x pks image or MU50 Main ROM as CS1x firmware. MAME's AN1x skeleton is a useful architectural analogue: it configures an H8/3002 at 16 MHz and a separate HD6305V0 keyboard/panel-side CPU, but marks that model's 4 KiB pks ROM NO_DUMP. The AN1x MCU suffix and program are not proof of CS1x firmware identity.
 
@@ -68,7 +68,7 @@ The service manual confirms the physical SWP00 ASIC used in the project. The cur
 
 Still required for CS1x fidelity:
 
-- Physical address/chip-select map from SWP00 MA0–MA23 to IC20 and IC22.
+- Physical address/chip-select map from SWP00 MA0–MA23 to IC20 and IC21.
 - Verified per-chip contents and any physical byte/word/lane wiring.
 - Authentic sample start/loop/root-key/format records.
 - Exact layer-to-SWP00 filter, LFO, AEG/FEG/PitchEG, level, pan and send-register conversions.

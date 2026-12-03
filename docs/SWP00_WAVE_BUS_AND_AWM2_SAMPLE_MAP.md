@@ -59,7 +59,7 @@ The pitch conversion is generic SWP00 math. It does not discover the correct roo
 
 The CS1x Service Manual pin description confirms MA0–MA23 (24 address bits) and MD0–MD7 (8 data bits) on SWP00. The DM board schematic places two Wave ROM devices on the same local sound section, but the precise chip-select / address-window connectivity has not yet been read with sufficient confidence to enter a production mapping. The new API therefore leaves the map empty until a schematic-verified or dump-verified window is supplied.
 
-The same manual table gives the **ASIC package pin numbers**: MD0..MD7 are SWP00 inputs on pins 49, 51..57 (pin 50 is VSS, pin 58 is VDD); MA0..MA23 are SWP00 outputs on pins 59..65, 67..72, 74..79 and 81..85 (pins 66/80 are VSS, pin 73 is VDD). This package-level pinout is encoded in `include/cs1x/swp00_wave_memory_bus_pinout.hpp` and verified by `cs1x_swp00_wave_memory_bus_pinout_test`. It is a pin-to-bit map at the SWP00 package, **not** a trace of those package pins through the DM PCB to IC20 or IC22.
+The same manual table gives the **ASIC package pin numbers**: MD0..MD7 are SWP00 inputs on pins 49, 51..57 (pin 50 is VSS, pin 58 is VDD); MA0..MA23 are SWP00 outputs on pins 59..65, 67..72, 74..79 and 81..85 (pins 66/80 are VSS, pin 73 is VDD). This package-level pinout is encoded in `include/cs1x/swp00_wave_memory_bus_pinout.hpp` and verified by `cs1x_swp00_wave_memory_bus_pinout_test`. It is a pin-to-bit map at the SWP00 package, **not** a trace of those package pins through the DM PCB to IC20 or IC21.
 
 
 ## Tests
@@ -86,7 +86,7 @@ The CS1x Service Manual's TC170C120SF SWP00 pin table is more specific than the 
 - Wave-memory data inputs are MD0–MD7: MD0 at pin 49 and MD1–MD7 at pins 51–57.
 - SWP00 pin 23 is CSN, described in the CPU-interface pin group as the SWP00 chip-select input. It must not be mistaken for either of the external Wave ROM chip-selects.
 
-The DM circuit-diagram page (ManualsLib page 52/61) labels the two Wave ROM blocks IC20 and IC22 and a nearby decoder IC9. The DM component list (ManualsLib page 53/61, printed page 63) explicitly identifies **IC9 as TC74HC139AF-TP1 / Yamaha XE462A00 (dual 2-to-4 demultiplexer)** and IC12 as SN74HC138NSR / Yamaha XD835A00 (3-to-8 demultiplexer). The electrical parts list (page 60/61) confirms the physical chip markings and capacities: XR709A00 / MX23C3210MC-12 (32 Mbit, Wave 1) and XS291A00 / MSM534021B (4 Mbit, Wave 2).
+The DM circuit-diagram page (ManualsLib page 52/61) labels the two Wave ROM blocks IC20 and IC21 and a nearby decoder IC9. The DM component list (ManualsLib page 53/61, printed page 63) explicitly identifies **IC9 as TC74HC139AF-TP1 / Yamaha XE462A00 (dual 2-to-4 demultiplexer)** and IC12 as SN74HC138NSR / Yamaha XD835A00 (3-to-8 demultiplexer). The electrical parts list (page 60/61) confirms the physical chip markings and capacities: XR709A00 / MX23C3210MC-12 (32 Mbit, Wave 1) and XS291A00 / MSM534021B (4 Mbit, Wave 2). The DM component list assigns Wave ROM 2 to IC21 and identifies IC22 as NJM78L05UA / XJ598A00 regulator.
 
 **What this establishes:** the existing 24-bit/8-bit SWP00 software bus model matches the documented pin widths; the board has two distinct physical Wave ROM devices; and the decoder IC9's part identity is TC74HC139AF-TP1. This is a dual 2-to-4 decoder, so there are two internal decoder sections with separate enable inputs.
 
@@ -115,7 +115,7 @@ The Toshiba TC74HC139AF datasheet describes the device as two independent 2-to-4
 
 Power: VCC pin 16; GND pin 8. The C++ board inventory records these two section pin groups in `kCs1xIc9SectionPins` and tests them. Power pins are exposed as `kCs1xIc9PowerPins` and asserted by the ROM inventory test. The Toshiba part datasheet and TI HC139 pin-function reference support the device-level truth table and 16-pin assignment. The helper `tc74hc139HighOutputMask(enableHigh, selectA, selectB)` returns a four-bit output-level mask (1 = HIGH): disabled = `0x0F`; enabled selections A/B = 00, 10, 01, 11 produce `0x0E`, `0x0D`, `0x0B`, `0x07` respectively. Compile-time tests cover all five states. This models the IC's own logic only; it is not a ROM address decoder until actual PCB nets are attached to its pins.
 
-This still does not identify which section or output the CS1x DM board uses for IC20/IC22. The next trace has to label the actual wire on every IC9 input, enable and output pin, then match those wires to SWP00 MA pins and the Wave ROM CE/OE/address pins. No signal name or address-window boundary is inferred from the decoder truth table alone.
+This still does not identify which section or output the CS1x DM board uses for IC20/IC21. The next trace has to label the actual wire on every IC9 input, enable and output pin, then match those wires to SWP00 MA pins and the Wave ROM CE/OE/address pins. No signal name or address-window boundary is inferred from the decoder truth table alone.
 
 Device references:
 - Toshiba TC74HC139AF datasheet: https://toshiba-semicon-storage.com/info/TC74HC139AF_datasheet_en_20140301.pdf
@@ -138,7 +138,7 @@ The DM component list identifies IC12 as SN74HC138NSR / Yamaha XD835A00. TI's SN
 
 The decoder is enabled only when G1=HIGH and G2A=G2B=LOW. When enabled, exactly one Y output is LOW; otherwise all eight outputs are HIGH. A/B/C select Y0..Y7 as a binary value with A least-significant. The C++ model records this physical pinout in `kCs1xIc12Pins`, and `sn74hc138HighOutputMask()` plus compile-time tests cover all eight selections and each disabled-enable condition. Supply pins (VCC=16, GND=8) are also recorded as `kCs1xIc12PowerPins` and asserted by the ROM inventory test.
 
-This is the IC12 device pinout and truth table only. It does not claim which DM nets feed A/B/C/G1/G2A/G2B, or whether any output selects IC20/IC22. Those board-net connections remain a separate tracing task.
+This is the IC12 device pinout and truth table only. It does not claim which DM nets feed A/B/C/G1/G2A/G2B, or whether any output selects IC20/IC21. Those board-net connections remain a separate tracing task.
 
 ### IC20 Wave ROM pin-level reference (MX23C3210MC-12, 44-pin SOP)
 
@@ -175,9 +175,9 @@ The source datasheet labels the control pins with paired active-level variants (
 
 **Address-width consequence:** SWP00 exposes MA0..MA23 (24 address signals), while IC20 in 4M × 8 byte mode accepts 22 physical address bits (A-1 plus A0..A20). Therefore the 24-bit SWP00 address cannot be a one-to-one direct connection to all IC20 address pins: some MA signals must be handled by external decode/selection logic or left unused. This does not tell us which MA lines are used or what the IC20 SWP00 address window is.
 
-The service manual identifies IC22 as MSM534021B, a 524,288 × 8 (512-KiB) device, corresponding to 19 logical address bits. Its exact package/pin assignment and the net mapping to SWP00 remain unverified. Do not infer that five specific MA bits feed its decoder, or assign an address window from the capacity alone.
+The service manual identifies IC21 as MSM534021B, a 524,288 × 8 (512-KiB) device, corresponding to 19 logical address bits. Its exact package/pin assignment and the net mapping to SWP00 remain unverified. Do not infer that five specific MA bits feed its decoder, or assign an address window from the capacity alone.
 
-A related-part lead exists, but is **not** promoted to an exact IC22 pin map: the OKI July 1999 memory databook lists MSM534021B as the 4-Mbit mask-ROM counterpart for the 27C401-compatible family, whose package options include 32-pin DIP/SOP/TSOP. The related OKI MSM534031E datasheet shows a 32-pin 524,288 × 8 family member and a 27C401-style pin assignment. This suggests the standard 32-pin 27C401 pinout as a comparison candidate, but exact MSM534021B package suffix/pinout and the CS1x board net connections still require direct confirmation. The C++ inventory deliberately contains no IC22 pin numbers yet.
+A related-part lead exists, but is **not** promoted to an exact IC21 pin map: the OKI July 1999 memory databook lists MSM534021B as the 4-Mbit mask-ROM counterpart for the 27C401-compatible family, whose package options include 32-pin DIP/SOP/TSOP. The related OKI MSM534031E datasheet shows a 32-pin 524,288 × 8 family member and a 27C401-style pin assignment. This suggests the standard 32-pin 27C401 pinout as a comparison candidate, but exact MSM534021B package suffix/pinout and the CS1x board net connections still require direct confirmation. The C++ inventory deliberately contains no IC21 pin numbers yet.
 
 Related references:
 - OKI 1999 Memory Databook: https://en.wikichip.org/w/images/3/3e/OKI_Datasheet_%28July%2C_1999%29.pdf#page=62
@@ -207,7 +207,7 @@ The Yamaha QY700 service manual provides an independent board-level cross-check 
 
 This is a useful cross-model anchor: the CS1x Wave ROM 1 is the same Yamaha part and physical mask-ROM marking used by QY700, attached to the same SWP00 family with the same bus widths. QY700 has only one 32-Mbit Wave ROM; it does not explain the CS1x's additional 4-Mbit Wave ROM 2 or its Decoder IC9. Therefore it cannot supply the CS1x Wave ROM 2 address window or chip-select condition.
 
-Do not promote the QY700 single-ROM mapping to a CS1x `SchematicVerified` profile without following the CS1x-specific IC9/IC20/IC22 nets.
+Do not promote the QY700 single-ROM mapping to a CS1x `SchematicVerified` profile without following the CS1x-specific IC9/IC20/IC21 nets.
 
 Sources:
 - QY700 Service Manual, block diagram (printed page 9): https://medias.audiofanzine.com/files/qy700-service-manual-481770.pdf#page=9

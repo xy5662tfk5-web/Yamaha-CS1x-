@@ -42,7 +42,7 @@ int main() {
     assert(spec1.partMarking == "MX23C3210MC-12");
     assert(spec1.yamahaPartNumber == "XR709A00");
     assert(spec2.capacityBits == 4u * 1024u * 1024u);
-    assert(spec2.boardReferenceDesignator == "IC22");
+    assert(spec2.boardReferenceDesignator == "IC21");
     assert(spec2.addressBitsIn8BitOrganization == 19);
     assert(spec2.dataBits == 8);
     assert(Cs1xWaveRomSet::swp00WaveAddressBits - spec1.addressBitsIn8BitOrganization == 2);
@@ -95,7 +95,7 @@ int main() {
     assert(audit[0].loaded && audit[0].actualBytes == 0x400000 && audit[0].crc32 != 0);
     assert(audit[0].spec.boardReferenceDesignator == "IC20");
     assert(audit[1].loaded && audit[1].actualBytes == 0x080000 && audit[1].crc32 != 0);
-    assert(audit[1].spec.boardReferenceDesignator == "IC22");
+    assert(audit[1].spec.boardReferenceDesignator == "IC21");
     assert(audit[0].spec.partMarking == "MX23C3210MC-12");
     assert(audit[0].spec.yamahaPartNumber == "XR709A00");
     assert(audit[1].spec.partMarking == "MSM534021B");

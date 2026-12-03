@@ -12,7 +12,7 @@ The current MAME MU10 driver defines:
 - Main CPU firmware: `xs289a0.ic07`, 0x80000 bytes (512 KiB), CRC32 `6438C5A7`, SHA-1 `4C2BB0C53A756D64CF6315B85642CAB3B86E39FC`.
 - SWP00 waveform ROM: `xr709a0.ic11`, 0x400000 bytes (4 MiB), CRC32 `4261C0BC`, SHA-1 `5286B933976F9E3A9CA82523B8D591B616CF9479`.
 
-MAME labels the 4-MiB SWP00 image as data from the MU10 ROMs grouped into one ROM. The 4-MiB XR709A00 part identity is a direct comparison candidate for the CS1x IC20 chip; the separate 512-KiB MU10 firmware file is **not** the CS1x Wave ROM 2 (XS291A00 / IC22).
+MAME labels the 4-MiB SWP00 image as data from the MU10 ROMs grouped into one ROM. The 4-MiB XR709A00 part identity is a direct comparison candidate for the CS1x IC20 chip; the separate 512-KiB MU10 firmware file is **not** the CS1x Wave ROM 2 (XS291A00 / IC21).
 
 Sources:
 - MAME MU10 ROM declarations: https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymmu10.cpp#L188-L196
@@ -78,7 +78,7 @@ The field layout transcribed from MUTable's `print_samples()` table is:
 
 The MU10 sample-control high bits are described as: 1 = 12-bit, 2 = 8-bit, 3 = DPCM. Code 0 is retained as unknown. For PCM formats the low six bits are the loop fraction; for DPCM, bits 2–4 are the scale code and bits 0–1 the offset code. The parser preserves the raw byte and exports those subfields separately without pretending the same low-bit interpretation applies to all formats.
 
-The 24-bit loop point is a MU10 SWP00 waveform address. It is not automatically a CS1x SWP00 bus base or a CS1x IC22 chip-select address. Likewise, attack and loop lengths are sample counts; translating them into encoded byte spans requires the selected sample format.
+The 24-bit loop point is a MU10 SWP00 waveform address. It is not automatically a CS1x SWP00 bus base or a CS1x IC21 chip-select address. Likewise, attack and loop lengths are sample counts; translating them into encoded byte spans requires the selected sample format.
 
 ## What the new local parser does
 

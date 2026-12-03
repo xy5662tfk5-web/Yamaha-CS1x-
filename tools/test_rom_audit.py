@@ -45,7 +45,7 @@ class RomAuditTests(unittest.TestCase):
         self.assertIn("Wave ROM 2", result.stdout)
         self.assertIn("XS291A00", result.stdout)
         self.assertIn("MSM534021B", result.stdout)
-        self.assertIn("IC22", result.stdout)
+        self.assertIn("IC21", result.stdout)
         self.assertIn("CS1x physical ROM size check: PASS", result.stdout)
 
     def test_wrong_capacity_fails_even_when_filename_looks_right(self) -> None:

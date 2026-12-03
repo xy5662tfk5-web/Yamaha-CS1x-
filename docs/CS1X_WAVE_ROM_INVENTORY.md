@@ -7,10 +7,10 @@ The June 1996 Yamaha CS1x Service Manual lists two separate waveform ROM devices
 | Logical chip | DM schematic reference | Yamaha part no. | Part marking | Capacity | Bytes |
 |---|---|---|---|---:|---:|
 | Wave ROM 1 | IC20 | XR709A00 | MX23C3210MC-12 | 32 Mbit | 4,194,304 (4 MiB) |
-| Wave ROM 2 | IC22 | XS291A00 | MSM534021B | 4 Mbit | 524,288 (512 KiB) |
+| Wave ROM 2 | IC21 | XS291A00 | MSM534021B | 4 Mbit | 524,288 (512 KiB) |
 | Total | — | — | — | 36 Mbit | 4,718,592 (4.5 MiB) |
 
-The Main ROM is separate and is not part of this Wave ROM set. The DM circuit diagram (ManualsLib page 52/61) labels these two Wave ROM blocks IC20 and IC22, respectively, and shows Decoder IC9 nearby. This designator identification does not reveal the full decoder truth table or the SWP00 bus address windows.
+The Main ROM is separate and is not part of this Wave ROM set. The DM circuit diagram (ManualsLib page 52/61) labels these two Wave ROM blocks IC20 and IC21, respectively, and shows Decoder IC9 nearby. This designator identification does not reveal the full decoder truth table or the SWP00 bus address windows. The DM component list on printed page 63 identifies IC22 as NJM78L05UA / XJ598A00 regulator, not a waveform ROM. Earlier working notes that labelled Wave ROM 2 as IC22 were incorrect; the correct reference is IC21.
 
 ## Decoder parts and DM reference designators
 
@@ -20,7 +20,7 @@ The DM-board component list on ManualsLib page 53/61 (printed page 63) explicitl
 
 This resolves the previous IC9 ambiguity. The IC block-diagram page also lists both decoder families, and the electrical parts list (ManualsLib page 60/61) reports quantity 02 for each family. The per-reference DM list is the source for assigning IC9 and IC12; the generic parts inventory alone cannot do that.
 
-Identifying the IC9 package does **not** yet reveal which of its two decoder sections is used for ROM selection, its input/enable net names, the output connected to IC20/IC22, output enable state, or the SWP00 bus address window. The TC74HC139 has active-low decoded outputs as a device property, but that alone does not establish the polarity or logic path at the ROM chip-select pins.
+Identifying the IC9 package does **not** yet reveal which of its two decoder sections is used for ROM selection, its input/enable net names, the output connected to IC20/IC21, output enable state, or the SWP00 bus address window. The TC74HC139 has active-low decoded outputs as a device property, but that alone does not establish the polarity or logic path at the ROM chip-select pins.
 
 Sources:
 - Yamaha CS1x Service Manual, DM circuit diagram 1/2: https://www.manualslib.com/manual/4081037/Yamaha-Cs1x.html?page=52
@@ -59,14 +59,14 @@ The CS1x Service Manual pin table confirms that the SWP00 exposes a 24-bit Wave 
 
 The Macronix MX23C3210MC-12 datasheet identifies the IC20 package as 44-pin SOP. In its 4M × 8 Byte Mode it uses 22 address inputs: the special D15/A-1 pin plus A0..A20. BYTE=HIGH selects Byte Mode and D0..D7 are active. The component pinout and power/control pins are encoded and tested in `cs1x_wave_rom_pinout.hpp` / `cs1x_wave_rom_pinout_test`.
 
-This shows that the 24-bit SWP00 MA bus is wider than IC20's 22 physical address inputs. Two SWP00 address signals must be decoded elsewhere or remain unused; this fact does not identify which lines they are, nor the ROM address window. IC22 is a 512K × 8 device (19 logical address bits), but its exact package pin assignment remains unverified. Neither ROM's address pins have been connected to software bus bits until the DM schematic nets are explicitly traced.
+This shows that the 24-bit SWP00 MA bus is wider than IC20's 22 physical address inputs. Two SWP00 address signals must be decoded elsewhere or remain unused; this fact does not identify which lines they are, nor the ROM address window. IC21 is a 512K × 8 device (19 logical address bits), but its exact package pin assignment remains unverified. Neither ROM's address pins have been connected to software bus bits until the DM schematic nets are explicitly traced.
 
 Source: Macronix MX23C3210 datasheet, 44-pin SOP / Byte Mode: https://www.mxic.com.tw/Lists/Datasheet/Attachments/8195/MX23C3210%2C%205V%2C%2032Mb%2C%20v3.5.pdf
 
 
 The MSM534021B datasheet specifies a 524,288-word × 8-bit mask ROM, consistent with the service-manual 4-Mbit (512-KiB) Wave ROM 2 capacity. This confirms the chip organization, not the waveform content.
 
-### IC22 related-family pinout candidate (not production wiring)
+### IC21 related-family pinout candidate (not production wiring)
 
 The exact MSM534021B package pinout is still not established. A useful comparison is the OKI MSM534031E datasheet: it documents a 524,288-word × 8-bit mask ROM, 32-pin DIP/SOP/TSOP package options, and pin compatibility with 4-Mbit EPROMs. Its 32-pin DIP/SOP drawing gives this candidate assignment:
 
@@ -91,15 +91,15 @@ The exact MSM534021B package pinout is still not established. A useful compariso
 
 This table belongs to **MSM534031E only**. It is a related-family candidate, not an asserted pinout for the CS1x's MSM534021B. The E datasheet specifies 3.0/3.3-V operation, whereas the CS1x parts list identifies the B variant; suffix, supply, timing and package differences must be checked against an exact MSM534021B primary datasheet or a legible marking/package inspection before transferring any pin assignment. The TSOP drawing is a separate top-view assignment and must not be confused with the DIP/SOP numbering above.
 
-The repository intentionally continues to leave IC22 pin numbers unmodeled. The next evidence needed is an exact MSM534021B datasheet/package code or a clear photograph of the physical IC22 top marking and package orientation, followed by a continuity trace from IC22 pins to DM-board nets. Even a confirmed chip pinout would not by itself reveal which SWP00 MA signals drive the address inputs or which decoder output drives CE/OE.
+The repository intentionally continues to leave IC21 pin numbers unmodeled. The next evidence needed is an exact MSM534021B datasheet/package code or a clear photograph of the physical IC21 top marking and package orientation, followed by a continuity trace from IC21 pins to DM-board nets. Even a confirmed chip pinout would not by itself reveal which SWP00 MA signals drive the address inputs or which decoder output drives CE/OE.
 
 Sources:
 - OKI MSM534031E datasheet, page 1: organization, package options and EPROM compatibility: https://www.alldatasheet.com/html-pdf/11210/OKI/MSM534031E/49/1/MSM534031E.html
 - OKI MSM534031E datasheet, page 2: DIP/SOP and TSOP pin diagrams: https://www.alldatasheet.com/html-pdf/11210/OKI/MSM534031E/103/2/MSM534031E.html
-- Yamaha CS1x Service Manual: IC22 is listed as MSM534021B / ROM 4M (WAVE2): https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=60
+- Yamaha CS1x Service Manual: IC21 is listed as MSM534021B / ROM 4M (WAVE2): https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=60
 
 
-### Higher-confidence 5 V, 32-pin comparison for IC22
+### Higher-confidence 5 V, 32-pin comparison for IC21
 
 A closer electrical-family comparison is now available: the OKI MSM534001E is a 524,288-word × 8-bit mask ROM specified for a single 5.0 V supply and TTL-compatible I/O. Its datasheet lists 32-pin DIP, SOP and TSOP packages and explicitly states 4-Mbit 32-pin EPROM pin compatibility. The page-2 DIP/SOP drawing gives the following pin assignment:
 
@@ -122,9 +122,9 @@ A closer electrical-family comparison is now available: the OKI MSM534001E is a 
 | 15 | D2 | 31 | A18 |
 | 16 | VSS | 32 | VCC |
 
-An indexed OKI description for the exact CS1x part MSM534021B identifies it as a 524,288-word × 8-bit mask ROM using a single 5.0 V supply with TTL-compatible I/O. This makes the 5-V MSM534001E pinout a stronger comparison candidate than the 3-V MSM534031E. However, **the MSM534001E diagram is evidence for MSM534001E only**; no source located so far explicitly confirms that MSM534021B has the identical package and pin assignment. The exact 021B datasheet/package suffix still needs confirmation, or the physical IC22 package and its continuity to DM-board nets need inspection, before assigning any IC22 pin number in production C++ metadata.
+An indexed OKI description for the exact CS1x part MSM534021B identifies it as a 524,288-word × 8-bit mask ROM using a single 5.0 V supply with TTL-compatible I/O. This makes the 5-V MSM534001E pinout a stronger comparison candidate than the 3-V MSM534031E. However, **the MSM534001E diagram is evidence for MSM534001E only**; no source located so far explicitly confirms that MSM534021B has the identical package and pin assignment. The exact 021B datasheet/package suffix still needs confirmation, or the physical IC21 package and its continuity to DM-board nets need inspection, before assigning any IC21 pin number in production C++ metadata.
 
-The board-level chip-select, address-line and SWP00 MA-to-IC22 mapping remains unresolved even after a future package pinout confirmation. A chip pinout alone does not identify the PCB net connected to each pin.
+The board-level chip-select, address-line and SWP00 MA-to-IC21 mapping remains unresolved even after a future package pinout confirmation. A chip pinout alone does not identify the PCB net connected to each pin.
 
 Sources:
 - OKI MSM534001E datasheet, power, organization, packages and 32-pin EPROM compatibility: https://www.alldatasheet.com/datasheet-pdf/pdf/11207/OKI/MSM534001E.html
@@ -173,7 +173,7 @@ The CS1x Service Manual's SWP00 LSI pin-description table (printed page 17; Manu
 | MA22 | 84 | Output |
 | MA23 | 85 | Output |
 
-The omitted package pins are not address/data bits: pin 50 is VSS between MD0 and MD1; pin 58 is VDD; pins 66 and 80 are VSS; pin 73 is VDD. The table describes the SWP00 ASIC package, not a traced board netlist. It does **not** identify which MA pins reach each physical ROM address input, which decoder output selects IC20/IC22, or whether intermediate logic transforms the address. Those board connections remain open.
+The omitted package pins are not address/data bits: pin 50 is VSS between MD0 and MD1; pin 58 is VDD; pins 66 and 80 are VSS; pin 73 is VDD. The table describes the SWP00 ASIC package, not a traced board netlist. It does **not** identify which MA pins reach each physical ROM address input, which decoder output selects IC20/IC21, or whether intermediate logic transforms the address. Those board connections remain open.
 
 Source: Yamaha CS1x Service Manual, SWP00 LSI pin description (printed page 17; ManualsLib page 15/61): https://www.manualslib.com/manual/4081037/Yamaha-Cs1x.html?page=15
 
