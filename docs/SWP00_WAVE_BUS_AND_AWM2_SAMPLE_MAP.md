@@ -106,7 +106,7 @@ The Toshiba TC74HC139AF datasheet describes the device as two independent 2-to-4
 | 1 | 1G̅ pin 1 | 1A pin 2 | 1B pin 3 | pins 4, 5, 6, 7 |
 | 2 | 2G̅ pin 15 | 2A pin 14 | 2B pin 13 | pins 12, 11, 10, 9 |
 
-Power: VCC pin 16; GND pin 8. The C++ board inventory records these two section pin groups in `kCs1xIc9SectionPins` and tests them. The Toshiba part datasheet and TI HC139 pin-function reference support the device-level truth table and 16-pin assignment. The helper `tc74hc139HighOutputMask(enableHigh, selectA, selectB)` returns a four-bit output-level mask (1 = HIGH): disabled = `0x0F`; enabled selections A/B = 00, 10, 01, 11 produce `0x0E`, `0x0D`, `0x0B`, `0x07` respectively. Compile-time tests cover all five states. This models the IC's own logic only; it is not a ROM address decoder until actual PCB nets are attached to its pins.
+Power: VCC pin 16; GND pin 8. The C++ board inventory records these two section pin groups in `kCs1xIc9SectionPins` and tests them. Power pins are exposed as `kCs1xIc9PowerPins` and asserted by the ROM inventory test. The Toshiba part datasheet and TI HC139 pin-function reference support the device-level truth table and 16-pin assignment. The helper `tc74hc139HighOutputMask(enableHigh, selectA, selectB)` returns a four-bit output-level mask (1 = HIGH): disabled = `0x0F`; enabled selections A/B = 00, 10, 01, 11 produce `0x0E`, `0x0D`, `0x0B`, `0x07` respectively. Compile-time tests cover all five states. This models the IC's own logic only; it is not a ROM address decoder until actual PCB nets are attached to its pins.
 
 This still does not identify which section or output the CS1x DM board uses for IC20/IC22. The next trace has to label the actual wire on every IC9 input, enable and output pin, then match those wires to SWP00 MA pins and the Wave ROM CE/OE/address pins. No signal name or address-window boundary is inferred from the decoder truth table alone.
 
@@ -129,7 +129,7 @@ The DM component list identifies IC12 as SN74HC138NSR / Yamaha XD835A00. TI's SN
 | Y7 (active low) | 7 | Y5 (active low) | 10 |
 | GND | 8 | Y6 (active low) | 9 |
 
-The decoder is enabled only when G1=HIGH and G2A=G2B=LOW. When enabled, exactly one Y output is LOW; otherwise all eight outputs are HIGH. A/B/C select Y0..Y7 as a binary value with A least-significant. The C++ model records this physical pinout in `kCs1xIc12Pins`, and `sn74hc138HighOutputMask()` plus compile-time tests cover all eight selections and each disabled-enable condition.
+The decoder is enabled only when G1=HIGH and G2A=G2B=LOW. When enabled, exactly one Y output is LOW; otherwise all eight outputs are HIGH. A/B/C select Y0..Y7 as a binary value with A least-significant. The C++ model records this physical pinout in `kCs1xIc12Pins`, and `sn74hc138HighOutputMask()` plus compile-time tests cover all eight selections and each disabled-enable condition. Supply pins (VCC=16, GND=8) are also recorded as `kCs1xIc12PowerPins` and asserted by the ROM inventory test.
 
 This is the IC12 device pinout and truth table only. It does not claim which DM nets feed A/B/C/G1/G2A/G2B, or whether any output selects IC20/IC22. Those board-net connections remain a separate tracing task.
 
