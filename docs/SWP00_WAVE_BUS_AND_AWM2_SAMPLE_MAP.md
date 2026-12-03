@@ -83,7 +83,7 @@ The CS1x Service Manual's TC170C120SF SWP00 pin table is more specific than the 
 - Wave-memory data inputs are MD0–MD7: MD0 at pin 49 and MD1–MD7 at pins 51–57.
 - SWP00 pin 23 is CSN, described in the CPU-interface pin group as the SWP00 chip-select input. It must not be mistaken for either of the external Wave ROM chip-selects.
 
-The DM circuit-diagram page (manual page 52) OCR labels two Wave ROM blocks, IC20 and IC22, and a nearby Decoder IC9. The parts list (page 60) confirms the physical chip markings and capacities: XR709A00 / MX23C3210MC-12 (32 Mbit, Wave 1) and XS291A00 / MSM534021B (4 Mbit, Wave 2). The manual's logic inventory lists both SN74HC138NSR (3-to-8 decoder) and TC74HC139AF-TP1 (dual 2-to-4 decoder); the OCR does not reliably associate one of them with IC9, so that identification is not asserted.
+The DM circuit-diagram page (ManualsLib page 52/61) OCR labels two Wave ROM blocks, IC20 and IC22, and a nearby Decoder IC9. The parts list (page 60) confirms the physical chip markings and capacities: XR709A00 / MX23C3210MC-12 (32 Mbit, Wave 1) and XS291A00 / MSM534021B (4 Mbit, Wave 2). The manual's logic inventory lists both SN74HC138NSR (3-to-8 decoder) and TC74HC139AF-TP1 (dual 2-to-4 decoder); the OCR does not reliably associate one of them with IC9, so that identification is not asserted.
 
 **What this establishes:** the existing 24-bit/8-bit SWP00 software bus model matches the documented pin widths, and the board has two distinct physical Wave ROM devices plus external decode logic.
 
@@ -91,7 +91,7 @@ The DM circuit-diagram page (manual page 52) OCR labels two Wave ROM blocks, IC2
 
 Next schematic-trace target: identify IC9 from the full-resolution DM sheet/board reference designators, then follow its select outputs and SWP00 MA upper bits to the chip-select/address pins of IC20 and IC22. Only after those nets are unambiguous can linear WaveRomWindow entries be marked SchematicVerified. If the wiring swaps or aliases address lines, extend the map abstraction before adding a production profile.
 
-Primary source: Yamaha CS1x Service Manual, LSI pin description (printed page 15), DM circuit diagram (printed page 52), and electrical parts list (printed page 60):
+Primary source: Yamaha CS1x Service Manual, LSI pin description (printed page 15), DM circuit diagram (ManualsLib page 52/61), and electrical parts list (printed page 60):
 - https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=15
 - https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=52
 - https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=60
