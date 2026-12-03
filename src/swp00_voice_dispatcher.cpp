@@ -283,67 +283,146 @@ void Swp00VoiceDispatcher::noteOnInto(
         result.status = Swp00NoteOnStatus::NoMatchingLayers;
         return;
     }
-    if (!canAddHeldNoteGroup(requests.size())) {
+
+    // Probe each Performance layer before allocating any live channels. This
+    // gives the held-note group its true physical voice count, including every
+    // simultaneous AWM2 element rather than just the number of MIDI layers.
+    constexpr std::array<std::uint8_t, kMaxAwm2ElementsPerVoice> probeChannels{{
+        0, 1, 2, 3
+    }};
+    std::array<Awm2VoiceMapMultiResult, 4> probes{};
+    std::array<std::size_t, 4> voiceCounts{};
+    std::size_t expectedVoiceCount = 0;
+    for (std::size_t index = 0; index < requests.size(); ++index) {
+        probes[index] = voices_.prepareLayerNotes(
+            requests[index], probeChannels,
+            static_cast<std::uint8_t>(probeChannels.size()),
+            samples_, busMap_, allowHypothesis);
+        if (probes[index].prepared()) {
+            voiceCounts[index] = probes[index].plans.size();
+            expectedVoiceCount += voiceCounts[index];
+        }
+    }
+
+    result.layers.reserve(requests.size());
+    if (expectedVoiceCount == 0) {
+        for (std::size_t index = 0; index < requests.size(); ++index) {
+            Swp00LayerDispatchResult layerResult;
+            layerResult.layerIndex = requests[index].layerIndex;
+            layerResult.receivedVelocity = requests[index].inputVelocity;
+            layerResult.appliedVelocity = requests[index].inputVelocity;
+            layerResult.voiceMapStatus = probes[index].status;
+            layerResult.status = Swp00LayerDispatchStatus::VoiceMapRejected;
+            layerResult.message = probes[index].message.view();
+            result.layers.push_back(std::move(layerResult));
+        }
+        result.status = Swp00NoteOnStatus::NoVoiceStarted;
+        return;
+    }
+
+    if (!canAddHeldNoteGroup(expectedVoiceCount)) {
         result.status = Swp00NoteOnStatus::CapacityExceeded;
         return;
     }
 
     HeldNote held;
-    if (!acquireHeldNoteStorage(held, requests.size())) {
+    if (!acquireHeldNoteStorage(held, expectedVoiceCount)) {
         result.status = Swp00NoteOnStatus::CapacityExceeded;
         return;
     }
     held.midiChannel = midiChannel;
     held.note = note;
-    result.layers.reserve(requests.size());
 
-    for (const auto& request : requests) {
+    std::size_t completedLayerCount = 0;
+    for (std::size_t requestIndex = 0;
+         requestIndex < requests.size(); ++requestIndex) {
+        const auto& request = requests[requestIndex];
         Swp00LayerDispatchResult layerResult;
         layerResult.layerIndex = request.layerIndex;
         layerResult.receivedVelocity = request.inputVelocity;
         layerResult.appliedVelocity = request.inputVelocity;
 
-        FixedString<255> error;
-        const auto channel = findFirstInactiveSwp00Voice(swp_, &error);
-        if (!channel) {
-            if (!error.empty()) {
-                layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
-                layerResult.message = error.view();
-            } else {
-                layerResult.status = Swp00LayerDispatchStatus::NoIdleVoice;
-                layerResult.message = "All 32 SWP00 envelope channels are active";
-            }
+        const auto& probe = probes[requestIndex];
+        layerResult.voiceMapStatus = probe.status;
+        if (!probe.prepared()) {
+            layerResult.status = Swp00LayerDispatchStatus::VoiceMapRejected;
+            layerResult.message = probe.message.view();
             result.layers.push_back(std::move(layerResult));
             continue;
         }
 
-        // This channel is envelope-inactive and is about to be reassigned.
-        // Detach any older held-note record (for example, a one-shot that
-        // ended naturally while its MIDI key was still physically held), so
-        // its later Note Off cannot release the new sound on this channel.
+        const auto requiredChannels = voiceCounts[requestIndex];
+        std::array<std::uint8_t, kMaxAwm2ElementsPerVoice> assignedChannels{{
+            0xff, 0xff, 0xff, 0xff
+        }};
+        std::size_t foundChannels = 0;
+        FixedString<255> error;
+        for (std::size_t channelIndex = 0;
+             channelIndex < voiceOwners_.size() &&
+                 foundChannels < requiredChannels; ++channelIndex) {
+            Swp00EnvelopeStatus envelope{};
+            if (!readSwp00VoiceEnvelopeStatus(
+                    swp_, static_cast<std::uint8_t>(channelIndex),
+                    envelope, &error))
+                break;
+            if (envelope.active)
+                continue;
+
+            // A one-shot may have ended naturally while its MIDI key remains
+            // held. The channel is physically free and can be assigned again.
+            voiceOwners_[channelIndex] = {};
+            assignedChannels[foundChannels++] =
+                static_cast<std::uint8_t>(channelIndex);
+        }
+
+        if (!error.empty()) {
+            layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
+            layerResult.message = error.view();
+            result.layers.push_back(std::move(layerResult));
+            continue;
+        }
+        if (foundChannels < requiredChannels) {
+            layerResult.status = Swp00LayerDispatchStatus::NoIdleVoice;
+            layerResult.message =
+                "Not enough envelope-inactive SWP00 channels for every matching AWM2 element";
+            result.layers.push_back(std::move(layerResult));
+            continue;
+        }
+
+        // Detach old held-note references before reusing naturally completed
+        // one-shots. Their later Note Off must not release a newer element.
         for (auto& previousNote : heldNotes_) {
             auto& leases = previousNote.voices;
             leases.erase(
-                std::remove_if(leases.begin(), leases.end(),
-                               [channel](const VoiceLease& lease) {
-                                   return lease.channel == *channel;
-                               }),
+                std::remove_if(
+                    leases.begin(), leases.end(),
+                    [&assignedChannels, requiredChannels](const VoiceLease& lease) {
+                        for (std::size_t i = 0; i < requiredChannels; ++i)
+                            if (lease.channel == assignedChannels[i])
+                                return true;
+                        return false;
+                    }),
                 leases.end());
         }
 
-        // A prior Note Off overwrites Decay Speed with bit 7 set and the
-        // maximum Decay Level. Restore the pre-release pair before this
-        // channel is keyed again, otherwise SWP00 keyon() treats it as an
-        // immediate-release voice.
-        auto& baseline = envelopeBaselines_[*channel];
-        if (baseline.valid) {
-            swp_.write_register(channelRegister(0x29, *channel), baseline.decayLevel);
-            swp_.write_register(channelRegister(0x28, *channel), baseline.decaySpeed);
+        // A prior Note Off leaves the release-trigger bit in Decay Speed.
+        // Restore each channel's baseline before preparing/restarting it.
+        for (std::size_t i = 0; i < requiredChannels; ++i) {
+            const auto channel = assignedChannels[i];
+            auto& baseline = envelopeBaselines_[channel];
+            if (!baseline.valid)
+                continue;
+            swp_.write_register(channelRegister(0x29, channel),
+                                baseline.decayLevel);
+            swp_.write_register(channelRegister(0x28, channel),
+                                baseline.decaySpeed);
             baseline.valid = false;
         }
 
-        const auto prepared = voices_.prepareLayerNote(
-            request, *channel, samples_, busMap_, allowHypothesis);
+        const auto prepared = voices_.prepareLayerNotes(
+            request, assignedChannels,
+            static_cast<std::uint8_t>(requiredChannels),
+            samples_, busMap_, allowHypothesis);
         layerResult.voiceMapStatus = prepared.status;
         if (!prepared.prepared()) {
             layerResult.status = Swp00LayerDispatchStatus::VoiceMapRejected;
@@ -352,64 +431,104 @@ void Swp00VoiceDispatcher::noteOnInto(
             continue;
         }
 
-        layerResult.voiceZoneId = prepared.plan.zoneId.view();
-        if (!prepared.plan.swp00Controls) {
-            layerResult.status = Swp00LayerDispatchStatus::MissingVoiceControlProfile;
-            layerResult.message = "The selected AWM2 zone has no explicit SWP00 0x20..0x2F control-register profile";
-            result.layers.push_back(std::move(layerResult));
-            continue;
-        }
-
-        auto playbackPlan = prepared.plan;
-        const auto bendCents = performanceBendCents(
-            performance.common.pitchBendControl,
-            performancePitchBend_[midiChannel]);
-        playbackPlan.pitchBendCents = static_cast<std::int16_t>(bendCents);
-        if (bendCents != 0) {
-            const auto pitchWord = transposeSwp00PitchWordWithRpnTuning(
-                playbackPlan.pitchBaseRegisterWord,
-                playbackPlan.rpnCoarseTuneSemitones,
-                playbackPlan.rpnFineTuneDelta,
-                static_cast<std::int16_t>(std::clamp(
-                    static_cast<int>(playbackPlan.pitchModulationCents) +
-                        static_cast<int>(playbackPlan.pitchBendCents),
-                    -7200, 7200)));
-            if (!pitchWord) {
-                layerResult.status = Swp00LayerDispatchStatus::VoiceMapRejected;
+        // Validate every element's control block and pitch before the first
+        // Key On. A two-element voice must not start as a one-element voice
+        // merely because its second profile is missing or malformed.
+        std::array<Awm2VoicePlaybackPlan, kMaxAwm2ElementsPerVoice> plans{};
+        bool plansValid = true;
+        for (std::size_t i = 0; i < prepared.plans.size(); ++i) {
+            plans[i] = prepared.plans[i];
+            auto& playbackPlan = plans[i];
+            if (!playbackPlan.swp00Controls) {
+                layerResult.status =
+                    Swp00LayerDispatchStatus::MissingVoiceControlProfile;
                 layerResult.message =
-                    "Performance Pitch Bend exceeds the SWP00 pitch range";
-                result.layers.push_back(std::move(layerResult));
-                continue;
+                    "An AWM2 element has no explicit SWP00 0x20..0x2F control-register profile";
+                plansValid = false;
+                break;
             }
-            playbackPlan.pitchRegisterWord = *pitchWord;
-        }
-        if (performanceControlCalibration_) {
-            layerResult.calibratedPerformanceControlRegisterCount =
-                static_cast<std::uint8_t>(performanceControlCalibration_->apply(
-                    playbackPlan.effectiveLayerParameterBytes,
-                    playbackPlan.swp00Controls->registers));
-        }
 
-        if (!applySwp00CompletePlaybackAndKeyOn(
-                swp_, playbackPlan, allowHypothesis, &error)) {
-            layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
-            layerResult.message = error.view();
+            const auto bendCents = performanceBendCents(
+                performance.common.pitchBendControl,
+                performancePitchBend_[midiChannel]);
+            playbackPlan.pitchBendCents =
+                static_cast<std::int16_t>(bendCents);
+            if (bendCents != 0) {
+                const auto pitchWord = transposeSwp00PitchWordWithRpnTuning(
+                    playbackPlan.pitchBaseRegisterWord,
+                    playbackPlan.rpnCoarseTuneSemitones,
+                    playbackPlan.rpnFineTuneDelta,
+                    static_cast<std::int16_t>(std::clamp(
+                        static_cast<int>(playbackPlan.pitchModulationCents) +
+                            static_cast<int>(playbackPlan.pitchBendCents),
+                        -7200, 7200)));
+                if (!pitchWord) {
+                    layerResult.status =
+                        Swp00LayerDispatchStatus::VoiceMapRejected;
+                    layerResult.message =
+                        "Performance Pitch Bend exceeds the SWP00 pitch range for an AWM2 element";
+                    plansValid = false;
+                    break;
+                }
+                playbackPlan.pitchRegisterWord = *pitchWord;
+            }
+
+            if (performanceControlCalibration_) {
+                layerResult.calibratedPerformanceControlRegisterCount =
+                    static_cast<std::uint8_t>(
+                        layerResult.calibratedPerformanceControlRegisterCount +
+                        performanceControlCalibration_->apply(
+                            playbackPlan.effectiveLayerParameterBytes,
+                            playbackPlan.swp00Controls->registers));
+            }
+        }
+        if (!plansValid) {
             result.layers.push_back(std::move(layerResult));
             continue;
         }
 
-        layerResult.status = Swp00LayerDispatchStatus::Started;
-        layerResult.channel = *channel;
+        layerResult.elementCount =
+            static_cast<std::uint8_t>(prepared.plans.size());
+        bool allElementsStarted = true;
+        for (std::size_t i = 0; i < prepared.plans.size(); ++i) {
+            auto& playbackPlan = plans[i];
+            const auto channel = playbackPlan.channel;
+            if (!applySwp00CompletePlaybackAndKeyOn(
+                    swp_, playbackPlan, allowHypothesis, &error)) {
+                layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
+                layerResult.message = error.view();
+                allElementsStarted = false;
+                break;
+            }
+
+            layerResult.elementChannels[i] = channel;
+            layerResult.elementZoneIds[i] = playbackPlan.zoneId;
+            if (i == 0) {
+                layerResult.channel = channel;
+                layerResult.voiceZoneId = playbackPlan.zoneId;
+            }
+
+            voiceOwners_[channel] = {
+                VoiceOwnerKind::Performance, 0xff, midiChannel
+            };
+            VoiceLease lease;
+            lease.layerIndex = request.layerIndex;
+            lease.channel = channel;
+            lease.pitchBaseRegisterWord = playbackPlan.pitchBaseRegisterWord;
+            lease.performancePlaybackPlan = playbackPlan;
+            lease.hasPerformancePlaybackPlan = true;
+            held.voices.push_back(std::move(lease));
+            ++result.startedVoiceCount;
+        }
+
+        if (allElementsStarted) {
+            layerResult.status = Swp00LayerDispatchStatus::Started;
+            ++completedLayerCount;
+        } else {
+            layerResult.elementCount =
+                static_cast<std::uint8_t>(result.startedVoiceCount);
+        }
         result.layers.push_back(std::move(layerResult));
-        voiceOwners_[*channel] = {VoiceOwnerKind::Performance, 0xff};
-        VoiceLease lease;
-        lease.layerIndex = request.layerIndex;
-        lease.channel = *channel;
-        lease.pitchBaseRegisterWord = playbackPlan.pitchBaseRegisterWord;
-        lease.performancePlaybackPlan = playbackPlan;
-        lease.hasPerformancePlaybackPlan = true;
-        held.voices.push_back(std::move(lease));
-        ++result.startedVoiceCount;
     }
 
     if (held.voices.empty()) {
@@ -419,7 +538,7 @@ void Swp00VoiceDispatcher::noteOnInto(
     }
 
     heldNotes_.push_back(std::move(held));
-    result.status = result.startedVoiceCount == requests.size()
+    result.status = completedLayerCount == requests.size()
         ? Swp00NoteOnStatus::Started
         : Swp00NoteOnStatus::PartiallyStarted;
     return;

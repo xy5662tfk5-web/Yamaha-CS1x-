@@ -31,7 +31,12 @@ struct Swp00LayerDispatchResult {
     std::uint8_t layerIndex{};
     Swp00LayerDispatchStatus status{Swp00LayerDispatchStatus::VoiceMapRejected};
     Awm2VoiceMapStatus voiceMapStatus{Awm2VoiceMapStatus::InvalidRequest};
-    std::uint8_t channel{0xff};
+    std::uint8_t channel{0xff}; // first element channel (legacy/single-element view)
+    std::uint8_t elementCount{};
+    std::array<std::uint8_t, kMaxAwm2ElementsPerVoice> elementChannels{{
+        0xff, 0xff, 0xff, 0xff
+    }};
+    std::array<FixedString<96>, kMaxAwm2ElementsPerVoice> elementZoneIds{};
     std::uint8_t receivedVelocity{};
     std::uint8_t appliedVelocity{};
     std::uint8_t calibratedMixerRegisterCount{};

@@ -438,6 +438,46 @@ int main() {
     const std::array<std::uint8_t, 4> calibratedRelease{{0x20, 0, 0, 0}};
     assert(calibratedDispatcher.noteOff(3, 60, calibratedRelease).releasedVoiceCount == 1);
 
+    // A single Performance layer with two simultaneous AWM2 elements
+    // allocates two SWP00 channels and retains both in one held-note group.
+    Awm2VoiceZone secondElement = voices.zones().front();
+    secondElement.id = "dispatcher-program-1-element-1";
+    secondElement.elementIndex = 1;
+    secondElement.sourceNote = "synthetic second-element fixture only";
+    assert(voices.addZone(secondElement) == Awm2VoiceMapStatus::Prepared);
+
+    Swp00 multiElementSwp;
+    Swp00VoiceDispatcher multiElementDispatcher(
+        multiElementSwp, voices, samples, bus);
+    assert(multiElementDispatcher.prepareRealtimeCapacity(1, 4));
+    const auto multiElementPerformance = makePerformance(1);
+    const auto multiElementStart = multiElementDispatcher.noteOn(
+        multiElementPerformance, 9, 60, 100, true);
+    assert(multiElementStart.status == Swp00NoteOnStatus::Started);
+    assert(multiElementStart.startedVoiceCount == 2);
+    assert(multiElementStart.layers.size() == 1);
+    assert(multiElementStart.layers[0].status == Swp00LayerDispatchStatus::Started);
+    assert(multiElementStart.layers[0].elementCount == 2);
+    assert(multiElementStart.layers[0].elementChannels[0] == 0);
+    assert(multiElementStart.layers[0].elementChannels[1] == 1);
+    assert(multiElementStart.layers[0].elementZoneIds[0] == "dispatcher-program-1");
+    assert(multiElementStart.layers[0].elementZoneIds[1] ==
+           "dispatcher-program-1-element-1");
+    assertMode(multiElementSwp, 0, 0);
+    assertMode(multiElementSwp, 1, 0);
+    const auto multiElementBend = multiElementDispatcher.dispatchPerformancePitchBend(
+        multiElementPerformance, 9, 0x7f, 0x7f);
+    assert(multiElementBend.accepted);
+    assert(multiElementBend.updatedVoiceCount == 2);
+    const std::array<std::uint8_t, 4> multiElementRelease{{0x35, 0, 0, 0}};
+    const auto multiElementOff = multiElementDispatcher.noteOff(
+        9, 60, multiElementRelease);
+    assert(multiElementOff.status == Swp00NoteOffStatus::Released);
+    assert(multiElementOff.releasedVoiceCount == 2);
+    assert(multiElementDispatcher.heldNoteCount() == 0);
+    assertMode(multiElementSwp, 0, 2);
+    assertMode(multiElementSwp, 1, 2);
+
     // Three Performance layers allocate distinct SWP00 channels.
     const auto first = dispatcher.noteOn(performance, 2, 60, 100, true);
     assert(first.status == Swp00NoteOnStatus::Started);
