@@ -170,8 +170,6 @@ Awm2VoiceMapMultiResult Awm2VoiceMap::prepareNotes(
         if (zone.kind != kind ||
             (kind == Awm2VoiceZoneKind::DrumSetup &&
              zone.drumSetupIndex != drumSetupIndex) ||
-            (requestedElementIndex != 0xff &&
-             zone.elementIndex != requestedElementIndex) ||
             zone.bankMsb != request.voiceBankMsb ||
             zone.bankLsb != request.voiceBankLsb ||
             zone.programNumber != request.voiceNumber ||
@@ -244,6 +242,8 @@ Awm2VoiceMapResult Awm2VoiceMap::prepareNote(
         if (zone.kind != kind ||
             (kind == Awm2VoiceZoneKind::DrumSetup &&
              zone.drumSetupIndex != drumSetupIndex) ||
+            (requestedElementIndex != 0xff &&
+             zone.elementIndex != requestedElementIndex) ||
             zone.bankMsb != request.voiceBankMsb ||
             zone.bankLsb != request.voiceBankLsb ||
             zone.programNumber != request.voiceNumber)
