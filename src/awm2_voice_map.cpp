@@ -66,9 +66,10 @@ Awm2VoiceMapStatus Awm2VoiceMap::addZone(const Awm2VoiceZone& zone,
         const bool velocityOverlap =
             rangesOverlap(existing.velocityLow, existing.velocityHigh,
                           zone.velocityLow, zone.velocityHigh);
-        if (sameProgram && keyOverlap && velocityOverlap)
+        if (sameProgram && existing.elementIndex == zone.elementIndex &&
+            keyOverlap && velocityOverlap)
             return fail(error, Awm2VoiceMapStatus::OverlappingZones,
-                        "Voice zones overlap in both key and velocity ranges");
+                        "Voice zones overlap within the same AWM2 element");
     }
 
     zones_.push_back(zone);
@@ -135,8 +136,12 @@ Awm2VoiceMapResult Awm2VoiceMap::prepareNote(
             request.inputVelocity < zone.velocityLow ||
             request.inputVelocity > zone.velocityHigh)
             continue;
+        if (selected) {
+            return result(
+                Awm2VoiceMapStatus::MultipleMatchingElements,
+                "More than one AWM2 element matches this note; grouped multi-channel dispatch is required");
+        }
         selected = &zone;
-        break;
     }
 
     if (!selected)
@@ -171,6 +176,7 @@ Awm2VoiceMapResult Awm2VoiceMap::prepareNote(
     plan.bankMsb = request.voiceBankMsb;
     plan.bankLsb = request.voiceBankLsb;
     plan.programNumber = request.voiceNumber;
+    plan.elementIndex = selected->elementIndex;
     plan.inputNote = request.inputNote;
     plan.outputNote = request.outputNote;
     plan.velocity = request.inputVelocity;
@@ -647,6 +653,7 @@ std::string_view awm2VoiceMapStatusName(Awm2VoiceMapStatus status) noexcept {
     case Awm2VoiceMapStatus::InvalidZone: return "invalid-zone";
     case Awm2VoiceMapStatus::DuplicateZoneId: return "duplicate-zone-id";
     case Awm2VoiceMapStatus::OverlappingZones: return "overlapping-zones";
+    case Awm2VoiceMapStatus::MultipleMatchingElements: return "multiple-matching-elements";
     case Awm2VoiceMapStatus::NoMatchingZone: return "no-matching-zone";
     case Awm2VoiceMapStatus::MissingSample: return "missing-sample";
     case Awm2VoiceMapStatus::InvalidSample: return "invalid-sample";

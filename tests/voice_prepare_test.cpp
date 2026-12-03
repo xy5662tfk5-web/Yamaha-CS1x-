@@ -306,7 +306,7 @@ int main() {
     auto simultaneousElement = zone;
     simultaneousElement.id = "simultaneous-element-1";
     simultaneousElement.elementIndex = 1;
-    assert(voices.addZone(simultaneousElement).valid());
+    assert(voices.addZone(simultaneousElement) == cs1x::Awm2VoiceMapStatus::Prepared);
     const auto multiElementResult =
         voices.prepareLayerNote(request, 12, samples, bus, true);
     assert(multiElementResult.status ==
@@ -315,7 +315,7 @@ int main() {
     auto sameElementOverlap = zone;
     sameElementOverlap.id = "same-element-overlap";
     sameElementOverlap.elementIndex = zone.elementIndex;
-    assert(voices.addZone(sameElementOverlap).status ==
+    assert(voices.addZone(sameElementOverlap) ==
            cs1x::Awm2VoiceMapStatus::OverlappingZones);
 
 return 0;

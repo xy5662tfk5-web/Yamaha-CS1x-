@@ -131,6 +131,10 @@ public:
     Awm2VoiceMapStatus addZone(const Awm2VoiceZone& zone,
                                std::string* error = nullptr);
 
+    const std::vector<Awm2VoiceZone>& zones() const noexcept {
+        return zones_;
+    }
+
     Awm2VoiceMapResult prepareLayerNote(
         const LayerNoteRequest& request,
         std::uint8_t channel,
