@@ -191,7 +191,13 @@ def main() -> int:
     report["checks"]["overall_passed"] = ok
     if args.json_report is not None:
         try:
-            if args.json_report.resolve() == args.image.resolve():
+            same_as_input = args.json_report.resolve() == args.image.resolve()
+            if args.json_report.exists():
+                try:
+                    same_as_input = same_as_input or args.json_report.samefile(args.image)
+                except OSError:
+                    pass
+            if same_as_input:
                 parser.error("--json-report must not overwrite the input ROM image")
             if not args.json_report.parent.exists():
                 parser.error(f"JSON report directory does not exist: {args.json_report.parent}")
