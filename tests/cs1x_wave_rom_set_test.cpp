@@ -36,11 +36,15 @@ int main() {
     const auto& spec2 = Cs1xWaveRomSet::spec(WaveRomChip::WaveRom2_4Mbit);
     assert(spec1.capacityBits == 32u * 1024u * 1024u);
     assert(spec1.boardReferenceDesignator == "IC20");
+    assert(spec1.addressBitsIn8BitOrganization == 22);
+    assert(spec1.dataBits == 8);
     assert(spec1.capacityBytes == 0x400000);
     assert(spec1.partMarking == "MX23C3210MC-12");
     assert(spec1.yamahaPartNumber == "XR709A00");
     assert(spec2.capacityBits == 4u * 1024u * 1024u);
     assert(spec2.boardReferenceDesignator == "IC22");
+    assert(spec2.addressBitsIn8BitOrganization == 19);
+    assert(spec2.dataBits == 8);
     assert(spec2.capacityBytes == 0x080000);
     assert(spec2.partMarking == "MSM534021B");
     assert(spec2.yamahaPartNumber == "XS291A00");
