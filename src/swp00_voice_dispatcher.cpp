@@ -1316,7 +1316,7 @@ void Swp00VoiceDispatcher::noteOnDrumSetupInto(
     else
         recycleUnusedHeldNote(std::move(held));
 
-    result.status = result.startedVoiceCount == expectedVoiceCount
+    result.status = completedLayerCount == requests.size()
         ? Swp00NoteOnStatus::Started
         : Swp00NoteOnStatus::PartiallyStarted;
     return;
@@ -1904,7 +1904,7 @@ void Swp00VoiceDispatcher::noteOnMultiPartInto(
     }
 
     heldNotes_.push_back(std::move(held));
-    result.status = result.startedVoiceCount == routed.requestCount
+    result.status = result.startedVoiceCount == expectedVoiceCount
         ? Swp00NoteOnStatus::Started
         : Swp00NoteOnStatus::PartiallyStarted;
     return;
