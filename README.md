@@ -101,6 +101,9 @@ To inspect only the 512 KiB chip against the 4 MiB reference, omit `--wave1`; th
 
 See [the MU10 reference note](docs/CS1X_WAVE1_MU10_REFERENCE.md). ROM images are not included in this repository.
 
+A separate **MU10-only research parser** now extracts the XG/AWM2 tables from a local 512-KiB MU10 firmware image. It resolves the TG300B/XG/SFX bank-family selector → Program Bank → normal voice name → element key/velocity zone → Wave ID → raw sample-set reference chain, plus 1,141 sample descriptors. This is a cross-model format reference, not CS1x factory data. See [MU10 XG/AWM2 table reference](docs/MU10_XG_AWM2_REFERENCE.md) and [the parser](tools/mu10_reference_parser.py).
+
+
 ## Sample-map and SWP00 integration layer
 
 The core now includes an explicit, evidence-aware `Swp00WaveBusMap` and an `Awm2SampleMap`. The bus map has no hard-coded CS1x chip-select windows; each window must be backed by a schematic or dump reference. A validated sample record can be converted into SWP00's eight streaming-block register writes using `encodeSwp00SampleRegisterWrites()`. See [SWP00 Wave Bus and AWM2 Sample Map](docs/SWP00_WAVE_BUS_AND_AWM2_SAMPLE_MAP.md).
