@@ -110,8 +110,9 @@ bool readManifest(const fs::path& path,
     if (!input) return fail(error, "Cannot open runtime.ini");
     std::string line;
     std::size_t lineNumber = 0;
-    const std::array<std::string_view, 8> allowed{{
-        "format", "wave_rom_1", "wave_rom_2", "performance",
+    const std::array<std::string_view, 10> allowed{{
+        "format", "wave_rom_1", "wave_rom_1_crc32",
+        "wave_rom_2", "wave_rom_2_crc32", "performance",
         "wave_windows", "samples", "voices", "release_by_layer"
     }};
     while (std::getline(input, line)) {
@@ -502,6 +503,26 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
     }
     if (!nextRoms.complete())
         return fail(error, "Both physical CS1x waveform ROM images are required");
+
+    // Pin the exact physical image bytes to the CRCs recorded by the local ROM
+    // audit. This is a bundle-integrity check, not proof of ROM authenticity.
+    std::uint64_t expectedWave1Crc = 0;
+    std::uint64_t expectedWave2Crc = 0;
+    if (!parseUnsigned(manifest.at("wave_rom_1_crc32"), 0xffffffffu,
+                       expectedWave1Crc) ||
+        !parseUnsigned(manifest.at("wave_rom_2_crc32"), 0xffffffffu,
+                       expectedWave2Crc))
+        return fail(error, "Wave ROM CRC32 fields must be 32-bit decimal or 0x-prefixed hexadecimal values");
+
+    const auto romAudit = nextRoms.auditAll();
+    if (romAudit[0].crc32 != static_cast<std::uint32_t>(expectedWave1Crc))
+        return fail(error, "Wave ROM 1 (IC20) CRC32 mismatch: runtime.ini expected " +
+                           std::to_string(expectedWave1Crc) + ", loaded " +
+                           std::to_string(romAudit[0].crc32));
+    if (romAudit[1].crc32 != static_cast<std::uint32_t>(expectedWave2Crc))
+        return fail(error, "Wave ROM 2 (IC22) CRC32 mismatch: runtime.ini expected " +
+                           std::to_string(expectedWave2Crc) + ", loaded " +
+                           std::to_string(romAudit[1].crc32));
 
     std::vector<std::uint8_t> performanceBytes;
     try {
