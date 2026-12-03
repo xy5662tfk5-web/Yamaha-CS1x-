@@ -76,6 +76,12 @@ int main() {
            ic12->outputsPerSection == 8);
     assert(cs1x::findCs1xBoardDecoder("IC10") == nullptr);
 
+    static_assert(cs1x::tc74hc139HighOutputMask(true, false, false) == 0x0f);
+    static_assert(cs1x::tc74hc139HighOutputMask(false, false, false) == 0x0e);
+    static_assert(cs1x::tc74hc139HighOutputMask(false, true,  false) == 0x0d);
+    static_assert(cs1x::tc74hc139HighOutputMask(false, false, true ) == 0x0b);
+    static_assert(cs1x::tc74hc139HighOutputMask(false, true,  true ) == 0x07);
+
     Cs1xWaveRomSet set;
     assert(!set.hasWaveRom1() && !set.hasWaveRom2() && !set.complete());
 
