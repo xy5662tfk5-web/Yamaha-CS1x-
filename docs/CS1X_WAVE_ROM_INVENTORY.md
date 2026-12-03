@@ -41,6 +41,8 @@ Source: Yamaha QY700 Service Manual, DM block diagram, DM circuit diagram and pa
 
 ## Code
 
+The C++ inventory header `cs1x_board_decoder.hpp` records IC9 = TC74HC139AF-TP1 / XE462A00 and IC12 = SN74HC138NSR / XD835A00 as explicit board components. It stores decoder function sizes only; it deliberately does not assign a section, output or address window to either physical ROM.
+
 `Cs1xWaveRomSet` holds Wave ROM 1 and Wave ROM 2 as independent physical images. It:
 
 - validates exact expected byte capacity before accepting an image;
