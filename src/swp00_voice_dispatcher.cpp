@@ -1089,7 +1089,6 @@ void Swp00VoiceDispatcher::noteOnDrumSetupInto(
     result.reserveBlockedPartCount = 0;
     result.layers.clear();
 
-
     const auto routed = multi.routeDrumNoteOn(midiChannel, note, velocity);
     result.skippedUnsupportedParts = routed.skippedNonDrumParts;
     switch (routed.status) {
@@ -1109,51 +1108,40 @@ void Swp00VoiceDispatcher::noteOnDrumSetupInto(
         break;
     }
 
-    const bool mergeCandidate =
-        mergeWithPreviousGroup && !heldNotes_.empty() &&
-        heldNotes_.back().multiPart && !heldNotes_.back().pendingRelease &&
-        heldNotes_.back().midiChannel == midiChannel &&
-        heldNotes_.back().note == note;
-    const bool hasCapacity = mergeCandidate
-        ? canAppendToLastHeldNoteGroup(routed.requestCount)
-        : canAddHeldNoteGroup(routed.requestCount);
-    if (!hasCapacity) {
-        result.status = Swp00NoteOnStatus::CapacityExceeded;
-        return;
-    }
-
-    HeldNote held;
-    if (!acquireHeldNoteStorage(held, routed.requestCount)) {
-        result.status = Swp00NoteOnStatus::CapacityExceeded;
-        return;
-    }
-    held.midiChannel = midiChannel;
-    held.note = note;
-    held.multiPart = true;
-    result.layers.reserve(routed.requestCount);
+    constexpr std::array<std::uint8_t, kMaxAwm2ElementsPerVoice> probeChannels{{
+        0, 1, 2, 3
+    }};
+    std::array<LayerNoteRequest, MultiModeState::partCount> requests{};
+    std::array<MultiPartNoteRequest, MultiModeState::partCount> mixerRequests{};
+    std::array<Awm2VoiceMapMultiResult, MultiModeState::partCount> probes{};
+    std::array<std::uint8_t, MultiModeState::partCount> elementCounts{};
+    std::size_t expectedVoiceCount = 0;
+    std::size_t rejectedPartCount = 0;
 
     for (std::size_t i = 0; i < routed.requestCount; ++i) {
         const auto& drum = routed.requests[i];
         const auto* part = multi.findPart(drum.partIndex);
-        if (!part)
+        if (!part) {
+            ++rejectedPartCount;
             continue;
+        }
 
-        LayerNoteRequest request;
+        auto& request = requests[i];
         request.layerIndex = drum.partIndex;
         request.voiceBankMsb = part->bankMsb();
         request.voiceBankLsb = part->bankLsb();
         request.voiceNumberRaw = part->programNumberRaw();
-        request.voiceNumber = static_cast<std::uint8_t>(part->programNumberOneBased());
+        request.voiceNumber =
+            static_cast<std::uint8_t>(part->programNumberOneBased());
         request.inputNote = drum.inputNote;
         request.outputNote = drum.inputNote;
         request.inputVelocity = drum.outputVelocity;
-        request.pitchModulationCents = part->pitchModulationCentsForNote(note);
+        request.pitchModulationCents =
+            part->pitchModulationCentsForNote(note);
         request.rpnFineTuneDelta = part->rpnFineTuneDelta();
         request.rpnCoarseTuneSemitones = part->rpnCoarseTuneSemitones();
 
-        // Drum Setup Pitch Coarse/Fine are optional per-key overrides. Only
-        // explicitly supplied values participate; an absent byte leaves the
-        // drum kit's underlying pitch setting to the AWM2 sample/zone profile.
+        // Drum Setup Pitch Coarse/Fine are optional per-key overrides.
         if (drum.parameterPresent[0x00])
             request.pitchModulationCents +=
                 (static_cast<int>(drum.parameterOverrides[0x00]) - 0x40) * 100;
@@ -1179,10 +1167,7 @@ void Swp00VoiceDispatcher::noteOnDrumSetupInto(
         request.rawLayerParameterBytes = part->raw();
         request.effectiveMultiPartParameterBytes = part->raw();
 
-        // Drum Setup's per-key Level/Pan/FX values use the same calibrated
-        // native mixer conversion as the corresponding Part values. An absent
-        // per-key field falls back to the owning Part value.
-        MultiPartNoteRequest mixerRequest;
+        auto& mixerRequest = mixerRequests[i];
         mixerRequest.volume = request.volume;
         mixerRequest.panRaw = request.panRaw;
         mixerRequest.rawParameters = part->raw();
@@ -1190,51 +1175,121 @@ void Swp00VoiceDispatcher::noteOnDrumSetupInto(
         mixerRequest.rawParameters[0x13] = request.reverbSend;
         mixerRequest.rawParameters[0x14] = request.variationSend;
 
+        probes[i] = voices_.prepareDrumNotes(
+            request, drum.setupIndex, probeChannels,
+            static_cast<std::uint8_t>(probeChannels.size()),
+            samples_, busMap_, allowHypothesis);
+        if (probes[i].prepared()) {
+            elementCounts[i] =
+                static_cast<std::uint8_t>(probes[i].plans.size());
+            expectedVoiceCount += elementCounts[i];
+        } else {
+            ++rejectedPartCount;
+        }
+    }
+
+    if (expectedVoiceCount > 32) {
+        result.status = Swp00NoteOnStatus::CapacityExceeded;
+        return;
+    }
+
+    if (expectedVoiceCount == 0) {
+        result.status = Swp00NoteOnStatus::NoVoiceStarted;
+        result.layers.reserve(routed.requestCount);
+        for (std::size_t i = 0; i < routed.requestCount; ++i) {
+            Swp00LayerDispatchResult layerResult;
+            layerResult.layerIndex = routed.requests[i].partIndex;
+            layerResult.receivedVelocity = routed.requests[i].receivedVelocity;
+            layerResult.appliedVelocity = routed.requests[i].outputVelocity;
+            layerResult.drumSetupIndex = routed.requests[i].setupIndex;
+            layerResult.voiceMapStatus = probes[i].status;
+            layerResult.status = Swp00LayerDispatchStatus::VoiceMapRejected;
+            layerResult.message = probes[i].message.view();
+            result.layers.push_back(std::move(layerResult));
+        }
+        return;
+    }
+
+    const bool mergeCandidate =
+        mergeWithPreviousGroup && !heldNotes_.empty() &&
+        heldNotes_.back().multiPart && !heldNotes_.back().pendingRelease &&
+        heldNotes_.back().midiChannel == midiChannel &&
+        heldNotes_.back().note == note;
+    const bool hasCapacity = mergeCandidate
+        ? canAppendToLastHeldNoteGroup(expectedVoiceCount)
+        : canAddHeldNoteGroup(expectedVoiceCount);
+    if (!hasCapacity) {
+        result.status = Swp00NoteOnStatus::CapacityExceeded;
+        return;
+    }
+
+    HeldNote held;
+    if (!acquireHeldNoteStorage(held, expectedVoiceCount)) {
+        result.status = Swp00NoteOnStatus::CapacityExceeded;
+        return;
+    }
+    held.midiChannel = midiChannel;
+    held.note = note;
+    held.multiPart = true;
+    result.layers.reserve(routed.requestCount);
+
+    for (std::size_t i = 0; i < routed.requestCount; ++i) {
+        const auto& drum = routed.requests[i];
+        const auto* part = multi.findPart(drum.partIndex);
         Swp00LayerDispatchResult layerResult;
         layerResult.layerIndex = drum.partIndex;
         layerResult.receivedVelocity = drum.receivedVelocity;
         layerResult.appliedVelocity = drum.outputVelocity;
         layerResult.drumSetupIndex = drum.setupIndex;
 
+        if (!part || !probes[i].prepared()) {
+            layerResult.voiceMapStatus = probes[i].status;
+            layerResult.status = Swp00LayerDispatchStatus::VoiceMapRejected;
+            layerResult.message = probes[i].message.view();
+            result.layers.push_back(std::move(layerResult));
+            continue;
+        }
+
+        const auto requiredChannels = elementCounts[i];
+        std::array<std::uint8_t, kMaxAwm2ElementsPerVoice> assignedChannels{{
+            0xff, 0xff, 0xff, 0xff
+        }};
         FixedString<255> error;
         bool blockedByElementReserve = false;
-        const auto channel = findInactiveVoiceForMultiPart(
-            multi, drum.partIndex, error, blockedByElementReserve);
-        if (channel == 0xff) {
+        const auto foundChannels = findInactiveVoiceChannelsForMultiPart(
+            multi, drum.partIndex, requiredChannels,
+            assignedChannels, error, blockedByElementReserve);
+        if (foundChannels != requiredChannels) {
             if (!error.empty()) {
                 layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
                 layerResult.message = error.view();
             } else if (blockedByElementReserve) {
                 layerResult.status = Swp00LayerDispatchStatus::NoVoiceDueToElementReserve;
-                layerResult.message = "Idle SWP00 elements are protected by other Multi Parts' Element Reserve";
+                layerResult.message =
+                    "Idle SWP00 elements are protected by other Multi Parts' Element Reserve";
                 ++result.reserveBlockedPartCount;
             } else {
                 layerResult.status = Swp00LayerDispatchStatus::NoIdleVoice;
-                layerResult.message = "All 32 SWP00 envelope channels are active";
+                layerResult.message =
+                    "Not enough idle SWP00 channels for every matching Drum Setup element";
             }
             result.layers.push_back(std::move(layerResult));
             continue;
         }
 
-        for (auto& previousNote : heldNotes_) {
-            auto& leases = previousNote.voices;
-            leases.erase(
-                std::remove_if(leases.begin(), leases.end(),
-                               [channel](const VoiceLease& lease) {
-                                   return lease.channel == channel;
-                               }),
-                leases.end());
+        for (std::size_t element = 0; element < requiredChannels; ++element) {
+            const auto channel = assignedChannels[element];
+            auto& baseline = envelopeBaselines_[channel];
+            if (baseline.valid) {
+                swp_.write_register(channelRegister(0x29, channel), baseline.decayLevel);
+                swp_.write_register(channelRegister(0x28, channel), baseline.decaySpeed);
+                baseline.valid = false;
+            }
         }
 
-        auto& baseline = envelopeBaselines_[channel];
-        if (baseline.valid) {
-            swp_.write_register(channelRegister(0x29, channel), baseline.decayLevel);
-            swp_.write_register(channelRegister(0x28, channel), baseline.decaySpeed);
-            baseline.valid = false;
-        }
-
-        auto prepared = voices_.prepareDrumNote(
-            request, drum.setupIndex, channel, samples_, busMap_, allowHypothesis);
+        auto prepared = voices_.prepareDrumNotes(
+            requests[i], drum.setupIndex, assignedChannels,
+            requiredChannels, samples_, busMap_, allowHypothesis);
         layerResult.voiceMapStatus = prepared.status;
         if (!prepared.prepared()) {
             layerResult.status = Swp00LayerDispatchStatus::VoiceMapRejected;
@@ -1243,53 +1298,98 @@ void Swp00VoiceDispatcher::noteOnDrumSetupInto(
             continue;
         }
 
-        layerResult.voiceZoneId = prepared.plan.zoneId.view();
-        if (!prepared.plan.swp00Controls) {
-            layerResult.status = Swp00LayerDispatchStatus::MissingVoiceControlProfile;
-            layerResult.message = "The selected Drum Kit zone has no explicit SWP00 0x20..0x2F control-register profile";
+        std::array<Awm2VoicePlaybackPlan, kMaxAwm2ElementsPerVoice> plans{};
+        bool controlsValid = true;
+        for (std::size_t element = 0; element < prepared.plans.size(); ++element) {
+            plans[element] = prepared.plans[element];
+            auto& plan = plans[element];
+            if (!plan.swp00Controls) {
+                layerResult.status =
+                    Swp00LayerDispatchStatus::MissingVoiceControlProfile;
+                layerResult.message =
+                    "A Drum Setup AWM2 element has no explicit SWP00 0x20..0x2F control-register profile";
+                controlsValid = false;
+                break;
+            }
+            layerResult.calibratedMixerRegisterCount =
+                static_cast<std::uint8_t>(
+                    layerResult.calibratedMixerRegisterCount +
+                    applyMultiPartMixerValues(
+                        mixerRequests[i], plan.swp00Controls->registers));
+            if (multiPartControlCalibration_) {
+                layerResult.calibratedMultiPartControlRegisterCount =
+                    static_cast<std::uint8_t>(
+                        layerResult.calibratedMultiPartControlRegisterCount +
+                        multiPartControlCalibration_->apply(
+                            plan.effectiveMultiPartParameterBytes,
+                            plan.swp00Controls->registers));
+            }
+        }
+        if (!controlsValid) {
             result.layers.push_back(std::move(layerResult));
             continue;
         }
-        layerResult.calibratedMixerRegisterCount = static_cast<std::uint8_t>(
-            applyMultiPartMixerValues(mixerRequest, prepared.plan.swp00Controls->registers));
-        if (multiPartControlCalibration_) {
-            layerResult.calibratedMultiPartControlRegisterCount =
-                static_cast<std::uint8_t>(multiPartControlCalibration_->apply(
-                    prepared.plan.effectiveMultiPartParameterBytes,
-                    prepared.plan.swp00Controls->registers));
+
+        layerResult.elementCount = requiredChannels;
+        std::uint8_t startedElements = 0;
+        for (std::size_t element = 0; element < prepared.plans.size(); ++element) {
+            auto& plan = plans[element];
+            const auto channel = plan.channel;
+            if (!applySwp00CompletePlaybackAndKeyOn(
+                    swp_, plan, allowHypothesis, &error)) {
+                layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
+                layerResult.message = error.view();
+                break;
+            }
+
+            layerResult.elementChannels[element] = channel;
+            layerResult.elementZoneIds[element] = plan.zoneId;
+            if (element == 0) {
+                layerResult.channel = channel;
+                layerResult.voiceZoneId = plan.zoneId;
+            }
+
+            // A previous one-shot may have ended while its MIDI key remained
+            // held. Remove its stale lease only after this channel is reused.
+            for (auto& previousNote : heldNotes_) {
+                auto& leases = previousNote.voices;
+                leases.erase(
+                    std::remove_if(leases.begin(), leases.end(),
+                                   [channel](const VoiceLease& lease) {
+                                       return lease.channel == channel;
+                                   }),
+                    leases.end());
+            }
+
+            voiceOwners_[channel] = {
+                VoiceOwnerKind::MultiPart, drum.partIndex, midiChannel
+            };
+            VoiceLease drumLease;
+            drumLease.layerIndex = drum.partIndex;
+            drumLease.channel = channel;
+            drumLease.pitchBaseRegisterWord = plan.pitchBaseRegisterWord;
+            drumLease.receivesHold1 = part->receivesHold1();
+            drumLease.hold1Down =
+                part->receivesHold1() && part->liveControllers().hold1 >= 64;
+            drumLease.drumSetupVoice = true;
+            drumLease.receivesDrumNoteOff = drum.receivesNoteOff();
+            drumLease.drumSetupIndex = drum.setupIndex;
+            drumLease.keyAssignEnabled = drum.keyAssignEnabled();
+            drumLease.alternateGroup =
+                drum.parameterPresent[0x03] ? drum.parameterOverrides[0x03] : 0;
+            drumLease.multiPartPlaybackPlan = plan;
+            drumLease.hasMultiPartPlaybackPlan = true;
+            held.voices.push_back(std::move(drumLease));
+            ++startedElements;
+            ++result.startedVoiceCount;
         }
 
-        if (!applySwp00CompletePlaybackAndKeyOn(
-                swp_, prepared.plan, allowHypothesis, &error)) {
-            layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
-            layerResult.message = error.view();
-            result.layers.push_back(std::move(layerResult));
-            continue;
+        if (startedElements == requiredChannels) {
+            layerResult.status = Swp00LayerDispatchStatus::Started;
+        } else {
+            layerResult.elementCount = startedElements;
         }
-
-        voiceOwners_[channel] = {
-            VoiceOwnerKind::MultiPart, drum.partIndex, midiChannel
-        };
-        VoiceLease drumLease;
-        drumLease.layerIndex = drum.partIndex;
-        drumLease.channel = channel;
-        drumLease.pitchBaseRegisterWord = prepared.plan.pitchBaseRegisterWord;
-        drumLease.receivesHold1 = part->receivesHold1();
-        drumLease.hold1Down =
-            part->receivesHold1() && part->liveControllers().hold1 >= 64;
-        drumLease.drumSetupVoice = true;
-        drumLease.receivesDrumNoteOff = drum.receivesNoteOff();
-        drumLease.drumSetupIndex = drum.setupIndex;
-        drumLease.keyAssignEnabled = drum.keyAssignEnabled();
-        drumLease.alternateGroup =
-            drum.parameterPresent[0x03] ? drum.parameterOverrides[0x03] : 0;
-        drumLease.multiPartPlaybackPlan = prepared.plan;
-        drumLease.hasMultiPartPlaybackPlan = true;
-        held.voices.push_back(std::move(drumLease));
-        layerResult.status = Swp00LayerDispatchStatus::Started;
-        layerResult.channel = channel;
         result.layers.push_back(std::move(layerResult));
-        ++result.startedVoiceCount;
     }
 
     if (held.voices.empty()) {
@@ -1299,7 +1399,7 @@ void Swp00VoiceDispatcher::noteOnDrumSetupInto(
     }
 
     bool mergedWithMelodicGroup = false;
-    if (mergeWithPreviousGroup && !heldNotes_.empty()) {
+    if (mergeCandidate && !heldNotes_.empty()) {
         auto& previous = heldNotes_.back();
         if (previous.multiPart && !previous.pendingRelease &&
             previous.midiChannel == midiChannel && previous.note == note) {
@@ -1315,7 +1415,8 @@ void Swp00VoiceDispatcher::noteOnDrumSetupInto(
     else
         recycleUnusedHeldNote(std::move(held));
 
-    result.status = result.startedVoiceCount == routed.requestCount
+    result.status = result.startedVoiceCount == expectedVoiceCount &&
+                    rejectedPartCount == 0
         ? Swp00NoteOnStatus::Started
         : Swp00NoteOnStatus::PartiallyStarted;
     return;
