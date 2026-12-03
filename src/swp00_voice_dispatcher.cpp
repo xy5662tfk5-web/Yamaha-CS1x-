@@ -28,6 +28,34 @@ std::uint16_t channelRegister(std::uint8_t reg, std::uint8_t channel) noexcept {
     return static_cast<std::uint16_t>(
         ((reg & 0x3eU) << 5U) | (reg & 1U) | ((channel & 0x1fU) << 1U));
 }
+
+LayerNoteRequest makeMultiPartLayerRequest(
+    const MultiPartNoteRequest& part) noexcept {
+    LayerNoteRequest request;
+    request.layerIndex = part.partIndex;
+    request.voiceBankMsb = part.bankMsb;
+    request.voiceBankLsb = part.bankLsb;
+    request.voiceNumberRaw = part.programNumberRaw;
+    request.voiceNumber = static_cast<std::uint8_t>(part.programNumberOneBased);
+    request.inputNote = part.inputNote;
+    request.outputNote = part.outputNote;
+    request.inputVelocity = part.outputVelocity;
+    request.pitchModulationCents = part.pitchModulationCents;
+    request.rpnFineTuneDelta = part.rpnFineTuneDelta;
+    request.rpnCoarseTuneSemitones = part.rpnCoarseTuneSemitones;
+    request.volume = part.volume;
+    request.panRaw = part.panRaw;
+    request.velocitySensitivityDepth = part.rawParameters[0x0c];
+    request.velocitySensitivityOffsetRaw = part.rawParameters[0x0d];
+    request.chorusSend = part.rawParameters[0x12];
+    request.reverbSend = part.rawParameters[0x13];
+    request.variationSend = part.rawParameters[0x14];
+    request.detuneRaw = part.detuneRaw;
+    request.detuneTenthsHz = part.detuneTenthsHz;
+    request.rawLayerParameterBytes = part.rawParameters;
+    request.effectiveMultiPartParameterBytes = part.rawParameters;
+    return request;
+}
 } // namespace
 
 Swp00VoiceDispatcher::Swp00VoiceDispatcher(
@@ -234,6 +262,69 @@ std::uint8_t Swp00VoiceDispatcher::findInactiveVoiceForMultiPart(
         return 0xff;
     }
     return idleChannels[0];
+}
+
+std::size_t Swp00VoiceDispatcher::findInactiveVoiceChannelsForMultiPart(
+    const MultiModeState& multi,
+    std::uint8_t requestedPart,
+    std::uint8_t requiredCount,
+    std::array<std::uint8_t, kMaxAwm2ElementsPerVoice>& channels,
+    FixedString<255>& error,
+    bool& blockedByElementReserve) {
+    blockedByElementReserve = false;
+    channels.fill(0xff);
+    if (requestedPart >= MultiModeState::partCount ||
+        requiredCount == 0 || requiredCount > kMaxAwm2ElementsPerVoice) {
+        error = "Multi Part element allocation request is outside the supported range";
+        return 0;
+    }
+
+    std::array<std::uint8_t, 32> idleChannels{};
+    std::size_t idleCount = 0;
+    std::array<std::size_t, MultiModeState::partCount> activePartElements{};
+
+    for (std::size_t channel = 0; channel < voiceOwners_.size(); ++channel) {
+        Swp00EnvelopeStatus envelope{};
+        if (!readSwp00VoiceEnvelopeStatus(
+                swp_, static_cast<std::uint8_t>(channel), envelope, &error))
+            return 0;
+
+        if (!envelope.active) {
+            voiceOwners_[channel] = {};
+            idleChannels[idleCount++] = static_cast<std::uint8_t>(channel);
+            continue;
+        }
+
+        const auto& owner = voiceOwners_[channel];
+        if (owner.kind == VoiceOwnerKind::MultiPart &&
+            owner.partIndex < MultiModeState::partCount)
+            ++activePartElements[owner.partIndex];
+    }
+
+    std::size_t elementsStillReservedForOthers = 0;
+    for (std::size_t partIndex = 0;
+         partIndex < MultiModeState::partCount; ++partIndex) {
+        if (partIndex == requestedPart)
+            continue;
+        const auto* part = multi.findPart(partIndex);
+        if (!part)
+            continue;
+        const auto reserve = static_cast<std::size_t>(part->elementReserve());
+        if (activePartElements[partIndex] < reserve)
+            elementsStillReservedForOthers +=
+                reserve - activePartElements[partIndex];
+    }
+
+    if (idleCount <= elementsStillReservedForOthers ||
+        idleCount - elementsStillReservedForOthers < requiredCount) {
+        blockedByElementReserve = idleCount != 0 &&
+            idleCount <= elementsStillReservedForOthers + requiredCount;
+        return 0;
+    }
+
+    for (std::size_t i = 0; i < requiredCount; ++i)
+        channels[i] = idleChannels[i];
+    return requiredCount;
 }
 
 Swp00NoteOnResult Swp00VoiceDispatcher::noteOn(
@@ -1225,7 +1316,7 @@ void Swp00VoiceDispatcher::noteOnDrumSetupInto(
     else
         recycleUnusedHeldNote(std::move(held));
 
-    result.status = result.startedVoiceCount == routed.requestCount
+    result.status = result.startedVoiceCount == expectedVoiceCount
         ? Swp00NoteOnStatus::Started
         : Swp00NoteOnStatus::PartiallyStarted;
     return;
@@ -1280,13 +1371,48 @@ void Swp00VoiceDispatcher::noteOnMultiPartInto(
         break;
     }
 
-    if (!canAddHeldNoteGroup(routed.requestCount)) {
+    constexpr std::array<std::uint8_t, kMaxAwm2ElementsPerVoice> probeChannels{{
+        0, 1, 2, 3
+    }};
+    std::array<LayerNoteRequest, MultiModeState::partCount> partRequests{};
+    std::array<Awm2VoiceMapMultiResult, MultiModeState::partCount> partProbes{};
+    std::array<std::uint8_t, MultiModeState::partCount> elementCounts{};
+    std::size_t expectedVoiceCount = 0;
+    for (std::size_t i = 0; i < routed.requestCount; ++i) {
+        partRequests[i] = makeMultiPartLayerRequest(routed.requests[i]);
+        partProbes[i] = voices_.prepareLayerNotes(
+            partRequests[i], probeChannels,
+            static_cast<std::uint8_t>(probeChannels.size()),
+            samples_, busMap_, allowHypothesis);
+        if (partProbes[i].prepared()) {
+            elementCounts[i] =
+                static_cast<std::uint8_t>(partProbes[i].plans.size());
+            expectedVoiceCount += elementCounts[i];
+        }
+    }
+
+    if (expectedVoiceCount == 0) {
+        result.status = Swp00NoteOnStatus::NoVoiceStarted;
+        for (std::size_t i = 0; i < routed.requestCount; ++i) {
+            Swp00LayerDispatchResult layerResult;
+            layerResult.layerIndex = routed.requests[i].partIndex;
+            layerResult.receivedVelocity = routed.requests[i].velocity;
+            layerResult.appliedVelocity = routed.requests[i].outputVelocity;
+            layerResult.voiceMapStatus = partProbes[i].status;
+            layerResult.status = Swp00LayerDispatchStatus::VoiceMapRejected;
+            layerResult.message = partProbes[i].message.view();
+            result.layers.push_back(std::move(layerResult));
+        }
+        return;
+    }
+
+    if (!canAddHeldNoteGroup(expectedVoiceCount)) {
         result.status = Swp00NoteOnStatus::CapacityExceeded;
         return;
     }
 
     HeldNote held;
-    if (!acquireHeldNoteStorage(held, routed.requestCount)) {
+    if (!acquireHeldNoteStorage(held, expectedVoiceCount)) {
         result.status = Swp00NoteOnStatus::CapacityExceeded;
         return;
     }
@@ -1297,30 +1423,7 @@ void Swp00VoiceDispatcher::noteOnMultiPartInto(
 
     for (std::size_t i = 0; i < routed.requestCount; ++i) {
         const auto& part = routed.requests[i];
-        LayerNoteRequest request;
-        request.layerIndex = part.partIndex; // owner index for per-Part release speed
-        request.voiceBankMsb = part.bankMsb;
-        request.voiceBankLsb = part.bankLsb;
-        request.voiceNumberRaw = part.programNumberRaw;
-        request.voiceNumber = static_cast<std::uint8_t>(part.programNumberOneBased);
-        request.inputNote = part.inputNote;
-        request.outputNote = part.outputNote;
-        request.inputVelocity = part.outputVelocity; // transformed before velocity-zone lookup
-        request.pitchModulationCents = part.pitchModulationCents;
-        request.rpnFineTuneDelta = part.rpnFineTuneDelta;
-        request.rpnCoarseTuneSemitones = part.rpnCoarseTuneSemitones;
-        request.volume = part.volume;
-        request.panRaw = part.panRaw;
-        request.velocitySensitivityDepth = part.rawParameters[0x0c];
-        request.velocitySensitivityOffsetRaw = part.rawParameters[0x0d];
-        request.chorusSend = part.rawParameters[0x12];
-        request.reverbSend = part.rawParameters[0x13];
-        request.variationSend = part.rawParameters[0x14];
-        request.detuneRaw = part.detuneRaw;
-        request.detuneTenthsHz = part.detuneTenthsHz;
-        request.rawLayerParameterBytes = part.rawParameters;
-        request.effectiveMultiPartParameterBytes = part.rawParameters;
-
+        const auto& request = partRequests[i];
         Swp00LayerDispatchResult layerResult;
         layerResult.layerIndex = part.partIndex;
         layerResult.receivedVelocity = part.velocity;
@@ -1331,6 +1434,217 @@ void Swp00VoiceDispatcher::noteOnMultiPartInto(
         const bool monoPart = part.rawParameters[0x05] == 0x00;
         const bool sameNoteSingleVoice = part.rawParameters[0x06] == 0x00;
         const bool prioritySingleVoice = monoPart || sameNoteSingleVoice;
+        const auto requiredChannels = elementCounts[i];
+
+        if (!partProbes[i].prepared()) {
+            layerResult.voiceMapStatus = partProbes[i].status;
+            layerResult.status = Swp00LayerDispatchStatus::VoiceMapRejected;
+            layerResult.message = partProbes[i].message.view();
+            result.layers.push_back(std::move(layerResult));
+            continue;
+        }
+
+        if (requiredChannels > 1) {
+            layerResult.voiceMapStatus = partProbes[i].status;
+            if (prioritySingleVoice) {
+                layerResult.voiceMapStatus =
+                    Awm2VoiceMapStatus::MultipleMatchingElements;
+                layerResult.status = Swp00LayerDispatchStatus::VoiceMapRejected;
+                layerResult.message =
+                    "Multi-element Mono/Same-Note Single Part assignment is not yet supported";
+                result.layers.push_back(std::move(layerResult));
+                continue;
+            }
+
+            std::array<std::uint8_t, kMaxAwm2ElementsPerVoice> assignedChannels{{
+                0xff, 0xff, 0xff, 0xff
+            }};
+            const auto foundChannels = findInactiveVoiceChannelsForMultiPart(
+                multi, part.partIndex, requiredChannels,
+                assignedChannels, error, blockedByElementReserve);
+            if (foundChannels != requiredChannels) {
+                if (!error.empty()) {
+                    layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
+                    layerResult.message = error.view();
+                } else if (blockedByElementReserve) {
+                    layerResult.status = Swp00LayerDispatchStatus::NoVoiceDueToElementReserve;
+                    layerResult.message =
+                        "Idle SWP00 elements are protected by other Multi Parts' Element Reserve";
+                    ++result.reserveBlockedPartCount;
+                } else {
+                    layerResult.status = Swp00LayerDispatchStatus::NoIdleVoice;
+                    layerResult.message =
+                        "Not enough idle SWP00 channels for every matching AWM2 element";
+                }
+                result.layers.push_back(std::move(layerResult));
+                continue;
+            }
+
+            for (std::size_t element = 0; element < requiredChannels; ++element) {
+                const auto channel = assignedChannels[element];
+                auto& baseline = envelopeBaselines_[channel];
+                if (!baseline.valid)
+                    continue;
+                swp_.write_register(channelRegister(0x29, channel), baseline.decayLevel);
+                swp_.write_register(channelRegister(0x28, channel), baseline.decaySpeed);
+                baseline.valid = false;
+            }
+
+            auto prepared = voices_.prepareLayerNotes(
+                request, assignedChannels, requiredChannels,
+                samples_, busMap_, allowHypothesis);
+            layerResult.voiceMapStatus = prepared.status;
+            if (!prepared.prepared()) {
+                layerResult.status = Swp00LayerDispatchStatus::VoiceMapRejected;
+                layerResult.message = prepared.message.view();
+                result.layers.push_back(std::move(layerResult));
+                continue;
+            }
+
+            std::array<Awm2VoicePlaybackPlan, kMaxAwm2ElementsPerVoice> plans{};
+            std::array<PortamentoRamp, kMaxAwm2ElementsPerVoice> ramps{};
+            std::array<std::uint16_t, kMaxAwm2ElementsPerVoice> rampStartWords{};
+            bool controlsValid = true;
+            for (std::size_t element = 0; element < prepared.plans.size(); ++element) {
+                plans[element] = prepared.plans[element];
+                auto& playbackPlan = plans[element];
+                if (!playbackPlan.swp00Controls) {
+                    layerResult.status =
+                        Swp00LayerDispatchStatus::MissingVoiceControlProfile;
+                    layerResult.message =
+                        "An AWM2 element has no explicit SWP00 0x20..0x2F control-register profile";
+                    controlsValid = false;
+                    break;
+                }
+
+                layerResult.calibratedMixerRegisterCount =
+                    static_cast<std::uint8_t>(
+                        layerResult.calibratedMixerRegisterCount +
+                        applyMultiPartMixerValues(
+                            part, playbackPlan.swp00Controls->registers));
+                if (multiPartControlCalibration_) {
+                    layerResult.calibratedMultiPartControlRegisterCount =
+                        static_cast<std::uint8_t>(
+                            layerResult.calibratedMultiPartControlRegisterCount +
+                            multiPartControlCalibration_->apply(
+                                playbackPlan.effectiveMultiPartParameterBytes,
+                                playbackPlan.swp00Controls->registers));
+                }
+
+                if (!part.portamentoEnabled || !portamentoCalibration_)
+                    continue;
+                const auto duration = portamentoCalibration_->framesForTime(
+                    part.portamentoTime);
+                if (!duration || *duration == 0)
+                    continue;
+
+                const auto wantedSource = part.portamentoSourceNote;
+                for (auto previous = heldNotes_.rbegin();
+                     previous != heldNotes_.rend(); ++previous) {
+                    if (!previous->multiPart ||
+                        previous->midiChannel != midiChannel ||
+                        previous->note == note ||
+                        (wantedSource != 0xff && previous->note != wantedSource))
+                        continue;
+                    const auto sourceLease = std::find_if(
+                        previous->voices.rbegin(), previous->voices.rend(),
+                        [&](const VoiceLease& lease) {
+                            return lease.layerIndex == part.partIndex &&
+                                   !lease.drumSetupVoice &&
+                                   lease.hasMultiPartPlaybackPlan &&
+                                   lease.multiPartPlaybackPlan.elementIndex ==
+                                       playbackPlan.elementIndex;
+                        });
+                    if (sourceLease == previous->voices.rend())
+                        continue;
+                    Swp00EnvelopeStatus sourceEnvelope{};
+                    if (!readSwp00VoiceEnvelopeStatus(
+                            swp_, sourceLease->channel, sourceEnvelope, &error) ||
+                        !sourceEnvelope.active)
+                        continue;
+                    const auto sourcePitchWord = static_cast<std::uint16_t>(
+                        (static_cast<std::uint16_t>(swp_.read_register(
+                            channelRegister(0x34, sourceLease->channel))) << 8U) |
+                        swp_.read_register(channelRegister(0x35, sourceLease->channel)));
+                    if (decodeSwp00PitchStep(sourcePitchWord) == 0 ||
+                        sourcePitchWord == playbackPlan.pitchRegisterWord)
+                        break;
+
+                    rampStartWords[element] = sourcePitchWord;
+                    ramps[element].startPitchWord = sourcePitchWord;
+                    ramps[element].targetPitchWord = playbackPlan.pitchRegisterWord;
+                    ramps[element].totalFrames = *duration;
+                    ramps[element].elapsedFrames = 0;
+                    ramps[element].active = true;
+                    break;
+                }
+            }
+            if (!controlsValid || !error.empty()) {
+                if (!error.empty()) {
+                    layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
+                    layerResult.message = error.view();
+                }
+                result.layers.push_back(std::move(layerResult));
+                continue;
+            }
+
+            layerResult.elementCount = requiredChannels;
+            bool allElementsStarted = true;
+            for (std::size_t element = 0; element < prepared.plans.size(); ++element) {
+                auto& playbackPlan = plans[element];
+                const auto channel = playbackPlan.channel;
+                if (!applySwp00CompletePlaybackAndKeyOn(
+                        swp_, playbackPlan, allowHypothesis, &error)) {
+                    layerResult.status = Swp00LayerDispatchStatus::RegisterWriteFailed;
+                    layerResult.message = error.view();
+                    allElementsStarted = false;
+                    break;
+                }
+                if (ramps[element].active && rampStartWords[element] != 0) {
+                    swp_.write_register(channelRegister(0x34, channel),
+                        static_cast<std::uint8_t>(rampStartWords[element] >> 8U));
+                    swp_.write_register(channelRegister(0x35, channel),
+                        static_cast<std::uint8_t>(rampStartWords[element]));
+                }
+
+                layerResult.elementChannels[element] = channel;
+                layerResult.elementZoneIds[element] = playbackPlan.zoneId;
+                if (element == 0) {
+                    layerResult.channel = channel;
+                    layerResult.voiceZoneId = playbackPlan.zoneId;
+                }
+
+                voiceOwners_[channel] = {
+                    VoiceOwnerKind::MultiPart, part.partIndex, midiChannel
+                };
+                VoiceLease lease;
+                lease.layerIndex = part.partIndex;
+                lease.channel = channel;
+                lease.pitchBaseRegisterWord = playbackPlan.pitchBaseRegisterWord;
+                lease.receivesHold1 = part.receivesHold1;
+                lease.hold1Down = part.hold1Down;
+                lease.portamento = ramps[element];
+                lease.multiPartPlaybackPlan = playbackPlan;
+                lease.hasMultiPartPlaybackPlan = true;
+                held.voices.push_back(lease);
+
+                auto fallbackPlan = playbackPlan;
+                held.monoPartVoices.push_back({
+                    part.partIndex, lease, fallbackPlan, allowHypothesis
+                });
+                ++result.startedVoiceCount;
+            }
+
+            if (allElementsStarted) {
+                layerResult.status = Swp00LayerDispatchStatus::Started;
+            } else {
+                layerResult.elementCount = static_cast<std::uint8_t>(
+                    result.startedVoiceCount); // total physical voices already started
+            }
+            result.layers.push_back(std::move(layerResult));
+            continue;
+        }
+
         std::uint8_t channel = 0xff;
         std::array<std::uint8_t, 32> monoSupersededChannels{};
         std::array<bool, 32> monoSupersededSilenced{};

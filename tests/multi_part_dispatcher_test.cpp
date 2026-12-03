@@ -320,6 +320,46 @@ static int runMultiPartDispatcherTestSuite() {
     assertEnvelopeMode(swp, 0, 2);
     assert(dispatcher.heldNoteCount() == 0);
 
+    // A Poly XG Part dispatches all matching AWM2 elements as one note
+    // group, preserving Part-level Note Off and pitch-bend ownership.
+    Awm2VoiceMap multiElementVoices;
+    addXgProgramZone(multiElementVoices, 0, 0, 1, 1, 127);
+    Awm2VoiceZone secondPartElement = multiElementVoices.zones().front();
+    secondPartElement.id = "xg-0-0-1-element-1";
+    secondPartElement.elementIndex = 1;
+    secondPartElement.sourceNote = "synthetic second AWM2 element";
+    assert(multiElementVoices.addZone(secondPartElement) ==
+           Awm2VoiceMapStatus::Prepared);
+    Swp00 multiElementPartSwp;
+    Swp00VoiceDispatcher multiElementPartDispatcher(
+        multiElementPartSwp, multiElementVoices, samples, bus);
+    assert(multiElementPartDispatcher.prepareRealtimeCapacity(2, 4));
+    MultiModeState multiElementPartState;
+    clearElementReserves(multiElementPartState);
+    const auto multiElementPartStart =
+        multiElementPartDispatcher.noteOnMultiPart(
+            multiElementPartState, 0, 60, 100, true);
+    assert(multiElementPartStart.status == Swp00NoteOnStatus::Started);
+    assert(multiElementPartStart.startedVoiceCount == 2);
+    assert(multiElementPartStart.layers.size() == 1);
+    assert(multiElementPartStart.layers[0].elementCount == 2);
+    assert(multiElementPartStart.layers[0].elementChannels[0] == 0);
+    assert(multiElementPartStart.layers[0].elementChannels[1] == 1);
+    assertEnvelopeMode(multiElementPartSwp, 0, 0);
+    assertEnvelopeMode(multiElementPartSwp, 1, 0);
+    const auto multiElementPartBend =
+        multiElementPartDispatcher.dispatchMultiPartPitchBend(
+            multiElementPartState, 0, 0x7f, 0x7f);
+    assert(multiElementPartBend.accepted());
+    assert(multiElementPartBend.updatedVoiceCount == 2);
+    const auto multiElementPartOff =
+        multiElementPartDispatcher.noteOffMultiPart(0, 60, releaseSpeeds);
+    assert(multiElementPartOff.status == Swp00NoteOffStatus::Released);
+    assert(multiElementPartOff.releasedVoiceCount == 2);
+    assert(multiElementPartDispatcher.heldNoteCount() == 0);
+    assertEnvelopeMode(multiElementPartSwp, 0, 2);
+    assertEnvelopeMode(multiElementPartSwp, 1, 2);
+
     // Multi block rendering uses a summary-only CC123 path with no diagnostic
     // vector of Note Off objects.
     Swp00 realtimeAllOffSwp;
