@@ -59,6 +59,9 @@ The pitch conversion is generic SWP00 math. It does not discover the correct roo
 
 The CS1x Service Manual pin description confirms MA0–MA23 (24 address bits) and MD0–MD7 (8 data bits) on SWP00. The DM board schematic places two Wave ROM devices on the same local sound section, but the precise chip-select / address-window connectivity has not yet been read with sufficient confidence to enter a production mapping. The new API therefore leaves the map empty until a schematic-verified or dump-verified window is supplied.
 
+The same manual table gives the **ASIC package pin numbers**: MD0..MD7 are SWP00 inputs on pins 49, 51..57 (pin 50 is VSS, pin 58 is VDD); MA0..MA23 are SWP00 outputs on pins 59..65, 67..72, 74..79 and 81..85 (pins 66/80 are VSS, pin 73 is VDD). This package-level pinout is encoded in `include/cs1x/swp00_wave_memory_bus_pinout.hpp` and verified by `cs1x_swp00_wave_memory_bus_pinout_test`. It is a pin-to-bit map at the SWP00 package, **not** a trace of those package pins through the DM PCB to IC20 or IC22.
+
+
 ## Tests
 
 The new CTest target uses synthetic ROM bytes and explicitly hypothetical mapping windows. It exercises:
