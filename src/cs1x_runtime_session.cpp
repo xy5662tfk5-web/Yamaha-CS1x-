@@ -556,7 +556,7 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
                            std::to_string(expectedWave1Crc) + ", loaded " +
                            std::to_string(romAudit[0].crc32));
     if (romAudit[1].crc32 != static_cast<std::uint32_t>(expectedWave2Crc))
-        return fail(error, "Wave ROM 2 (IC21) CRC32 mismatch: runtime.ini expected "
+        return fail(error, "Wave ROM 2 (IC21) CRC32 mismatch: runtime.ini expected " +
                            std::to_string(expectedWave2Crc) + ", loaded " +
                            std::to_string(romAudit[1].crc32));
 
