@@ -339,6 +339,19 @@ static int runMultiPartDispatcherTestSuite() {
     const auto multiElementPartStart =
         multiElementPartDispatcher.noteOnMultiPart(
             multiElementPartState, 0, 60, 100, true);
+    if (multiElementPartStart.status != Swp00NoteOnStatus::Started) {
+        std::cerr << "Multi-element Multi Part start failed: status="
+                  << static_cast<unsigned>(multiElementPartStart.status)
+                  << " started=" << multiElementPartStart.startedVoiceCount
+                  << " layers=" << multiElementPartStart.layers.size() << '\\n';
+        for (const auto& layer : multiElementPartStart.layers) {
+            std::cerr << "  part=" << static_cast<unsigned>(layer.layerIndex)
+                      << " dispatch=" << static_cast<unsigned>(layer.status)
+                      << " map=" << static_cast<unsigned>(layer.voiceMapStatus)
+                      << " elements=" << static_cast<unsigned>(layer.elementCount)
+                      << " message=" << layer.message.view() << '\\n';
+        }
+    }
     assert(multiElementPartStart.status == Swp00NoteOnStatus::Started);
     assert(multiElementPartStart.startedVoiceCount == 2);
     assert(multiElementPartStart.layers.size() == 1);
