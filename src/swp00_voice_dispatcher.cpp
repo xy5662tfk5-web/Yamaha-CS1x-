@@ -489,6 +489,7 @@ void Swp00VoiceDispatcher::noteOnInto(
 
         layerResult.elementCount =
             static_cast<std::uint8_t>(prepared.plans.size());
+        std::uint8_t startedElementsInLayer = 0;
         bool allElementsStarted = true;
         for (std::size_t i = 0; i < prepared.plans.size(); ++i) {
             auto& playbackPlan = plans[i];
@@ -519,14 +520,14 @@ void Swp00VoiceDispatcher::noteOnInto(
             lease.hasPerformancePlaybackPlan = true;
             held.voices.push_back(std::move(lease));
             ++result.startedVoiceCount;
+            ++startedElementsInLayer;
         }
 
         if (allElementsStarted) {
             layerResult.status = Swp00LayerDispatchStatus::Started;
             ++completedLayerCount;
         } else {
-            layerResult.elementCount =
-                static_cast<std::uint8_t>(result.startedVoiceCount);
+            layerResult.elementCount = startedElementsInLayer;
         }
         result.layers.push_back(std::move(layerResult));
     }

@@ -200,8 +200,20 @@ Awm2VoiceMapMultiResult Awm2VoiceMap::prepareNotes(
                          "Not enough distinct SWP00 channels were supplied for all matching elements");
 
     // Use an ascending element order so bundle file ordering cannot change
-    // playback/channel allocation or regression-test results.
-    std::sort(matchingElements.begin(), matchingElements.begin() + matchingCount);
+    // playback/channel allocation or regression-test results. Keep the loops
+    // explicitly bounded by the fixed array size for static analyzers.
+    for (std::size_t i = 1; i < matchingElements.size(); ++i) {
+        if (i >= matchingCount)
+            break;
+        const auto value = matchingElements[i];
+        auto position = i;
+        while (position > 0 &&
+               matchingElements[position - 1] > value) {
+            matchingElements[position] = matchingElements[position - 1];
+            --position;
+        }
+        matchingElements[position] = value;
+    }
     for (std::uint8_t i = 0; i < matchingCount; ++i) {
         const auto prepared = prepareNote(
             request, channels[i], samples, busMap, kind, drumSetupIndex,
