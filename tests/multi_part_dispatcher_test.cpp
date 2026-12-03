@@ -1301,6 +1301,44 @@ static int runMultiPartDispatcherTestSuite() {
     assertEnvelopeMode(multiElementDrumSwp, 0, 2);
     assertEnvelopeMode(multiElementDrumSwp, 1, 2);
 
+    // Prepared grouped Drum Setup events must also stay allocation-free on
+    // the realtime thread, including the shared Drum Note Off path.
+    Swp00 multiElementDrumAuditSwp;
+    Swp00VoiceDispatcher multiElementDrumAuditDispatcher(
+        multiElementDrumSwp, multiElementDrumVoices, samples, bus);
+    assert(multiElementDrumAuditDispatcher.prepareRealtimeCapacity(2, 4));
+    MultiModeState multiElementDrumAuditState;
+    clearElementReserves(multiElementDrumAuditState);
+    assert(multiElementDrumAuditState.applyXgParameterChange(
+        xgPart(9, 0x04, {0x09})).applied());
+    assert(multiElementDrumAuditState.applyXgParameterChange(
+        xgPart(9, 0x07, {0x02})).applied());
+    assert(multiElementDrumAuditState.applyXgParameterChange(
+        xgPart(9, 0x01, {0x7f})).applied());
+    assert(multiElementDrumAuditState.applyXgParameterChange(
+        xgPart(9, 0x02, {0x00})).applied());
+    assert(multiElementDrumAuditState.applyXgParameterChange(
+        xgPart(9, 0x03, {0x00})).applied());
+    assert(multiElementDrumAuditState.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x09, {0x01})).applied());
+    assert(multiElementDrumAuditState.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x0a, {0x01})).applied());
+    Swp00NoteOnResult multiElementDrumAuditOn;
+    Swp00NoteOffResult multiElementDrumAuditOff;
+    trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
+    multiElementDrumAuditDispatcher.noteOnDrumSetupInto(
+        multiElementDrumAuditState, 9, 60, 100, multiElementDrumAuditOn, true);
+    multiElementDrumAuditDispatcher.noteOffMultiPartInto(
+        9, 60, releaseSpeeds, multiElementDrumAuditOff);
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+    assert(multiElementDrumAuditOn.status == Swp00NoteOnStatus::Started);
+    assert(multiElementDrumAuditOn.startedVoiceCount == 2);
+    assert(multiElementDrumAuditOff.status == Swp00NoteOffStatus::Released);
+    assert(multiElementDrumAuditOff.releasedVoiceCount == 2);
+    assert(multiElementDrumAuditDispatcher.heldNoteCount() == 0);
+    assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
+
     // The same DumpVerified calibration API applies per-key Drum Setup
     // Level/Pan/FX values to the active SWP00 voice. Synthetic tables here
     // verify register routing only, not authentic Yamaha transfer curves.

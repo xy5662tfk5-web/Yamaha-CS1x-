@@ -228,9 +228,10 @@ struct Swp00AllSoundOffResult {
 // router to explicit AWM2 zone/sample maps and the same 32-channel SWP00 pool.
 // The dispatcher only uses envelope-inactive channels for new Poly voices;
 // it never steals an active voice. Multi Part Element Reserve is enforced
-// against physical SWP00 element channels. Poly/Same-Note Multi Parts can
-// start grouped AWM2 elements; multi-element Mono/Same-Note Single is
-// explicitly rejected until per-element priority/fallback handling is ready.
+// against physical SWP00 element channels. Poly/Same-Note Multi Parts and
+// Drum Setup keys can start grouped AWM2 elements. Multi-element
+// Mono/Same-Note Single is explicitly rejected until per-element priority
+// and fallback handling are ready.
 //
 // Note Off requires caller-supplied SWP00 release-speed bytes: four entries
 // for Performance layers or sixteen for Multi Parts. The CS1x/XG envelope
