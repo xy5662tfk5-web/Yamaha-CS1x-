@@ -329,9 +329,31 @@ int main() {
     assert(allElements.plans[1].elementIndex == 1);
     assert(allElements.plans[0].channel == 5);
     assert(allElements.plans[1].channel == 6);
+    auto simultaneousElement2 = zone;
+    simultaneousElement2.id = "simultaneous-element-2";
+    simultaneousElement2.elementIndex = 2;
+    assert(voices.addZone(simultaneousElement2) == Awm2VoiceMapStatus::Prepared);
+    auto simultaneousElement3 = zone;
+    simultaneousElement3.id = "simultaneous-element-3";
+    simultaneousElement3.elementIndex = 3;
+    assert(voices.addZone(simultaneousElement3) == Awm2VoiceMapStatus::Prepared);
+
+    const auto allFourElements = voices.prepareLayerNotes(
+        request, elementChannels, 4, samples, bus, true);
+    assert(allFourElements.prepared());
+    assert(allFourElements.plans.size() == 4);
+    for (std::size_t element = 0; element < allFourElements.plans.size(); ++element) {
+        assert(allFourElements.plans[element].elementIndex == element);
+        assert(allFourElements.plans[element].channel == elementChannels[element]);
+    }
     assert(voices.prepareLayerNotes(
-        request, elementChannels, 1, samples, bus, true).status ==
+        request, elementChannels, 3, samples, bus, true).status ==
         Awm2VoiceMapStatus::InsufficientChannels);
+
+    auto outOfRangeElement = zone;
+    outOfRangeElement.id = "out-of-range-element";
+    outOfRangeElement.elementIndex = cs1x::kMaxAwm2ElementsPerVoice;
+    assert(voices.addZone(outOfRangeElement) == Awm2VoiceMapStatus::InvalidZone);
 
 return 0;
 }
