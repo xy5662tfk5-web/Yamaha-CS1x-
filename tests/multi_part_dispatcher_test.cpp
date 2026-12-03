@@ -579,6 +579,70 @@ static int runMultiPartDispatcherTestSuite() {
     assert(allocationAuditMultiDispatcher.heldNoteCount() == 0);
     assert(trackedMultiAllocations == 0);
 
+    // A Mono Part with a two-element voice must take over both element
+    // channels together and restore both lower-key snapshots on Note Off.
+    Swp00 groupedMonoSwp;
+    Swp00VoiceDispatcher groupedMonoDispatcher(
+        groupedMonoSwp, multiElementVoices, samples, bus);
+    assert(groupedMonoDispatcher.prepareRealtimeCapacity(4, 4));
+    MultiModeState groupedMonoMulti;
+    clearElementReserves(groupedMonoMulti);
+    assert(groupedMonoMulti.applyXgParameterChange(
+        xgPart(0, 0x05, {0x00})).applied()); // Mono
+    assert(groupedMonoMulti.applyXgParameterChange(
+        xgPart(0, 0x06, {0x01})).applied()); // Same Note Multi
+
+    const auto groupedMonoLower = groupedMonoDispatcher.noteOnMultiPart(
+        groupedMonoMulti, 0, 60, 100, true);
+    assert(groupedMonoLower.status == Swp00NoteOnStatus::Started);
+    assert(groupedMonoLower.startedVoiceCount == 2);
+    assert(groupedMonoLower.layers[0].elementCount == 2);
+    const auto groupedMonoChannel0 = groupedMonoLower.layers[0].elementChannels[0];
+    const auto groupedMonoChannel1 = groupedMonoLower.layers[0].elementChannels[1];
+    assert(groupedMonoChannel0 != groupedMonoChannel1);
+    const auto readGroupedMonoPitch = [&groupedMonoSwp](std::uint8_t channel) {
+        return static_cast<std::uint16_t>(
+            (static_cast<std::uint16_t>(
+                 groupedMonoSwp.read_register(channelRegister(0x34, channel))) << 8U) |
+            groupedMonoSwp.read_register(channelRegister(0x35, channel)));
+    };
+    const auto groupedMonoLowerPitch0 = readGroupedMonoPitch(groupedMonoChannel0);
+    const auto groupedMonoLowerPitch1 = readGroupedMonoPitch(groupedMonoChannel1);
+    assertEnvelopeMode(groupedMonoSwp, groupedMonoChannel0, 0);
+    assertEnvelopeMode(groupedMonoSwp, groupedMonoChannel1, 0);
+
+    const auto groupedMonoUpper = groupedMonoDispatcher.noteOnMultiPart(
+        groupedMonoMulti, 0, 64, 100, true);
+    assert(groupedMonoUpper.status == Swp00NoteOnStatus::Started);
+    assert(groupedMonoUpper.startedVoiceCount == 2);
+    assert(groupedMonoUpper.layers[0].elementChannels[0] == groupedMonoChannel0);
+    assert(groupedMonoUpper.layers[0].elementChannels[1] == groupedMonoChannel1);
+    assert(groupedMonoDispatcher.heldNoteCount() == 2);
+    const auto groupedMonoUpperPitch0 = readGroupedMonoPitch(groupedMonoChannel0);
+    const auto groupedMonoUpperPitch1 = readGroupedMonoPitch(groupedMonoChannel1);
+    assert(groupedMonoUpperPitch0 != groupedMonoLowerPitch0);
+    assert(groupedMonoUpperPitch1 != groupedMonoLowerPitch1);
+
+    const auto groupedMonoUpperOff = groupedMonoDispatcher.noteOffMultiPart(
+        0, 64, releaseSpeeds);
+    assert(groupedMonoUpperOff.status == Swp00NoteOffStatus::Released);
+    assert(groupedMonoUpperOff.releasedVoiceCount == 0);
+    assert(groupedMonoUpperOff.resumedMonophonicVoiceCount == 2);
+    assert(groupedMonoDispatcher.heldNoteCount() == 1);
+    assertEnvelopeMode(groupedMonoSwp, groupedMonoChannel0, 0);
+    assertEnvelopeMode(groupedMonoSwp, groupedMonoChannel1, 0);
+    assert(readGroupedMonoPitch(groupedMonoChannel0) == groupedMonoLowerPitch0);
+    assert(readGroupedMonoPitch(groupedMonoChannel1) == groupedMonoLowerPitch1);
+
+    const auto groupedMonoLowerOff = groupedMonoDispatcher.noteOffMultiPart(
+        0, 60, releaseSpeeds);
+    assert(groupedMonoLowerOff.status == Swp00NoteOffStatus::Released);
+    assert(groupedMonoLowerOff.releasedVoiceCount == 2);
+    assert(groupedMonoLowerOff.resumedMonophonicVoiceCount == 0);
+    assert(groupedMonoDispatcher.heldNoteCount() == 0);
+    assertEnvelopeMode(groupedMonoSwp, groupedMonoChannel0, 2);
+    assertEnvelopeMode(groupedMonoSwp, groupedMonoChannel1, 2);
+
     // Mono Parts reuse their one active SWP00 channel for each new key.
     // A stale Note Off for a superseded key must not release the latest note.
     Swp00 monoSwp;
