@@ -2447,7 +2447,15 @@ bool Swp00VoiceDispatcher::restoreMonophonicPartFallback(
         // remains aligned on the physical channel set now owned by Mono.
         auto restoredPlan = snapshot->plan;
         restoredPlan.channel = activeLease.channel;
+        const auto* sample = samples_.find(restoredPlan.sampleId.view());
+        if (!sample)
+            return false;
         FixedString<255> error;
+        if (!encodeSwp00SampleRegisterWrites(
+                *sample, activeLease.channel, busMap_,
+                restoredPlan.sampleRegisterWrites,
+                snapshot->allowHypothesis, &error))
+            return false;
         if (!applySwp00CompletePlaybackAndKeyOn(
                 swp_, restoredPlan, snapshot->allowHypothesis, &error))
             return false;
