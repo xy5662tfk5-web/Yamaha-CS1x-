@@ -37,15 +37,34 @@ public:
 
         const auto bundleDirectory = cs1x::defaultCs1xRuntimeBundleDirectory();
         if (!bundleDirectory.empty()) {
-            runtime_ = std::make_unique<cs1x::Cs1xRuntimeSession>();
             std::string loadError;
-            if (!runtime_->loadBundleDirectory(bundleDirectory, false, &loadError)) {
+            if (!loadRuntimeBundle(bundleDirectory, &loadError)) {
                 NSLog(@"CS1x Standalone: runtime bundle not activated: %s",
                       loadError.c_str());
-                runtime_.reset();
             }
         }
     }
+
+    // Prepare a replacement session off the audio path. The native app stops
+    // CoreAudio and disconnects CoreMIDI before calling this method, so the
+    // owning pointer is never replaced while a host callback can access it.
+    bool loadRuntimeBundle(const std::string& directory,
+                           std::string* error = nullptr) {
+        if (directory.empty()) {
+            if (error) *error = "Runtime bundle directory is empty";
+            return false;
+        }
+        auto candidate = std::make_unique<cs1x::Cs1xRuntimeSession>();
+        if (!candidate->loadBundleDirectory(directory, false, error))
+            return false;
+        runtime_ = std::move(candidate);
+        return true;
+    }
+
+    bool runtimeReady() const noexcept {
+        return runtime_ && runtime_->ready();
+    }
+
     void setParameter(UInt32 id,float value) noexcept {
         const auto clamped = std::clamp(value, 0.0f, 127.0f);
         if (runtime_ && runtime_->ready()) {
@@ -225,7 +244,27 @@ private:
     const OSStatus audioStatus=_audio->start();const OSStatus midiStatus=_audio->startMIDI();
     const NSRect frame=NSMakeRect(0,0,1440,499);
     _window=[[NSWindow alloc]initWithContentRect:frame styleMask:(NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskMiniaturizable|NSWindowStyleMaskResizable) backing:NSBackingStoreBuffered defer:NO];
-    [_window setTitle:@"Yamaha CS1x — Standalone"];[_window setMinSize:NSMakeSize(1024,355)];[_window center];
+    [_window setMinSize:NSMakeSize(1024,355)];[_window center];
+    [self updateRuntimeWindowTitle];
+
+    NSMenu *mainMenu = [[NSMenu alloc] initWithTitle:@"Main Menu"];
+    NSMenuItem *fileMenuItem = [[NSMenuItem alloc] initWithTitle:@"File"
+        action:nil keyEquivalent:@""];
+    NSMenu *fileMenu = [[NSMenu alloc] initWithTitle:@"File"];
+    NSMenuItem *loadBundleItem = [[NSMenuItem alloc]
+        initWithTitle:@"Load Verified Runtime Bundle…"
+        action:@selector(loadRuntimeBundle:) keyEquivalent:@"o"];
+    [loadBundleItem setKeyEquivalentModifierMask:
+        (NSEventModifierFlagCommand | NSEventModifierFlagShift)];
+    [loadBundleItem setTarget:self];
+    [fileMenu addItem:loadBundleItem];
+    [fileMenu addItem:[NSMenuItem separatorItem]];
+    NSMenuItem *quitItem = [[NSMenuItem alloc] initWithTitle:@"Quit Yamaha CS1x"
+        action:@selector(terminate:) keyEquivalent:@"q"];
+    [fileMenu addItem:quitItem];
+    [fileMenuItem setSubmenu:fileMenu];
+    [mainMenu addItem:fileMenuItem];
+    [NSApp setMainMenu:mainMenu];
     WKWebViewConfiguration *configuration=[[WKWebViewConfiguration alloc]init];WKUserContentController *controller=[[WKUserContentController alloc]init];
     [controller addScriptMessageHandler:self name:@"cs1x"];configuration.userContentController=controller;
     _webView=[[WKWebView alloc]initWithFrame:frame configuration:configuration];_webView.autoresizingMask=NSViewWidthSizable|NSViewHeightSizable;
@@ -236,7 +275,68 @@ private:
     else if(midiStatus!=noErr)NSLog(@"CS1x Standalone MIDI setup returned %d",(int)midiStatus);
     [_window makeKeyAndOrderFront:nil];[NSApp activateIgnoringOtherApps:YES];
 }
-- (void)userContentController:(WKUserContentController *)userContentController didReceiveScriptMessage:(WKScriptMessage *)message {
+- (void)updateRuntimeWindowTitle {
+    if (_window == nil || _engine == nullptr) return;
+    [_window setTitle:_engine->runtimeReady()
+        ? @"Yamaha CS1x — Verified Runtime"
+        : @"Yamaha CS1x — Audition Tone"];
+}
+
+- (void)loadRuntimeBundle:(id)sender {
+    (void)sender;
+    NSOpenPanel *panel = [NSOpenPanel openPanel];
+    [panel setCanChooseFiles:NO];
+    [panel setCanChooseDirectories:YES];
+    [panel setAllowsMultipleSelection:NO];
+    [panel setPrompt:@"Load Runtime Bundle"];
+    [panel setMessage:@"Choose a folder containing runtime.ini and the evidence-verified CS1x runtime assets."];
+
+    if ([panel runModal] != NSModalResponseOK || [panel URL] == nil)
+        return;
+
+    const char *directoryPath = [[panel URL] fileSystemRepresentation];
+    if (directoryPath == nullptr) return;
+
+    // Stop both callback sources before swapping the session. The bundle loader
+    // validates into a temporary session; on failure the previous session stays
+    // active and is restarted unchanged.
+    if (_audio) _audio->stop();
+    std::string loadError;
+    const bool loaded = _engine &&
+        _engine->loadRuntimeBundle(directoryPath, &loadError);
+
+    const OSStatus audioStatus = _audio ? _audio->start() : kAudio_ParamError;
+    const OSStatus midiStatus = _audio ? _audio->startMIDI() : kAudio_ParamError;
+    [self updateRuntimeWindowTitle];
+
+    if (audioStatus != noErr || midiStatus != noErr || !loaded) {
+        NSAlert *alert = [[NSAlert alloc] init];
+        alert.alertStyle = NSAlertStyleWarning;
+        if (!loaded) {
+            alert.messageText = @"Runtime Bundle was not activated";
+            alert.informativeText = [NSString stringWithUTF8String:
+                (loadError.empty() ? "The selected folder is not a valid CS1x Runtime Bundle."
+                                   : loadError.c_str())];
+        } else if (audioStatus != noErr) {
+            alert.messageText = @"Audio output could not be restarted";
+            alert.informativeText = [NSString stringWithFormat:
+                @"CoreAudio error: %d", static_cast<int>(audioStatus)];
+        } else {
+            alert.messageText = @"MIDI input could not be restarted";
+            alert.informativeText = [NSString stringWithFormat:
+                @"CoreMIDI error: %d", static_cast<int>(midiStatus)];
+        }
+        [alert beginSheetModalForWindow:_window completionHandler:nil];
+        return;
+    }
+
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.messageText = @"CS1x Runtime Bundle activated";
+    alert.informativeText = @"The verified ROM, SWP00 wave-bus map, AWM2 sample map and voice zones are now active.";
+    [alert beginSheetModalForWindow:_window completionHandler:nil];
+}
+
+- (void)userContentController:(WKUserContentController *)userContentController didReceiveScriptMessage:(WKScriptMessage *)message {- (void)userContentController:(WKUserContentController *)userContentController didReceiveScriptMessage:(WKScriptMessage *)message {
     (void)userContentController;if(![message.body isKindOfClass:[NSDictionary class]])return;
     NSDictionary *payload=(NSDictionary *)message.body;NSString *kind=payload[@"kind"];
     if([kind isEqualToString:@"parameter"])_engine->setParameter([payload[@"id"] unsignedIntValue],[payload[@"value"] floatValue]);
