@@ -11,6 +11,14 @@ enum class Cs1xDecoderKind : std::uint8_t {
     ThreeTo8
 };
 
+struct Cs1xDecoderPowerPins {
+    std::uint8_t vccPin{};
+    std::uint8_t groundPin{};
+};
+
+inline constexpr Cs1xDecoderPowerPins kCs1xIc9PowerPins{16, 8};
+inline constexpr Cs1xDecoderPowerPins kCs1xIc12PowerPins{16, 8};
+
 struct Cs1xDemux2To4SectionPins {
     std::uint8_t activeLowEnablePin{};
     std::uint8_t selectAPin{};
