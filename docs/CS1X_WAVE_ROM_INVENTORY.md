@@ -134,6 +134,49 @@ Sources:
 
 CRC32 is a file-integrity identifier, not proof that a dump is genuine or correctly wired. No original Yamaha ROM content is included in the tests; the tests generate synthetic patterns only to verify sizes and independent address spaces.
 
+## SWP00 package-level wave-bus pinout
+
+The CS1x Service Manual's SWP00 LSI pin-description table (printed page 17; ManualsLib page 15/61) gives the physical pins and directions for both memory buses. The new C++ reference in `include/cs1x/swp00_wave_memory_bus_pinout.hpp` records these exact ASIC pin numbers and the dedicated test checks every bit-to-pin entry:
+
+| Bus bit | SWP00 pin | Direction at SWP00 |
+|---|---:|---|
+| MD0 | 49 | Input |
+| MD1 | 51 | Input |
+| MD2 | 52 | Input |
+| MD3 | 53 | Input |
+| MD4 | 54 | Input |
+| MD5 | 55 | Input |
+| MD6 | 56 | Input |
+| MD7 | 57 | Input |
+| MA0 | 59 | Output |
+| MA1 | 60 | Output |
+| MA2 | 61 | Output |
+| MA3 | 62 | Output |
+| MA4 | 63 | Output |
+| MA5 | 64 | Output |
+| MA6 | 65 | Output |
+| MA7 | 67 | Output |
+| MA8 | 68 | Output |
+| MA9 | 69 | Output |
+| MA10 | 70 | Output |
+| MA11 | 71 | Output |
+| MA12 | 72 | Output |
+| MA13 | 74 | Output |
+| MA14 | 75 | Output |
+| MA15 | 76 | Output |
+| MA16 | 77 | Output |
+| MA17 | 78 | Output |
+| MA18 | 79 | Output |
+| MA19 | 81 | Output |
+| MA20 | 82 | Output |
+| MA21 | 83 | Output |
+| MA22 | 84 | Output |
+| MA23 | 85 | Output |
+
+The omitted package pins are not address/data bits: pin 50 is VSS between MD0 and MD1; pin 58 is VDD; pins 66 and 80 are VSS; pin 73 is VDD. The table describes the SWP00 ASIC package, not a traced board netlist. It does **not** identify which MA pins reach each physical ROM address input, which decoder output selects IC20/IC22, or whether intermediate logic transforms the address. Those board connections remain open.
+
+Source: Yamaha CS1x Service Manual, SWP00 LSI pin description (printed page 17; ManualsLib page 15/61): https://www.manualslib.com/manual/4081037/Yamaha-Cs1x.html?page=15
+
 ## SWP00 address-map and sample-map layer
 
 The repository now contains `Swp00WaveBusMap` and `Awm2SampleMap`. Neither installs a guessed CS1x chip-select mapping. Each physical window must be entered with explicit evidence, and the sample-map validator refuses a sample whose encoded byte span is not covered by eligible bus windows.
