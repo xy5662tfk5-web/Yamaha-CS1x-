@@ -26,6 +26,17 @@ inline constexpr std::array<Cs1xDemux2To4SectionPins, 2> kCs1xIc9SectionPins{{
     {15, 14, 13, {12, 11, 10, 9}}
 }};
 
+// Returns a four-bit HIGH-level mask for one HC139 section. A set bit means
+// that output is HIGH; the selected output bit is cleared when /G is active.
+// selectB is the high-order address input, selectA is the low-order input.
+constexpr std::uint8_t tc74hc139HighOutputMask(
+    bool enableHigh, bool selectA, bool selectB) noexcept {
+    if (enableHigh) return 0x0f;
+    const auto selected = static_cast<std::uint8_t>(
+        (selectB ? 2u : 0u) | (selectA ? 1u : 0u));
+    return static_cast<std::uint8_t>(0x0fu ^ (1u << selected));
+}
+
 struct Cs1xBoardDecoderSpec {
     std::string_view referenceDesignator{};
     std::string_view partMarking{};
