@@ -40,6 +40,7 @@ Awm2VoiceMapStatus Awm2VoiceMap::addZone(const Awm2VoiceZone& zone,
         zone.id.size() > FixedString<96>::capacity() ||
         zone.sampleId.size() > FixedString<255>::capacity() ||
         zone.programNumber < 1 || zone.programNumber > 128 ||
+        zone.elementIndex >= kMaxAwm2ElementsPerVoice ||
         zone.keyLow > zone.keyHigh || zone.velocityLow > zone.velocityHigh ||
         zone.rootKey > 127 || zone.rootPitchWord == 0 ||
         zone.bankMsb > 127 || zone.bankLsb > 127 ||
@@ -101,6 +102,120 @@ Awm2VoiceMapResult Awm2VoiceMap::prepareDrumNote(
                        drumSetupIndex, allowHypothesis);
 }
 
+Awm2VoiceMapMultiResult Awm2VoiceMap::prepareLayerNotes(
+    const LayerNoteRequest& request,
+    const std::array<std::uint8_t, kMaxAwm2ElementsPerVoice>& channels,
+    std::uint8_t channelCount,
+    const Awm2SampleMap& samples,
+    const Swp00WaveBusMap& busMap,
+    bool allowHypothesis) const {
+    return prepareNotes(request, channels, channelCount, samples, busMap,
+                        Awm2VoiceZoneKind::Melodic, 0xff, allowHypothesis);
+}
+
+Awm2VoiceMapMultiResult Awm2VoiceMap::prepareDrumNotes(
+    const LayerNoteRequest& request,
+    std::uint8_t drumSetupIndex,
+    const std::array<std::uint8_t, kMaxAwm2ElementsPerVoice>& channels,
+    std::uint8_t channelCount,
+    const Awm2SampleMap& samples,
+    const Swp00WaveBusMap& busMap,
+    bool allowHypothesis) const {
+    if (drumSetupIndex >= 2) {
+        Awm2VoiceMapMultiResult out;
+        out.status = Awm2VoiceMapStatus::InvalidRequest;
+        out.message = "Drum Setup index must be 0 or 1";
+        return out;
+    }
+    return prepareNotes(request, channels, channelCount, samples, busMap,
+                        Awm2VoiceZoneKind::DrumSetup, drumSetupIndex,
+                        allowHypothesis);
+}
+
+Awm2VoiceMapMultiResult Awm2VoiceMap::prepareNotes(
+    const LayerNoteRequest& request,
+    const std::array<std::uint8_t, kMaxAwm2ElementsPerVoice>& channels,
+    std::uint8_t channelCount,
+    const Awm2SampleMap& samples,
+    const Swp00WaveBusMap& busMap,
+    Awm2VoiceZoneKind kind,
+    std::uint8_t drumSetupIndex,
+    bool allowHypothesis) const {
+    Awm2VoiceMapMultiResult out;
+    const auto failMulti = [&out](Awm2VoiceMapStatus status,
+                                  std::string_view message) {
+        out.plans.clear();
+        out.status = status;
+        out.message = message;
+        return out;
+    };
+
+    if (channelCount == 0 || channelCount > kMaxAwm2ElementsPerVoice)
+        return failMulti(Awm2VoiceMapStatus::InvalidRequest,
+                         "Element channel count must be between 1 and 4");
+    for (std::uint8_t i = 0; i < channelCount; ++i) {
+        if (channels[i] >= 32)
+            return failMulti(Awm2VoiceMapStatus::InvalidRequest,
+                             "Element channel is outside SWP00 range 0..31");
+        for (std::uint8_t j = 0; j < i; ++j) {
+            if (channels[i] == channels[j])
+                return failMulti(Awm2VoiceMapStatus::InvalidRequest,
+                                 "Element channels must be unique");
+        }
+    }
+
+    std::array<std::uint8_t, kMaxAwm2ElementsPerVoice> matchingElements{};
+    std::uint8_t matchingCount = 0;
+    for (const auto& zone : zones_) {
+        if (zone.kind != kind ||
+            (kind == Awm2VoiceZoneKind::DrumSetup &&
+             zone.drumSetupIndex != drumSetupIndex) ||
+            (requestedElementIndex != 0xff &&
+             zone.elementIndex != requestedElementIndex) ||
+            zone.bankMsb != request.voiceBankMsb ||
+            zone.bankLsb != request.voiceBankLsb ||
+            zone.programNumber != request.voiceNumber ||
+            request.outputNote < zone.keyLow ||
+            request.outputNote > zone.keyHigh ||
+            request.inputVelocity < zone.velocityLow ||
+            request.inputVelocity > zone.velocityHigh)
+            continue;
+
+        bool seen = false;
+        for (std::uint8_t i = 0; i < matchingCount; ++i)
+            seen = seen || matchingElements[i] == zone.elementIndex;
+        if (seen) {
+            return failMulti(Awm2VoiceMapStatus::OverlappingZones,
+                             "More than one zone for the same element matches this key/velocity");
+        }
+        if (matchingCount >= kMaxAwm2ElementsPerVoice)
+            return failMulti(Awm2VoiceMapStatus::TooManyElements,
+                             "Voice maps more than four simultaneous AWM2 elements");
+        matchingElements[matchingCount++] = zone.elementIndex;
+    }
+
+    if (matchingCount == 0)
+        return failMulti(Awm2VoiceMapStatus::NoMatchingZone,
+                         "No voice zone matches this bank/program/key/velocity combination");
+    if (matchingCount > channelCount)
+        return failMulti(Awm2VoiceMapStatus::InsufficientChannels,
+                         "Not enough distinct SWP00 channels were supplied for all matching elements");
+
+    // Use an ascending element order so bundle file ordering cannot change
+    // playback/channel allocation or regression-test results.
+    std::sort(matchingElements.begin(), matchingElements.begin() + matchingCount);
+    for (std::uint8_t i = 0; i < matchingCount; ++i) {
+        const auto prepared = prepareNote(
+            request, channels[i], samples, busMap, kind, drumSetupIndex,
+            allowHypothesis, matchingElements[i]);
+        if (!prepared.prepared())
+            return failMulti(prepared.status, prepared.message.view());
+        out.plans.push_back(prepared.plan);
+    }
+    out.status = Awm2VoiceMapStatus::Prepared;
+    return out;
+}
+
 Awm2VoiceMapResult Awm2VoiceMap::prepareNote(
     const LayerNoteRequest& request,
     std::uint8_t channel,
@@ -108,7 +223,8 @@ Awm2VoiceMapResult Awm2VoiceMap::prepareNote(
     const Swp00WaveBusMap& busMap,
     Awm2VoiceZoneKind kind,
     std::uint8_t drumSetupIndex,
-    bool allowHypothesis) const {
+    bool allowHypothesis,
+    std::uint8_t requestedElementIndex) const {
     if (channel >= 32 || request.voiceNumber < 1 || request.voiceNumber > 128 ||
         request.inputNote > 127 || request.outputNote > 127 ||
         request.inputVelocity == 0 || request.inputVelocity > 127 ||
@@ -659,6 +775,8 @@ std::string_view awm2VoiceMapStatusName(Awm2VoiceMapStatus status) noexcept {
     case Awm2VoiceMapStatus::InvalidSample: return "invalid-sample";
     case Awm2VoiceMapStatus::EvidenceNotVerified: return "evidence-not-verified";
     case Awm2VoiceMapStatus::MissingVoiceControlProfile: return "missing-voice-control-profile";
+    case Awm2VoiceMapStatus::TooManyElements: return "too-many-elements";
+    case Awm2VoiceMapStatus::InsufficientChannels: return "insufficient-channels";
     }
     return "unknown";
 }

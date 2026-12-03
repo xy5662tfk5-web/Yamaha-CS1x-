@@ -318,5 +318,20 @@ int main() {
     assert(voices.addZone(sameElementOverlap) ==
            cs1x::Awm2VoiceMapStatus::OverlappingZones);
 
+    const std::array<std::uint8_t, cs1x::kMaxAwm2ElementsPerVoice> elementChannels{{
+        5, 6, 7, 8
+    }};
+    const auto allElements = voices.prepareLayerNotes(
+        request, elementChannels, 2, samples, bus, true);
+    assert(allElements.prepared());
+    assert(allElements.plans.size() == 2);
+    assert(allElements.plans[0].elementIndex == 0);
+    assert(allElements.plans[1].elementIndex == 1);
+    assert(allElements.plans[0].channel == 5);
+    assert(allElements.plans[1].channel == 6);
+    assert(voices.prepareLayerNotes(
+        request, elementChannels, 1, samples, bus, true).status ==
+        Awm2VoiceMapStatus::InsufficientChannels);
+
 return 0;
 }

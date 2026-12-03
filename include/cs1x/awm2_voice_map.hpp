@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cs1x/awm2_sample_map.hpp"
+#include "cs1x/fixed_capacity_vector.hpp"
 #include "cs1x/fixed_string.hpp"
 #include "cs1x/swp00_pitch.hpp"
 #include "cs1x/performance.hpp"
@@ -25,8 +26,12 @@ enum class Awm2VoiceMapStatus : std::uint8_t {
     MissingSample,
     InvalidSample,
     EvidenceNotVerified,
-    MissingVoiceControlProfile
+    MissingVoiceControlProfile,
+    TooManyElements,
+    InsufficientChannels
 };
+
+constexpr std::size_t kMaxAwm2ElementsPerVoice = 4;
 
 struct Awm2VoiceControlBlock {
     std::array<std::uint8_t, 16> registers{};
@@ -126,6 +131,16 @@ struct Awm2VoiceMapResult {
 };
 
 
+struct Awm2VoiceMapMultiResult {
+    Awm2VoiceMapStatus status{Awm2VoiceMapStatus::InvalidRequest};
+    FixedString<255> message;
+    FixedCapacityVector<Awm2VoicePlaybackPlan, kMaxAwm2ElementsPerVoice> plans;
+
+    bool prepared() const noexcept {
+        return status == Awm2VoiceMapStatus::Prepared && !plans.empty();
+    }
+};
+
 class Awm2VoiceMap {
 public:
     Awm2VoiceMapStatus addZone(const Awm2VoiceZone& zone,
@@ -149,6 +164,23 @@ public:
         const Swp00WaveBusMap& busMap,
         bool allowHypothesis = false) const;
 
+    Awm2VoiceMapMultiResult prepareLayerNotes(
+        const LayerNoteRequest& request,
+        const std::array<std::uint8_t, kMaxAwm2ElementsPerVoice>& channels,
+        std::uint8_t channelCount,
+        const Awm2SampleMap& samples,
+        const Swp00WaveBusMap& busMap,
+        bool allowHypothesis = false) const;
+
+    Awm2VoiceMapMultiResult prepareDrumNotes(
+        const LayerNoteRequest& request,
+        std::uint8_t drumSetupIndex,
+        const std::array<std::uint8_t, kMaxAwm2ElementsPerVoice>& channels,
+        std::uint8_t channelCount,
+        const Awm2SampleMap& samples,
+        const Swp00WaveBusMap& busMap,
+        bool allowHypothesis = false) const;
+
 private:
     Awm2VoiceMapResult prepareNote(
         const LayerNoteRequest& request,
@@ -157,8 +189,18 @@ private:
         const Swp00WaveBusMap& busMap,
         Awm2VoiceZoneKind kind,
         std::uint8_t drumSetupIndex,
-        bool allowHypothesis) const;
+        bool allowHypothesis,
+        std::uint8_t requestedElementIndex = 0xff) const;
 
+    Awm2VoiceMapMultiResult prepareNotes(
+        const LayerNoteRequest& request,
+        const std::array<std::uint8_t, kMaxAwm2ElementsPerVoice>& channels,
+        std::uint8_t channelCount,
+        const Awm2SampleMap& samples,
+        const Swp00WaveBusMap& busMap,
+        Awm2VoiceZoneKind kind,
+        std::uint8_t drumSetupIndex,
+        bool allowHypothesis) const;
 
     std::vector<Awm2VoiceZone> zones_;
 };
