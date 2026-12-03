@@ -46,7 +46,7 @@ class Mu10ReferenceParserTests(unittest.TestCase):
         self.assertEqual(parsed["attenuation"], 5)
         self.assertEqual(parsed["pitch_coarse_signed"], -2)
         self.assertEqual(parsed["pitch_fine_signed_cents"], 127)
-        self.assertEqual(parsed["attack_preloop_samples"], 0x1234)
+        self.assertEqual(parsed["attack_length_samples"], 0x1234)
         self.assertEqual(parsed["loop_length_samples"], 0x0102)
         self.assertEqual(parsed["loop_point_address_24bit"], 0x123456)
         self.assertEqual(parsed["sample_format_code"], 1)
