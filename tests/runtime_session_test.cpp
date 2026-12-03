@@ -244,6 +244,19 @@ int main() {
     assert(!pathSession.ready());
     assert(error.find("..") != std::string::npos);
 
+    // A production runtime bundle must pin both physical ROM images.
+    auto incompleteManifest = makeRuntimeIni("wave1.bin", wave1Crc, wave2Crc);
+    const auto crcKey = incompleteManifest.find("wave_rom_1_crc32=");
+    assert(crcKey != std::string::npos);
+    const auto crcLineEnd = incompleteManifest.find('\\n', crcKey);
+    assert(crcLineEnd != std::string::npos);
+    incompleteManifest.erase(crcKey, crcLineEnd - crcKey + 1);
+    writeText(manifest, incompleteManifest);
+    Cs1xRuntimeSession missingWave1ChecksumSession;
+    assert(!missingWave1ChecksumSession.loadBundleDirectory(root.string(), true, &error));
+    assert(!missingWave1ChecksumSession.ready());
+    assert(error.find("wave_rom_1_crc32") != std::string::npos);
+
     // ROMs with valid capacities but mismatched audit fingerprints are refused.
     writeText(manifest, makeRuntimeIni("wave1.bin", wave1Crc ^ 1u, wave2Crc));
     Cs1xRuntimeSession wrongWave1ChecksumSession;
