@@ -1,0 +1,44 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <string_view>
+
+namespace cs1x {
+
+enum class Cs1xDecoderKind : std::uint8_t {
+    Dual2To4,
+    ThreeTo8
+};
+
+struct Cs1xBoardDecoderSpec {
+    std::string_view referenceDesignator{};
+    std::string_view partMarking{};
+    std::string_view yamahaPartNumber{};
+    Cs1xDecoderKind kind{Cs1xDecoderKind::ThreeTo8};
+    std::uint8_t sections{};
+    std::uint8_t selectInputsPerSection{};
+    std::uint8_t outputsPerSection{};
+};
+
+// Reference designators and device types transcribed from the CS1x DM
+// component list. This records the IC identities only; it does not assert
+// which decoder section/output selects either Wave ROM or any SWP00 address
+// window.
+inline constexpr std::array<Cs1xBoardDecoderSpec, 2> kCs1xBoardDecoders{{
+    {"IC9", "TC74HC139AF-TP1", "XE462A00",
+     Cs1xDecoderKind::Dual2To4, 2, 2, 4},
+    {"IC12", "SN74HC138NSR", "XD835A00",
+     Cs1xDecoderKind::ThreeTo8, 1, 3, 8}
+}};
+
+constexpr const Cs1xBoardDecoderSpec* findCs1xBoardDecoder(
+    std::string_view referenceDesignator) noexcept {
+    for (const auto& decoder : kCs1xBoardDecoders) {
+        if (decoder.referenceDesignator == referenceDesignator)
+            return &decoder;
+    }
+    return nullptr;
+}
+
+} // namespace cs1x
