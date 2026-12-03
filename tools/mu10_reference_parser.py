@@ -484,6 +484,48 @@ def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict
             if sfx_index is not None else None
         )
 
+    normal_voice_program_links = [
+        program
+        for family in bank_list_records
+        for program in family["programs"]
+    ]
+    sample_format_counts = {
+        format_name: sum(1 for sample in sample_records if sample["sample_format"] == format_name)
+        for format_name in FORMAT_NAMES.values()
+    }
+    statistics: dict[str, object] = {
+        "normal_voice_records": len(normal_voice_records),
+        "normal_voice_elements": sum(voice["element_count"] for voice in normal_voice_records),
+        "normal_voice_program_links_total": len(normal_voice_program_links),
+        "normal_voice_program_links_resolved": sum(
+            1 for item in normal_voice_program_links if item["voice_record_index"] is not None
+        ),
+        "voice_element_wave_ids_outside_sample_set": sum(
+            1 for voice in normal_voice_records for element in voice["elements"]
+            if element["wave_id"] >= len(sample_set_records)
+        ),
+        "sample_descriptor_formats": sample_format_counts,
+        "sample_loop_points_outside_4mib_wave_region": sum(
+            1 for sample in sample_records
+            if not sample["loop_point_within_4mib_wave_region"]
+        ),
+        "drum_voices": len(drum_voice_records),
+        "drum_voices_with_embedded_sample": sum(
+            1 for voice in drum_voice_records if voice["uses_embedded_drum_sample"]
+        ),
+        "drum_voices_referencing_sfx": sum(
+            1 for voice in drum_voice_records if voice["sfx_voice_reference_index"] is not None
+        ),
+        "drum_kit_offsets_with_aligned_record_candidate": sum(
+            1 for kit in drum_kit_records for note in kit["notes"]
+            if note["drum_voice_index_candidate"] is not None
+        ),
+        "sfx_voice_references_resolved": sum(
+            1 for ref in sfx_voice_reference_records
+            if ref["normal_voice_record_index"] is not None
+        ),
+    }
+
     report: dict[str, object] = {
         "format": "MU10_AWM2_REFERENCE_TABLE_AUDIT_V1",
         "source_model": "Yamaha MU10",
@@ -503,6 +545,7 @@ def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict
             "matches_sha1": raw_digest["sha1"] == MU10_REFERENCE_SHA1,
         },
         "normalization": "byte swap each 16-bit word before table parsing",
+        "statistics": statistics,
         "tables": {
             "normal_voices": {
                 "offset": NORMAL_VOICE_OFFSET,
@@ -615,6 +658,14 @@ def main() -> int:
         f"Wave/sample reference words: {SAMPLE_SET_REFERENCE_COUNT} x "
         f"{SAMPLE_SET_REFERENCE_BYTES} bytes at 0x{SAMPLE_SET_REFERENCE_OFFSET:05X}"
     )
+
+    stats = report["statistics"]
+    print(f"Normal voices/elements: {stats['normal_voice_records']} / {stats['normal_voice_elements']}")
+    print(f"Resolved bank/program voice links: {stats['normal_voice_program_links_resolved']} / {stats['normal_voice_program_links_total']}")
+    print(f"Sample formats: {stats['sample_descriptor_formats']}")
+    print(f"Drum voices with embedded samples: {stats['drum_voices_with_embedded_sample']}")
+    print(f"Drum voices referencing SFX: {stats['drum_voices_referencing_sfx']}")
+    print(f"Resolved SFX voice references: {stats['sfx_voice_references_resolved']} / {SFX_VOICE_REFERENCE_COUNT}")
 
     if args.json_report is not None:
         try:
