@@ -2,6 +2,7 @@
 """Unit tests for the CS1x-aware ROM audit profiles."""
 from __future__ import annotations
 
+import json
 import pathlib
 import subprocess
 import sys
@@ -76,6 +77,53 @@ class RomAuditTests(unittest.TestCase):
             )
         self.assertEqual(result.returncode, 2)
         self.assertIn("requires --cs1x-chip wave1", result.stderr)
+
+    def test_json_report_contains_hashes_profile_and_non_authenticity_note(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = pathlib.Path(directory)
+            image = base / "wave1.bin"
+            report_path = base / "wave1-audit.json"
+            image.write_bytes(bytes([0x5A]) * 0x400000)
+            result = self.run_audit(
+                image, "--cs1x-chip", "wave1",
+                "--compare-mu10-wave1-candidate",
+                "--json-report", str(report_path),
+            )
+            self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        self.assertEqual(report["format"], "CS1X_ROM_AUDIT_V1")
+        self.assertEqual(report["profile"]["slot"], "wave1")
+        self.assertEqual(report["profile"]["yamaha_part_number"], "XR709A00")
+        self.assertEqual(report["actual"]["size_bytes"], 0x400000)
+        self.assertEqual(len(report["actual"]["sha256"]), 64)
+        self.assertFalse(report["reference"]["proves_cs1x_board_provenance"])
+        self.assertTrue(report["checks"]["overall_passed"])
+        self.assertIn("does not prove physical-board provenance", report["interpretation"])
+
+    def test_json_report_is_written_even_when_size_check_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = pathlib.Path(directory)
+            image = base / "wrong-size.bin"
+            report_path = base / "failed-audit.json"
+            image.write_bytes(b"wrong")
+            result = self.run_audit(
+                image, "--cs1x-chip", "wave1", "--json-report", str(report_path)
+            )
+            self.assertEqual(result.returncode, 2)
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        self.assertFalse(report["checks"]["size"]["passed"])
+        self.assertFalse(report["checks"]["overall_passed"])
+
+    def test_json_report_cannot_overwrite_source_rom(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            image = pathlib.Path(directory) / "wave2.bin"
+            payload = bytes([0xA5]) * 0x080000
+            image.write_bytes(payload)
+            result = self.run_audit(
+                image, "--cs1x-chip", "wave2", "--json-report", str(image)
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(image.read_bytes(), payload)
 
     def test_generic_mode_keeps_existing_expect_size_and_crc_checks(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
