@@ -88,7 +88,7 @@ The load sequence is:
 8. Parse all four Performance and sixteen Multi release-speed bytes; no defaults are supplied.
 9. Materialize the verified 16 MiB SWP00 logical address space, install it, attach the dispatcher and prepare bounded held-note capacity before audio starts.
 
-The native AU/Standalone wrappers are not switched to this session yet. Their existing audible path is still the clearly labelled Audition Tone until a usable, independently verified runtime bundle exists and the wrappers are connected to the shared session. The test bundle is generated locally by the test and is not Yamaha ROM/sample data.
+The native AU and Standalone wrappers are connected to this session. During host initialization they resolve the bundle directory, create a `Cs1xRuntimeSession`, and call `loadBundleDirectory(..., false, ...)`; hypothesis-only assets are therefore rejected in production. When a valid bundle is loaded, AU render and Standalone/CoreAudio render call the shared session's `renderInterleaved()` path. When no valid bundle is available, the hosts retain the clearly labelled Audition Tone fallback. The test bundle is generated locally by the test and is not Yamaha ROM/sample data. This integration proves the host-to-core route, not factory sound fidelity: no verified physical CS1x ROM dump, production bus map, complete AWM2 catalogue or measured voice calibration is included.
 
 ## Current hardware limitation
 
