@@ -137,6 +137,50 @@ The decoder is enabled only when G1=HIGH and G2A=G2B=LOW. When enabled, exactly 
 
 This is the IC12 device pinout and truth table only. It does not claim which DM nets feed A/B/C/G1/G2A/G2B, or whether any output selects IC20/IC22. Those board-net connections remain a separate tracing task.
 
+### IC20 Wave ROM pin-level reference (MX23C3210MC-12, 44-pin SOP)
+
+The CS1x DM component list identifies IC20 as MX23C3210MC-12 / Yamaha XR709A00. The Macronix MX23C3210 datasheet lists the MC-12 as a 44-pin SOP, 120-ns part and supports 4M × 8 byte organization or 2M × 16 word organization. In byte mode, the special D15/A-1 pin becomes the least-significant address input; A0..A20 provide the remaining 21 address inputs. BYTE=HIGH selects byte mode, with D0..D7 active and D8..D15 high impedance.
+
+The exact 44-pin SOP device pin assignment is recorded in `include/cs1x/cs1x_wave_rom_pinout.hpp` and covered by `cs1x_wave_rom_pinout_test`:
+
+| Signal | IC20 pin | Signal | IC20 pin |
+|---|---:|---|---:|
+| NC | 1 | A20 | 44 |
+| A18 | 2 | A19 | 43 |
+| A17 | 3 | A8 | 42 |
+| A7 | 4 | A9 | 41 |
+| A6 | 5 | A10 | 40 |
+| A5 | 6 | A11 | 39 |
+| A4 | 7 | A12 | 38 |
+| A3 | 8 | A13 | 37 |
+| A2 | 9 | A14 | 36 |
+| A1 | 10 | A15 | 35 |
+| A0 | 11 | A16 | 34 |
+| CE/CE | 12 | BYTE | 33 |
+| VSS | 13 | VSS | 32 |
+| OE/OE | 14 | D15/A-1 | 31 |
+| D0 | 15 | D7 | 30 |
+| D8 | 16 | D6 | 29 |
+| D1 | 17 | D14 | 28 |
+| D9 | 18 | D5 | 27 |
+| D2 | 19 | D13 | 26 |
+| D10 | 20 | D12 | 25 |
+| D3 | 21 | D4 | 24 |
+| D11 | 22 | VCC | 23 |
+
+The source datasheet labels the control pins with paired active-level variants (CE/CE and OE/OE); the C++ pinout records the pin numbers without assuming the CS1x board's selected polarity. The actual BYTE strap and control levels should be confirmed from the DM nets before promoting them to board-level facts.
+
+**Address-width consequence:** SWP00 exposes MA0..MA23 (24 address signals), while IC20 in 4M × 8 byte mode accepts 22 physical address bits (A-1 plus A0..A20). Therefore the 24-bit SWP00 address cannot be a one-to-one direct connection to all IC20 address pins: some MA signals must be handled by external decode/selection logic or left unused. This does not tell us which MA lines are used or what the IC20 SWP00 address window is.
+
+The service manual identifies IC22 as MSM534021B, a 524,288 × 8 (512-KiB) device, corresponding to 19 logical address bits. Its exact package/pin assignment and the net mapping to SWP00 remain unverified. Do not infer that five specific MA bits feed its decoder, or assign an address window from the capacity alone.
+
+Datasheet/source references:
+- Macronix MX23C3210 datasheet, 44-pin SOP pinout, Byte Mode and pin description: https://www.mxic.com.tw/Lists/Datasheet/Attachments/8195/MX23C3210%2C%205V%2C%2032Mb%2C%20v3.5.pdf
+- Yamaha CS1x Service Manual, DM schematic and component list: https://www.manualslib.com/manual/4081037/Yamaha-Cs1x.html?page=52 and https://www.manualslib.com/manual/4081037/Yamaha-Cs1x.html?page=53
+- Yamaha CS1x Service Manual, SWP00 MA/MD bus pin description: https://www.manualslib.com/manual/4081037/Yamaha-Cs1x.html?page=15
+- OKI MSM534021B part description / 524,288-word × 8 organization: https://www.datasheetarchive.com/?q=4031b
+
+
 Device reference:
 - TI SNx4HC138 datasheet, pin configuration and function table: https://www.ti.com/lit/ds/symlink/sn74hc138.pdf#page=3
 - TI SNx4HC138 datasheet, operation/truth table: https://www.ti.com/lit/ds/symlink/sn74hc138.pdf#page=9
