@@ -145,7 +145,7 @@ int main() {
             const auto afterBytes = Awm2SampleMap::minimumEncodedBytes(
                 static_cast<std::uint64_t>(loop) + 1u,
                 Swp00SampleFormat::Pcm12);
-            assert(beforeBytes != 0 && afterBytes != 0);
+            assert((preLoop == 0 || beforeBytes != 0) && afterBytes != 0);
 
             const std::int64_t firstPosition = -static_cast<std::int64_t>(preLoop);
             const std::int64_t lastPosition =
