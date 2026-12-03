@@ -48,6 +48,29 @@ BANK_LIST_FAMILY_COUNT = 3
 BANK_LIST_PROGRAM_COUNT = 128
 BANK_FAMILY_NAMES = ("TG300B", "XG", "SFX")
 
+DRUM_BANK_OFFSET = 0x42890
+DRUM_BANK_FAMILY_COUNT = 3
+DRUM_BANK_PROGRAM_COUNT = 128
+DRUM_VOICE_OFFSET = 0x42A12
+DRUM_VOICE_COUNT = 353
+DRUM_VOICE_BYTES = 30
+DRUM_KIT_OFFSET = 0x45370
+DRUM_KIT_COUNT = 23
+DRUM_KIT_NOTE_COUNT = 128
+DRUM_KIT_ENTRY_BYTES = 2
+DRUM_KIT_NAMES = (
+    "TG300B Standard Kit", "TG300B Room Kit", "TG300B Power Kit",
+    "TG300B Electro Kit", "TG300B Analog Kit", "TG300B Jazz Kit",
+    "TG300B Brush Kit", "TG300B Orchestra Kit", "TG300B C/M Kit",
+    "TG300B SFX Set", "XG Standard Kit", "XG Room Kit", "XG Rock Kit",
+    "XG Electro Kit", "XG Analog Kit", "XG Jazz Kit", "XG Brush Kit",
+    "XG Symphony Kit", "XG SFX Kit 1", "XG SFX Kit 2", "Silent Kit",
+    "XG Standard Kit 2", "DOC C/M Kit",
+)
+SFX_VOICE_REFERENCE_OFFSET = 0x4E324
+SFX_VOICE_REFERENCE_COUNT = 87
+SFX_VOICE_REFERENCE_BYTES = 4
+
 
 def word_swap_16(data: bytes) -> bytes:
     """Apply the per-16-bit-word byte swap used by MUTable when reading MU10 firmware."""
@@ -257,6 +280,147 @@ def parse_bank_lists(
     return families
 
 
+def parse_drum_voice_record(record: bytes, index: int) -> dict[str, object]:
+    if len(record) != DRUM_VOICE_BYTES:
+        raise ValueError(f"MU10 drum voice {index} must be 30 bytes")
+    sfx_number = u16be(record, 16)
+    sample_control = record[27]
+    format_code = (sample_control >> 6) & 0x03
+    sample_address_raw = u24be(record, 24)
+    sample = {
+        "attack_length_samples": u16be(record, 19),
+        "reserved_21": record[21],
+        "loop_length_samples": u16be(record, 22),
+        "loop_point_address_raw_24bit": sample_address_raw,
+        "loop_point_address_22bit": ((record[24] & 0x3F) << 16) | (record[25] << 8) | record[26],
+        "sample_control_raw": sample_control,
+        "sample_format_code": format_code,
+        "sample_format": FORMAT_NAMES[format_code],
+        "loop_fraction_6bit": (sample_control & 0x3F) if format_code in (1, 2) else None,
+        "dpcm_scale_code": ((sample_control >> 2) & 0x07) if format_code == 3 else None,
+        "dpcm_offset_code": (sample_control & 0x03) if format_code == 3 else None,
+        "pitch_fine_signed": s8(record[28]),
+        "pitch_coarse_signed": s8(record[29]),
+    }
+    return {
+        "drum_voice_index": index,
+        "firmware_offset": DRUM_VOICE_OFFSET + index * DRUM_VOICE_BYTES,
+        "drum_voice_table_relative_offset": index * DRUM_VOICE_BYTES,
+        "pitch_coarse_note": record[0],
+        "pitch_fine_cents": record[1] - 64,
+        "instrument_level": record[2],
+        "alternate_group": record[3],
+        "pan_raw": record[4],
+        "reverb_send_raw": record[5],
+        "chorus_send_raw": record[6],
+        "variation_send_raw": record[7],
+        "key_assign_raw": record[8],
+        "receive_note_off_raw": record[9],
+        "receive_note_on_raw": record[10],
+        "filter_cutoff_raw": record[11],
+        "filter_resonance_raw": record[12],
+        "amp_attack_raw": record[13],
+        "amp_decay1_raw": record[14],
+        "amp_decay2_raw": record[15],
+        "sfx_voice_number": sfx_number,
+        "uses_embedded_drum_sample": sfx_number == 0xFFFF,
+        "sfx_voice_reference_index": sfx_number if sfx_number < SFX_VOICE_REFERENCE_COUNT else None,
+        "playback_rate_semitones": record[18] - 64,
+        "embedded_sample": sample if sfx_number == 0xFFFF else None,
+    }
+
+
+def parse_drum_voice_records(data: bytes) -> list[dict[str, object]]:
+    end = DRUM_VOICE_OFFSET + DRUM_VOICE_COUNT * DRUM_VOICE_BYTES
+    if end > len(data):
+        raise ValueError("MU10 drum-voice table range exceeds firmware image")
+    return [
+        parse_drum_voice_record(
+            data[offset:offset + DRUM_VOICE_BYTES], index
+        )
+        for index, offset in enumerate(
+            range(DRUM_VOICE_OFFSET, end, DRUM_VOICE_BYTES)
+        )
+    ]
+
+
+def parse_drum_bank_selectors(data: bytes) -> list[dict[str, object]]:
+    end = DRUM_BANK_OFFSET + DRUM_BANK_FAMILY_COUNT * DRUM_BANK_PROGRAM_COUNT
+    if end > len(data):
+        raise ValueError("MU10 drum-bank selector table range exceeds firmware image")
+    families = []
+    for family_index, family_name in enumerate(BANK_FAMILY_NAMES):
+        base = DRUM_BANK_OFFSET + family_index * DRUM_BANK_PROGRAM_COUNT
+        programs = []
+        for program in range(DRUM_BANK_PROGRAM_COUNT):
+            kit_index = data[base + program]
+            programs.append({
+                "program": program,
+                "drum_kit_index": kit_index if kit_index < DRUM_KIT_COUNT else None,
+                "drum_kit_name": DRUM_KIT_NAMES[kit_index] if kit_index < DRUM_KIT_COUNT else None,
+                "raw_drum_kit_index": kit_index,
+            })
+        families.append({
+            "family_index": family_index,
+            "family": family_name,
+            "programs": programs,
+        })
+    return families
+
+
+def parse_drum_kit_records(data: bytes) -> list[dict[str, object]]:
+    end = DRUM_KIT_OFFSET + DRUM_KIT_COUNT * DRUM_KIT_NOTE_COUNT * DRUM_KIT_ENTRY_BYTES
+    if end > len(data):
+        raise ValueError("MU10 drum-kit table range exceeds firmware image")
+    kits = []
+    for kit_index, kit_name in enumerate(DRUM_KIT_NAMES):
+        notes = []
+        base = DRUM_KIT_OFFSET + kit_index * DRUM_KIT_NOTE_COUNT * DRUM_KIT_ENTRY_BYTES
+        for note in range(DRUM_KIT_NOTE_COUNT):
+            raw_offset = u16be(data, base + note * DRUM_KIT_ENTRY_BYTES)
+            voice_index = (
+                raw_offset // DRUM_VOICE_BYTES
+                if raw_offset < DRUM_VOICE_COUNT * DRUM_VOICE_BYTES
+                and raw_offset % DRUM_VOICE_BYTES == 0
+                else None
+            )
+            notes.append({
+                "midi_note": note,
+                "raw_drum_voice_offset": raw_offset,
+                "drum_voice_index": voice_index,
+            })
+        kits.append({
+            "drum_kit_index": kit_index,
+            "name": kit_name,
+            "notes": notes,
+        })
+    return kits
+
+
+def parse_sfx_voice_references(
+    data: bytes,
+    voice_offset_to_index: dict[int, int],
+) -> list[dict[str, object]]:
+    end = SFX_VOICE_REFERENCE_OFFSET + SFX_VOICE_REFERENCE_COUNT * SFX_VOICE_REFERENCE_BYTES
+    if end > len(data):
+        raise ValueError("MU10 SFX voice-reference table range exceeds firmware image")
+    references = []
+    for index, offset in enumerate(
+        range(SFX_VOICE_REFERENCE_OFFSET, end, SFX_VOICE_REFERENCE_BYTES)
+    ):
+        raw_address = int.from_bytes(data[offset:offset + 4], "big")
+        relative_offset = raw_address - NORMAL_VOICE_OFFSET
+        voice_index = voice_offset_to_index.get(relative_offset)
+        references.append({
+            "sfx_voice_index": index,
+            "firmware_offset": offset,
+            "raw_normal_voice_firmware_address": raw_address,
+            "normal_voice_table_relative_offset": relative_offset,
+            "normal_voice_record_index": voice_index,
+        })
+    return references
+
+
 def parse_sample_set_reference(data: bytes, index: int) -> dict[str, object]:
     if len(data) != SAMPLE_SET_REFERENCE_BYTES:
         raise ValueError("sample-set reference must be 2 bytes")
@@ -309,6 +473,17 @@ def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict
     program_bank_records = parse_program_banks(normalized, voice_offset_to_index)
     bank_list_records = parse_bank_lists(normalized, program_bank_records, normal_voice_records)
 
+    drum_voice_records = parse_drum_voice_records(normalized)
+    drum_bank_records = parse_drum_bank_selectors(normalized)
+    drum_kit_records = parse_drum_kit_records(normalized)
+    sfx_voice_reference_records = parse_sfx_voice_references(normalized, voice_offset_to_index)
+    for drum_voice in drum_voice_records:
+        sfx_index = drum_voice["sfx_voice_reference_index"]
+        drum_voice["resolved_sfx_normal_voice_record_index"] = (
+            sfx_voice_reference_records[sfx_index]["normal_voice_record_index"]
+            if sfx_index is not None else None
+        )
+
     report: dict[str, object] = {
         "format": "MU10_AWM2_REFERENCE_TABLE_AUDIT_V1",
         "source_model": "Yamaha MU10",
@@ -335,6 +510,35 @@ def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict
                 "count": NORMAL_VOICE_COUNT,
                 "record_layout": "10-byte header + one or two 80-byte elements",
                 "end_of_parsed_records_exclusive": normal_voice_records[-1]["firmware_offset"] + normal_voice_records[-1]["record_bytes"],
+            },
+            "drum_banks": {
+                "offset": DRUM_BANK_OFFSET,
+                "offset_hex": f"0x{DRUM_BANK_OFFSET:05X}",
+                "families": list(BANK_FAMILY_NAMES),
+                "programs_per_family": DRUM_BANK_PROGRAM_COUNT,
+                "end_exclusive": DRUM_BANK_OFFSET + DRUM_BANK_FAMILY_COUNT * DRUM_BANK_PROGRAM_COUNT,
+            },
+            "drum_voices": {
+                "offset": DRUM_VOICE_OFFSET,
+                "offset_hex": f"0x{DRUM_VOICE_OFFSET:05X}",
+                "count": DRUM_VOICE_COUNT,
+                "record_bytes": DRUM_VOICE_BYTES,
+                "end_exclusive": DRUM_VOICE_OFFSET + DRUM_VOICE_COUNT * DRUM_VOICE_BYTES,
+            },
+            "drum_kits": {
+                "offset": DRUM_KIT_OFFSET,
+                "offset_hex": f"0x{DRUM_KIT_OFFSET:05X}",
+                "count": DRUM_KIT_COUNT,
+                "notes_per_kit": DRUM_KIT_NOTE_COUNT,
+                "record_bytes_per_note": DRUM_KIT_ENTRY_BYTES,
+                "end_exclusive": DRUM_KIT_OFFSET + DRUM_KIT_COUNT * DRUM_KIT_NOTE_COUNT * DRUM_KIT_ENTRY_BYTES,
+            },
+            "sfx_voice_references": {
+                "offset": SFX_VOICE_REFERENCE_OFFSET,
+                "offset_hex": f"0x{SFX_VOICE_REFERENCE_OFFSET:05X}",
+                "count": SFX_VOICE_REFERENCE_COUNT,
+                "record_bytes": SFX_VOICE_REFERENCE_BYTES,
+                "end_exclusive": SFX_VOICE_REFERENCE_OFFSET + SFX_VOICE_REFERENCE_COUNT * SFX_VOICE_REFERENCE_BYTES,
             },
             "program_banks": {
                 "offset": PROGRAM_BANK_OFFSET,
@@ -371,6 +575,10 @@ def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict
         "normal_voice_records": normal_voice_records if include_records else [],
         "program_bank_records": program_bank_records if include_records else [],
         "bank_list_records": bank_list_records if include_records else [],
+        "drum_voice_records": drum_voice_records if include_records else [],
+        "drum_bank_records": drum_bank_records if include_records else [],
+        "drum_kit_records": drum_kit_records if include_records else [],
+        "sfx_voice_reference_records": sfx_voice_reference_records if include_records else [],
         "sample_descriptor_records": sample_records if include_records else [],
         "sample_set_reference_records": sample_set_records if include_records else [],
     }
