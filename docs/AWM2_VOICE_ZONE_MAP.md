@@ -51,3 +51,12 @@ The test covers zone selector/range validation, duplicate/overlapping zones, mat
 A zone may carry an optional Awm2VoiceControlBlock containing the 16 raw SWP00 channel-register values 0x20..0x2F in ascending order. This is separate from the Yamaha Performance offsets: the Data List AEG/FEG/PitchEG/LFO values are not copied into these registers or converted by a guessed curve. A profile requires its own evidence grade and non-empty provenance note. Hypothesis-only control profiles are rejected unless explicitly enabled. The normal Key On profile cannot have bit 7 set in register 0x28 (Decay Speed), because SWP00 interprets it as the release trigger.
 
 The complete dispatcher requires this profile before starting a voice. If a zone lacks one, the layer result reports MissingVoiceControlProfile and no Key On is sent. The sample/pitch-only helper remains available for low-level tests and staged bring-up, but it is not considered a complete voice start.
+
+
+## Multi-element boundary
+
+Each `Awm2VoiceZone` and prepared `Awm2VoicePlaybackPlan` now carries a zero-based `elementIndex`. Zones may overlap in key/velocity only when they belong to different elements; overlapping regions within the same element remain invalid. This permits the catalogue to represent simultaneous elements without confusing them with key/velocity splits.
+
+The current `prepareLayerNote()` API is still single-element. When more than one element matches a note, it returns `MultipleMatchingElements` rather than silently selecting the first element. The native dispatcher has not yet been extended to allocate multiple SWP00 channels and group Note Off/All Notes Off across those elements. Runtime Bundle V2's 32-field `voices.psv` also does not carry an element index, so loaded V2 zones currently default to element 0. This is an explicit limitation, not a factory sound claim.
+
+The Yamaha CS1x Data List EL counts now provide an expected element count for the 128 XG Normal Bank 0 programs (76 voices with EL=1, 52 with EL=2). They do not identify sample IDs or the per-element key/velocity zones. See `docs/CS1X_FACTORY_AWM2_MAP_STATUS.md`.
