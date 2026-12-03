@@ -643,6 +643,81 @@ static int runMultiPartDispatcherTestSuite() {
     assertEnvelopeMode(groupedMonoSwp, groupedMonoChannel0, 2);
     assertEnvelopeMode(groupedMonoSwp, groupedMonoChannel1, 2);
 
+    // A two-element Poly Part can enter Mono, silence lower voices, and
+    // later restore older element snapshots onto the current Mono channel set.
+    Swp00 groupedPolyToMonoSwp;
+    Swp00VoiceDispatcher groupedPolyToMonoDispatcher(
+        groupedPolyToMonoSwp, multiElementVoices, samples, bus);
+    assert(groupedPolyToMonoDispatcher.prepareRealtimeCapacity(4, 4));
+    MultiModeState groupedPolyToMonoMulti;
+    clearElementReserves(groupedPolyToMonoMulti);
+    assert(groupedPolyToMonoMulti.applyXgParameterChange(
+        xgPart(0, 0x05, {0x01})).applied()); // Poly
+    assert(groupedPolyToMonoMulti.applyXgParameterChange(
+        xgPart(0, 0x06, {0x01})).applied()); // Same Note Multi
+    const auto groupedPolyLower = groupedPolyToMonoDispatcher.noteOnMultiPart(
+        groupedPolyToMonoMulti, 0, 60, 100, true);
+    const auto groupedPolyUpper = groupedPolyToMonoDispatcher.noteOnMultiPart(
+        groupedPolyToMonoMulti, 0, 64, 100, true);
+    assert(groupedPolyLower.status == Swp00NoteOnStatus::Started);
+    assert(groupedPolyUpper.status == Swp00NoteOnStatus::Started);
+    assert(groupedPolyLower.startedVoiceCount == 2);
+    assert(groupedPolyUpper.startedVoiceCount == 2);
+    const auto groupedPolyLower0 = groupedPolyLower.layers[0].elementChannels[0];
+    const auto groupedPolyLower1 = groupedPolyLower.layers[0].elementChannels[1];
+    const auto groupedPolyUpper0 = groupedPolyUpper.layers[0].elementChannels[0];
+    const auto groupedPolyUpper1 = groupedPolyUpper.layers[0].elementChannels[1];
+    assert(groupedPolyLower0 != groupedPolyUpper0);
+    assert(groupedPolyLower1 != groupedPolyUpper1);
+    const auto readGroupedPolyPitch = [&groupedPolyToMonoSwp](std::uint8_t channel) {
+        return static_cast<std::uint16_t>(
+            (static_cast<std::uint16_t>(groupedPolyToMonoSwp.read_register(
+                 channelRegister(0x34, channel))) << 8U) |
+            groupedPolyToMonoSwp.read_register(channelRegister(0x35, channel)));
+    };
+    const auto groupedPolyLowerPitch0 = readGroupedPolyPitch(groupedPolyLower0);
+    const auto groupedPolyLowerPitch1 = readGroupedPolyPitch(groupedPolyLower1);
+
+    assert(groupedPolyToMonoMulti.applyXgParameterChange(
+        xgPart(0, 0x05, {0x00})).applied()); // Enter Mono
+    const auto groupedMonoTop = groupedPolyToMonoDispatcher.noteOnMultiPart(
+        groupedPolyToMonoMulti, 0, 67, 100, true);
+    assert(groupedMonoTop.status == Swp00NoteOnStatus::Started);
+    assert(groupedMonoTop.startedVoiceCount == 2);
+    assert(groupedMonoTop.layers[0].elementChannels[0] == groupedPolyUpper0);
+    assert(groupedMonoTop.layers[0].elementChannels[1] == groupedPolyUpper1);
+    Swp00EnvelopeStatus groupedPolySilenced0{}, groupedPolySilenced1{};
+    assert(readSwp00VoiceEnvelopeStatus(
+        groupedPolyToMonoSwp, groupedPolyLower0, groupedPolySilenced0));
+    assert(readSwp00VoiceEnvelopeStatus(
+        groupedPolyToMonoSwp, groupedPolyLower1, groupedPolySilenced1));
+    assert(!groupedPolySilenced0.active && !groupedPolySilenced1.active);
+
+    const auto groupedMonoTopOff = groupedPolyToMonoDispatcher.noteOffMultiPart(
+        0, 67, releaseSpeeds);
+    assert(groupedMonoTopOff.status == Swp00NoteOffStatus::Released);
+    assert(groupedMonoTopOff.resumedMonophonicVoiceCount == 2);
+    assert(groupedPolyToMonoDispatcher.heldNoteCount() == 2);
+    assertEnvelopeMode(groupedPolyToMonoSwp, groupedPolyUpper0, 0);
+    assertEnvelopeMode(groupedPolyToMonoSwp, groupedPolyUpper1, 0);
+
+    // The older Poly key's snapshot originally lived on lower0/lower1, which
+    // were silenced on Mono entry. It must be restored on the active channels.
+    const auto groupedPolyUpperOff = groupedPolyToMonoDispatcher.noteOffMultiPart(
+        0, 64, releaseSpeeds);
+    assert(groupedPolyUpperOff.status == Swp00NoteOffStatus::Released);
+    assert(groupedPolyUpperOff.resumedMonophonicVoiceCount == 2);
+    assert(groupedPolyToMonoDispatcher.heldNoteCount() == 1);
+    assert(readGroupedPolyPitch(groupedPolyUpper0) == groupedPolyLowerPitch0);
+    assert(readGroupedPolyPitch(groupedPolyUpper1) == groupedPolyLowerPitch1);
+    const auto groupedPolyLowerOff = groupedPolyToMonoDispatcher.noteOffMultiPart(
+        0, 60, releaseSpeeds);
+    assert(groupedPolyLowerOff.status == Swp00NoteOffStatus::Released);
+    assert(groupedPolyLowerOff.releasedVoiceCount == 2);
+    assert(groupedPolyToMonoDispatcher.heldNoteCount() == 0);
+    assertEnvelopeMode(groupedPolyToMonoSwp, groupedPolyUpper0, 2);
+    assertEnvelopeMode(groupedPolyToMonoSwp, groupedPolyUpper1, 2);
+
     // Mono Parts reuse their one active SWP00 channel for each new key.
     // A stale Note Off for a superseded key must not release the latest note.
     Swp00 monoSwp;
