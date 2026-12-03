@@ -133,7 +133,7 @@ std::string makeRuntimeIni(const std::string& wave1Path,
                            std::uint32_t wave1Crc,
                            std::uint32_t wave2Crc) {
     std::ostringstream out;
-    out << "format=CS1X_RUNTIME_BUNDLE_V1\n"
+    out << "format=CS1X_RUNTIME_BUNDLE_V2\n"
         << "wave_rom_1=" << wave1Path << "\n"
         << "wave_rom_1_crc32=" << wave1Crc << "\n"
         << "wave_rom_2=wave2.bin\n"
@@ -257,6 +257,19 @@ int main() {
     assert(!missingWave1ChecksumSession.ready());
     assert(error.find("wave_rom_1_crc32") != std::string::npos);
 
+    // The earlier V1 format had no per-ROM fingerprints and is intentionally
+    // rejected rather than silently treated as integrity-pinned.
+    auto legacyManifest = makeRuntimeIni("wave1.bin", wave1Crc, wave2Crc);
+    const auto currentFormat = legacyManifest.find("CS1X_RUNTIME_BUNDLE_V2");
+    assert(currentFormat != std::string::npos);
+    legacyManifest.replace(currentFormat, std::string("CS1X_RUNTIME_BUNDLE_V2").size(),
+                           "CS1X_RUNTIME_BUNDLE_V1");
+    writeText(manifest, legacyManifest);
+    Cs1xRuntimeSession legacyFormatSession;
+    assert(!legacyFormatSession.loadBundleDirectory(root.string(), true, &error));
+    assert(!legacyFormatSession.ready());
+    assert(error.find("CS1X_RUNTIME_BUNDLE_V2") != std::string::npos);
+
     // ROMs with valid capacities but mismatched audit fingerprints are refused.
     writeText(manifest, makeRuntimeIni("wave1.bin", wave1Crc ^ 1u, wave2Crc));
     Cs1xRuntimeSession wrongWave1ChecksumSession;
@@ -277,7 +290,7 @@ int main() {
     const auto externalManifest =
         fs::temp_directory_path() / "cs1x-runtime-session-external.ini";
     writeText(externalManifest,
-        "format=CS1X_RUNTIME_BUNDLE_V1\\n"
+        "format=CS1X_RUNTIME_BUNDLE_V2\\n"
         "wave_rom_1=wave1.bin\\n");
     fs::remove(manifest, ec);
     ec.clear();
