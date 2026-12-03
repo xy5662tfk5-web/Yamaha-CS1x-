@@ -98,12 +98,13 @@ The tool:
 - calculates CRC32, SHA-1 and SHA-256 on the raw input;
 - compares CRC32/SHA-1 with the published MAME MU10 firmware identity;
 - performs the same 16-bit word swap as MUTable for table parsing;
+- reports cross-reference statistics: parsed voice/elements, resolved bank/program pointers, Wave IDs outside the sample-set table, sample-format counts, embedded drum samples and resolved SFX pointers;
 - exports 743 variable-length normal voices, 71 program banks, three melodic bank-family maps, three drum-bank maps, 23 drum kits, 353 drum voices, 87 SFX voice references, 1,141 sample descriptors and 247 raw sample-set reference words;
 - resolves MU10 bank/program entries to normal voices, then maps each voice element's Wave ID to its sample-set reference word;
 - records the model scope as `MU10_REFERENCE_ONLY` and leaves the target model unset;
 - refuses to overwrite the source firmware, including when the report path is the same file.
 
-Regression coverage checks the word swap, big-endian fields, signed pitch, the four sample-format codes, table boundaries, output scope and input-file safety.
+Regression coverage checks the word swap, big-endian fields, signed pitch, the four sample-format codes, normal voice records with one/two elements, relative bank/program offsets, the voice/Wave ID/sample-reference chain, drum voice embedded sample controls, drum kit note offsets, SFX pointer resolution, table boundaries, output scope and input-file safety.
 
 ## Applicability to CS1x
 
