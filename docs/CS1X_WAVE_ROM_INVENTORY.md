@@ -64,7 +64,7 @@ This shows that the 24-bit SWP00 MA bus is wider than IC20's 22 physical address
 Source: Macronix MX23C3210 datasheet, 44-pin SOP / Byte Mode: https://www.mxic.com.tw/Lists/Datasheet/Attachments/8195/MX23C3210%2C%205V%2C%2032Mb%2C%20v3.5.pdf
 
 
-The MSM534021B datasheet specifies a 524,288-word × 8-bit mask ROM, consistent with the service-manual 4-Mbit (512-KiB) Wave ROM 2 capacity. This confirms the chip organization, not the waveform content.
+The Yamaha service parts list identifies the IC21 device as MSM534021B / XS291A00 and classifies it as a 4-Mbit (512-KiB) Wave ROM. Secondary indexed catalog material associates the exact marking with a 524,288-word × 8-bit, 5-V mask ROM, but an authoritative primary MSM534021B datasheet with an exact package drawing has not been located. Do not treat the related-part drawing below as an exact-target datasheet.
 
 ### IC21 related-family pinout candidate (not production wiring)
 
@@ -125,6 +125,23 @@ A closer electrical-family comparison is now available: the OKI MSM534001E is a 
 An indexed OKI description for the exact CS1x part MSM534021B identifies it as a 524,288-word × 8-bit mask ROM using a single 5.0 V supply with TTL-compatible I/O. This makes the 5-V MSM534001E pinout a stronger comparison candidate than the 3-V MSM534031E. However, **the MSM534001E diagram is evidence for MSM534001E only**; no source located so far explicitly confirms that MSM534021B has the identical package and pin assignment. The exact 021B datasheet/package suffix still needs confirmation, or the physical IC21 package and its continuity to DM-board nets need inspection, before assigning any IC21 pin number in production C++ metadata.
 
 The board-level chip-select, address-line and SWP00 MA-to-IC21 mapping remains unresolved even after a future package pinout confirmation. A chip pinout alone does not identify the PCB net connected to each pin.
+
+The related-part drawing is now transcribed into `include/cs1x/cs1x_ic21_pinout_candidate.hpp` and tested by `cs1x_ic21_pinout_candidate_test`. The C++ type records the target marking as MSM534021B but sets evidence to `RelatedPartOnly` and `exactTargetPartPinoutVerified=false`. It is a documentation/research aid only: it does not provide production IC21 pin metadata and does not enable any runtime window.
+
+### Board-net trace status
+
+The DM circuit sheet (printed page 62; ManualsLib page 52/61) visually shows SWP00, IC20 Wave ROM 1, IC21 Wave ROM 2 and decoder IC9 in the same sound-memory section. The companion SWP00 LSI pin-description table establishes MA0–MA23 as SWP00 address outputs and MD0–MD7 as data inputs. These sources establish the endpoints and widths, but the current scan does not support a reliable bit-by-bit transcription of every line between the SWP00 package, IC9 and the two ROM packages. In particular, no MA bit is currently assigned to an IC20/IC21 address pin in production code, and no IC9 input/enable/output is assigned to a ROM CE pin.
+
+The following *capacity-compatible* direct-wire model is a hypothesis only, not an observed board netlist:
+- IC20's 22 Byte-Mode address inputs could consume MA0–MA21 in ascending address significance.
+- IC21's 19 address inputs could consume MA0–MA18 in ascending address significance.
+- The remaining upper MA lines and IC9 decoded outputs would then participate in chip-window selection.
+- MD0–MD7 could be shared by both ROMs and sampled by SWP00.
+
+No address window such as 0x000000/0x400000 is selected from this hypothesis. The existing production map remains empty; `WaveMapEvidence::Hypothesis` continues to be rejected by normal runtime loading.
+
+A conclusive netlist needs the high-resolution DM schematic/PCB continuity at IC20 and IC21 pins, including BYTE/CE/OE and the IC9 inputs, enables and outputs. Until then, any direct MA-to-address mapping remains a useful candidate for bench verification, not a restored hardware fact.
+
 
 Sources:
 - OKI MSM534001E datasheet, power, organization, packages and 32-pin EPROM compatibility: https://www.alldatasheet.com/datasheet-pdf/pdf/11207/OKI/MSM534001E.html

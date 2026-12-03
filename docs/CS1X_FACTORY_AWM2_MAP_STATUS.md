@@ -1,0 +1,68 @@
+# CS1x factory AWM2 map: evidence inventory and remaining reconstruction
+
+## Scope
+
+The term “factory AWM2 map” has several distinct layers. The CS1x documentation provides the voice selectors and factory Performance assignments; it does not publish the physical Wave ROM sample directory. Keep these layers separate:
+
+1. **Voice selector catalogue:** Bank MSB/LSB, Program number, PRE voice names and XG bank names.
+2. **Performance layer assignment:** bank/program, note and velocity splits, note shift, detune and layer controls.
+3. **AWM2 element/sample directory:** each voice element's Wave ID/sample reference, key/velocity zones and root pitch.
+4. **Physical SWP00 stream layout:** ROM chip, bus address, encoded format, loop anchor, pre-loop/loop lengths and interpolation guard.
+5. **Native SWP00 per-voice registers:** calibrated envelope/filter/LFO/pitch/mix control values.
+
+Only the first two layers are currently available as CS1x production metadata. Layers 3–5 are not reconstructed for factory presets.
+
+## What the Yamaha Data List proves
+
+The official Yamaha CS1x Data List lists:
+- PRE00–PRE03 as Preset Performance voice banks, PRE04–PRE07 as User Performance banks and PRE08–PRE11 as Additions banks;
+- PRE00–PRE11 use Bank MSB 63 (0x3F), Bank LSB 0–11 and Program numbers 1–128;
+- PRE12 uses MSB 63, LSB 12 and six named factory drum kits at Programs 1–6;
+- XG Normal Bank 0 and named alternative banks with 1-based Program numbers;
+- the PRE12 drum assignment table, including the Capital drum-note names and kit-specific substitutions;
+- the XG and TG300B drum voice/kit lists.
+
+The project's `docs/CS1X_VOICE_BANK_MAP.md` already catalogs PRE voice names, categories, XG Normal Bank 0, documented alternative-bank names and the six PRE12 kit names. Its metadata is exact at the selector/name level; a valid name does not imply a waveform address is known.
+
+Official Yamaha source:
+- CS1x Data List: https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf
+- ManualsLib Data List page 14 (PRE12 drum assignments): https://www.manualslib.com/manual/341072/yamaha-cs1x.html?page=14
+- CS1x Owner's Manual, Bank selection and PRE voice-bank conversion table: https://www.manualslib.com/manual/196672/Yamaha-Cs1x.html?page=38
+
+## What the Service Manual proves
+
+- SWP00 is the TC170C120SF-003 tone generator.
+- SWP00 provides MA0–MA23 as a 24-bit Wave Memory Address Bus and MD0–MD7 as an 8-bit Wave Memory Data Bus.
+- The DM board contains separate Wave ROMs: IC20 / XR709A00 / MX23C3210MC-12 (32 Mbit, 4 MiB) and IC21 / XS291A00 / MSM534021B (4 Mbit, 512 KiB).
+- The DM circuit sheet shows the sound ASIC, both Wave ROM devices and decoder IC9 in the same sound-memory section.
+
+The component pinout of IC20 is exact from the Macronix MX23C3210 datasheet and is coded/tested. IC21's exact MSM534021B pinout is not available in a primary datasheet; a related OKI 5-V part's 32-pin DIP/SOP pinout is recorded as a candidate only.
+
+## What is *not* in the Data List
+
+The Data List does **not** specify:
+- a Wave ID-to-IC20/IC21 offset table;
+- per-element sample addresses or encoded byte lengths;
+- PCM16/PCM12/PCM8/compressed-8 choices for each factory voice element;
+- loop-anchor addresses, pre-loop sample counts or loop lengths;
+- root keys calibrated to SWP00 pitch words;
+- factory per-voice raw SWP00 register profiles 0x20–0x2F;
+- the physical MA-to-ROM address wiring or IC9 chip-select decode.
+
+Consequently, bank/program names and PRE12 note assignments cannot be converted into playable sample zones by themselves.
+
+## Cross-model material: useful but not CS1x factory data
+
+The local `tools/mu10_reference_parser.py` extracts a complete MU10-only reference chain: bank family → program → normal voice record → element key/velocity zone → Wave ID → sample-set reference. It also extracts MU10 drum voices, kits and SFX links. This is valuable for understanding Yamaha/SWP00 data structures, but those offsets and records remain `MU10_REFERENCE_ONLY`; they must not be copied into the CS1x production bundle without a CS1x-specific dump or independent corroboration.
+
+## Reconstruction plan
+
+1. Complete the DM board pin-to-net trace for SWP00 MA/MD, IC9 decode, IC20 BYTE/CE/OE and IC21 address/CE/OE.
+2. Obtain or create lawful, provenance-recorded binary reads of IC20 and IC21; record size, CRC32, SHA-1 and SHA-256 independently.
+3. Compare IC20 against the same-part-number MU10 XR709A00 reference before treating bytes as identical. Keep IC21 separate.
+4. Recover the CS1x host voice/sample directory from a lawful IC15 firmware dump or an instrument-side memory/trace capture; identify the parser structure through pointer bounds, repeated records and cross references, not by importing MU10 offsets.
+5. Resolve each CS1x voice element to Wave ID/sample offset, format, key/velocity zones, attack/loop span and root pitch; validate against the two physical ROM images and the explicit SWP00 bus map.
+6. Recover the SWP00 16-register voice profile and release behaviour for each required voice family; cross-check against original CS1x audio captures.
+7. Populate `runtime.ini`, `wave_windows.psv`, `samples.psv` and `voices.psv` only with `schematic_verified` or `dump_verified` evidence. Hypothesis-only profiles remain blocked by the normal runtime loader.
+
+Until those inputs exist, the runtime must continue to display/use the clearly labelled Audition Tone fallback. No synthetic or MU10-derived sample table should be presented as an original CS1x factory map.
