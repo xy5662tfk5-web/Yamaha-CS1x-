@@ -133,6 +133,56 @@ int main() {
     assert(Awm2SampleMap::minimumEncodedSpanBytes(0, 0, Swp00SampleFormat::Pcm12) == 6);
     assert(Awm2SampleMap::minimumEncodedSpanBytes(0, 0, Swp00SampleFormat::Pcm8) == 2);
     assert(Awm2SampleMap::minimumEncodedSpanBytes(0, 0, Swp00SampleFormat::Compressed8) == 2);
+
+    // Exhaustively check the PCM12 physical byte window against the SWP00
+    // read_12() word accesses for every low-two-bit sample alignment. The
+    // second sample is the interpolation neighbour, including the one-shot
+    // case where loopSamples == 0.
+    for (std::uint32_t preLoop = 0; preLoop <= 32; ++preLoop) {
+        for (std::uint32_t loop = 0; loop <= 32; ++loop) {
+            const auto beforeBytes = Awm2SampleMap::minimumEncodedBytes(
+                preLoop, Swp00SampleFormat::Pcm12);
+            const auto afterBytes = Awm2SampleMap::minimumEncodedBytes(
+                static_cast<std::uint64_t>(loop) + 1u,
+                Swp00SampleFormat::Pcm12);
+            assert(beforeBytes != 0 && afterBytes != 0);
+
+            const std::int64_t firstPosition = -static_cast<std::int64_t>(preLoop);
+            const std::int64_t lastPosition =
+                loop == 0 ? 0 : static_cast<std::int64_t>(loop) - 1;
+            std::int64_t minReadOffset = 0;
+            std::int64_t maxReadOffset = 0;
+            bool firstRead = true;
+
+            for (std::int64_t position = firstPosition;
+                 position <= lastPosition; ++position) {
+                const std::int64_t groupBase = (position >> 2) * 6;
+                std::int64_t readStart = 0;
+                std::int64_t readEnd = 0;
+                switch (static_cast<unsigned>(position) & 3u) {
+                case 0: readStart = groupBase;     readEnd = groupBase + 4; break;
+                case 1: readStart = groupBase;     readEnd = groupBase + 6; break;
+                case 2: readStart = groupBase + 2; readEnd = groupBase + 6; break;
+                case 3: readStart = groupBase + 4; readEnd = groupBase + 8; break;
+                }
+
+                if (firstRead) {
+                    minReadOffset = readStart;
+                    maxReadOffset = readEnd;
+                    firstRead = false;
+                } else {
+                    if (readStart < minReadOffset) minReadOffset = readStart;
+                    if (readEnd > maxReadOffset) maxReadOffset = readEnd;
+                }
+            }
+
+            assert(!firstRead);
+            assert(minReadOffset >= -static_cast<std::int64_t>(beforeBytes));
+            assert(maxReadOffset <= static_cast<std::int64_t>(afterBytes));
+            assert(Awm2SampleMap::minimumEncodedSpanBytes(
+                preLoop, loop, Swp00SampleFormat::Pcm12) == beforeBytes + afterBytes);
+        }
+    }
     assert(Awm2SampleMap::minimumEncodedBytes(UINT64_MAX, Swp00SampleFormat::Pcm16) == 0);
     assert(samples.validate(record, verifiedBus).valid());
 
