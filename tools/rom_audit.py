@@ -16,6 +16,7 @@ import zlib
 CS1X_WAVE_ROM_PROFILES = {
     "wave1": {
         "logical_name": "Wave ROM 1",
+        "dm_reference_designator": "IC20",
         "yamaha_part_number": "XR709A00",
         "physical_marking": "MX23C3210MC-12",
         "capacity_bits": 32 * 1024 * 1024,
@@ -23,6 +24,7 @@ CS1X_WAVE_ROM_PROFILES = {
     },
     "wave2": {
         "logical_name": "Wave ROM 2",
+        "dm_reference_designator": "IC22",
         "yamaha_part_number": "XS291A00",
         "physical_marking": "MSM534021B",
         "capacity_bits": 4 * 1024 * 1024,
@@ -118,6 +120,7 @@ def main() -> int:
         report["profile"] = {
             "slot": args.cs1x_chip,
             "logical_name": profile["logical_name"],
+            "dm_reference_designator": profile["dm_reference_designator"],
             "yamaha_part_number": profile["yamaha_part_number"],
             "physical_marking": profile["physical_marking"],
             "capacity_bits": profile["capacity_bits"],
