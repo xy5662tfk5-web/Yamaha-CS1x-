@@ -56,7 +56,7 @@ int main() {
     {
         Midi1ByteStreamParser parser;
         std::vector<Midi1ChannelMessage> messages;
-        const std::uint8_t sysexStart[] = {0xF0, 0x90, 60};
+        const std::uint8_t sysexStart[] = {0xF0, 0x10, 60};
         const std::uint8_t sysexEndAndNote[] = {100, 0xF7, 0x90, 64, 127};
         feed(parser, sysexStart, messages);
         assert(parser.inSysEx());
