@@ -235,6 +235,10 @@ class Mu10ReferenceParserTests(unittest.TestCase):
         data[DRUM_BANK_OFFSET + xg_family * 128 + program] = kit_index
         kit_entry = DRUM_KIT_OFFSET + (kit_index * 128 + 60) * 2
         data[kit_entry:kit_entry + 2] = (voice_index * 30).to_bytes(2, "big")
+        # An unaligned byte offset is retained but must not be promoted to
+        # a resolved 30-byte drum-voice record index.
+        unaligned_entry = DRUM_KIT_OFFSET + (kit_index * 128 + 61) * 2
+        data[unaligned_entry:unaligned_entry + 2] = (31).to_bytes(2, "big")
 
         banks = parse_drum_bank_selectors(bytes(data))
         kits = parse_drum_kit_records(bytes(data))
