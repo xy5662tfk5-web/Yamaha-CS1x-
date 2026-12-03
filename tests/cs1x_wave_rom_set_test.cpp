@@ -45,6 +45,8 @@ int main() {
     assert(spec2.boardReferenceDesignator == "IC22");
     assert(spec2.addressBitsIn8BitOrganization == 19);
     assert(spec2.dataBits == 8);
+    assert(Cs1xWaveRomSet::swp00WaveAddressBits - spec1.addressBitsIn8BitOrganization == 2);
+    assert(Cs1xWaveRomSet::swp00WaveAddressBits - spec2.addressBitsIn8BitOrganization == 5);
     assert(spec2.capacityBytes == 0x080000);
     assert(spec2.partMarking == "MSM534021B");
     assert(spec2.yamahaPartNumber == "XS291A00");
