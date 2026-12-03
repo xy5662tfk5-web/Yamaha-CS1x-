@@ -450,7 +450,8 @@ int main() {
     Swp00VoiceDispatcher multiElementDispatcher(
         multiElementSwp, voices, samples, bus);
     assert(multiElementDispatcher.prepareRealtimeCapacity(1, 4));
-    const auto multiElementPerformance = makePerformance(1);
+    auto multiElementPerformance = makePerformance(1);
+    multiElementPerformance.common.pitchBendControl = 0x40;
     const auto multiElementStart = multiElementDispatcher.noteOn(
         multiElementPerformance, 9, 60, 100, true);
     assert(multiElementStart.status == Swp00NoteOnStatus::Started);
