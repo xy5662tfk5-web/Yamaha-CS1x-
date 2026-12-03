@@ -19,6 +19,7 @@ enum class WaveRomChip : std::uint8_t {
 struct WaveRomChipSpec {
     WaveRomChip chip{};
     std::string_view logicalName{};
+    std::string_view boardReferenceDesignator{};
     std::string_view partMarking{};
     std::string_view yamahaPartNumber{};
     std::uint32_t capacityBits{};
