@@ -248,7 +248,7 @@ int main() {
     auto incompleteManifest = makeRuntimeIni("wave1.bin", wave1Crc, wave2Crc);
     const auto crcKey = incompleteManifest.find("wave_rom_1_crc32=");
     assert(crcKey != std::string::npos);
-    const auto crcLineEnd = incompleteManifest.find('\\n', crcKey);
+    const auto crcLineEnd = incompleteManifest.find('\n', crcKey);
     assert(crcLineEnd != std::string::npos);
     incompleteManifest.erase(crcKey, crcLineEnd - crcKey + 1);
     writeText(manifest, incompleteManifest);
