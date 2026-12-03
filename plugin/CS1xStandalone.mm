@@ -337,7 +337,7 @@ private:
     [alert beginSheetModalForWindow:_window completionHandler:nil];
 }
 
-- (void)userContentController:(WKUserContentController *)userContentController didReceiveScriptMessage:(WKScriptMessage *)message {- (void)userContentController:(WKUserContentController *)userContentController didReceiveScriptMessage:(WKScriptMessage *)message {
+- (void)userContentController:(WKUserContentController *)userContentController didReceiveScriptMessage:(WKScriptMessage *)message {
     (void)userContentController;if(![message.body isKindOfClass:[NSDictionary class]])return;
     NSDictionary *payload=(NSDictionary *)message.body;NSString *kind=payload[@"kind"];
     if([kind isEqualToString:@"parameter"])_engine->setParameter([payload[@"id"] unsignedIntValue],[payload[@"value"] floatValue]);
