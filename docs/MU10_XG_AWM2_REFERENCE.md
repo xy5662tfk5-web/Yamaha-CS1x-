@@ -52,7 +52,7 @@ The MU10 drum tables are also decoded separately:
 - The 23 Drum Kit records each contain 128 big-endian note references. The parser preserves the raw drum-voice offset and emits a **candidate** record index only when the value is an in-range multiple of the 30-byte drum-voice record size; the raw offset is the authoritative field.
 - Each 30-byte Drum Voice record contains pitch, level, Alternate Group, pan/effect sends, Key Assign, Receive Note On/Off, filter/amp-EG controls and an SFX voice number. SFX number `0xFFFF` selects the embedded drum sample block; values 0..86 reference the 87-entry SFX table.
 - Embedded drum sample metadata contains Attack length, Loop length, a 22-bit-effective Wave ROM address (the top two bits are masked by MUTable's extractor), format/loop-fraction or DPCM controls, and pitch fine/coarse values.
-- The 87 SFX table entries store absolute normal-voice firmware addresses; the parser resolves them to normal voice records when the address is inside the known MU10 normal-voice table.
+- The 87 SFX table entries store absolute normal-voice firmware addresses; the parser resolves them to normal voice records and names when the address is inside the known MU10 normal-voice table. Drum Voice records carrying an SFX number also receive the resolved normal-voice record index and name.
 
 This is MU10 structure only. The drum-kit note offsets and SFX voice mapping are not asserted to match the CS1x Drum Setup tables or its factory kits.
 
