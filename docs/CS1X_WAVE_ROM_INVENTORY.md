@@ -109,7 +109,7 @@ The command prints CRC32, SHA-1 and SHA-256. The optional MU10 comparison report
 
 ## MU10 cross-model parser
 
-The repository now includes `tools/mu10_reference_parser.py`, a local-only parser for the MU10 512-KiB firmware layout. It walks 743 variable-length normal voices, resolves the three TG300B/XG/SFX bank-family maps through 71 program banks, decodes 80-byte voice elements and their Wave IDs, and links each Wave ID to the raw 16-bit sample-set reference. It also exports 1,141 16-byte sample descriptors and all 247 sample-set words. The report is always tagged MU10-only; no MU10 offsets are installed as CS1x production metadata.
+The repository now includes `tools/mu10_reference_parser.py`, a local-only parser for the MU10 512-KiB firmware layout. It walks 743 variable-length normal voices, resolves the three TG300B/XG/SFX bank-family maps through 71 program banks, decodes 80-byte voice elements and their Wave IDs, and links each Wave ID to the raw 16-bit sample-set reference. It resolves each Program to a normal-voice record and name when the table-relative offset matches. It also exports 1,141 16-byte sample descriptors and all 247 sample-set words. The report is always tagged MU10-only; no MU10 offsets are installed as CS1x production metadata.
 
 See [MU10 XG/AWM2 reference](MU10_XG_AWM2_REFERENCE.md) and run:
 
