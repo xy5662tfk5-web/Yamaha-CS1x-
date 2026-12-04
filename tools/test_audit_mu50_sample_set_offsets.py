@@ -224,6 +224,14 @@ class Mu50SampleSetOffsetAuditTests(unittest.TestCase):
         self.assertEqual(len(report["sample_window_records"]), 4)
         self.assertTrue(all(len(item["slice_sha256"]) == 64
                             for item in report["sample_window_records"]))
+        self.assertTrue(all(
+            "nominal source-position sweep" in item["pitch_scope"]
+            for item in report["sample_window_records"]
+        ))
+        self.assertIn(
+            "not a worst-case bound",
+            report["pitch_scope_note"],
+        )
         self.assertFalse(report["mame_reference"]["matches_both"])
 
     def test_wave_rom_sample_window_underflow_and_overflow_are_detected(self) -> None:
