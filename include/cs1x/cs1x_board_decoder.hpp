@@ -81,6 +81,7 @@ struct Cs1xBoardDecoderSpec {
     std::uint8_t sections{};
     std::uint8_t selectInputsPerSection{};
     std::uint8_t outputsPerSection{};
+    bool boardNetAssignmentsVerified{};
 };
 
 // Reference designators and device types transcribed from the CS1x DM
