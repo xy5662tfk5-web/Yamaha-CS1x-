@@ -57,6 +57,26 @@ Keep the files outside the Git repository unless they are cleared for redistribu
 
 Metadata should include the CS1x serial/board revision if known, chip markings, sample rate/bit depth, audio-interface model, input gain/pad, master volume, MIDI file hash, patch selectors, controller/effect state, and any timing adjustment applied. Do not publish copyrighted ROM bytes or board firmware as part of the capture package.
 
+## Repeatable MIDI performance sequence
+
+Generate the same Standard MIDI File for the hardware capture and software render:
+
+```sh
+python3 tools/generate_cs1x_reference_midi.py captures/cs1x-xg-reference.mid \
+  --bank-msb 0 --bank-lsb 0 --program 1 --channel 1 --tempo 120
+```
+
+The default selector is XG Bank 0 / Program 1. The sequence configures a single XG Multi Part, clears previous voices, centres pan, sets fixed Part volume/expression and sets reverb/chorus/variation sends to zero. It then plays a sustained C4, repeats C4 at velocities 1, 32, 64, 96 and 127, and sweeps notes C3, F#3, C4, F#4 and C5 at a fixed velocity. The MIDI generator is a control fixture, not a factory AWM2 map and not a sample-data source.
+
+Set the real CS1x to XG Multi mode before sending the file. Confirm that the selected Bank/Program is valid on the unit and record that exact selector in the capture metadata. Use the same generated `.mid` file for the emulator render; do not manually replay the notes.
+
+The sequence does not issue proprietary CS1x Performance-mode SysEx, infer Performance element counts, or guarantee that every alternative bank is implemented by every XG host. For Performance-mode captures, save the actual Current Performance bulk dump and document the target layer state separately.
+
+Run generator tests with:
+
+```sh
+python3 -m unittest tools/test_generate_cs1x_reference_midi.py -v
+```
 ## PCM comparison utility
 
 tools/compare_cs1x_audio.py compares two uncompressed integer-PCM WAV files. It supports 8/16/24/32-bit PCM, mono or stereo, and requires identical sample rate and channel count. It never resamples, normalizes, denoises or automatically time-aligns the files.
