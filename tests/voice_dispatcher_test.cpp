@@ -924,6 +924,36 @@ int main() {
     assert(allocationAuditDispatcher.heldNoteCount() == 0);
     assert(trackedAllocations == 0);
 
+    // Grouped Performance AWM2 elements keep the prepared Note On/Off path
+    // allocation-free as well; both physical channels belong to one MIDI key.
+    Swp00 groupedAllocationAuditSwp;
+    Swp00VoiceDispatcher groupedAllocationAuditDispatcher(
+        groupedAllocationAuditSwp, splitElementVoices, samples, bus);
+    assert(groupedAllocationAuditDispatcher.prepareRealtimeCapacity(1, 4));
+    Swp00NoteOnResult groupedAllocationAuditOn;
+    Swp00NoteOffResult groupedAllocationAuditOff;
+    const std::array<std::uint8_t, 4> groupedAllocationAuditRelease{{
+        0x20, 0, 0, 0
+    }};
+    trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
+    groupedAllocationAuditDispatcher.noteOnInto(
+        splitElementPerformance, 12, 60, 100,
+        groupedAllocationAuditOn, true);
+    groupedAllocationAuditDispatcher.noteOffInto(
+        12, 60, groupedAllocationAuditRelease, groupedAllocationAuditOff);
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+    const auto groupedTrackedAllocations =
+        trackedHeapAllocationCount.load(std::memory_order_relaxed);
+    assert(groupedAllocationAuditOn.status == Swp00NoteOnStatus::Started);
+    assert(groupedAllocationAuditOn.startedVoiceCount == 2);
+    assert(groupedAllocationAuditOn.layers.size() == 1);
+    assert(groupedAllocationAuditOn.layers[0].elementCount == 2);
+    assert(groupedAllocationAuditOff.status == Swp00NoteOffStatus::Released);
+    assert(groupedAllocationAuditOff.releasedVoiceCount == 2);
+    assert(groupedAllocationAuditDispatcher.heldNoteCount() == 0);
+    assert(groupedTrackedAllocations == 0);
+
     // Invalid-input/error paths also report through bounded error sinks.
     // These must not allocate even though they populate diagnostic text.
     FixedString<255> boundedError;
