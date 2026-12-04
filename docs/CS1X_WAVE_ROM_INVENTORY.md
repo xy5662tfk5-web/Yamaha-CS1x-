@@ -73,6 +73,18 @@ Sources:
 - Yamaha QY700 Service Manual, circuit diagram 1/2 (DM, printed page 76): https://medias.audiofanzine.com/files/qy700-service-manual-481770.pdf#page=75
 - Yamaha QY700 Service Manual, parts list (IC30 SWP00 / IC32 XR709A00): https://medias.audiofanzine.com/files/qy700-service-manual-481770.pdf#page=83
 
+## Exact base-marking cross-reference for IC21: MSM534021B
+
+The exact CS1x IC21 marking also appears as Yamaha ROM labels in other products, but those examples demonstrate why **part identity must not be confused with ROM role**:
+
+- A SY85 owner reports a soldered OS ROM marked `(c) 1992 YAMAHA / XL917B0 / M534021B-07` at IC8. The SY85 Service Manual identifies IC8 as a 4-Mbit ROM on the **main CPU bus**, separate from the waveform subsystem (which uses IC23–IC25 as three 16-Mbit Wave ROMs). The owner read that specific chip as a 512-KiB image using an HN27C4001 profile; that is a community report, not a manufacturer pinout or a verified ROM dump. Sources: [SY85 owner report](https://yamahamusicians.com/forum/threads/sy85-rom-samples.3706/) and [Yamaha SY85 Service Manual](https://analogpolyphonic.com/public/files/yamaha-sy85-service-manual-sm1-sm2-test-program-parts-list-diagrams.pdf).
+- The QY20 ROM catalogue lists `QY20_FirmWare_1A0_93-01-12-OKI-M534021B-13.BIN` as a 512-KiB program ROM image with 27C040 replacement compatibility. This is again a **program ROM**, not a Wave ROM. Source: [Yamaha QY20 ROM and service notes](https://analogpolyphonic.com/yamaha-qy20).
+- The exact OKI `MSM534021B` OCR description identifies a 524,288-word × 8-bit Mask ROM, single 5.0-V supply and TTL-compatible I/O. This establishes logical organization/electrical family only; the accessible OCR listing does not expose a trustworthy exact-target package pin diagram. Source: [Datasheet Archive exact-part OCR index](https://www.datasheetarchive.com/?q=0d210).
+
+A July 1999 OKI product-selection guide separately lists the related `MSM534001E` as a 4-Mbit, 512K × 8 part in 32-DIP / 32-SOP / 32-TSOP-I packages with `MSM27C401CZ` compatibility. This is a **related variant only**, not a pinout confirmation for the CS1x's exact `MSM534021B`. The catalog is useful for establishing a plausible 32-pin 4-Mbit package family, but it cannot justify assigning IC21 pins 1–32. Source: [OKI Datasheet CD-ROM, July 1999, product selection guide](https://en.wikichip.org/w/images/3/3e/OKI_Datasheet_%28July%2C_1999%29.pdf#page=62).
+
+**IC21 conclusion:** its target capacity and 19-bit × 8-bit logical organization remain supported by the CS1x parts list and exact-part OCR. The exact physical package, pin numbering, CE/OE polarity, connected MA bits and address window remain unverified. Do not substitute the SY85 or QY20 program ROM bytes for IC21, and do not promote the MSM534001E related-part drawing into production pin metadata.
+
 ## Board-trace ledger
 
 Use the [CS1x DM Wave ROM pin-to-net trace worksheet](CS1X_DM_WAVE_ROM_PIN_TRACE_WORKSHEET.md) to record actual DM-board pin continuity, decoder enable/output nets, IC20/IC21 CE/OE and the derived SWP00 address windows. The worksheet deliberately leaves all unmeasured board nets blank.
