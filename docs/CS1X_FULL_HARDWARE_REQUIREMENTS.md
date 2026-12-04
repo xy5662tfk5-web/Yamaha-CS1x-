@@ -87,7 +87,7 @@ The hardware contains a UPD63200GS-E1 D/A converter and analog output filtering/
 
 ## 4. What is needed for each implementation target
 
-### Target A — Native AU/VST3/Standalone instrument (recommended first)
+### Target A — Native macOS instrument (AUv2 + Standalone first; VST3 later)
 
 Required:
 1. Verified CS1x Wave ROM 1 and Wave ROM 2 images plus correct SWP00 bus map.
@@ -95,7 +95,7 @@ Required:
 3. CS1x Performance/Multi parameter decoding and exact SWP00 register conversion.
 4. SWP00 audio core and full MIDI event processing.
 5. Effect routing/parameters and sustain/arpeggiator behavior.
-6. Real-time-safe bounded event/voice data structures, deterministic audio callback and plugin wrappers.
+6. Real-time-safe bounded event/voice data structures and deterministic audio callback; AUv2 and Standalone hosts are integrated, while VST3 remains a separate future wrapper target.
 
 Not required initially:
 - H8/3002 CPU emulation.
@@ -131,7 +131,7 @@ This is a significantly larger target; the MKS2 microcontroller firmware is a se
 | MIDI timing | Fixed-capacity 256-event queue and sample-frame block splitting | Prove callback allocation freedom and host integration |
 | H8/3002 host CPU | No CS1x host CPU machine core/ROM map in the project | Only needed for Target B |
 | HD63B05 MKS2 MCU | No model or ROM in the project | Only needed for Target B |
-| AU/VST3 wrappers | Not yet present in the current CMake targets | Required for deliverable plugin builds |
+| Host wrappers | Intel macOS AUv2 and Standalone are integrated with `Cs1xRuntimeSession`; CI builds both, verifies x86_64/minimum macOS metadata, and smoke-launches Standalone | VST3 wrapper/build and host validation remain unimplemented; live Logic insertion/playing still requires user-side verification |
 
 ## 6. Physical donor/reference material found
 
