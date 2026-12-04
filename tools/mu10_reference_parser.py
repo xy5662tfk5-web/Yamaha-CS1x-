@@ -20,6 +20,9 @@ MU10_REFERENCE_CRC32 = "6438C5A7"
 MU10_REFERENCE_SHA1 = "4C2BB0C53A756D64CF6315B85642CAB3B86E39FC"
 MU10_WAVE_ROM_BYTES = 0x400000
 MU10_SYSTEM_ROM_FILENAME = "xs289a0.ic07"
+MU10_WAVE_ROM_FILENAME = "xr709a0.ic11"
+MU10_WAVE_ROM_REFERENCE_CRC32 = "4261C0BC"
+MU10_WAVE_ROM_REFERENCE_SHA1 = "5286B933976F9E3A9CA82523B8D591B616CF9479"
 
 SAMPLE_DESCRIPTOR_OFFSET = 0x46A70
 SAMPLE_DESCRIPTOR_COUNT = 1141
@@ -719,17 +722,19 @@ def analyze_sample_set_reference_words(
 
 
 
-def read_mu10_firmware_input(path: pathlib.Path) -> bytes:
-    """Read a raw MU10 firmware dump or xs289a0.ic07 from a local MAME ZIP.
-
-    The archive is opened in place; the member is read directly to memory and
-    is never extracted to disk. Ambiguous or wrongly sized members are refused.
-    """
+def read_mu10_rom_input(
+    path: pathlib.Path,
+    *,
+    member_name: str,
+    expected_bytes: int,
+    asset_label: str,
+) -> bytes:
+    """Read a raw ROM image or one named member from a local MAME ZIP."""
     if path.suffix.lower() != ".zip":
         data = path.read_bytes()
-        if len(data) != MU10_FIRMWARE_BYTES:
+        if len(data) != expected_bytes:
             raise ValueError(
-                f"raw MU10 firmware must be exactly 0x{MU10_FIRMWARE_BYTES:X} bytes; "
+                f"raw {asset_label} must be exactly 0x{expected_bytes:X} bytes; "
                 f"got {len(data)}"
             )
         return data
@@ -740,29 +745,49 @@ def read_mu10_firmware_input(path: pathlib.Path) -> bytes:
                 info for info in archive.infolist()
                 if not info.is_dir()
                 and pathlib.PurePosixPath(info.filename).name.lower()
-                == MU10_SYSTEM_ROM_FILENAME
+                == member_name.lower()
             ]
             if len(matches) != 1:
                 raise ValueError(
-                    f"MAME ZIP must contain exactly one {MU10_SYSTEM_ROM_FILENAME}; "
+                    f"MAME ZIP must contain exactly one {member_name}; "
                     f"found {len(matches)}"
                 )
             member = matches[0]
-            if member.file_size != MU10_FIRMWARE_BYTES:
+            if member.file_size != expected_bytes:
                 raise ValueError(
-                    f"{MU10_SYSTEM_ROM_FILENAME} must be exactly "
-                    f"0x{MU10_FIRMWARE_BYTES:X} bytes; got {member.file_size}"
+                    f"{member_name} must be exactly 0x{expected_bytes:X} bytes; "
+                    f"got {member.file_size}"
                 )
             data = archive.read(member)
     except zipfile.BadZipFile as exc:
-        raise ValueError(f"invalid MU10 ZIP archive: {path}") from exc
+        raise ValueError(f"invalid MAME ZIP archive: {path}") from exc
 
-    if len(data) != MU10_FIRMWARE_BYTES:
+    if len(data) != expected_bytes:
         raise ValueError(
-            f"decompressed {MU10_SYSTEM_ROM_FILENAME} size mismatch: "
-            f"expected {MU10_FIRMWARE_BYTES}, got {len(data)}"
+            f"decompressed {member_name} size mismatch: "
+            f"expected {expected_bytes}, got {len(data)}"
         )
     return data
+
+
+def read_mu10_firmware_input(path: pathlib.Path) -> bytes:
+    """Read raw 512-KiB firmware or xs289a0.ic07 from a local MAME ZIP."""
+    return read_mu10_rom_input(
+        path,
+        member_name=MU10_SYSTEM_ROM_FILENAME,
+        expected_bytes=MU10_FIRMWARE_BYTES,
+        asset_label="MU10 firmware",
+    )
+
+
+def read_mu10_wave_rom1_input(path: pathlib.Path) -> bytes:
+    """Read raw 4-MiB Wave ROM 1 or xr709a0.ic11 from a local MAME ZIP."""
+    return read_mu10_rom_input(
+        path,
+        member_name=MU10_WAVE_ROM_FILENAME,
+        expected_bytes=MU10_WAVE_ROM_BYTES,
+        asset_label="MU10 Wave ROM 1",
+    )
 
 
 def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict[str, object]:
@@ -1033,12 +1058,117 @@ def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict
     return report
 
 
+
+def annotate_sample_candidates_with_wave_rom(
+    report: dict[str, object],
+    wave_rom: bytes,
+) -> dict[str, object]:
+    """Hash candidate sample byte spans against the supplied MU10 Wave ROM 1."""
+    if len(wave_rom) != MU10_WAVE_ROM_BYTES:
+        raise ValueError(
+            f"MU10 Wave ROM 1 must be exactly 0x{MU10_WAVE_ROM_BYTES:X} bytes; "
+            f"got {len(wave_rom)}"
+        )
+
+    wave_digest = digest(wave_rom)
+    image_reference = {
+        "filename": MU10_WAVE_ROM_FILENAME,
+        "size_bytes": MU10_WAVE_ROM_BYTES,
+        "crc32": MU10_WAVE_ROM_REFERENCE_CRC32,
+        "sha1": MU10_WAVE_ROM_REFERENCE_SHA1,
+        "matches_crc32": wave_digest["crc32"] == MU10_WAVE_ROM_REFERENCE_CRC32,
+        "matches_sha1": wave_digest["sha1"] == MU10_WAVE_ROM_REFERENCE_SHA1,
+    }
+    counts = {
+        "melodic_slices_read": 0,
+        "melodic_slices_all_zero": 0,
+        "melodic_slices_all_ff": 0,
+        "drum_slices_read": 0,
+        "drum_slices_all_zero": 0,
+        "drum_slices_all_ff": 0,
+        "candidate_spans_not_ready": 0,
+        "candidate_spans_outside_wave_rom": 0,
+    }
+
+    families = (
+        ("swp00_sample_candidate_records", "melodic"),
+        ("swp00_embedded_drum_sample_candidate_records", "drum"),
+    )
+    for record_key, family in families:
+        candidates = report.get(record_key, [])
+        if not isinstance(candidates, list):
+            raise ValueError(f"{record_key} must be a list before Wave ROM annotation")
+        for candidate in candidates:
+            if not isinstance(candidate, dict):
+                continue
+            if candidate.get("candidate_status") != "candidate_only":
+                candidate["wave_rom_slice"] = {
+                    "status": "candidate_not_ready",
+                    "candidate_status": candidate.get("candidate_status"),
+                }
+                counts["candidate_spans_not_ready"] += 1
+                continue
+
+            start = candidate.get("data_address")
+            length = candidate.get("encoded_byte_length")
+            if not isinstance(start, int) or not isinstance(length, int) or length <= 0:
+                candidate["wave_rom_slice"] = {"status": "invalid_candidate_span"}
+                counts["candidate_spans_not_ready"] += 1
+                continue
+            end = start + length
+            if start < 0 or end > len(wave_rom):
+                candidate["wave_rom_slice"] = {
+                    "status": "outside_supplied_wave_rom",
+                    "start_byte": start,
+                    "end_byte_exclusive": end,
+                }
+                counts["candidate_spans_outside_wave_rom"] += 1
+                continue
+
+            sample_bytes = wave_rom[start:end]
+            sample_digest = digest(sample_bytes)
+            all_zero = not any(sample_bytes)
+            all_ff = all(value == 0xFF for value in sample_bytes)
+            candidate["wave_rom_slice"] = {
+                "status": "read",
+                "start_byte": start,
+                "end_byte_exclusive": end,
+                "distinct_byte_values": len(set(sample_bytes)),
+                "all_zero": all_zero,
+                "all_ff": all_ff,
+                "digest": sample_digest,
+            }
+            counts[f"{family}_slices_read"] += 1
+            if all_zero:
+                counts[f"{family}_slices_all_zero"] += 1
+            if all_ff:
+                counts[f"{family}_slices_all_ff"] += 1
+
+    report["wave_rom1_reference"] = {
+        "image_digest": wave_digest,
+        "mame_reference": image_reference,
+        "distinct_byte_values_in_image": len(set(wave_rom)),
+        "note": (
+            "Sample-span hashes are MU10-only address checks. They do not prove "
+            "CS1x chip-select mapping or Wave ROM 2 coverage."
+        ),
+    }
+    statistics = report.setdefault("statistics", {})
+    if isinstance(statistics, dict):
+        statistics.update({
+            f"wave_rom1_{key}": value for key, value in counts.items()
+        })
+    return report
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "firmware", type=pathlib.Path,
         help="local 512 KiB MU10 firmware dump or MAME mu10.zip",
     )
+    parser.add_argument("--wave-rom1", type=pathlib.Path,
+                        help="optional local 4 MiB MU10 Wave ROM 1 or mu10.zip")
     parser.add_argument("--json-report", type=pathlib.Path, help="write full JSON report")
     parser.add_argument("--summary-only", action="store_true", help="omit record arrays from JSON")
     args = parser.parse_args()
@@ -1047,7 +1177,23 @@ def main() -> int:
         parser.error(f"firmware file not found: {args.firmware}")
     try:
         raw = read_mu10_firmware_input(args.firmware)
-        report = parse_firmware(raw, include_records=not args.summary_only)
+        need_records_for_wave_check = args.wave_rom1 is not None
+        report = parse_firmware(
+            raw, include_records=(not args.summary_only or need_records_for_wave_check)
+        )
+        if args.wave_rom1 is not None:
+            wave_rom1 = read_mu10_wave_rom1_input(args.wave_rom1)
+            annotate_sample_candidates_with_wave_rom(report, wave_rom1)
+            if args.summary_only:
+                for key in (
+                    "normal_voice_records", "program_bank_records", "bank_list_records",
+                    "drum_voice_records", "drum_bank_records", "drum_kit_records",
+                    "sfx_voice_reference_records", "sample_descriptor_records",
+                    "swp00_sample_candidate_records",
+                    "swp00_embedded_drum_sample_candidate_records",
+                    "sample_set_reference_records",
+                ):
+                    report[key] = []
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
 
@@ -1058,6 +1204,13 @@ def main() -> int:
     print(f"SHA1: {report['raw_firmware']['sha1']}")
     print(f"SHA256: {report['raw_firmware']['sha256']}")
     print(f"MAME firmware hash match: {ref['matches_crc32'] and ref['matches_sha1']}")
+    if args.wave_rom1 is not None:
+        wave_ref = report["wave_rom1_reference"]
+        wave_mame = wave_ref["mame_reference"]
+        print(
+            "MU10 Wave ROM 1 hash match: "
+            f"{wave_mame['matches_crc32'] and wave_mame['matches_sha1']}"
+        )
     print(
         f"Sample descriptors: {SAMPLE_DESCRIPTOR_COUNT} x {SAMPLE_DESCRIPTOR_BYTES} bytes "
         f"at 0x{SAMPLE_DESCRIPTOR_OFFSET:05X}"
@@ -1074,6 +1227,17 @@ def main() -> int:
     print(f"Drum voices with embedded samples: {stats['drum_voices_with_embedded_sample']}")
     print(f"Drum voices referencing SFX: {stats['drum_voices_referencing_sfx']}")
     print(f"Resolved SFX voice references: {stats['sfx_voice_references_resolved']} / {SFX_VOICE_REFERENCE_COUNT}")
+    if args.wave_rom1 is not None:
+        print(
+            "Wave ROM slices read (melodic/drum): "
+            f"{stats['wave_rom1_melodic_slices_read']} / "
+            f"{stats['wave_rom1_drum_slices_read']}"
+        )
+        print(
+            "All-0xFF sample spans (melodic/drum): "
+            f"{stats['wave_rom1_melodic_slices_all_ff']} / "
+            f"{stats['wave_rom1_drum_slices_all_ff']}"
+        )
     print(
         "SWP00 sample candidates (MU10-only hypotheses): "
         f"{stats['swp00_sample_candidates_ready']} / {SAMPLE_DESCRIPTOR_COUNT}"
