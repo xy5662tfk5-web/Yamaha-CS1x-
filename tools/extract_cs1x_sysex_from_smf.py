@@ -151,10 +151,9 @@ def parse_smf_sysex(data: bytes) -> dict[str, Any]:
                 if first_data_byte is None:
                     running_status = status
                 data_length = 1 if (status & 0xF0) in (0xC0, 0xD0) else 2
-                if first_data_byte is None:
-                    start = cursor
-                else:
-                    start = cursor
+                if first_data_byte is not None:
+                    cursor += 1
+                start = cursor
                 needed = data_length - (1 if first_data_byte is not None else 0)
                 if start + needed > len(track):
                     raise SMFFormatError("truncated channel event")
