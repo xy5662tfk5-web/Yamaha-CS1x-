@@ -13,6 +13,7 @@ int main() {
     static_assert(Pinout::capacityBytes == 0x400000);
     static_assert(Pinout::byteModeDataBits == 8);
     static_assert(Pinout::byteModeAddressBits == 22);
+    static_assert(Pinout::byteModeAddressLsbSignal == "A-1");
     assert(Pinout::byteModeAddressBits ==
            cs1x::Cs1xWaveRomSet::spec(cs1x::WaveRomChip::WaveRom1_32Mbit)
                .addressBitsIn8BitOrganization);
