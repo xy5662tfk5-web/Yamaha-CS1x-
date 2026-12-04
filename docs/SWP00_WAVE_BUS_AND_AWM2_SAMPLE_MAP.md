@@ -93,6 +93,22 @@ Sources:
 - Yamaha PSR-620 parts list: https://www.manuels.solutions/files/PSR520.pdf#page=45
 - Samsung Memory ICs Function Guide, page 143: KM23C16000B(G) organization and package options: https://manuals.plus/m/574956dcc799c70a1a95a3224c8abf2814e3a74354998432e2fc2e93115ea0bb.pdf#page=134
 
+## Exact read-footprint audit (MU50 reference)
+
+The MU50 audit utility now models the SWP00 byte accesses rather than estimating a span only from samples-per-byte:
+- PCM16 uses two consecutive 16-bit word reads at sample positions `p` and `p+1`.
+- PCM8 reads bytes `p` and `p+1`.
+- PCM12 reproduces all four MAME `read_12()` branches. It computes the minimum/maximum byte address of every 16-bit word read, including the extra interpolation word when the current sample is at packed position 3. The exact footprint can be smaller than a full six-byte group rounded independently on each side.
+- DPCM starts its byte cursor at `1 - start`, reads through `m_pos + 1`, and resets the encoded cursor to byte 1 when the loop wraps. Its byte window is distinct from treating `attack + loop` as a plain PCM byte count.
+
+The implementation is `tools/audit_mu50_sample_set_offsets.py::swp00_sample_window_relative_bytes()`. The resulting start/end offsets are reported both relative to the loop anchor and in the combined Wave ROM image. The audit hashes only the bytes actually read by the model; it does not put ROM data in JSON.
+
+Source references are pinned to the MAME revision used for this trace:
+- [MAME SWP00 sample readers and streaming-block loop, a66f101](https://github.com/mamedev/mame/blob/a66f101c924ed315f0c3dfe12aa2d5a3b7ede99a/src/devices/sound/swp00.cpp)
+- [MAME MU50 physical Wave ROM member order, a66f101](https://github.com/mamedev/mame/blob/a66f101c924ed315f0c3dfe12aa2d5a3b7ede99a/src/mame/yamaha/ymmu50.cpp)
+
+Scope: these exact byte footprints are validated for the MU50 firmware descriptors and MU50 Wave ROM. They are not yet a map of the CS1x IC20/IC21 decoder or CS1x sample descriptors.
+
 ## Tests
 
 The new CTest target uses synthetic ROM bytes and explicitly hypothetical mapping windows. It exercises:
