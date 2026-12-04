@@ -39,6 +39,29 @@ The full DM circuit sheet (printed page 62 / PDF page index 51) draws the IC9 de
 
 The trace worksheet therefore treats IC9 and IC12 as candidate logic to inspect, not as established ROM chip-select sources. Trace each ROM control pin backward from the physical pin to the actual net before assigning a decoder output or Boolean condition. Also inspect any inverter/buffer or direct SWP00 MA-bit decode path in the lower sound-memory section.
 
+## Independent SWP00 package-pin corroboration: Yamaha QY700
+
+The QY700 Service Manual's LSI pin-description table independently lists the same TC170C120SF-003 / XQ036A00 SWP00 package and repeats the CS1x waveform-bus pin assignments:
+
+| Signal group | QY700 SWP00 package pins |
+|---|---|
+| MD0–MD7 inputs | 49, 51, 52, 53, 54, 55, 56, 57 |
+| MA0–MA6 outputs | 59, 60, 61, 62, 63, 64, 65 |
+| MA7–MA12 outputs | 67, 68, 69, 70, 71, 72 |
+| MA13–MA18 outputs | 74, 75, 76, 77, 78, 79 |
+| MA19–MA23 outputs | 81, 82, 83, 84, 85 |
+
+This independently corroborates the **ASIC package pin table** already transcribed from the CS1x Service Manual. It is not a board netlist: the QY700 sheet has IC30 SWP00 and IC32 MX23C3210MC-12 / XR709A00 32-Mbit Wave ROM, but the available indexed circuit-diagram text is not sufficient to transcribe each MA/MD line or the IC32 CE/OE path. No QY700 IC32 net is therefore assigned to a CS1x IC20 or IC21 endpoint.
+
+The QY700 parts inventory separately names IC14 TC74AC139F decoder and IC20 TC14L010A gate array. Those identities are useful when examining the original DM schematic, but no output of either device is attributed to the Wave ROM select without a legible pin-to-net trace.
+
+**Evidence effect:** QY700 strengthens confidence in the 24-bit MA / 8-bit MD package-pin reference, and confirms that the same SWP00 package family was paired with the exact CS1x IC20 ROM part. It does not resolve the CS1x board's address decoding, IC21 wiring, or memory windows.
+
+Sources:
+- Yamaha QY700 Service Manual, SWP00 LSI pin description, printed page 19: https://medias.audiofanzine.com/files/qy700-service-manual-481770.pdf#page=19
+- Yamaha QY700 Service Manual, DM circuit diagram 1/2, printed page 76: https://medias.audiofanzine.com/files/qy700-service-manual-481770.pdf#page=75
+- Yamaha QY700 Service Manual, DM parts list identifying IC30 SWP00 / IC32 XR709A00 / IC14 decoder: https://medias.audiofanzine.com/files/qy700-service-manual-481770.pdf#page=83
+
 ## Cross-model schematic evidence: PSR-520 / PSR-620
 
 The Yamaha PSR-520/PSR-620 Service Manual confirms a second real SWP00 memory configuration for comparison:
