@@ -27,8 +27,17 @@ SAMPLE_SET_REFERENCE_OFFSET = 0x4B1C0
 SAMPLE_SET_REFERENCE_COUNT = 247
 SAMPLE_SET_REFERENCE_BYTES = 2
 
+# MUTable's extractor implements only formats 1..3. Keep code 0 unknown
+# in this extractor-facing view: MAME's SWP00 device model independently
+# maps format code 0 to 16-bit PCM.
 FORMAT_NAMES = {
     0: "unknown",
+    1: "pcm12",
+    2: "pcm8",
+    3: "dpcm",
+}
+SWP00_FORMAT_NAMES = {
+    0: "pcm16",
     1: "pcm12",
     2: "pcm8",
     3: "dpcm",
@@ -204,6 +213,7 @@ def parse_sample_descriptor(record: bytes, index: int) -> dict[str, object]:
         "sample_control_raw": control,
         "sample_format_code": format_code,
         "sample_format": FORMAT_NAMES[format_code],
+        "swp00_device_format_interpretation": SWP00_FORMAT_NAMES[format_code],
         "format_fraction_or_dpcm_parameters": control & 0x3F,
         "loop_fraction_6bit": (control & 0x3F) if format_code in (1, 2) else None,
         "dpcm_scale_code": ((control >> 2) & 0x07) if format_code == 3 else None,
@@ -384,6 +394,7 @@ def parse_drum_voice_record(record: bytes, index: int) -> dict[str, object]:
         "sample_control_raw": sample_control,
         "sample_format_code": format_code,
         "sample_format": FORMAT_NAMES[format_code],
+        "swp00_device_format_interpretation": SWP00_FORMAT_NAMES[format_code],
         "loop_fraction_6bit": (sample_control & 0x3F) if format_code in (1, 2) else None,
         "dpcm_scale_code": ((sample_control >> 2) & 0x07) if format_code == 3 else None,
         "dpcm_offset_code": (sample_control & 0x03) if format_code == 3 else None,
@@ -592,6 +603,13 @@ def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict
         format_name: sum(1 for sample in sample_records if sample["sample_format"] == format_name)
         for format_name in FORMAT_NAMES.values()
     }
+    swp00_format_counts = {
+        format_name: sum(
+            1 for sample in sample_records
+            if sample["swp00_device_format_interpretation"] == format_name
+        )
+        for format_name in SWP00_FORMAT_NAMES.values()
+    }
     statistics: dict[str, object] = {
         "normal_voice_records": len(normal_voice_records),
         "normal_voice_elements": sum(voice["element_count"] for voice in normal_voice_records),
@@ -604,6 +622,7 @@ def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict
             if element["wave_id"] >= len(sample_set_records)
         ),
         "sample_descriptor_formats": sample_format_counts,
+        "sample_descriptor_swp00_device_format_interpretations": swp00_format_counts,
         "sample_loop_points_outside_4mib_wave_region": sum(
             1 for sample in sample_records
             if not sample["loop_point_within_4mib_wave_region"]
