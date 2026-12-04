@@ -43,6 +43,12 @@ These are device-level facts, not DM-board net assignments:
 
 The production schematic map therefore still cannot calculate IC20/IC21 selection just from the decoder truth tables. A board net must be traced from the physical CE/OE pins back to the relevant decoder output and enable path.
 
+## Fillable DM pin-to-net worksheet
+
+The complete endpoint and measurement form is now maintained separately in [CS1x DM Wave ROM pin-to-net trace worksheet](CS1X_DM_WAVE_ROM_PIN_TRACE_WORKSHEET.md). It lists all 24 SWP00 MA pins and 8 MD pins, the verified IC20 pins and BYTE mode, the IC21 logical 19×8 organization with unresolved physical pins, plus IC9/IC12 package endpoints and blank fields for actual DM net names, CE/OE paths and bus windows.
+
+Use the worksheet against a specifically identified DM board revision. Do not fill a row from a related-part pinout or a visual schematic crossing alone.
+
 ## Required trace work
 
 ### DM-board identity and visual evidence
