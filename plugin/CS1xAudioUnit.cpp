@@ -99,7 +99,11 @@ public:
         if (!bundleDirectory.empty()) {
             runtimeSession_ = std::make_unique<cs1x::Cs1xRuntimeSession>();
             std::string loadError;
-            if (!runtimeSession_->loadBundleDirectory(bundleDirectory, false, &loadError)) {
+            // The AU intentionally accepts the MU50 Wave1 reference bundle as well as
+            // evidence-verified CS1x bundles. The reference mapping is experimental:
+            // Wave ROM1 is real MU50 data, while the CS1x bus/voice profile remains
+            // a hypothesis and is clearly identified in the supplied bundle README.
+            if (!runtimeSession_->loadBundleDirectory(bundleDirectory, true, &loadError)) {
                 std::fprintf(stderr, "CS1x AU: runtime bundle not activated: %s\n",
                              loadError.c_str());
                 runtimeSession_.reset();
