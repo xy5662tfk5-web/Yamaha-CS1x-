@@ -128,6 +128,10 @@ The service manual and exact-marking OKI indexed description establish IC21 logi
 
 Do not copy the MSM534001E pin 22 / pin 24 CE/OE assignment into this table. That is a comparison-part drawing only, not an exact MSM534021B pinout.
 
+## Decoder placement note
+
+On the service manual's full DM sheet (printed p.62 / PDF page index 51), IC9 is drawn in the upper shift-register/control-decoder region and IC12 in the central H8/SRAM address-logic region. The SWP00 and IC20/IC21 Wave ROM blocks are drawn in the lower sound-memory region. This makes the decoder package locations easier to find, but neither IC9 nor IC12 is yet confirmed as the actual IC20/IC21 CE/OE source. The worksheet records both package pinouts so their nets can be investigated; do not assume either one is part of the Wave ROM select path until the physical CE/OE trace proves it.
+
 ## Decoder package endpoints
 
 The standard device pin functions and active-low truth tables are represented in `include/cs1x/cs1x_board_decoder.hpp`. The used section/output and DM net names remain unknown until traced.
