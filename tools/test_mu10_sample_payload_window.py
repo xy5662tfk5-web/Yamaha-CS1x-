@@ -6,6 +6,7 @@ from tools.mu10_reference_parser import (
     describe_sample_payload_window,
     parse_drum_voice_record,
     parse_sample_descriptor,
+    SWP00_FORMAT_NAMES,
 )
 
 
@@ -67,6 +68,17 @@ class Mu10SamplePayloadWindowTests(unittest.TestCase):
         self.assertEqual(window["payload_start_byte"], 0x0FFA)
         self.assertEqual(window["payload_byte_count"], 23)
         self.assertEqual(window["window_status"], "in_range")
+
+
+    def test_format_zero_is_unknown_to_mutable_but_16_bit_in_swp00(self) -> None:
+        record = bytearray(16)
+        record[12] = 0x00
+        parsed = parse_sample_descriptor(bytes(record), 0)
+        self.assertEqual(parsed["sample_format"], "unknown")
+        self.assertEqual(parsed["swp00_device_format_interpretation"], "pcm16")
+        self.assertEqual(SWP00_FORMAT_NAMES, {
+            0: "pcm16", 1: "pcm12", 2: "pcm8", 3: "dpcm"
+        })
 
     def test_embedded_drum_sample_exposes_22_bit_wave_rom_window(self) -> None:
         record = bytearray(30)
