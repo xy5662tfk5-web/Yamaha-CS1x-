@@ -338,8 +338,16 @@ def parse_sample_descriptor(record: bytes, index: int) -> dict[str, object]:
         "swp00_device_format_interpretation": SWP00_FORMAT_NAMES[format_code],
         "format_fraction_or_dpcm_parameters": control & 0x3F,
         "loop_fraction_6bit": (control & 0x3F) if format_code in (0, 1, 2) else None,
+        # MUTable's offline WAV exporter uses the low two bits as a
+        # signed-sample offset table; MAME's SWP00 uses them as DPCM
+        # delta-smoothing modes. Preserve both meanings explicitly.
         "dpcm_scale_code": ((control >> 2) & 0x07) if format_code == 3 else None,
-        "dpcm_offset_code": (control & 0x03) if format_code == 3 else None,
+        "mutable_dpcm_offset_code": (control & 0x03) if format_code == 3 else None,
+        "swp00_dpcm_smoothing_mode": (control & 0x03) if format_code == 3 else None,
+        "swp00_dpcm_smoothing": (
+            ("7/8", "3/4", "1/2", "0")[control & 0x03]
+            if format_code == 3 else None
+        ),
         "unknown_13": record[13],
         "note_limit_low": record[14],
         "note_limit_high_raw": record[15],
@@ -519,7 +527,12 @@ def parse_drum_voice_record(record: bytes, index: int) -> dict[str, object]:
         "swp00_device_format_interpretation": SWP00_FORMAT_NAMES[format_code],
         "loop_fraction_6bit": (sample_control & 0x3F) if format_code in (0, 1, 2) else None,
         "dpcm_scale_code": ((sample_control >> 2) & 0x07) if format_code == 3 else None,
-        "dpcm_offset_code": (sample_control & 0x03) if format_code == 3 else None,
+        "mutable_dpcm_offset_code": (sample_control & 0x03) if format_code == 3 else None,
+        "swp00_dpcm_smoothing_mode": (sample_control & 0x03) if format_code == 3 else None,
+        "swp00_dpcm_smoothing": (
+            ("7/8", "3/4", "1/2", "0")[sample_control & 0x03]
+            if format_code == 3 else None
+        ),
         "pitch_fine_signed": s8(record[28]),
         "pitch_coarse_signed": s8(record[29]),
     }
