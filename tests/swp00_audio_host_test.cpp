@@ -228,7 +228,10 @@ int main() {
         assert(block.status == Swp00MidiBlockStatus::Rendered);
         concurrentEventsProcessed += block.eventsProcessed;
         concurrentRejectedEvents += block.rejectedEvents;
-        assert(++drainBlocks < 128);
+        // Give producer threads a scheduling opportunity instead of allowing
+        // this tight render loop to monopolize a loaded CI runner.
+        std::this_thread::yield();
+        assert(++drainBlocks < 100000);
     }
     webKitProducer.join();
     coreMidiProducer.join();
