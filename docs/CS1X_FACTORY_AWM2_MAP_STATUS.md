@@ -1,5 +1,17 @@
 # CS1x factory AWM2 map: evidence inventory and remaining reconstruction
 
+## Uploaded MU50 reference archive and factory-bank clarification
+
+A user-supplied `mu50.zip` contains `xq057c0.ic18` and `xq058c0.ic19`, two 2 MiB SWP00 waveform ROM members. Concatenated in MAME's declared order (offsets `0x000000` and `0x200000`), the 4 MiB result matches MAME MU10 `xr709a0.ic11` exactly by CRC32 `4261c0bc` and SHA-1 `5286b933976f9e3a9ca82523b8d591b616cf9479`. CS1x IC20 is specified as the same XR709A00 / MX23C3210MC-12 part, so the MU50 pair is now a high-confidence waveform reference candidate. It is not a physical dump from a particular CS1x board.
+
+The three 512 KiB files in `mu50.zip` are MAME's alternative MU50 CPU/firmware BIOS images in the `mu50cpu` region, not the `swp00` waveform region. The archive does not supply CS1x IC21 / XS291A00 / MSM534021B. The 4 KiB ROM in `mulcd.zip` is for the LCD controller, not the sound engine.
+
+The supplied `CS1xEdit.zip` contains CS1x-Edit V1.24 application/help files but no Performance bank payloads. Its help documents loading/saving User Performances 1–128, Current Performance and Utility data as `.syx` or `.mid`; its Bank Compiler creates a User Bank from the existing User Bank and sends its result to the User Bank.
+
+The factory Preset MIDI-file route is independently documented in Yamaha's CS2x SilverBook: Tool Disk folder `CS1xFact` lists `CSPreset.MID` as 128 CS1x Preset Performances (alongside `CSUser.MID` and `CSExtra.MID`). That file is not included in the supplied CS1xEdit archive. Yamaha's CS1x Data List native bulk-dump types list System Data, User Performance Common/Layer Data and Current Performance Data; it does not define a Preset-bank bulk dump. The documentation does not explicitly identify IC15 as the physical storage chip for the Preset Bank.
+
+See [Uploaded Archives and Architecture Audit](CS1X_UPLOADED_ARCHIVES_AND_ARCHITECTURE_AUDIT.md) for the complete archive inventory and fact-check of the three Google claims.
+
 ## Scope
 
 The term “factory AWM2 map” has several distinct layers. The CS1x documentation provides the voice selectors and Performance catalogue. The Preset Performance List publishes layer counts, effects and knob assignments, but not every full per-layer voice assignment. The instrument can return a selected Current Performance through the documented Yamaha SysEx bulk-dump request (outside Multi Mode). Neither source publishes the physical Wave ROM sample directory. Keep these layers separate:
