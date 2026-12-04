@@ -33,6 +33,7 @@ struct WaveRomChipAudit {
     bool loaded{};
     std::size_t actualBytes{};
     std::uint32_t crc32{};
+    std::string sha256;
 };
 
 class Cs1xWaveRomSet {
@@ -64,6 +65,8 @@ public:
     bool readByte(WaveRomChip chip, std::uint32_t address,
                   std::uint8_t& value) const noexcept;
 
+    // Digests are byte-integrity identifiers only. They do not prove a ROM
+    // dump is genuine Yamaha data or establish its SWP00 bus address window.
     WaveRomChipAudit audit(WaveRomChip chip) const;
     std::array<WaveRomChipAudit, 2> auditAll() const;
 
