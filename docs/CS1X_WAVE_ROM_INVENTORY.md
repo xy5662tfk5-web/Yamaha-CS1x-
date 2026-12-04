@@ -52,7 +52,7 @@ The C++ inventory header `cs1x_board_decoder.hpp` records IC9 = TC74HC139AF-TP1 
 `Cs1xWaveRomSet` holds Wave ROM 1 and Wave ROM 2 as independent physical images. It:
 
 - validates exact expected byte capacity before accepting an image;
-- reports physical part marking, expected/actual byte size and CRC32;
+- reports physical part marking, expected/actual byte size, CRC32 and SHA-256;
 - provides per-chip byte reads with independent address bounds;
 - rejects truncated, oversized and empty images;
 - preserves any previously loaded chip if a replacement image is invalid.
