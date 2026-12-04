@@ -64,7 +64,7 @@ This shows that the 24-bit SWP00 MA bus is wider than IC20's 22 physical address
 Source: Macronix MX23C3210 datasheet, 44-pin SOP / Byte Mode: https://www.mxic.com.tw/Lists/Datasheet/Attachments/8195/MX23C3210%2C%205V%2C%2032Mb%2C%20v3.5.pdf
 
 
-The Yamaha service parts list identifies the IC21 device as MSM534021B / XS291A00 and classifies it as a 4-Mbit (512-KiB) Wave ROM. Secondary indexed catalog material associates the exact marking with a 524,288-word × 8-bit, 5-V mask ROM, but an authoritative primary MSM534021B datasheet with an exact package drawing has not been located. Do not treat the related-part drawing below as an exact-target datasheet.
+The Yamaha service parts list identifies the IC21 device as MSM534021B / XS291A00 and classifies it as a 4-Mbit (512-KiB) Wave ROM. An OKI Semiconductor indexed OCR record for the exact `MSM534021B` marking describes a 524,288-word × 8-bit Mask ROM with a single 5.0-V supply and TTL-compatible I/O. This strengthens the device-organization evidence, but the retrieved record does not expose a sufficiently legible primary pin-configuration drawing or an unambiguous package top-view for the exact target suffix. Do not treat the related-part drawing below as an exact-target pinout.
 
 ### Higher-confidence 5 V, 32-pin comparison for IC21
 
@@ -89,7 +89,7 @@ A closer electrical-family comparison is now available: the OKI MSM534001E is a 
 | 15 | D2 | 31 | A18 |
 | 16 | VSS | 32 | VCC |
 
-An indexed OKI description for the exact CS1x part MSM534021B identifies it as a 524,288-word × 8-bit mask ROM using a single 5.0 V supply with TTL-compatible I/O. This makes the 5-V MSM534001E pinout a stronger comparison candidate than the 3-V MSM534031E. However, **the MSM534001E diagram is evidence for MSM534001E only**; no source located so far explicitly confirms that MSM534021B has the identical package and pin assignment. The exact 021B datasheet/package suffix still needs confirmation, or the physical IC21 package and its continuity to DM-board nets need inspection, before assigning any IC21 pin number in production C++ metadata.
+The indexed OKI description for the exact CS1x part MSM534021B identifies it as a 524,288-word × 8-bit mask ROM using a single 5.0-V supply with TTL-compatible I/O. This makes the 5-V MSM534001E pinout a plausible comparison candidate, but **the MSM534001E diagram is evidence for MSM534001E only**; no retrieved source explicitly confirms that MSM534021B has the identical package and pin assignment. An exact 021B pin diagram or board-level continuity trace is still required before assigning any IC21 pin number in production C++ metadata.
 
 The board-level chip-select, address-line and SWP00 MA-to-IC21 mapping remains unresolved even after a future package pinout confirmation. A chip pinout alone does not identify the PCB net connected to each pin.
 
@@ -113,7 +113,7 @@ A conclusive netlist needs the high-resolution DM schematic/PCB continuity at IC
 Sources:
 - OKI MSM534001E datasheet, power, organization, packages and 32-pin EPROM compatibility: https://www.alldatasheet.com/datasheet-pdf/pdf/11207/OKI/MSM534001E.html
 - OKI MSM534001E, page 2, DIP/SOP pin diagram: https://www.alldatasheet.com/html-pdf/11207/OKI/MSM534001E/103/2/MSM534001E.html
-- Datasheet Archive indexed description of the exact MSM534021B: https://www.datasheetarchive.com/?q=4031b
+- Datasheet Archive indexed description of the exact MSM534021B: https://www.datasheetarchive.com/?q=0d210
 
 
 CRC32 is a file-integrity identifier, not proof that a dump is genuine or correctly wired. No original Yamaha ROM content is included in the tests; the tests generate synthetic patterns only to verify sizes and independent address spaces.
