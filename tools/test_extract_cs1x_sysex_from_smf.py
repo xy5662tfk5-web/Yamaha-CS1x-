@@ -21,7 +21,7 @@ def vlq(value):
 def packet(command, address, payload):
     header = bytes([0xF0, 0x43, 0x00, 0x4B, 0x00, len(payload), *address])
     body = header + bytes(payload)
-    checksum = (-sum(body[5:])) & 0x7F
+    checksum = (-sum(body[4:])) & 0x7F
     return body + bytes([checksum, 0xF7])
 
 
