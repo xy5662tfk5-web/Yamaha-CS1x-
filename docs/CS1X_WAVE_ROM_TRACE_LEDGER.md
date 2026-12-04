@@ -8,6 +8,34 @@ This ledger separates **component-level facts** (a device's package pinout and e
 
 Only add a board connection to the production SWP00 map after it is supported by a legible schematic net trace or a continuity/logic measurement tied to an identified DM-board revision. Do not infer a production bus window from ROM capacities or from a visually plausible line in the low-resolution schematic scan.
 
+## Direct CS1x primary-source pin table and DM sheet
+
+The June 1996 CS1x Service Manual gives a direct package-pin table for the installed TC170C120SF / XQ036A00 SWP00 and a separate DM circuit sheet showing the two installed Wave ROM devices. These are stronger evidence than cross-model analogies.
+
+### SWP00 package-pin table (printed page 17)
+
+| SWP00 signal | ASIC pin numbers | Direction at SWP00 |
+|---|---|---|
+| MD0 | 49 | Input |
+| MD1–MD7 | 51–57 | Input |
+| MA0–MA6 | 59–65 | Output |
+| MA7–MA12 | 67–72 | Output |
+| MA13–MA18 | 74–79 | Output |
+| MA19–MA23 | 81–85 | Output |
+
+The table also places VSS on pins 50, 66 and 80, and VDD on pins 58 and 73. The CPU-side control pins are CSN pin 23, WRN pin 24 and RDN pin 25; these are SWP00 host-interface controls and must not be mistaken for the external Wave ROM CE/OE pins. The package table confirms the ASIC endpoint pins, not the destination ROM pins or PCB net names.
+
+### DM circuit diagram (printed page 62)
+
+The full-page DM circuit sheet visually identifies the SWP00 block and two distinct waveform memory blocks, IC20 (WAVE ROM 1) and IC21 (WAVE ROM 2), on the sound-memory portion of the same circuit. It also shows decoder blocks IC9 and IC12 in the DM logic and a separate inverter block in the surrounding logic. The sheet is the direct source for the IC20/IC21 reference designators; the component list separately identifies their parts and capacities.
+
+The sheet image at the available resolution is sufficient to establish the two-ROM topology and device placement, but not sufficient for a reliable pin-to-net transcription of every IC20/IC21 address pin, data pin, CE or OE. The trace ledger therefore does not yet assign a specific MA bit, MD bit or decoder output to a physical ROM pin. No IC20/IC21 chip-select equation or base-address boundary is promoted to production metadata from this image alone.
+
+Primary source:
+- Yamaha CS1x Service Manual, SWP00 LSI pin description, printed page 17 / PDF page 15: https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=15
+- Yamaha CS1x Service Manual, Circuit Diagram 1/2 (DM), printed page 62 / PDF page 52: https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=52
+- Yamaha CS1x Service Manual, Parts List, printed page 63 / PDF page 53: https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=53
+
 ## Evidence status
 
 | Device / signal group | Established | Still open | Code representation |
