@@ -12,12 +12,14 @@ import argparse
 import hashlib
 import json
 import pathlib
+import zipfile
 import zlib
 
 MU10_FIRMWARE_BYTES = 0x80000
 MU10_REFERENCE_CRC32 = "6438C5A7"
 MU10_REFERENCE_SHA1 = "4C2BB0C53A756D64CF6315B85642CAB3B86E39FC"
 MU10_WAVE_ROM_BYTES = 0x400000
+MU10_SYSTEM_ROM_FILENAME = "xs289a0.ic07"
 
 SAMPLE_DESCRIPTOR_OFFSET = 0x46A70
 SAMPLE_DESCRIPTOR_COUNT = 1141
@@ -716,6 +718,53 @@ def analyze_sample_set_reference_words(
     }
 
 
+
+def read_mu10_firmware_input(path: pathlib.Path) -> bytes:
+    """Read a raw MU10 firmware dump or xs289a0.ic07 from a local MAME ZIP.
+
+    The archive is opened in place; the member is read directly to memory and
+    is never extracted to disk. Ambiguous or wrongly sized members are refused.
+    """
+    if path.suffix.lower() != ".zip":
+        data = path.read_bytes()
+        if len(data) != MU10_FIRMWARE_BYTES:
+            raise ValueError(
+                f"raw MU10 firmware must be exactly 0x{MU10_FIRMWARE_BYTES:X} bytes; "
+                f"got {len(data)}"
+            )
+        return data
+
+    try:
+        with zipfile.ZipFile(path, "r") as archive:
+            matches = [
+                info for info in archive.infolist()
+                if not info.is_dir()
+                and pathlib.PurePosixPath(info.filename).name.lower()
+                == MU10_SYSTEM_ROM_FILENAME
+            ]
+            if len(matches) != 1:
+                raise ValueError(
+                    f"MAME ZIP must contain exactly one {MU10_SYSTEM_ROM_FILENAME}; "
+                    f"found {len(matches)}"
+                )
+            member = matches[0]
+            if member.file_size != MU10_FIRMWARE_BYTES:
+                raise ValueError(
+                    f"{MU10_SYSTEM_ROM_FILENAME} must be exactly "
+                    f"0x{MU10_FIRMWARE_BYTES:X} bytes; got {member.file_size}"
+                )
+            data = archive.read(member)
+    except zipfile.BadZipFile as exc:
+        raise ValueError(f"invalid MU10 ZIP archive: {path}") from exc
+
+    if len(data) != MU10_FIRMWARE_BYTES:
+        raise ValueError(
+            f"decompressed {MU10_SYSTEM_ROM_FILENAME} size mismatch: "
+            f"expected {MU10_FIRMWARE_BYTES}, got {len(data)}"
+        )
+    return data
+
+
 def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict[str, object]:
     if len(raw_firmware) != MU10_FIRMWARE_BYTES:
         raise ValueError(
@@ -986,7 +1035,10 @@ def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("firmware", type=pathlib.Path, help="local 512 KiB MU10 firmware dump")
+    parser.add_argument(
+        "firmware", type=pathlib.Path,
+        help="local 512 KiB MU10 firmware dump or MAME mu10.zip",
+    )
     parser.add_argument("--json-report", type=pathlib.Path, help="write full JSON report")
     parser.add_argument("--summary-only", action="store_true", help="omit record arrays from JSON")
     args = parser.parse_args()
@@ -994,7 +1046,7 @@ def main() -> int:
     if not args.firmware.is_file():
         parser.error(f"firmware file not found: {args.firmware}")
     try:
-        raw = args.firmware.read_bytes()
+        raw = read_mu10_firmware_input(args.firmware)
         report = parse_firmware(raw, include_records=not args.summary_only)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
