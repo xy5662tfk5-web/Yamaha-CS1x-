@@ -39,6 +39,10 @@ The QY700 is therefore a second Yamaha SWP00 board using the same 4-MiB physical
 
 Source: Yamaha QY700 Service Manual, DM block diagram, DM circuit diagram and parts list: https://medias.audiofanzine.com/files/qy700-service-manual-481770.pdf
 
+## Board-trace ledger
+
+The [CS1x Wave ROM board-trace ledger](CS1X_WAVE_ROM_TRACE_LEDGER.md) records which component-level facts are established and lists the remaining IC20/IC21/IC9/IC12 continuity and decode work. Do not interpret the related-part IC21 pinout as a verified target pinout.
+
 ## Code
 
 The C++ inventory header `cs1x_board_decoder.hpp` records IC9 = TC74HC139AF-TP1 / XE462A00 and IC12 = SN74HC138NSR / XD835A00 as explicit board components. Decoder package functions are modelled, but each record explicitly has `boardNetAssignmentsVerified=false`; no section, input net, output or address window is assigned to either physical ROM.
