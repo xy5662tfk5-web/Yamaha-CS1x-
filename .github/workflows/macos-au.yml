@@ -70,7 +70,12 @@ jobs:
           python3 tools/generate_au_runtime_test_bundle.py "$RUNTIME_DIR"
           test -f "$RUNTIME_DIR/runtime.ini"
           test -f "$RUNTIME_DIR/wave1.bin"
-      - name: Verify two simultaneous independent AU instances with ROM runtime
+      - name: Verify two simultaneous AU instances without RuntimeBundle (fallback path)
+        env:
+          CS1X_RUNTIME_BUNDLE: ${{ runner.temp }}/cs1x-no-runtime-bundle
+        run: |
+          build/cs1x_au_multi_instance_smoke "$PWD/build/CS1x.component"
+      - name: Verify two simultaneous AU instances with ROM runtime
         env:
           CS1X_RUNTIME_BUNDLE: ${{ runner.temp }}/cs1x-au-runtime-fixture
         run: |
