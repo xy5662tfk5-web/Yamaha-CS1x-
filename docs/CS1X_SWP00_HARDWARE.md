@@ -58,6 +58,16 @@ These are SWP00 package pins and bus bit numbers, not a completed net-to-pin con
 
 The IC20 component pinout is available from the exact MX23C3210MC-12 datasheet and is modelled separately in `cs1x_wave_rom_pinout.hpp`; that datasheet pinout alone does not prove which CS1x PCB nets land on those pins. IC21 remains lower-confidence: the current 32-pin table is explicitly a related-part MSM534001E candidate, not a confirmed MSM534021B pinout. IC9/IC12 package-level decoder pin functions are known, but board net assignments and selected output truth table remain open until traced from the schematic or confirmed by continuity measurements.
 
+## IC21 Wave ROM 2 identity versus pinout evidence
+
+The CS1x service-manual parts list identifies IC21 as Yamaha part `XS291A00`, device `MSM534021B`, function `ROM 4M (WAVE2)`. The indexed OKI device description identifies the MSM534021B as a 524,288-word × 8-bit Mask ROM (4 Mbit), on a single 5.0 V supply with TTL-compatible I/O. This is consistent with the 512-KiB Wave ROM 2 capacity enforced by the repository's ROM inventory.
+
+This evidence confirms device identity, organization and supply/interface class; it does **not** provide a sufficiently readable primary pin-configuration drawing for this exact suffix. The existing 32-pin table in `cs1x_ic21_pinout_candidate.hpp` is still transcribed from related part MSM534001E and remains tagged `RelatedPartOnly`; do not use its CE/OE/address pin numbers as verified MSM534021B connections. The board-side net trace to IC21 pins, including address-bit order, CE and OE, remains open.
+
+Sources:
+- Yamaha CS1x Service Manual, IC parts list / Wave ROM 2 identity: https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf
+- OKI MSM534021B indexed device description: https://www.datasheetarchive.com/?q=4031b
+
 ## What MAME already provides
 
 MAME has a shared `swp00_device` implementation in `src/devices/sound/swp00.cpp`, and a machine driver for the Yamaha MU50 in `src/mame/yamaha/ymmu50.cpp`.
