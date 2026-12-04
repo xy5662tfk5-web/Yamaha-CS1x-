@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <cstring>
 #include <cstdio>
+#include <limits>
 #include <memory>
 #include <string>
 
@@ -241,76 +242,24 @@ public:
     OSStatus HandleNoteOn(
         UInt8 channel, UInt8 note, UInt8 velocity, UInt32 startFrame)
         AUSDK_RTSAFE override {
-        if (runtimeSession_ && runtimeSession_->ready()) {
-            const auto status = static_cast<std::uint8_t>(
-                (velocity == 0 ? 0x80U : 0x90U) | channel);
-            return enqueueRuntimeMidi(status, note, velocity, startFrame);
-        }
-        if (note > 127 || velocity == 0) return noErr;
-
-        Voice* selected = nullptr;
-        for (auto& voice : voices_) {
-            if (voice.occupied && voice.channel == channel && voice.note == note) {
-                selected = &voice;
-                break;
-            }
-            if (!voice.occupied && selected == nullptr) selected = &voice;
-        }
-        if (selected == nullptr) {
-            selected = &voices_[0];
-            for (auto& voice : voices_)
-                if (voice.age < selected->age) selected = &voice;
-        }
-
-        *selected = {};
-        selected->occupied = true;
-        selected->channel = channel;
-        selected->note = note;
-        selected->velocity = velocity;
-        selected->startFrame = startFrame;
-        selected->frequency = 440.0 *
-            std::pow(2.0, (static_cast<int>(note) - 69) / 12.0);
-        selected->age = ++ageCounter_;
-        return noErr;
+        const auto status = static_cast<std::uint8_t>(
+            (velocity == 0 ? 0x80U : 0x90U) | channel);
+        return enqueueRuntimeMidi(status, note, velocity, startFrame);
     }
 
     OSStatus HandleNoteOff(
         UInt8 channel, UInt8 note, UInt8, UInt32 startFrame)
         AUSDK_RTSAFE override {
-        if (runtimeSession_ && runtimeSession_->ready()) {
-            return enqueueRuntimeMidi(
-                static_cast<std::uint8_t>(0x80U | channel), note, 0, startFrame);
-        }
-        for (auto& voice : voices_) {
-            if (voice.occupied && voice.channel == channel &&
-                voice.note == note && !voice.releasing) {
-                voice.releaseFrame = startFrame;
-                voice.releasing = true;
-                break;
-            }
-        }
-        return noErr;
+        return enqueueRuntimeMidi(
+            static_cast<std::uint8_t>(0x80U | channel), note, 0, startFrame);
     }
 
     OSStatus HandleControlChange(
         UInt8 channel, UInt8 controller, UInt8 value, UInt32 startFrame)
         AUSDK_RTSAFE override {
-        if (runtimeSession_ && runtimeSession_->ready()) {
-            return enqueueRuntimeMidi(
-                static_cast<std::uint8_t>(0xb0U | channel), controller, value, startFrame);
-        }
-        if (controller == 120) {
-            for (auto& voice : voices_)
-                if (voice.occupied && voice.channel == channel) voice = {};
-        } else if (controller == 123) {
-            for (auto& voice : voices_) {
-                if (voice.occupied && voice.channel == channel && !voice.releasing) {
-                    voice.releaseFrame = startFrame;
-                    voice.releasing = true;
-                }
-            }
-        }
-        return noErr;
+        return enqueueRuntimeMidi(
+            static_cast<std::uint8_t>(0xb0U | channel),
+            controller, value, startFrame);
     }
 
     OSStatus HandlePitchWheel(
@@ -364,26 +313,14 @@ public:
 
     OSStatus HandleAllNotesOff(UInt8 channel)
         AUSDK_RTSAFE override {
-        if (runtimeSession_ && runtimeSession_->ready()) {
-            return enqueueRuntimeMidi(
-                static_cast<std::uint8_t>(0xb0U | channel), 123, 0, 0);
-        }
-        for (auto& voice : voices_)
-            if (voice.occupied && voice.channel == channel)
-                voice.releasing = true;
-        return noErr;
+        return enqueueRuntimeMidi(
+            static_cast<std::uint8_t>(0xb0U | channel), 123, 0, 0);
     }
 
     OSStatus HandleAllSoundOff(UInt8 channel)
         AUSDK_RTSAFE override {
-        if (runtimeSession_ && runtimeSession_->ready()) {
-            return enqueueRuntimeMidi(
-                static_cast<std::uint8_t>(0xb0U | channel), 120, 0, 0);
-        }
-        for (auto& voice : voices_)
-            if (voice.occupied && voice.channel == channel)
-                voice = {};
-        return noErr;
+        return enqueueRuntimeMidi(
+            static_cast<std::uint8_t>(0xb0U | channel), 120, 0, 0);
     }
 
     OSStatus Render(
@@ -410,8 +347,22 @@ public:
         const float releaseStep =
             static_cast<float>(1.0 / (releaseMs * 0.001 * sampleRate));
         bool anySound = false;
+        const std::uint64_t blockStart =
+            fallbackFrameCursor_.fetch_add(frameCount, std::memory_order_acq_rel);
+        cs1x::Swp00ScheduledMidiEvent pendingMidi{};
+        bool hasPendingMidi = fallbackMidiIngress_.peek(pendingMidi);
 
         for (UInt32 frame = 0; frame < frameCount; ++frame) {
+            const std::uint64_t absoluteFrame = blockStart + frame;
+            while (hasPendingMidi && pendingMidi.absoluteFrame <= absoluteFrame) {
+                fallbackMidiIngress_.discard();
+                const UInt32 eventFrame = pendingMidi.absoluteFrame <= blockStart
+                    ? 0U
+                    : static_cast<UInt32>(pendingMidi.absoluteFrame - blockStart);
+                applyFallbackMidiEvent(pendingMidi, eventFrame);
+                hasPendingMidi = fallbackMidiIngress_.peek(pendingMidi);
+            }
+
             float mixed = 0.0f;
             for (auto& voice : voices_) {
                 if (!voice.occupied || frame < voice.startFrame) continue;
@@ -483,16 +434,157 @@ private:
     // instance's fixed-capacity ingress is busy/full, count the dropped event
     // and return noErr so the host continues rendering instead of treating
     // the instrument as a failed AU.
+    void applyFallbackMidiEvent(
+        const cs1x::Swp00ScheduledMidiEvent& event,
+        UInt32 frameOffset) AUSDK_RTSAFE {
+        const auto releaseNote = [this, &event, frameOffset]() {
+            for (auto& voice : voices_) {
+                if (voice.occupied && voice.channel == event.midiChannel &&
+                    voice.note == event.note && !voice.releasing) {
+                    voice.releaseFrame = frameOffset;
+                    voice.releasing = true;
+                    break;
+                }
+            }
+        };
+
+        switch (event.type) {
+        case cs1x::Swp00MidiEventType::NoteOn:
+            if (event.value == 0) {
+                releaseNote();
+                return;
+            }
+            if (event.note > 127 || event.value > 127)
+                return;
+            {
+                Voice* selected = nullptr;
+                for (auto& voice : voices_) {
+                    if (voice.occupied && voice.channel == event.midiChannel &&
+                        voice.note == event.note) {
+                        selected = &voice;
+                        break;
+                    }
+                    if (!voice.occupied && selected == nullptr)
+                        selected = &voice;
+                }
+                if (selected == nullptr) {
+                    selected = &voices_[0];
+                    for (auto& voice : voices_)
+                        if (voice.age < selected->age) selected = &voice;
+                }
+                *selected = {};
+                selected->occupied = true;
+                selected->channel = event.midiChannel;
+                selected->note = event.note;
+                selected->velocity = event.value;
+                selected->startFrame = frameOffset;
+                selected->frequency = 440.0 *
+                    std::pow(2.0, (static_cast<int>(event.note) - 69) / 12.0);
+                selected->age = ++ageCounter_;
+            }
+            return;
+
+        case cs1x::Swp00MidiEventType::NoteOff:
+            releaseNote();
+            return;
+
+        case cs1x::Swp00MidiEventType::ControlChange:
+            if (event.controller == 120) {
+                for (auto& voice : voices_)
+                    if (voice.occupied && voice.channel == event.midiChannel)
+                        voice = {};
+            } else if (event.controller == 123) {
+                for (auto& voice : voices_) {
+                    if (voice.occupied && voice.channel == event.midiChannel &&
+                        !voice.releasing) {
+                        voice.releaseFrame = frameOffset;
+                        voice.releasing = true;
+                    }
+                }
+            }
+            return;
+
+        default:
+            return;
+        }
+    }
+
+    OSStatus enqueueFallbackMidi(
+        std::uint8_t status, std::uint8_t data1,
+        std::uint8_t data2, UInt32 frameOffset) AUSDK_RTSAFE {
+        if ((status & 0x80U) == 0 || data1 > 0x7f || data2 > 0x7f)
+            return noErr;
+        if (fallbackMidiProducerLock_.test_and_set(std::memory_order_acquire)) {
+            droppedMidiEvents_.fetch_add(1, std::memory_order_relaxed);
+            return noErr;
+        }
+
+        cs1x::Swp00ScheduledMidiEvent event{};
+        event.midiChannel = static_cast<std::uint8_t>(status & 0x0fU);
+        const auto command = static_cast<std::uint8_t>(status & 0xf0U);
+        switch (command) {
+        case 0x80:
+            event.type = cs1x::Swp00MidiEventType::NoteOff;
+            event.note = data1;
+            break;
+        case 0x90:
+            event.type = cs1x::Swp00MidiEventType::NoteOn;
+            event.note = data1;
+            event.value = data2;
+            break;
+        case 0xa0:
+            event.type = cs1x::Swp00MidiEventType::KeyAftertouch;
+            event.note = data1;
+            event.value = data2;
+            break;
+        case 0xb0:
+            event.controller = data1;
+            event.value = data2;
+            event.type = data1 == 64
+                ? cs1x::Swp00MidiEventType::SustainPedal
+                : cs1x::Swp00MidiEventType::ControlChange;
+            break;
+        case 0xc0:
+            event.type = cs1x::Swp00MidiEventType::ProgramChange;
+            event.value = data1;
+            break;
+        case 0xd0:
+            event.type = cs1x::Swp00MidiEventType::ChannelAftertouch;
+            event.value = data1;
+            break;
+        case 0xe0:
+            event.type = cs1x::Swp00MidiEventType::PitchBend;
+            event.valueLsb = data1;
+            event.value = data2;
+            break;
+        default:
+            fallbackMidiProducerLock_.clear(std::memory_order_release);
+            return noErr;
+        }
+
+        const auto frame = fallbackFrameCursor_.load(std::memory_order_acquire);
+        if (frameOffset > std::numeric_limits<std::uint64_t>::max() - frame) {
+            droppedMidiEvents_.fetch_add(1, std::memory_order_relaxed);
+        } else {
+            event.absoluteFrame = frame + frameOffset;
+            if (!fallbackMidiIngress_.enqueue(event))
+                droppedMidiEvents_.fetch_add(1, std::memory_order_relaxed);
+        }
+        fallbackMidiProducerLock_.clear(std::memory_order_release);
+        return noErr;
+    }
+
     OSStatus enqueueRuntimeMidi(
         std::uint8_t status, std::uint8_t data1,
         std::uint8_t data2, UInt32 frameOffset) AUSDK_RTSAFE {
-        if (!runtimeSession_ || !runtimeSession_->ready())
+        if (runtimeSession_ && runtimeSession_->ready()) {
+            const auto queued = runtimeSession_->enqueueMidiAtFrameOffsetNonBlocking(
+                status, data1, data2, frameOffset);
+            if (queued != cs1x::Swp00HostInputStatus::Accepted)
+                droppedMidiEvents_.fetch_add(1, std::memory_order_relaxed);
             return noErr;
-        const auto queued = runtimeSession_->enqueueMidiAtFrameOffsetNonBlocking(
-            status, data1, data2, frameOffset);
-        if (queued != cs1x::Swp00HostInputStatus::Accepted)
-            droppedMidiEvents_.fetch_add(1, std::memory_order_relaxed);
-        return noErr;
+        }
+        return enqueueFallbackMidi(status, data1, data2, frameOffset);
     }
 
     OSStatus enqueueRuntimePanelControl(
@@ -598,6 +690,9 @@ private:
     bool runtimeLoadAttempted_{};
     std::atomic<std::uint64_t> droppedMidiEvents_{0};
     std::atomic<std::uint64_t> droppedPanelEvents_{0};
+    cs1x::Swp00MidiEventSpscQueue fallbackMidiIngress_;
+    std::atomic_flag fallbackMidiProducerLock_ = ATOMIC_FLAG_INIT;
+    std::atomic<std::uint64_t> fallbackFrameCursor_{0};
     std::array<Voice, kMaxVoices> voices_{};
     UInt64 ageCounter_{};
 };
