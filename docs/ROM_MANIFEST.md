@@ -16,6 +16,28 @@ No ROM binaries are distributed with this repository.
 | Yamaha MU50 / DB50XG ROM A | `xq057c0.ic18` / `xq730b0.ic9` | `0x200000` | `d4adbc7e` | `32f653c7644d060f5a6d63a435ae3a7412386d92` | Cross-device comparison candidate |
 | Yamaha MU50 / DB50XG ROM B | `xq058c0.ic19` / `xq731b0.ic10` | `0x200000` | `7b68f475` | `adf68689b4842ec5bc9b0ea1bb99cf66d2dec4de` | Cross-device comparison candidate |
 
+## Portable C++ ROM audit utility
+
+The C++ project builds `cs1x_wave_rom_audit` alongside the emulator tools. It accepts either chip independently or both in one invocation:
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target cs1x_wave_rom_audit --parallel 2
+
+# Inspect the Wave ROM 1 dump:
+./build/cs1x_wave_rom_audit --ic20 /path/to/ic20.bin
+
+# Inspect both physical chips and save a JSON report:
+./build/cs1x_wave_rom_audit \
+  --ic20 /path/to/ic20.bin \
+  --ic21 /path/to/ic21.bin \
+  > cs1x-wave-rom-audit.json
+```
+
+The utility rejects a file whose size does not match the physical chip capacity (IC20: 4,194,304 bytes; IC21: 524,288 bytes). Its JSON includes the board reference, part marking, Yamaha part number, capacity, actual file size, CRC32 and SHA-256. When only one chip is supplied, the other chip is still listed with `loaded: false` and null digest fields.
+
+Exit status is 0 for a successful report, 2 for invalid arguments, file I/O failures or a size mismatch. The report deliberately sets `dump_authenticity_verified` and `swp00_address_map_verified` to false: a matching digest proves byte identity only, not the dump's source, sample format, chip-select wiring or runtime address window.
+
 ## QY700 hardware part cross-check
 
 The Yamaha QY700 parts list identifies IC32 as MX23C3210MC-12 / XR709A00, 32M WAVE ROM, and IC30 as TC170C120SF-003 / XQ036A00, SWP00. This corroborates the physical part number on a second SWP00-based Yamaha board. The QY700 manual does not provide a dumped hash for this chip in the current repository.
