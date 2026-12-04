@@ -5,6 +5,7 @@ import unittest
 from tools.mu10_reference_parser import (
     describe_sample_payload_window,
     build_swp00_sample_candidate,
+    build_swp00_drum_sample_candidate,
     minimum_swp00_encoded_bytes,
     parse_drum_voice_record,
     parse_sample_descriptor,
@@ -125,6 +126,32 @@ class Mu10SamplePayloadWindowTests(unittest.TestCase):
             "attack_length_samples": 0, "loop_length_samples": 4
         }, 2)
         self.assertEqual(outside["candidate_status"], "outside_mu10_wave_rom")
+
+
+    def test_embedded_drum_candidate_keeps_22_bit_address_distinct(self) -> None:
+        candidate = build_swp00_drum_sample_candidate({
+            "drum_voice_index": 7,
+            "embedded_sample": {
+                "sample_format_code": 2,
+                "loop_point_address_22bit": 0x012345,
+                "loop_point_address_raw_24bit": 0xD12345,
+                "attack_length_samples": 4,
+                "loop_length_samples": 8,
+                "sample_control_raw": 0x80,
+            },
+        })
+        self.assertIsNotNone(candidate)
+        self.assertEqual(candidate["id"], "MU10_DRUM_SAMPLE_0007")
+        self.assertEqual(candidate["source_record_type"], "embedded_drum_sample")
+        self.assertEqual(candidate["loop_anchor_address_width_bits"], 22)
+        self.assertEqual(candidate["loop_anchor_address"], 0x012345)
+        self.assertEqual(candidate["raw_loop_point_address_24bit"], 0xD12345)
+        self.assertEqual(candidate["data_address"], 0x012341)
+        self.assertEqual(candidate["encoded_byte_length"], 13)
+        self.assertEqual(candidate["candidate_status"], "candidate_only")
+        self.assertIsNone(build_swp00_drum_sample_candidate({
+            "drum_voice_index": 8, "embedded_sample": None
+        }))
 
     def test_swp00_zero_length_one_shot_keeps_two_interpolation_positions(self) -> None:
         candidate = build_swp00_sample_candidate({
