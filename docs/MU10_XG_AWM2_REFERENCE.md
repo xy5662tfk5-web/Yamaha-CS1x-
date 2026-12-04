@@ -125,6 +125,25 @@ The open MUTable source does **not** decode the 247-entry Sample Sets table into
 
 Source implementation: https://github.com/TaleTN/MUTable/blob/main/mu10.cpp (`write_sample()`, `extract_sample()`, `extract_samples()`, `extract_drum_samples()`).
 
+## SWP00 device-level cross-check against the MU10 table decoder
+
+The MAME SWP00 device model independently documents the AWM2 waveform path. Its streaming block describes a byte-addressed Wave ROM interface, an address register, a count of samples before the loop point, a loop length in samples, and four format selectors:
+
+| Format bits | SWP00 interpretation | Read behavior |
+|---|---|---|
+| `00` | 16-bit PCM | 2 bytes per sample |
+| `01` | 12-bit packed PCM | 4 samples per 6 bytes, with phase-dependent nibble extraction |
+| `10` | 8-bit PCM | 1 byte per sample |
+| `11` | 8-bit logarithmic DPCM | 1 byte per encoded sample |
+
+The emulator code's fetch paths are explicit: `read_16()` advances by `pos * 2`, `read_12()` reads six-byte blocks for four samples and selects the current packed phase, `read_8()` reads successive bytes, and `read_8c()` feeds the DPCM expander. The block also stores the sample address, start-before-loop count, loop length and pitch separately. These semantics are much more useful for our SWP00 implementation than assuming every sample format is a flat 16-bit PCM array.
+
+**Important format-zero discrepancy:** MUTable's sample extractor supports formats 1, 2 and 3 only; its `write_sample()` falls through to an assertion for format 0. The SWP00 device model, however, maps selector `00` to 16-bit PCM. The parser therefore keeps `sample_format="unknown"` in its MUTable-extractor view for format zero, while separately reporting `swp00_device_format_interpretation="pcm16"`. Do not treat those two fields as contradictory: they describe different source implementations and capabilities.
+
+This is a device-model cross-check, not proof of the CS1x board's complete address decoder. The CS1x service-manual identity of the tone generator as SWP00 supports using this as an engine reference, but the actual CS1x Wave ROM chip-select windows, IC20/IC21 mapping and board-level address translation still require schematic/bus-trace confirmation.
+
+Source: https://github.com/mamedev/mame/blob/master/src/devices/sound/swp00.cpp (streaming-block comment, `read_16()`, `read_12()`, `read_8()`, `read_8c()` and `step()`).
+
 ## Applicability to CS1x
 
 This is a **format/semantics reference**, not a CS1x production asset:
