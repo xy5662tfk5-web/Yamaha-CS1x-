@@ -1,0 +1,386 @@
+#!/usr/bin/env python3
+"""Audit Yamaha MU50 Wave ID to sample-descriptor references.
+
+The input is a locally supplied MU50 MAME ZIP or raw MU50 firmware image.
+This tool reads ROM bytes in memory, never extracts them, and never writes
+ROM contents to its JSON report. Results describe MU50 only.
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import hashlib
+import json
+import pathlib
+import zipfile
+import zlib
+
+FIRMWARE_BYTES = 0x80000
+NORMAL_VOICE_OFFSET = 323584
+NORMAL_VOICE_COUNT = 743
+SAMPLE_DESCRIPTOR_OFFSET = 460774
+SAMPLE_DESCRIPTOR_COUNT = 1141
+SAMPLE_DESCRIPTOR_BYTES = 16
+SAMPLE_SET_OFFSET = 479030
+SAMPLE_SET_COUNT = 247
+SAMPLE_SET_ENTRY_BYTES = 2
+
+PROFILES = {
+    "xq332e0.bin": {
+        "label": "MAME MU50 alternate firmware image",
+        "crc32": "6FE5BDF5",
+        "sha1": "74BB630F8CC575E059CC52CD43B3310E09F26A49",
+    },
+    "yamaha_mu50.bin": {
+        "label": "MU50 firmware v1.04",
+        "crc32": "507168AD",
+        "sha1": "58C41F10D292CAC35EF0E8F93029FBC4685DF586",
+    },
+    "xr174c0.ic7": {
+        "label": "MU50 firmware v1.05",
+        "crc32": "902520A4",
+        "sha1": "9CA892920598F9FDF08544DAC4C0E54E7D46EE3C",
+    },
+}
+
+
+def digest(data: bytes) -> dict[str, object]:
+    return {
+        "size_bytes": len(data),
+        "crc32": f"{zlib.crc32(data) & 0xFFFFFFFF:08X}",
+        "sha1": hashlib.sha1(data).hexdigest().upper(),
+        "sha256": hashlib.sha256(data).hexdigest().upper(),
+    }
+
+
+def word_swap_16(data: bytes) -> bytes:
+    if len(data) % 2:
+        raise ValueError("firmware image size must be even")
+    swapped = bytearray(data)
+    for offset in range(0, len(data), 2):
+        swapped[offset] = data[offset + 1]
+        swapped[offset + 1] = data[offset]
+    return bytes(swapped)
+
+
+def read_firmware_inputs(path: pathlib.Path, profile: str | None = None) -> list[tuple[str, bytes]]:
+    """Read known MU50 firmware members from a ZIP, or a single raw image."""
+    if path.suffix.lower() != ".zip":
+        if not path.is_file():
+            raise ValueError(f"firmware file not found: {path}")
+        if profile is None:
+            profile = path.name.lower()
+        if profile not in PROFILES:
+            raise ValueError(
+                "raw firmware filename/profile must identify xq332e0.bin, "
+                "yamaha_mu50.bin or xr174c0.ic7; use --profile"
+            )
+        data = path.read_bytes()
+        if len(data) != FIRMWARE_BYTES:
+            raise ValueError(f"{path.name} must be exactly {FIRMWARE_BYTES} bytes")
+        return [(profile, data)]
+
+    try:
+        with zipfile.ZipFile(path, "r") as archive:
+            found: list[tuple[str, bytes]] = []
+            for name in PROFILES:
+                matches = [
+                    item for item in archive.infolist()
+                    if not item.is_dir()
+                    and pathlib.PurePosixPath(item.filename).name.lower() == name
+                ]
+                if len(matches) > 1:
+                    raise ValueError(f"ZIP contains duplicate {name} members")
+                if not matches:
+                    continue
+                if matches[0].file_size != FIRMWARE_BYTES:
+                    raise ValueError(f"{name} must be exactly {FIRMWARE_BYTES} bytes")
+                data = archive.read(matches[0])
+                if len(data) != FIRMWARE_BYTES:
+                    raise ValueError(f"decompressed {name} size mismatch")
+                found.append((name, data))
+    except zipfile.BadZipFile as exc:
+        raise ValueError(f"invalid MU50 ZIP archive: {path}") from exc
+
+    if not found:
+        raise ValueError("ZIP contains none of the recognized MU50 firmware members")
+    return found
+
+
+def parse_normal_voice_wave_ids(data: bytes) -> tuple[list[int], int]:
+    """Walk the 743 variable-length normal-voice records and return Wave IDs."""
+    position = NORMAL_VOICE_OFFSET
+    wave_ids: list[int] = []
+    for voice_index in range(NORMAL_VOICE_COUNT):
+        if position + 10 > len(data):
+            raise ValueError(f"normal voice {voice_index} header exceeds firmware")
+        element_flags = data[position + 1]
+        element_count = max(1, element_flags.bit_length())
+        if element_count not in (1, 2):
+            raise ValueError(
+                f"normal voice {voice_index} has unsupported element flags "
+                f"0x{element_flags:02X}"
+            )
+        record_end = position + 10 + element_count * 80
+        if record_end > len(data):
+            raise ValueError(f"normal voice {voice_index} record exceeds firmware")
+        for element_index in range(element_count):
+            element = position + 10 + element_index * 80
+            wave_ids.append((data[element] << 7) | data[element + 1])
+        position = record_end
+    return wave_ids, position
+
+
+def _note_range_check(records: list[bytes]) -> dict[str, object]:
+    ranges: list[tuple[int, int]] = []
+    for record in records:
+        low = record[14]
+        high = 127 if record[15] == 0xFF else record[15]
+        if low > high or high > 127:
+            return {"valid": False, "reason": "invalid_note_limit"}
+        ranges.append((low, high))
+    ranges.sort()
+    cursor = 0
+    for low, high in ranges:
+        if low != cursor:
+            return {
+                "valid": False,
+                "reason": "note_range_gap_or_overlap",
+                "cursor": cursor,
+                "next_low": low,
+                "next_high": high,
+            }
+        cursor = high + 1
+    return {"valid": cursor == 128, "reason": None if cursor == 128 else "note_range_tail"}
+
+
+def audit_firmware(raw: bytes, filename: str) -> dict[str, object]:
+    if len(raw) != FIRMWARE_BYTES:
+        raise ValueError(
+            f"{filename} must be exactly 0x{FIRMWARE_BYTES:X} bytes; got {len(raw)}"
+        )
+    profile = PROFILES.get(filename.lower())
+    if profile is None:
+        raise ValueError(f"unsupported MU50 firmware member: {filename}")
+    raw_hash = digest(raw)
+    data = word_swap_16(raw)
+
+    descriptors_end = (
+        SAMPLE_DESCRIPTOR_OFFSET
+        + SAMPLE_DESCRIPTOR_COUNT * SAMPLE_DESCRIPTOR_BYTES
+    )
+    sets_end = SAMPLE_SET_OFFSET + SAMPLE_SET_COUNT * SAMPLE_SET_ENTRY_BYTES
+    if descriptors_end != SAMPLE_SET_OFFSET:
+        raise ValueError("sample descriptor table is not immediately followed by Sample Sets")
+    if sets_end > len(data):
+        raise ValueError("Sample Sets table exceeds firmware")
+
+    descriptors = [
+        data[offset:offset + SAMPLE_DESCRIPTOR_BYTES]
+        for offset in range(
+            SAMPLE_DESCRIPTOR_OFFSET, descriptors_end, SAMPLE_DESCRIPTOR_BYTES
+        )
+    ]
+    raw_references = [
+        int.from_bytes(data[offset:offset + 2], "big")
+        for offset in range(SAMPLE_SET_OFFSET, sets_end, SAMPLE_SET_ENTRY_BYTES)
+    ]
+
+    descriptor_table_bytes = SAMPLE_DESCRIPTOR_COUNT * SAMPLE_DESCRIPTOR_BYTES
+    live_references = raw_references[:-1]
+    end_sentinel = raw_references[-1]
+    aligned = [value % SAMPLE_DESCRIPTOR_BYTES == 0 for value in raw_references]
+    in_range = [0 <= value < descriptor_table_bytes for value in live_references]
+    strictly_increasing = all(
+        left < right for left, right in zip(raw_references, raw_references[1:])
+    )
+    sentinel_valid = end_sentinel == descriptor_table_bytes
+    live_offsets_valid = all(aligned[:-1]) and all(in_range)
+
+    groups: list[dict[str, object]] = []
+    size_histogram: collections.Counter[int] = collections.Counter()
+    note_range_valid_count = 0
+    note_range_invalid: list[dict[str, object]] = []
+
+    if live_offsets_valid and sentinel_valid and strictly_increasing:
+        starts = [value // SAMPLE_DESCRIPTOR_BYTES for value in live_references]
+        ends = starts[1:] + [SAMPLE_DESCRIPTOR_COUNT]
+        for wave_id, (start, end) in enumerate(zip(starts, ends)):
+            size = end - start
+            size_histogram[size] += 1
+            range_check = _note_range_check(descriptors[start:end])
+            if range_check["valid"]:
+                note_range_valid_count += 1
+            else:
+                note_range_invalid.append({
+                    "wave_id": wave_id,
+                    "descriptor_start": start,
+                    "descriptor_end_exclusive": end,
+                    **range_check,
+                })
+            groups.append({
+                "wave_id": wave_id,
+                "raw_reference_word": raw_references[wave_id],
+                "descriptor_start_index": start,
+                "descriptor_end_index_exclusive": end,
+                "descriptor_count": size,
+                "note_ranges_cover_0_127_without_gap_or_overlap": range_check["valid"],
+            })
+
+    wave_ids, normal_voice_end = parse_normal_voice_wave_ids(data)
+    invalid_voice_ids = sorted(set(wave_id for wave_id in wave_ids if wave_id >= len(live_references)))
+    referenced_wave_ids = sorted(set(wave_ids))
+    descriptor_payload = data[SAMPLE_DESCRIPTOR_OFFSET:descriptors_end]
+    sample_set_payload = data[SAMPLE_SET_OFFSET:sets_end]
+
+    return {
+        "source_model": "Yamaha MU50",
+        "target_model": None,
+        "firmware_filename": filename,
+        "firmware_label": profile["label"],
+        "firmware_digest": raw_hash,
+        "mame_reference": {
+            "crc32": profile["crc32"],
+            "sha1": profile["sha1"],
+            "matches_crc32": raw_hash["crc32"] == profile["crc32"],
+            "matches_sha1": raw_hash["sha1"] == profile["sha1"],
+        },
+        "normalization": "byte-swap each 16-bit word before table parsing",
+        "tables": {
+            "normal_voices": {
+                "offset": NORMAL_VOICE_OFFSET,
+                "count": NORMAL_VOICE_COUNT,
+                "parsed_end_exclusive": normal_voice_end,
+                "wave_element_count": len(wave_ids),
+            },
+            "sample_descriptors": {
+                "offset": SAMPLE_DESCRIPTOR_OFFSET,
+                "count": SAMPLE_DESCRIPTOR_COUNT,
+                "record_bytes": SAMPLE_DESCRIPTOR_BYTES,
+                "end_exclusive": descriptors_end,
+                "sha256": hashlib.sha256(descriptor_payload).hexdigest().upper(),
+            },
+            "sample_set_references": {
+                "offset": SAMPLE_SET_OFFSET,
+                "count": SAMPLE_SET_COUNT,
+                "record_bytes": SAMPLE_SET_ENTRY_BYTES,
+                "end_exclusive": sets_end,
+                "sha256": hashlib.sha256(sample_set_payload).hexdigest().upper(),
+            },
+        },
+        "sample_set_reference_interpretation": (
+            "relative_byte_offset_to_16_byte_sample_descriptor_table"
+            if live_offsets_valid and sentinel_valid and strictly_increasing
+            else "not_verified"
+        ),
+        "sample_set_reference_validation": {
+            "table_is_adjacent_to_sample_descriptors": descriptors_end == SAMPLE_SET_OFFSET,
+            "all_live_offsets_16_byte_aligned": all(aligned[:-1]),
+            "all_live_offsets_within_descriptor_table": all(in_range),
+            "live_offsets_strictly_increasing": strictly_increasing,
+            "live_reference_count": len(live_references),
+            "end_sentinel_wave_id": SAMPLE_SET_COUNT - 1,
+            "end_sentinel_value": end_sentinel,
+            "end_sentinel_equals_descriptor_table_size": sentinel_valid,
+            "descriptor_groups_partition_all_records": (
+                sum(int(group["descriptor_count"]) for group in groups)
+                == SAMPLE_DESCRIPTOR_COUNT
+            ),
+            "group_count": len(groups),
+            "descriptor_group_sizes": dict(sorted(size_histogram.items())),
+            "groups_with_complete_nonoverlapping_note_ranges": note_range_valid_count,
+            "groups_with_note_range_anomalies": note_range_invalid,
+        },
+        "voice_wave_id_validation": {
+            "element_count": len(wave_ids),
+            "unique_wave_id_count": len(referenced_wave_ids),
+            "referenced_wave_ids": referenced_wave_ids,
+            "wave_id_246_sentinel_used_by_voice": 246 in wave_ids,
+            "invalid_wave_ids": invalid_voice_ids,
+            "all_voice_wave_ids_resolve_to_live_sample_sets": not invalid_voice_ids,
+        },
+        "wave_id_groups": groups,
+    }
+
+
+def compare_firmware_reports(reports: list[dict[str, object]]) -> dict[str, object]:
+    if len(reports) < 2:
+        return {
+            "firmware_count": len(reports),
+            "descriptor_tables_byte_identical": None,
+            "sample_set_tables_byte_identical": None,
+        }
+    descriptor_hashes = {
+        item["tables"]["sample_descriptors"]["sha256"] for item in reports
+    }
+    sample_set_hashes = {
+        item["tables"]["sample_set_references"]["sha256"] for item in reports
+    }
+    return {
+        "firmware_count": len(reports),
+        "descriptor_tables_byte_identical": len(descriptor_hashes) == 1,
+        "sample_set_tables_byte_identical": len(sample_set_hashes) == 1,
+        "descriptor_table_sha256_values": sorted(descriptor_hashes),
+        "sample_set_table_sha256_values": sorted(sample_set_hashes),
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("firmware", type=pathlib.Path, help="local MU50 firmware dump or mu50.zip")
+    parser.add_argument("--profile", choices=sorted(PROFILES), help="profile name for a raw firmware file")
+    parser.add_argument("--json-report", type=pathlib.Path, help="write audit JSON")
+    args = parser.parse_args()
+
+    try:
+        inputs = read_firmware_inputs(args.firmware, args.profile)
+        reports = [audit_firmware(data, name) for name, data in inputs]
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
+
+    report = {
+        "format": "MU50_SAMPLE_SET_OFFSET_AUDIT_V1",
+        "source_model": "Yamaha MU50",
+        "target_model": None,
+        "conclusion_scope": (
+            "Directly verified against the MU50 firmware images listed below; "
+            "not asserted to be a CS1x firmware table."
+        ),
+        "firmware_reports": reports,
+        "cross_firmware_comparison": compare_firmware_reports(reports),
+    }
+    for item in reports:
+        validation = item["sample_set_reference_validation"]
+        voice = item["voice_wave_id_validation"]
+        print(
+            f"{item['firmware_filename']}: "
+            f"{validation['live_reference_count']} live byte-offset references, "
+            f"sentinel=0x{validation['end_sentinel_value']:04X}, "
+            f"{validation['groups_with_complete_nonoverlapping_note_ranges']}/"
+            f"{validation['group_count']} note groups valid, "
+            f"{voice['unique_wave_id_count']} Wave IDs used by normal voices"
+        )
+        print(
+            "  byte offsets strictly increasing/aligned: "
+            f"{validation['live_offsets_strictly_increasing']}/"
+            f"{validation['all_live_offsets_16_byte_aligned']}"
+        )
+    print("Cross-firmware tables identical: "
+          f"{report['cross_firmware_comparison']['descriptor_tables_byte_identical']} descriptors, "
+          f"{report['cross_firmware_comparison']['sample_set_tables_byte_identical']} Sample Sets")
+
+    if args.json_report is not None:
+        if args.json_report.resolve() == args.firmware.resolve():
+            parser.error("--json-report must not overwrite the source firmware/archive")
+        if not args.json_report.parent.exists():
+            parser.error(f"JSON report directory does not exist: {args.json_report.parent}")
+        args.json_report.write_text(
+            json.dumps(report, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        print(f"JSON report: {args.json_report}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
