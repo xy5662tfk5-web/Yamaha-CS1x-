@@ -144,6 +144,19 @@ This is a device-model cross-check, not proof of the CS1x board's complete addre
 
 Source: https://github.com/mamedev/mame/blob/master/src/devices/sound/swp00.cpp (streaming-block comment, `read_16()`, `read_12()`, `read_8()`, `read_8c()` and `step()`).
 
+## Export bridge to the existing SWP00 sample-map model
+
+The MU10 parser now also builds a separate `swp00_sample_candidate_records` array from the 1,141 sample descriptors. This uses the same device-level sizing rules as the project's `Awm2SampleMap`, not the MUTable extractor-window calculation above:
+
+- 16-bit PCM: 2 bytes per sample;
+- packed 12-bit PCM: round each pre-loop and post-anchor side independently to four-sample/six-byte groups;
+- 8-bit PCM and compressed 8-bit DPCM: 1 byte per sample;
+- interpolation coverage includes the sample adjacent to the loop/one-shot boundary; a zero-start, zero-loop one-shot still reserves positions 0 and 1.
+
+Each exported record contains a synthetic MU10-only ID, format-control byte, format interpretation, loop anchor, pre-loop/loop sample counts, candidate data address and conservative encoded byte span. It is always labelled `evidence="Hypothesis"`, `source_model="Yamaha MU10"`, and `target_model=null`. Address underflow, unsupported formats and invalid spans are retained as explicit non-ready statuses rather than clipped or repaired.
+
+This output is intentionally **not inserted into the C++ `Awm2SampleMap` or `Awm2VoiceMap`**. The sample candidates lack a verified CS1x logical bus window, the original Wave ID → descriptor/group relationship is still unresolved, and no verified CS1x voice-zone references point to these descriptor IDs. The exporter is a bridge for comparison and future conversion when an actual local MU10 firmware dump is supplied; it does not make MU10 sound data a CS1x preset bank.
+
 ## Applicability to CS1x
 
 This is a **format/semantics reference**, not a CS1x production asset:
