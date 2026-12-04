@@ -23,33 +23,64 @@ int fail(const char* message, OSStatus status = noErr) {
     return 1;
 }
 
-bool configureStereoFloat(AudioUnit unit) {
-    AudioStreamBasicDescription format{};
-    format.mSampleRate = 44100.0;
-    format.mFormatID = kAudioFormatLinearPCM;
-    format.mFormatFlags = kAudioFormatFlagsNativeFloatPacked;
-    format.mBytesPerPacket = 2 * sizeof(float);
-    format.mFramesPerPacket = 1;
-    format.mBytesPerFrame = 2 * sizeof(float);
-    format.mChannelsPerFrame = 2;
-    format.mBitsPerChannel = 8 * sizeof(float);
-    return AudioUnitSetProperty(
+bool getOutputFormat(AudioUnit unit, AudioStreamBasicDescription& format) {
+    UInt32 size = sizeof(format);
+    const OSStatus status = AudioUnitGetProperty(
         unit, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Output, 0,
-        &format, sizeof(format)) == noErr;
+        &format, &size);
+    if (status != noErr) {
+        fail("AudioUnitGetProperty(StreamFormat) failed", status);
+        return false;
+    }
+    if ((format.mFormatFlags & kAudioFormatFlagIsFloat) == 0 ||
+        format.mBitsPerChannel != 32 ||
+        format.mChannelsPerFrame == 0 ||
+        format.mChannelsPerFrame > 2 ||
+        format.mSampleRate < 1.0) {
+        std::fprintf(stderr,
+            "AU multi-instance smoke: unsupported output format "
+            "(rate=%.1f, channels=%u, bits=%u, flags=0x%08x)\n",
+            format.mSampleRate, format.mChannelsPerFrame,
+            format.mBitsPerChannel, static_cast<unsigned>(format.mFormatFlags));
+        return false;
+    }
+    return true;
 }
 
-bool render(AudioUnit unit, std::vector<float>& samples, bool& nonZero) {
+bool render(AudioUnit unit, const AudioStreamBasicDescription& format,
+            bool& nonZero) {
     constexpr UInt32 frames = 512;
-    samples.assign(frames * 2, 0.0f);
-    struct OneBufferList {
+    const UInt32 channels = format.mChannelsPerFrame;
+    const bool nonInterleaved =
+        (format.mFormatFlags & kAudioFormatFlagIsNonInterleaved) != 0;
+    std::vector<float> interleaved;
+    std::vector<float> left;
+    std::vector<float> right;
+    struct TwoBufferList {
         UInt32 count;
-        AudioBuffer buffer;
-    } buffers{};
-    buffers.count = 1;
-    buffers.buffer.mNumberChannels = 2;
-    buffers.buffer.mDataByteSize =
-        static_cast<UInt32>(samples.size() * sizeof(float));
-    buffers.buffer.mData = samples.data();
+        AudioBuffer buffers[2];
+    } bufferList{};
+
+    if (nonInterleaved) {
+        left.assign(frames, 0.0f);
+        if (channels > 1) right.assign(frames, 0.0f);
+        bufferList.count = channels;
+        bufferList.buffers[0].mNumberChannels = 1;
+        bufferList.buffers[0].mDataByteSize = frames * sizeof(float);
+        bufferList.buffers[0].mData = left.data();
+        if (channels > 1) {
+            bufferList.buffers[1].mNumberChannels = 1;
+            bufferList.buffers[1].mDataByteSize = frames * sizeof(float);
+            bufferList.buffers[1].mData = right.data();
+        }
+    } else {
+        interleaved.assign(static_cast<std::size_t>(frames) * channels, 0.0f);
+        bufferList.count = 1;
+        bufferList.buffers[0].mNumberChannels = channels;
+        bufferList.buffers[0].mDataByteSize =
+            static_cast<UInt32>(interleaved.size() * sizeof(float));
+        bufferList.buffers[0].mData = interleaved.data();
+    }
 
     AudioTimeStamp timestamp{};
     timestamp.mFlags = kAudioTimeStampSampleTimeValid;
@@ -57,13 +88,22 @@ bool render(AudioUnit unit, std::vector<float>& samples, bool& nonZero) {
     AudioUnitRenderActionFlags flags = 0;
     const OSStatus status = AudioUnitRender(
         unit, &flags, &timestamp, 0, frames,
-        reinterpret_cast<AudioBufferList*>(&buffers));
+        reinterpret_cast<AudioBufferList*>(&bufferList));
     if (status != noErr) {
         fail("AudioUnitRender failed", status);
         return false;
     }
-    nonZero = std::any_of(samples.begin(), samples.end(),
-                          [](float value) { return value > 1.0e-7f || value < -1.0e-7f; });
+
+    nonZero = false;
+    const auto audible = [](float value) {
+        return value > 1.0e-7f || value < -1.0e-7f;
+    };
+    if (nonInterleaved) {
+        nonZero = std::any_of(left.begin(), left.end(), audible) ||
+                  std::any_of(right.begin(), right.end(), audible);
+    } else {
+        nonZero = std::any_of(interleaved.begin(), interleaved.end(), audible);
+    }
     return true;
 }
 
@@ -132,13 +172,6 @@ int main(int argc, char** argv) {
         return fail("factory returned the same instance pointer twice");
     }
 
-    if (!configureStereoFloat(first) || !configureStereoFloat(second)) {
-        AudioComponentInstanceDispose(second);
-        AudioComponentInstanceDispose(first);
-        CFRelease(bundle);
-        return fail("could not configure both AU output buses");
-    }
-
     status = AudioUnitInitialize(first);
     if (status == noErr) status = AudioUnitInitialize(second);
     if (status != noErr) {
@@ -148,6 +181,21 @@ int main(int argc, char** argv) {
         AudioComponentInstanceDispose(first);
         CFRelease(bundle);
         return fail("both AU instances could not initialize together", status);
+    }
+
+    AudioStreamBasicDescription firstFormat{};
+    AudioStreamBasicDescription secondFormat{};
+    if (!getOutputFormat(first, firstFormat) ||
+        !getOutputFormat(second, secondFormat) ||
+        firstFormat.mChannelsPerFrame != secondFormat.mChannelsPerFrame ||
+        firstFormat.mFormatFlags != secondFormat.mFormatFlags ||
+        firstFormat.mSampleRate != secondFormat.mSampleRate) {
+        AudioUnitUninitialize(first);
+        AudioUnitUninitialize(second);
+        AudioComponentInstanceDispose(second);
+        AudioComponentInstanceDispose(first);
+        CFRelease(bundle);
+        return fail("simultaneous AU instances did not expose a consistent supported output format");
     }
 
     // Only instance A receives a note. B must remain silent, proving that the
@@ -162,12 +210,10 @@ int main(int argc, char** argv) {
         return fail("could not send MIDI note to first AU", status);
     }
 
-    std::vector<float> firstAudio;
-    std::vector<float> secondAudio;
     bool firstAudible = false;
     bool secondAudible = false;
-    const bool firstRendered = render(first, firstAudio, firstAudible);
-    const bool secondRendered = render(second, secondAudio, secondAudible);
+    const bool firstRendered = render(first, firstFormat, firstAudible);
+    const bool secondRendered = render(second, secondFormat, secondAudible);
     if (!firstRendered || !secondRendered || !firstAudible || secondAudible) {
         AudioUnitUninitialize(first);
         AudioUnitUninitialize(second);
@@ -186,7 +232,7 @@ int main(int argc, char** argv) {
         CFRelease(bundle);
         return fail("could not send MIDI note to second AU", status);
     }
-    if (!render(second, secondAudio, secondAudible) || !secondAudible) {
+    if (!render(second, secondFormat, secondAudible) || !secondAudible) {
         AudioUnitUninitialize(first);
         AudioUnitUninitialize(second);
         AudioComponentInstanceDispose(second);
