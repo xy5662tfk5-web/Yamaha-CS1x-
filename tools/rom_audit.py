@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Audit user-supplied ROM dumps without claiming that a file is authentic.
 
-The CS1x physical Wave ROM profiles validate documented chip capacities and
+The CS1x physical ROM profiles validate documented chip capacities and
 print Yamaha identifiers/markings. They do not infer the SWP00 chip-select
 map, sample directory, byte wiring, or authenticity from filename/size alone.
 """
@@ -13,7 +13,7 @@ import json
 import pathlib
 import zlib
 
-CS1X_WAVE_ROM_PROFILES = {
+CS1X_ROM_PROFILES = {
     "wave1": {
         "logical_name": "Wave ROM 1",
         "dm_reference_designator": "IC20",
@@ -58,8 +58,8 @@ def main() -> int:
     parser.add_argument("--expect-crc32", help="optional expected CRC32 hex value")
     parser.add_argument(
         "--cs1x-chip",
-        choices=tuple(CS1X_WAVE_ROM_PROFILES),
-        help="apply a documented CS1x physical Wave ROM size/part profile",
+        choices=tuple(CS1X_ROM_PROFILES),
+        help="apply a documented CS1x ROM size/part profile",
     )
     parser.add_argument(
         "--compare-mu10-wave1-candidate",
@@ -117,7 +117,7 @@ def main() -> int:
     ok = True
     expected_size = args.expect_size
     if args.cs1x_chip is not None:
-        profile = CS1X_WAVE_ROM_PROFILES[args.cs1x_chip]
+        profile = CS1X_ROM_PROFILES[args.cs1x_chip]
         profile_size = profile["capacity_bytes"]
         if expected_size is not None and expected_size != profile_size:
             parser.error(
