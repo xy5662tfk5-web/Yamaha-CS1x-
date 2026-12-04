@@ -35,4 +35,19 @@ F0 43 2n 4B 60 00 00 F7
 
 Generate the request with `tools/make_cs1x_current_performance_request.py`, record the unmodified MIDI OUT reply to a `.syx` file, and run `cs1x_inspect` on that reply. This recovers the live Performance's selectors, note/velocity windows, and layer parameter bytes; it does not reveal Wave IDs or the physical AWM2 sample directory.
 
+For a machine-readable export of that raw reply, run:
+
+```sh
+python3 tools/export_cs1x_current_performance.py captures/cs1x-current-performance.syx \
+  --label "PRE factory capture" \
+  --json-report captures/cs1x-current-performance.json \
+  --layers-csv captures/cs1x-current-performance-layers.csv
+```
+
+The JSON includes CRC32/SHA-1/SHA-256 of the untouched source file, per-packet addresses/checksum status/raw bytes, Common raw payloads, all four complete 41-byte Layer payloads, and decoded Bank MSB/LSB, zero-based Program Change plus the Data List 1-based Program number, enabled/mute state, key range, velocity range, note shift and selected layer controls. The CSV is a compact Layer selector/range table. Both formats retain the original layer payload as hexadecimal.
+
+The exporter requires exactly three Current Performance Common blocks and four Layer blocks on page `0x60`. Packet order may vary. It rejects malformed lengths, non-7-bit payload bytes, unexpected addresses and invalid checksums by default. `--allow-invalid-checksums` is available only for damaged-capture diagnosis and leaves invalid-checksum status visible in the report.
+
+The exporter deliberately does not synthesize element counts, Wave IDs, sample offsets, root pitch words or native SWP00 register profiles. It is a factory Performance/layer inventory step, not an AWM2 ROM directory extractor.
+
 See [CS1x Reference Capture and Audio Comparison](CS1X_REFERENCE_CAPTURE_AND_AUDIO_COMPARISON.md) for a repeatable capture procedure.
