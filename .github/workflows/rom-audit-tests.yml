@@ -13,6 +13,8 @@ on:
       - "tools/test_generate_cs1x_reference_midi.py"
       - "tools/make_cs1x_current_performance_request.py"
       - "tools/test_make_cs1x_current_performance_request.py"
+      - "tools/export_cs1x_current_performance.py"
+      - "tools/test_export_cs1x_current_performance.py"
       - "docs/CS1X_REFERENCE_CAPTURE_AND_AUDIO_COMPARISON.md"
       - "docs/MU10_XG_AWM2_REFERENCE.md"
       - "docs/CS1X_WAVE_ROM_INVENTORY.md"
@@ -26,6 +28,8 @@ on:
       - "tools/test_mu10_reference_parser.py"
       - "tools/compare_cs1x_audio.py"
       - "tools/test_compare_cs1x_audio.py"
+      - "tools/export_cs1x_current_performance.py"
+      - "tools/test_export_cs1x_current_performance.py"
       - "docs/CS1X_REFERENCE_CAPTURE_AND_AUDIO_COMPARISON.md"
       - "docs/MU10_XG_AWM2_REFERENCE.md"
       - "docs/CS1X_WAVE_ROM_INVENTORY.md"
@@ -46,3 +50,4 @@ jobs:
           python3 -m unittest tools/test_compare_cs1x_audio.py -v
           python3 -m unittest tools/test_generate_cs1x_reference_midi.py -v
           python3 -m unittest tools/test_make_cs1x_current_performance_request.py -v
+          python3 -m unittest tools/test_export_cs1x_current_performance.py -v
