@@ -203,7 +203,7 @@ def cs1x_checksum_valid(packet: bytes) -> bool:
     return (
         len(packet) >= 12 and packet[0] == 0xF0 and packet[-1] == 0xF7
         and packet[1] == 0x43 and packet[3] == 0x4B
-        and (sum(packet[5:-1]) & 0x7F) == 0
+        and (sum(packet[4:-1]) & 0x7F) == 0
     )
 
 
@@ -213,7 +213,7 @@ def repair_cs1x_checksum(packet: bytes) -> bytes:
     if packet[1] != 0x43 or packet[3] != 0x4B:
         return packet
     data = bytearray(packet)
-    data[-2] = (-sum(data[5:-2])) & 0x7F
+    data[-2] = (-sum(data[4:-2])) & 0x7F
     return bytes(data)
 
 
