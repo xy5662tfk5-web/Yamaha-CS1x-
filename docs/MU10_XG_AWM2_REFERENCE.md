@@ -120,9 +120,25 @@ The same byte-window arithmetic is based on the *MU10 reference extractor*, not 
 
 ### Wave ID → sample descriptor is still unresolved
 
-The open MUTable source does **not** decode the 247-entry Sample Sets table into the 1,141 sample descriptors. Its `print_sample_sets()` routine prints each 16-bit value as a numeric offset, while `extract_samples()` walks all 1,141 descriptors by record index and extracts them independently. The extraction routine names output files with that descriptor ordinal (`sample_00000.wav`, etc.); it never consults the 247 Wave ID words when choosing a descriptor. Therefore the repository preserves each Wave ID's 16-bit Sample Sets word as `raw_reference_word`; it does not treat that value as a descriptor index or byte offset. The exact reference units and whether a Wave ID can select a group of descriptors still require the real MU10 firmware image or an independently verified table dump.
+The open MUTable source does **not** decode the 247-entry Sample Sets table for MU10. Its `print_sample_sets()` routine prints each 16-bit value as a numeric value, while `extract_samples()` walks all 1,141 descriptors by record index and writes files named from that descriptor ordinal (`sample_00000.wav`, etc.); it never consults Wave ID when choosing a descriptor. Therefore the MU10 parser keeps each 16-bit Sample Set word as `raw_reference_word` and reports both an ordinal candidate and a 16-byte-offset candidate. It does not automatically select either interpretation.
 
-The parser now emits `sample_set_reference_analysis` even in summary-only mode. It reports the unique/duplicate count, zero count, value range, and how many raw words would be in range as descriptor ordinals versus aligned 16-byte descriptor-table offsets. It also prints the first 32 words under both candidate interpretations and the 16 most frequent raw values with counts, so possible shared sample groups are visible without resolving them. The CLI prints the same summary and explicitly states that the mapping remains unresolved. These are diagnostic counts only; neither path is selected automatically, and a low-range value may satisfy both hypotheses.
+A crucial new cross-model result is now available from **three real MU50 firmware images in the supplied `mu50.zip`**: `xq332e0.bin`, `yamaha_mu50.bin` and `xr174c0.ic7`. After the word-swap used by MUTable, the 1,141 × 16-byte Sample Descriptor table and the 247 × 2-byte Sample Sets table are byte-identical across all three images. In every image:
+- Sample Descriptor table begins at 460,774 (`0x70666`) and ends at 479,030 (`0x74B16`), exactly where Sample Sets begins.
+- Wave IDs 0–245 contain strictly ascending, 16-byte-aligned relative byte offsets into that 18,256-byte descriptor array. Dividing each raw word by 16 gives the descriptor start index for that Wave ID.
+- Wave ID 246 contains `0x4750` (18,256), exactly the byte size of the descriptor array. It is an end-of-table sentinel, not a live sample set.
+- The 246 live Wave ID ranges partition all 1,141 descriptors. Every one of their descriptor groups has note limits covering MIDI notes 0–127 without gaps or overlaps.
+- The 743 normal voices contain 1,184 elements and use 186 distinct Wave IDs (2–245); no voice references sentinel Wave ID 246.
+
+This is direct evidence that **MU50 uses relative byte offsets, not descriptor ordinals**, and that each Wave ID selects a contiguous group of one or more multisample descriptors. It is not a direct MU10 firmware read, even though MU10 uses the same table counts, record widths and adjacent table layout in MUTable. Accordingly, the MU10 report now marks the 16-byte-relative-offset rule as the *most supported cross-model hypothesis* and exposes a candidate descriptor index for each raw value, but keeps the interpretation `not_directly_verified_for_mu10` until the actual `xs289a0.ic07` bytes have been parsed.
+
+The reproducible implementation is `tools/audit_mu50_sample_set_offsets.py`; its synthetic tests are in `tools/test_audit_mu50_sample_set_offsets.py`. Run it against the local archive:
+
+```sh
+python3 tools/audit_mu50_sample_set_offsets.py /path/to/mu50.zip \
+  --json-report ./mu50-wave-id-audit.json
+```
+
+The JSON records hashes and descriptor-index ranges only; it never embeds ROM bytes. The source layout and sample extraction implementation are in [TaleTN/MUTable mu50.cpp](https://github.com/TaleTN/MUTable/blob/main/mu50.cpp).
 
 
 Source implementation: https://github.com/TaleTN/MUTable/blob/main/mu10.cpp (`write_sample()`, `extract_sample()`, `extract_samples()`, `extract_drum_samples()`).
