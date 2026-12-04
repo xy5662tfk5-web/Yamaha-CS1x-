@@ -4,16 +4,16 @@ Swp00VoiceDispatcher is the bridge between the four-layer Performance router, ex
 
 ## Note On
 
-noteOn(performance, midiChannel, note, velocity):
+`noteOn(performance, midiChannel, note, velocity)`:
 
-1. Calls routePerformanceNoteOn() and obtains the enabled Performance layers that pass key/velocity windows.
-2. Scans SWP00's internal envelope state for the first channel whose envelope is inactive.
-3. Resolves the layer's bank/program/key/velocity in Awm2VoiceMap and validates its sample record against the wave-bus map.
-4. Requires an explicit, evidence-tagged 16-byte SWP00 voice-control profile for registers 0x20..0x2F; if missing, reports MissingVoiceControlProfile and does not key on.
-5. Programs the sample registers, calibrated 0x34/0x35 pitch pair and the per-voice control profile.
-6. Issues the grouped one-bit Key On command and records the channel against the originating MIDI input channel/note.
+1. Calls `routePerformanceNoteOnInto()` and collects the enabled Performance layers whose key/velocity windows accept the incoming note.
+2. Probes the AWM2 zone map for every layer. A layer may select one zone for each matching `elementIndex` (0–3); key/velocity splits are resolved independently within each element.
+3. Counts the selected elements and reserves that many envelope-inactive SWP00 channels. No active voice is stolen.
+4. Builds an independent playback plan for each element, including its sample stream, calibrated 0x34/0x35 pitch pair and explicit evidence-tagged 16-byte SWP00 control profile for registers 0x20..0x2F.
+5. Validates the complete selected element set before the first Key On, then starts each element on its own SWP00 channel.
+6. Stores every element channel/zone lease under one held MIDI-note group, while the per-layer result exposes `elementCount`, `elementChannels[]` and `elementZoneIds[]`. The legacy `channel` and `voiceZoneId` fields refer to element 0 / the first selected element.
 
-Every matching layer gets a distinct free SWP00 channel. An unmapped layer is reported but does not prevent another mapped layer from starting. If all 32 channels are active, the dispatcher reports NoIdleVoice; it never steals an active voice. The result includes per-layer status/channel diagnostics.
+An unmapped layer is reported without preventing another mapped layer from starting. A voice that selects two simultaneous elements therefore consumes two physical SWP00 channels; four enabled Performance layers may consume more than four channels in total. The pool remains bounded by the 32 physical SWP00 channels. A failed element plan or missing control profile prevents that layer from being treated as fully started; diagnostic status reports any partial hardware start failure.
 
 ## Note Off
 
