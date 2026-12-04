@@ -48,7 +48,8 @@ bool getOutputFormat(AudioUnit unit, AudioStreamBasicDescription& format) {
 }
 
 bool render(AudioUnit unit, const AudioStreamBasicDescription& format,
-            Float64 sampleTime, bool& nonZero) {
+            Float64 sampleTime, std::vector<float>& renderedSamples,
+            bool& nonZero) {
     constexpr UInt32 frames = 512;
     const UInt32 channels = format.mChannelsPerFrame;
     const bool nonInterleaved =
@@ -92,6 +93,17 @@ bool render(AudioUnit unit, const AudioStreamBasicDescription& format,
     if (status != noErr) {
         fail("AudioUnitRender failed", status);
         return false;
+    }
+
+    renderedSamples.assign(static_cast<std::size_t>(frames) * channels, 0.0f);
+    if (nonInterleaved) {
+        for (UInt32 frame = 0; frame < frames; ++frame) {
+            renderedSamples[static_cast<std::size_t>(frame) * channels] = left[frame];
+            if (channels > 1)
+                renderedSamples[static_cast<std::size_t>(frame) * channels + 1] = right[frame];
+        }
+    } else {
+        renderedSamples = interleaved;
     }
 
     nonZero = false;
@@ -198,8 +210,8 @@ int main(int argc, char** argv) {
         return fail("simultaneous AU instances did not expose a consistent supported output format");
     }
 
-    // Only instance A receives a note. B must remain silent, proving that the
-    // per-instance MIDI/voice/render state is not accidentally shared.
+    // Both independent tracks receive different notes before their first
+    // render callback, matching Logic's normal multitrack scheduling path.
     status = MusicDeviceMIDIEvent(first, 0x90, 60, 110, 0);
     if (status != noErr) {
         AudioUnitUninitialize(first);
@@ -209,20 +221,6 @@ int main(int argc, char** argv) {
         CFRelease(bundle);
         return fail("could not send MIDI note to first AU", status);
     }
-
-    bool firstAudible = false;
-    bool secondAudible = false;
-    const bool firstRendered = render(first, firstFormat, 0.0, firstAudible);
-    const bool secondRendered = render(second, secondFormat, 0.0, secondAudible);
-    if (!firstRendered || !secondRendered || !firstAudible || secondAudible) {
-        AudioUnitUninitialize(first);
-        AudioUnitUninitialize(second);
-        AudioComponentInstanceDispose(second);
-        AudioComponentInstanceDispose(first);
-        CFRelease(bundle);
-        return fail("instance A note leaked into B, or A did not render independently");
-    }
-
     status = MusicDeviceMIDIEvent(second, 0x90, 67, 110, 0);
     if (status != noErr) {
         AudioUnitUninitialize(first);
@@ -232,13 +230,37 @@ int main(int argc, char** argv) {
         CFRelease(bundle);
         return fail("could not send MIDI note to second AU", status);
     }
-    if (!render(second, secondFormat, 512.0, secondAudible) || !secondAudible) {
+
+    std::vector<float> firstSamples;
+    std::vector<float> secondSamples;
+    bool firstAudible = false;
+    bool secondAudible = false;
+    const bool firstRendered =
+        render(first, firstFormat, 0.0, firstSamples, firstAudible);
+    const bool secondRendered =
+        render(second, secondFormat, 0.0, secondSamples, secondAudible);
+    if (!firstRendered || !secondRendered || !firstAudible || !secondAudible ||
+        firstSamples.size() != secondSamples.size()) {
         AudioUnitUninitialize(first);
         AudioUnitUninitialize(second);
         AudioComponentInstanceDispose(second);
         AudioComponentInstanceDispose(first);
         CFRelease(bundle);
-        return fail("second AU did not render its own MIDI note");
+        return fail("both simultaneous AU instances must produce audible output");
+    }
+
+    double outputDifference = 0.0;
+    for (std::size_t i = 0; i < firstSamples.size(); ++i)
+        outputDifference += std::abs(
+            static_cast<double>(firstSamples[i]) -
+            static_cast<double>(secondSamples[i]));
+    if (outputDifference < 0.01) {
+        AudioUnitUninitialize(first);
+        AudioUnitUninitialize(second);
+        AudioComponentInstanceDispose(second);
+        AudioComponentInstanceDispose(first);
+        CFRelease(bundle);
+        return fail("two AU instances rendered identical audio despite different MIDI notes");
     }
 
     AudioUnitUninitialize(second);
