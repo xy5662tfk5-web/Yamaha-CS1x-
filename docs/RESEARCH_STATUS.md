@@ -68,6 +68,8 @@ Last updated: 2026-12-01
 ### Physical CS1x Wave ROM inventory
 
 - Added `Cs1xWaveRomSet` with separate physical address spaces for Wave ROM 1 (MX23C3210MC-12, exactly 0x400000 bytes) and Wave ROM 2 (MSM534021B, exactly 0x080000 bytes).
+- `RomImage` now computes CRC32 and SHA-256; the native `cs1x_wave_rom_audit` CLI emits a JSON manifest for IC20/IC21, with end-to-end tests against independently calculated Python digests.
+- Physical chip loading uses bounded reads for the exact device capacity, rejecting short and oversized files before inserting them into the ROM set.
 - Provides per-chip binary loading, strict size validation, bounded byte reads, CRC32 audit metadata and safe replacement (invalid-sized data does not overwrite a previously loaded chip).
 - It intentionally does not concatenate the chips or guess chip-select/address wiring to SWP00; the bus map remains a hardware reverse-engineering task.
 - `cs1x_wave_rom_set_test` validates both physical capacities, chip markings, independent byte-address ranges, rejected-size behavior, audit data and clear/reset behavior. Test patterns are synthetic, not Yamaha ROM contents.
