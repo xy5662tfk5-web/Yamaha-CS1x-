@@ -16,6 +16,21 @@ No ROM binaries are distributed with this repository.
 | Yamaha MU50 / DB50XG ROM A | `xq057c0.ic18` / `xq730b0.ic9` | `0x200000` | `d4adbc7e` | `32f653c7644d060f5a6d63a435ae3a7412386d92` | Cross-device comparison candidate |
 | Yamaha MU50 / DB50XG ROM B | `xq058c0.ic19` / `xq731b0.ic10` | `0x200000` | `7b68f475` | `adf68689b4842ec5bc9b0ea1bb99cf66d2dec4de` | Cross-device comparison candidate |
 
+
+## Wave ROM 2 content lead: PRE12 six-kit drum material
+
+The service-manual identity/capacity for IC21 remains **XS291A00 / MSM534021B, 512 KiB**, with no binary dump or hash verified yet. Yamaha's sound documentation provides a high-priority functional lead:
+
+- The CS1x BLUE BOOK page 41 describes an additional half-megabyte of new Techno/Dance/House drum sounds organised as six kits used by Performances 123–128.
+- Yamaha's CS1x Data List page 14 exposes six PRE12 Performance drum voices at Bank Select MSB 63 / LSB 12, Programs 1–6: TechKt A, ElctrKtA, JnglKt A, HpHpKt A, 8o8Kit A and 9o9Kit A. Their drum-key assignment table covers MIDI notes 13–96.
+- The BLUE BOOK says these sounds are not ordinary XG Drum Voices: they are available as Performance-layer / Multi Part normal voices. The PRE12 selector and key map are useful for control-path and voice-routing tests.
+
+**Hypothesis only:** the capacity match strongly suggests IC21 carries at least some of this extra 512 KiB PRE12 drum waveform content. Neither source explicitly maps PRE12 to IC21, and the Data List does not give SWP00 sample addresses, loops, root pitches or raw ROM offsets. Keep Wave ROM 2 marked **Not dumped / not verified** until a physical binary and provenance are available.
+
+The BLUE BOOK floppy images are not waveform ROMs. `TUTORPFM.MID` is a Bulk Dump ALL of 128 Tutorial Performances; `CSEXTRA.MID` and `CSUSER.MID` are Bulk Dump ALL of 128 EXTRA and USER Performances. These can provide Performance/SysEx settings, but not the IC21 waveform bytes.
+
+See [CS1x Wave ROM 1/2 reference research](CS1X_WAVE1_MU10_REFERENCE.md) for the full hypothesis, sources, PRE12 selector details and the separate MU10 comparison candidate.
+
 ## Portable C++ ROM audit utility
 
 The C++ project builds `cs1x_wave_rom_audit` alongside the emulator tools. It accepts either chip independently or both in one invocation:
