@@ -33,8 +33,9 @@ struct Cs1xMx23c3210Ic20Pinout {
     static constexpr bool byteModeSelectLowEnablesByteMode = true;
     static constexpr std::uint8_t byteModeDataBits = 8;
     static constexpr std::uint8_t byteModeAddressBits = 22; // A-1 plus A0..A20
+    static constexpr std::string_view byteModeAddressLsbSignal = "A-1";
 
-    // Address inputs in logical order A-1, A0, A1, ... A20.
+    // Address inputs in logical significance order: A-1 is the LSB, then A0..A20.
     inline static constexpr std::array<Cs1xRomPin, 22> addressPins{{
         {"A-1", 31},
         {"A0", 11}, {"A1", 10}, {"A2", 9}, {"A3", 8}, {"A4", 7},
