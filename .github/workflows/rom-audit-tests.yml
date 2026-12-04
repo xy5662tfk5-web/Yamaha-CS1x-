@@ -17,6 +17,14 @@ on:
       - "tools/test_export_cs1x_current_performance.py"
       - "tools/build_cs1x_current_performance_catalog.py"
       - "tools/test_build_cs1x_current_performance_catalog.py"
+      - "tools/cs1x_wave_rom_audit.cpp"
+      - "tools/test_cs1x_wave_rom_audit.py"
+      - "src/rom_image.cpp"
+      - "include/cs1x/rom_image.hpp"
+      - "src/cs1x_wave_rom_set.cpp"
+      - "include/cs1x/cs1x_wave_rom_set.hpp"
+      - "CMakeLists.txt"
+      - "docs/ROM_MANIFEST.md"
       - "docs/CS1X_REFERENCE_CAPTURE_AND_AUDIO_COMPARISON.md"
       - "docs/MU10_XG_AWM2_REFERENCE.md"
       - "docs/CS1X_WAVE_ROM_INVENTORY.md"
@@ -34,6 +42,14 @@ on:
       - "tools/test_export_cs1x_current_performance.py"
       - "tools/build_cs1x_current_performance_catalog.py"
       - "tools/test_build_cs1x_current_performance_catalog.py"
+      - "tools/cs1x_wave_rom_audit.cpp"
+      - "tools/test_cs1x_wave_rom_audit.py"
+      - "src/rom_image.cpp"
+      - "include/cs1x/rom_image.hpp"
+      - "src/cs1x_wave_rom_set.cpp"
+      - "include/cs1x/cs1x_wave_rom_set.hpp"
+      - "CMakeLists.txt"
+      - "docs/ROM_MANIFEST.md"
       - "tools/generate_cs1x_reference_midi.py"
       - "tools/test_generate_cs1x_reference_midi.py"
       - "tools/make_cs1x_current_performance_request.py"
@@ -60,3 +76,9 @@ jobs:
           python3 -m unittest tools/test_make_cs1x_current_performance_request.py -v
           python3 -m unittest tools/test_export_cs1x_current_performance.py -v
           python3 -m unittest tools/test_build_cs1x_current_performance_catalog.py -v
+      - name: Build the native Wave ROM audit CLI
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCS1X_BUILD_TESTS=OFF
+          cmake --build build --target cs1x_wave_rom_audit --parallel 2
+      - name: Test native Wave ROM audit JSON and physical chip bounds
+        run: python3 tools/test_cs1x_wave_rom_audit.py --exe build/cs1x_wave_rom_audit
