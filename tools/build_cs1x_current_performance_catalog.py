@@ -23,15 +23,19 @@ from tools.export_cs1x_current_performance import (
 
 
 def _is_current_page_candidate(path: pathlib.Path) -> tuple[bool, str | None]:
+    """Identify the first CS1x packet without requiring the whole stream intact."""
     try:
         raw = path.read_bytes()
-        messages, _ = split_sysex_stream(raw)
-    except (OSError, CurrentPerformanceError) as exc:
+    except OSError as exc:
         return False, str(exc)
-    if not messages:
+    start = raw.find(b"\\xF0")
+    if start < 0:
         return False, None
-    packet = messages[0]["raw"]
-    if len(packet) < 9 or packet[0] != 0xF0 or packet[1] != 0x43 or packet[3] != 0x4B:
+    end = raw.find(b"\\xF7", start + 1)
+    if end < 0:
+        return False, "unterminated first SysEx packet"
+    packet = raw[start:end + 1]
+    if len(packet) < 9 or packet[1] != 0x43 or packet[3] != 0x4B:
         return False, None
     return packet[6] == 0x60, None
 
