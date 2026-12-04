@@ -481,6 +481,85 @@ int main() {
     assertMode(multiElementSwp, 0, 2);
     assertMode(multiElementSwp, 1, 2);
 
+    // Key/velocity splits are resolved independently for each simultaneous
+    // element. Element 0 is split by velocity; element 1 is split by key.
+    // These synthetic fixtures test routing only, not factory CS1x data.
+    Awm2VoiceMap splitElementVoices;
+    const auto addSplitElementZone = [&](const char* id,
+                                         std::uint8_t elementIndex,
+                                         std::uint8_t keyLow,
+                                         std::uint8_t keyHigh,
+                                         std::uint8_t velocityLow,
+                                         std::uint8_t velocityHigh) {
+        Awm2VoiceZone zone;
+        zone.id = id;
+        zone.bankMsb = 63;
+        zone.bankLsb = 0;
+        zone.programNumber = 1;
+        zone.elementIndex = elementIndex;
+        zone.keyLow = keyLow;
+        zone.keyHigh = keyHigh;
+        zone.velocityLow = velocityLow;
+        zone.velocityHigh = velocityHigh;
+        zone.rootKey = 60;
+        zone.rootPitchWord = 0x0f00;
+        zone.sampleId = "dispatcher-sample";
+        zone.evidence = WaveMapEvidence::DumpVerified;
+        zone.sourceNote = "synthetic per-element split fixture; not Yamaha factory data";
+        Awm2VoiceControlBlock controls;
+        controls.registers = {{
+            0x27, 0xff, 0x00, 0x00, 0x80, 0x00, 0xff, 0x00,
+            0x03, 0x10, 0xff, 0x00, 0xff, 0xff, 0x00, 0x00
+        }};
+        controls.evidence = WaveMapEvidence::Hypothesis;
+        controls.sourceNote = "synthetic SWP00 register fixture only";
+        zone.swp00Controls = controls;
+        std::string detail;
+        assert(splitElementVoices.addZone(zone, &detail) ==
+               Awm2VoiceMapStatus::Prepared);
+    };
+    addSplitElementZone("element-0-velocity-low", 0, 0, 127, 1, 63);
+    addSplitElementZone("element-0-velocity-high", 0, 0, 127, 64, 127);
+    addSplitElementZone("element-1-key-low", 1, 0, 59, 1, 127);
+    addSplitElementZone("element-1-key-high", 1, 60, 127, 1, 127);
+
+    Swp00 splitElementSwp;
+    Swp00VoiceDispatcher splitElementDispatcher(
+        splitElementSwp, splitElementVoices, samples, bus);
+    auto splitElementPerformance = makePerformance(1);
+    const std::array<std::uint8_t, 4> splitElementRelease{{0x35, 0, 0, 0}};
+
+    const auto highVelocityUpperKey = splitElementDispatcher.noteOn(
+        splitElementPerformance, 10, 60, 100, true);
+    assert(highVelocityUpperKey.status == Swp00NoteOnStatus::Started);
+    assert(highVelocityUpperKey.startedVoiceCount == 2);
+    assert(highVelocityUpperKey.layers[0].elementZoneIds[0] ==
+           "element-0-velocity-high");
+    assert(highVelocityUpperKey.layers[0].elementZoneIds[1] ==
+           "element-1-key-high");
+    assert(splitElementDispatcher.noteOff(
+        10, 60, splitElementRelease).releasedVoiceCount == 2);
+
+    const auto lowVelocityUpperKey = splitElementDispatcher.noteOn(
+        splitElementPerformance, 10, 60, 40, true);
+    assert(lowVelocityUpperKey.status == Swp00NoteOnStatus::Started);
+    assert(lowVelocityUpperKey.layers[0].elementZoneIds[0] ==
+           "element-0-velocity-low");
+    assert(lowVelocityUpperKey.layers[0].elementZoneIds[1] ==
+           "element-1-key-high");
+    assert(splitElementDispatcher.noteOff(
+        10, 60, splitElementRelease).releasedVoiceCount == 2);
+
+    const auto highVelocityLowerKey = splitElementDispatcher.noteOn(
+        splitElementPerformance, 10, 55, 100, true);
+    assert(highVelocityLowerKey.status == Swp00NoteOnStatus::Started);
+    assert(highVelocityLowerKey.layers[0].elementZoneIds[0] ==
+           "element-0-velocity-high");
+    assert(highVelocityLowerKey.layers[0].elementZoneIds[1] ==
+           "element-1-key-low");
+    assert(splitElementDispatcher.noteOff(
+        10, 55, splitElementRelease).releasedVoiceCount == 2);
+
     // Three Performance layers allocate distinct SWP00 channels.
     const auto first = dispatcher.noteOn(performance, 2, 60, 100, true);
     assert(first.status == Swp00NoteOnStatus::Started);
