@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import subprocess
+import sys
 import tempfile
 import unittest
 import zlib
@@ -44,8 +45,7 @@ class WaveRomAuditCliTests(unittest.TestCase):
         parser = argparse.ArgumentParser()
         parser.add_argument("--exe", required=True, type=Path)
         args, remaining = parser.parse_known_args()
-        if remaining:
-            raise SystemExit(f"unexpected test arguments: {remaining}")
+        sys.argv = [sys.argv[0], *remaining]
         cls.executable = args.exe.resolve()
         if not cls.executable.is_file():
             raise SystemExit(f"CLI executable does not exist: {cls.executable}")
