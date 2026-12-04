@@ -653,6 +653,19 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
     releaseByPart_ = nextReleaseByPart;
     swp_.set_wave_rom(std::move(logicalWaveAddressSpace));
     swp_.reset();
+
+    // The reverse-ported SWP00 starts with its 0x200..0x37F DSP coefficient
+    // RAM cleared. Without the host DSP initialization program, the final
+    // dry ADC path multiplies by m_const[0xBE] (left) and m_const[0x01]
+    // (right), so a correctly started sample is still mathematically silent.
+    // The explicitly experimental/reference path installs only unity dry
+    // output coefficients. This is an audible Wave1 audition aid, not a claim
+    // that the missing Yamaha DSP/MEG effect initialization has been recovered.
+    if (allowHypothesis) {
+        swp_.write_register(0x37d, 0x80); // const[0xBE] = +1.0, left dry gain
+        swp_.write_register(0x203, 0x80); // const[0x01] = +1.0, right dry gain
+    }
+
     panel_.refreshPerformanceBase();
     panel_.setMode(Cs1xPanelMode::Performance);
     host_ = std::make_unique<Cs1xSwp00AudioHost>(
