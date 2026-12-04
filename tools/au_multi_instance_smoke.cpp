@@ -48,7 +48,7 @@ bool getOutputFormat(AudioUnit unit, AudioStreamBasicDescription& format) {
 }
 
 bool render(AudioUnit unit, const AudioStreamBasicDescription& format,
-            bool& nonZero) {
+            Float64 sampleTime, bool& nonZero) {
     constexpr UInt32 frames = 512;
     const UInt32 channels = format.mChannelsPerFrame;
     const bool nonInterleaved =
@@ -84,7 +84,7 @@ bool render(AudioUnit unit, const AudioStreamBasicDescription& format,
 
     AudioTimeStamp timestamp{};
     timestamp.mFlags = kAudioTimeStampSampleTimeValid;
-    timestamp.mSampleTime = 0.0;
+    timestamp.mSampleTime = sampleTime;
     AudioUnitRenderActionFlags flags = 0;
     const OSStatus status = AudioUnitRender(
         unit, &flags, &timestamp, 0, frames,
@@ -212,8 +212,8 @@ int main(int argc, char** argv) {
 
     bool firstAudible = false;
     bool secondAudible = false;
-    const bool firstRendered = render(first, firstFormat, firstAudible);
-    const bool secondRendered = render(second, secondFormat, secondAudible);
+    const bool firstRendered = render(first, firstFormat, 0.0, firstAudible);
+    const bool secondRendered = render(second, secondFormat, 0.0, secondAudible);
     if (!firstRendered || !secondRendered || !firstAudible || secondAudible) {
         AudioUnitUninitialize(first);
         AudioUnitUninitialize(second);
@@ -232,7 +232,7 @@ int main(int argc, char** argv) {
         CFRelease(bundle);
         return fail("could not send MIDI note to second AU", status);
     }
-    if (!render(second, secondFormat, secondAudible) || !secondAudible) {
+    if (!render(second, secondFormat, 512.0, secondAudible) || !secondAudible) {
         AudioUnitUninitialize(first);
         AudioUnitUninitialize(second);
         AudioComponentInstanceDispose(second);
