@@ -667,11 +667,25 @@ def parse_sfx_voice_references(
 def parse_sample_set_reference(data: bytes, index: int) -> dict[str, object]:
     if len(data) != SAMPLE_SET_REFERENCE_BYTES:
         raise ValueError("sample-set reference must be 2 bytes")
+    raw_word = u16be(data, 0)
+    byte_offset_index = (
+        raw_word // SAMPLE_DESCRIPTOR_BYTES
+        if raw_word < SAMPLE_DESCRIPTOR_COUNT * SAMPLE_DESCRIPTOR_BYTES
+        and raw_word % SAMPLE_DESCRIPTOR_BYTES == 0
+        else None
+    )
     return {
         "wave_id": index,
         "firmware_offset": SAMPLE_SET_REFERENCE_OFFSET + index * SAMPLE_SET_REFERENCE_BYTES,
-        "raw_reference_word": u16be(data, 0),
-        "raw_reference_word_hex": f"0x{u16be(data, 0):04X}",
+        "raw_reference_word": raw_word,
+        "raw_reference_word_hex": f"0x{raw_word:04X}",
+        "descriptor_ordinal_candidate": (
+            raw_word if raw_word < SAMPLE_DESCRIPTOR_COUNT else None
+        ),
+        "descriptor_index_from_16byte_offset_candidate": byte_offset_index,
+        "is_descriptor_table_end_sentinel_candidate": (
+            raw_word == SAMPLE_DESCRIPTOR_COUNT * SAMPLE_DESCRIPTOR_BYTES
+        ),
     }
 
 
@@ -727,11 +741,22 @@ def analyze_sample_set_reference_words(
             word if word < table_bytes and word % descriptor_bytes == 0 else None
             for word in words[:32]
         ],
-        "interpretation": "unresolved",
+        "interpretation": "not_directly_verified_for_mu10",
+        "most_supported_cross_model_hypothesis": (
+            "relative_byte_offset_to_16_byte_sample_descriptor_table"
+        ),
+        "cross_model_evidence": (
+            "Directly verified on three MU50 firmware images: all 246 live "
+            "Wave IDs contain ascending 16-byte-aligned offsets, Wave ID 246 "
+            "contains the descriptor-table end sentinel, and the 246 ranges "
+            "partition all 1141 descriptors. This is not yet a direct MU10 "
+            "firmware decode."
+        ),
         "note": (
-            "Counts are range/alignment diagnostics only. Do not treat the raw "
-            "word as an ordinal, byte offset or scaled offset without source "
-            "firmware/code confirmation."
+            "For MU10 these remain diagnostic candidates only. The matching "
+            "MU50 structure strongly supports the 16-byte-relative-offset "
+            "hypothesis, but the exact MU10 words must be inspected before "
+            "assigning descriptor indices or group boundaries."
         ),
     }
 
