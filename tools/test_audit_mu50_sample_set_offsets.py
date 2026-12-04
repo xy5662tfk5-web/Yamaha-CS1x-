@@ -151,6 +151,19 @@ class Mu50SampleSetOffsetAuditTests(unittest.TestCase):
                              bytes([0x22]) * 16)
             self.assertEqual({item.name for item in root.iterdir()}, {"mu50.zip"})
 
+
+    def test_firmware_report_includes_physical_wave_rom_span_validation(self) -> None:
+        wave_rom = bytes(range(256)) * (MU50_WAVE_ROM_BYTES // 256)
+        report = audit_firmware(make_firmware(), "yamaha_mu50.bin", wave_rom)
+        validation = report["wave_rom_sample_span_validation"]["descriptor_span_validation"]
+        self.assertEqual(validation["descriptor_count"], SAMPLE_DESCRIPTOR_COUNT)
+        self.assertEqual(validation["sample_windows_in_range"], SAMPLE_DESCRIPTOR_COUNT)
+        self.assertTrue(validation["all_windows_in_range"])
+        self.assertEqual(validation["sample_windows_underflow"], 0)
+        self.assertEqual(validation["sample_windows_overflow"], 0)
+        self.assertEqual(len(report["wave_rom_sample_span_validation"]["sample_window_records"]),
+                         SAMPLE_DESCRIPTOR_COUNT)
+
     def test_wave_rom_sample_windows_cover_all_four_swp00_formats(self) -> None:
         wave_rom = bytes(range(256)) * (MU50_WAVE_ROM_BYTES // 256)
         descriptors = []
