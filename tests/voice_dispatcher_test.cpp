@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <new>
+#include <memory>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -253,7 +254,8 @@ int main() {
     assert(voices.addZone(overflowControlZone) ==
            Awm2VoiceMapStatus::InvalidZone);
 
-    Swp00 swp;
+    auto swpStorage = std::make_unique<Swp00>();
+    Swp00& swp = *swpStorage;
     // Seed channel envelope defaults so the dispatcher must restore these
     // after a release write overwrites Decay Speed/Level.
     for (std::uint8_t channel = 0; channel < 32; ++channel) {
@@ -275,7 +277,8 @@ int main() {
 
     // Explicit setup-time reservation bounds internal held-note storage.
     // The second note is rejected before it can key on or consume a voice.
-    Swp00 capacitySwp;
+    auto capacitySwpStorage = std::make_unique<Swp00>();
+    Swp00& capacitySwp = *capacitySwpStorage;
     Swp00VoiceDispatcher capacityDispatcher(
         capacitySwp, voices, samples, bus);
     assert(capacityDispatcher.prepareRealtimeCapacity(1, 3));
@@ -352,7 +355,8 @@ int main() {
     // Caller-owned Note Off storage survives repeated releases. Seed a
     // long diagnostic string in slot 0; successful release writes back into
     // that slot without discarding its existing capacity.
-    Swp00 noteOffReuseSwp;
+    auto noteOffReuseSwpStorage = std::make_unique<Swp00>();
+    Swp00& noteOffReuseSwp = *noteOffReuseSwpStorage;
     Swp00VoiceDispatcher noteOffReuseDispatcher(
         noteOffReuseSwp, voices, samples, bus);
     assert(noteOffReuseDispatcher.prepareRealtimeCapacity(1, 3));
@@ -394,7 +398,8 @@ int main() {
 
     // Only an explicitly installed DumpVerified transfer curve may
     // replace a baseline per-voice SWP00 control byte.
-    Swp00 calibratedSwp;
+    auto calibratedSwpStorage = std::make_unique<Swp00>();
+    Swp00& calibratedSwp = *calibratedSwpStorage;
     for (std::uint8_t channel = 0; channel < 32; ++channel) {
         calibratedSwp.write_register(channelRegister(0x28, channel), 0x03);
         calibratedSwp.write_register(channelRegister(0x29, channel), 0x10);
@@ -448,7 +453,8 @@ int main() {
     secondElement.sourceNote = "synthetic second-element fixture only";
     assert(multiElementVoices.addZone(secondElement) == Awm2VoiceMapStatus::Prepared);
 
-    Swp00 multiElementSwp;
+    auto multiElementSwpStorage = std::make_unique<Swp00>();
+    Swp00& multiElementSwp = *multiElementSwpStorage;
     Swp00VoiceDispatcher multiElementDispatcher(
         multiElementSwp, multiElementVoices, samples, bus);
     assert(multiElementDispatcher.prepareRealtimeCapacity(1, 4));
@@ -497,7 +503,8 @@ int main() {
     assert(incompleteElementControls.addZone(elementWithoutControls) ==
            Awm2VoiceMapStatus::Prepared);
     std::cerr << "[voice-dispatcher] incomplete-profile: second zone added\n";
-    Swp00 incompleteElementControlsSwp;
+    auto incompleteElementControlsSwpStorage = std::make_unique<Swp00>();
+    Swp00& incompleteElementControlsSwp = *incompleteElementControlsSwpStorage;
     Swp00VoiceDispatcher incompleteElementControlsDispatcher(
         incompleteElementControlsSwp, incompleteElementControls, samples, bus);
     auto incompleteElementPerformance = makePerformance(1);
@@ -566,7 +573,8 @@ int main() {
     addSplitElementZone("element-1-key-low", 1, 0, 59, 1, 127);
     addSplitElementZone("element-1-key-high", 1, 60, 127, 1, 127);
 
-    Swp00 splitElementSwp;
+    auto splitElementSwpStorage = std::make_unique<Swp00>();
+    Swp00& splitElementSwp = *splitElementSwpStorage;
     Swp00VoiceDispatcher splitElementDispatcher(
         splitElementSwp, splitElementVoices, samples, bus);
     auto splitElementPerformance = makePerformance(1);
@@ -605,7 +613,8 @@ int main() {
 
     // Sustain must defer the whole multi-element note group, then release
     // every element together when the channel-global pedal comes up.
-    Swp00 sustainMultiElementSwp;
+    auto sustainMultiElementSwpStorage = std::make_unique<Swp00>();
+    Swp00& sustainMultiElementSwp = *sustainMultiElementSwpStorage;
     Swp00VoiceDispatcher sustainMultiElementDispatcher(
         sustainMultiElementSwp, splitElementVoices, samples, bus);
     assert(sustainMultiElementDispatcher.setSustainPedal(11, 127).status ==
@@ -637,7 +646,8 @@ int main() {
 
     // A grouped two-element voice must not partially start when only one
     // physical SWP00 channel is free. The final idle channel remains silent.
-    Swp00 insufficientElementChannelsSwp;
+    auto insufficientElementChannelsSwpStorage = std::make_unique<Swp00>();
+    Swp00& insufficientElementChannelsSwp = *insufficientElementChannelsSwpStorage;
     for (std::uint8_t channel = 0; channel < 31; ++channel)
         assert(triggerSwp00VoiceKeyOn(insufficientElementChannelsSwp, channel));
     Swp00VoiceDispatcher insufficientElementChannelsDispatcher(
@@ -739,7 +749,8 @@ int main() {
 
     // The block-renderer summary path releases the same groups/voices without
     // accumulating a vector of per-group diagnostic result objects.
-    Swp00 realtimeAllOffSwp;
+    auto realtimeAllOffSwpStorage = std::make_unique<Swp00>();
+    Swp00& realtimeAllOffSwp = *realtimeAllOffSwpStorage;
     Swp00VoiceDispatcher realtimeAllOffDispatcher(
         realtimeAllOffSwp, voices, samples, bus);
     assert(realtimeAllOffDispatcher.prepareRealtimeCapacity(2, 4));
@@ -754,7 +765,8 @@ int main() {
     assert(realtimeAllOff.releasedVoiceCount == 6);
     assert(realtimeAllOffDispatcher.heldNoteCount() == 0);
 
-    Swp00 realtimeSustainSwp;
+    auto realtimeSustainSwpStorage = std::make_unique<Swp00>();
+    Swp00& realtimeSustainSwp = *realtimeSustainSwpStorage;
     Swp00VoiceDispatcher realtimeSustainDispatcher(
         realtimeSustainSwp, voices, samples, bus);
     assert(realtimeSustainDispatcher.prepareRealtimeCapacity(1, 4));
@@ -884,7 +896,8 @@ int main() {
         syntheticRom[address + 1] = static_cast<std::uint8_t>(
             (static_cast<std::uint16_t>(sample) >> 8) & 0xff);
     }
-    Swp00 audioSwp;
+    auto audioSwpStorage = std::make_unique<Swp00>();
+    Swp00& audioSwp = *audioSwpStorage;
     audioSwp.set_wave_rom(std::move(syntheticRom));
     audioSwp.write_register(0x200 + 0xbe * 2, 0x00);
     audioSwp.write_register(0x200 + 0xbe * 2 + 1, 0x80);
@@ -935,7 +948,8 @@ int main() {
 
     // Once all setup-time maps and held-note slots are prepared, successful
     // dispatcher Note On/Off, Sustain-up and All Notes Off must not allocate.
-    Swp00 allocationAuditSwp;
+    auto allocationAuditSwpStorage = std::make_unique<Swp00>();
+    Swp00& allocationAuditSwp = *allocationAuditSwpStorage;
     Swp00VoiceDispatcher allocationAuditDispatcher(
         allocationAuditSwp, voices, samples, bus);
     assert(allocationAuditDispatcher.prepareRealtimeCapacity(4, 4));
@@ -993,7 +1007,8 @@ int main() {
 
     // Grouped Performance AWM2 elements keep the prepared Note On/Off path
     // allocation-free as well; both physical channels belong to one MIDI key.
-    Swp00 groupedAllocationAuditSwp;
+    auto groupedAllocationAuditSwpStorage = std::make_unique<Swp00>();
+    Swp00& groupedAllocationAuditSwp = *groupedAllocationAuditSwpStorage;
     Swp00VoiceDispatcher groupedAllocationAuditDispatcher(
         groupedAllocationAuditSwp, splitElementVoices, samples, bus);
     assert(groupedAllocationAuditDispatcher.prepareRealtimeCapacity(1, 4));
