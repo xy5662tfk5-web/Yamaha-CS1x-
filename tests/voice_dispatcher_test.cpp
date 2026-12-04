@@ -496,7 +496,7 @@ int main() {
            Awm2VoiceMapStatus::Prepared);
     Swp00 incompleteElementControlsSwp;
     Swp00VoiceDispatcher incompleteElementControlsDispatcher(
-        incompleteElementControls, samples, bus, incompleteElementControlsSwp);
+        incompleteElementControlsSwp, incompleteElementControls, samples, bus);
     auto incompleteElementPerformance = makePerformance(1);
     const auto incompleteElementStart =
         incompleteElementControlsDispatcher.noteOn(
