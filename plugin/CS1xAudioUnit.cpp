@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <exception>
 #include <cstdio>
 #include <limits>
 #include <memory>
@@ -109,20 +110,35 @@ public:
             return status;
 
         runtimeLoadAttempted_ = true;
-        const auto bundleDirectory = cs1x::defaultCs1xRuntimeBundleDirectory();
-        if (!bundleDirectory.empty()) {
-            auto session = std::make_unique<cs1x::Cs1xRuntimeSession>();
-            std::string loadError;
-            // The AU intentionally accepts the MU50 Wave1 reference bundle as well as
-            // evidence-verified CS1x bundles. The reference mapping is experimental:
-            // Wave ROM1 is real MU50 data, while the CS1x bus/voice profile remains
-            // a hypothesis and is clearly identified in the supplied bundle README.
-            if (session->loadBundleDirectory(bundleDirectory, true, &loadError)) {
-                runtimeSession_ = std::move(session);
-            } else {
-                std::fprintf(stderr, "CS1x AU: runtime bundle not activated: %s\n",
-                             loadError.c_str());
+        try {
+            const auto bundleDirectory = cs1x::defaultCs1xRuntimeBundleDirectory();
+            if (!bundleDirectory.empty()) {
+                auto session = std::make_unique<cs1x::Cs1xRuntimeSession>();
+                std::string loadError;
+                // The AU intentionally accepts the MU50 Wave1 reference bundle as well as
+                // evidence-verified CS1x bundles. The reference mapping is experimental:
+                // Wave ROM1 is real MU50 data, while the CS1x bus/voice profile remains
+                // a hypothesis and is clearly identified in the supplied bundle README.
+                if (session->loadBundleDirectory(bundleDirectory, true, &loadError)) {
+                    runtimeSession_ = std::move(session);
+                } else {
+                    std::fprintf(stderr, "CS1x AU: runtime bundle not activated: %s\n",
+                                 loadError.c_str());
+                }
             }
+        } catch (const std::exception& exception) {
+            // Never allow file-system, parser or allocation exceptions from a
+            // second AU instance's Runtime Bundle activation to escape into the
+            // DAW's Audio Unit lifecycle. The instance remains usable in the
+            // clearly-labelled audition fallback mode.
+            std::fprintf(stderr,
+                         "CS1x AU: runtime bundle activation threw; using audition fallback: %s\n",
+                         exception.what());
+            runtimeSession_.reset();
+        } catch (...) {
+            std::fprintf(stderr,
+                         "CS1x AU: runtime bundle activation threw an unknown exception; using audition fallback\n");
+            runtimeSession_.reset();
         }
         return noErr;
     }
