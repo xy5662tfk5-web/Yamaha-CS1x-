@@ -29,6 +29,7 @@ struct Cs1xIc21Msm534021bPinoutCandidate {
     static constexpr Cs1xRomPinoutEvidence evidence =
         Cs1xRomPinoutEvidence::RelatedPartOnly;
     static constexpr bool exactTargetPartPinoutVerified = false;
+    static constexpr bool boardNetConnectionsVerified = false;
     static constexpr std::uint8_t packagePins = 32;
     static constexpr std::uint8_t addressBits = 19;
     static constexpr std::uint8_t dataBits = 8;
