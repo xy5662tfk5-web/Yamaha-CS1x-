@@ -53,6 +53,8 @@ on:
       - "tools/test_export_cs1x_current_performance.py"
       - "tools/build_cs1x_current_performance_catalog.py"
       - "tools/test_build_cs1x_current_performance_catalog.py"
+      - "tools/extract_cs1x_sysex_from_smf.py"
+      - "tools/test_extract_cs1x_sysex_from_smf.py"
       - "tools/cs1x_wave_rom_audit.cpp"
       - "tools/test_cs1x_wave_rom_audit.py"
       - "src/rom_image.cpp"
@@ -68,6 +70,7 @@ on:
       - "docs/CS1X_REFERENCE_CAPTURE_AND_AUDIO_COMPARISON.md"
       - "docs/MU10_XG_AWM2_REFERENCE.md"
       - "docs/CS1X_WAVE_ROM_INVENTORY.md"
+      - "docs/CS1X_SYSEX_FORMAT.md"
       - "docs/CS1X_UPLOADED_ARCHIVES_AND_ARCHITECTURE_AUDIT.md"
       - ".github/workflows/rom-audit-tests.yml"
   workflow_dispatch:
