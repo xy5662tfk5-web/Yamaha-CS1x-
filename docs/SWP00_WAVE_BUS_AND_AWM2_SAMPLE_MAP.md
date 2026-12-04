@@ -73,6 +73,25 @@ The repository now exposes `makeCs1xContiguousWaveRomHypothesisMap()` in `includ
 
 This is the simplest contiguous layout consistent with the two physical capacities; it is **not** a claim that the DM board wires IC21 at 0x400000 or that the ROMs are directly connected to ascending MA bits. The decoder/CE/OE equations and address-pin wiring are still unknown. The helper assigns `WaveMapEvidence::Hypothesis` to both windows. `cs1x_wave_bus_hypothesis_test` checks the candidate ranges and confirms that the windows are invisible to the normal evidence policy; only an explicit `allowHypothesis=true` diagnostic/test call accepts them. The native AU and Standalone continue to load bundles with `allowHypothesis=false`.
 
+## Second two-ROM SWP00 board reference: Yamaha PSR-620
+
+The Yamaha PSR-520/PSR-620 Service Manual provides a second cross-model SWP00 hardware reference:
+
+- IC201 is SWP00 TC170C120SF-003 / XQ036A00.
+- PSR-520 uses one 16-Mbit KM23C16000B Wave ROM at IC203.
+- PSR-620 adds a second 16-Mbit KM23C16000B at IC204 (the parts list marks IC204 “PSR-620 only”).
+- The SWP00 LSI pin table specifies the same 24-bit MA0–MA23 and 8-bit MD0–MD7 buses, with package pin numbers matching the CS1x SWP00 bus pinout.
+- The DM overall schematic (KEC-12385-2/4, sheets 38–40) groups IC201, IC203 and IC204 in the Tone Generator memory section.
+
+This comparison confirms that a two-ROM arrangement on the SWP00 memory interface is a real Yamaha design, not a software-only concept. It does **not** expose a trusted signal-by-signal CE/OE/address netlist in the accessible scan. The parts list also names IC002 as a TC74AC139P/TC74HC139P dual 2-to-4 decoder and IC205 as an SN74HC04N inverter, but their role in selecting IC203/IC204 has not been established by pin-to-net continuity. Do not assign their outputs to the ROM chip-selects on the strength of part identity alone.
+
+The PSR-620 memories are two 16-Mbit KM23C16000B devices, unlike the CS1x's 32-Mbit MX23C3210MC-12 (IC20) and 4-Mbit MSM534021B (IC21). Use this manual to compare the SWP00 bus and the general two-ROM board topology; do not copy PSR address windows, part pinouts or decoder equations into CS1x runtime metadata.
+
+Sources:
+- Yamaha PSR-520/PSR-620 Service Manual, SWP00 pin table: https://www.manuels.solutions/files/PSR520.pdf#page=12
+- Yamaha PSR-520/PSR-620 DM overall circuit diagram 1/2, sheets 38–40: https://www.manuels.solutions/files/PSR520.pdf#page=46
+- Yamaha PSR-620 parts list: https://www.manuels.solutions/files/PSR520.pdf#page=45
+
 ## Tests
 
 The new CTest target uses synthetic ROM bytes and explicitly hypothetical mapping windows. It exercises:
