@@ -1,10 +1,14 @@
+import csv
 import hashlib
+import pathlib
+import tempfile
 import unittest
 import zlib
 
 from tools.export_cs1x_current_performance import (
     CurrentPerformanceError,
     parse_current_performance,
+    write_layers_csv,
 )
 
 
@@ -16,7 +20,7 @@ def make_packet(command, address, data, device_byte=0):
     return body + bytes([checksum, 0xF7])
 
 
-def make_current_dump(order=None):
+def make_current_dump(order=None, effects_command=0x15):
     common = bytearray([0x40] * 0x2E)
     common[:8] = b"FACTORY "
     common[8] = 0x12
@@ -30,7 +34,7 @@ def make_current_dump(order=None):
 
     packets = [
         make_packet(0x2E, (0x60, 0x00, 0x00), common),
-        make_packet(0x15, (0x60, 0x00, 0x30), effects),
+        make_packet(effects_command, (0x60, 0x00, 0x30), effects),
         make_packet(0x09, (0x60, 0x00, 0x50), controls),
     ]
     for layer in range(1, 5):
@@ -67,6 +71,8 @@ class Cs1xCurrentPerformanceExportTests(unittest.TestCase):
         self.assertEqual(report["capture"]["packet_count"], 7)
         self.assertTrue(report["capture"]["all_checksums_valid"])
         self.assertEqual(len(report["layers"]), 4)
+        self.assertEqual(report["packets"][0]["stream_offset"], 0)
+        self.assertEqual(report["packets"][1]["stream_offset"], 57)
 
         layer1 = report["layers"][0]
         self.assertTrue(layer1["enabled"])
@@ -80,6 +86,7 @@ class Cs1xCurrentPerformanceExportTests(unittest.TestCase):
         self.assertEqual(layer1["velocity_high"], 120)
         self.assertEqual(layer1["note_shift_semitones"], 4)
         self.assertEqual(len(layer1["raw_payload_hex"]), 82)
+        self.assertEqual(layer1["packet_stream_offset"], 111)
         self.assertFalse(report["layers"][1]["enabled"])
 
     def test_packet_order_is_not_assumed(self):
@@ -87,6 +94,25 @@ class Cs1xCurrentPerformanceExportTests(unittest.TestCase):
         report = parse_current_performance(raw, source_file="reordered.syx")
         self.assertEqual([x["layer"] for x in report["layers"]], [1, 2, 3, 4])
         self.assertEqual(report["capture"]["decoded_name"], "FACTORY")
+
+    def test_current_effects_command_0x17_is_also_accepted(self):
+        report = parse_current_performance(
+            make_current_dump(effects_command=0x17), source_file="current.syx"
+        )
+        self.assertTrue(report["capture"]["all_checksums_valid"])
+        self.assertEqual(report["packets"][1]["command"], 0x17)
+
+    def test_layer_csv_contains_the_raw_payload_and_selector(self):
+        report = parse_current_performance(make_current_dump(), source_file="factory.syx")
+        with tempfile.TemporaryDirectory() as directory:
+            path = pathlib.Path(directory) / "layers.csv"
+            write_layers_csv(path, report["layers"])
+            with path.open(newline="", encoding="utf-8") as source:
+                rows = list(csv.DictReader(source))
+        self.assertEqual(len(rows), 4)
+        self.assertEqual(rows[0]["voice_bank_msb"], "63")
+        self.assertEqual(rows[0]["program_number_data_list_1_based"], "11")
+        self.assertEqual(len(rows[0]["raw_payload_hex"]), 82)
 
     def test_checksum_failure_is_rejected_by_default(self):
         raw = bytearray(make_current_dump())
@@ -145,7 +171,8 @@ class Cs1xCurrentPerformanceExportTests(unittest.TestCase):
         report = parse_current_performance(payload, source_file="mixed.syx")
         self.assertEqual(report["source"]["outside_sysex_bytes_ignored"], 3)
         self.assertEqual(report["source"]["sha256"], hashlib.sha256(payload).hexdigest().upper())
-        self.assertTrue(report["evidence_boundary"]["raw_source_preserved"])
+        self.assertFalse(report["evidence_boundary"]["raw_source_modified"])
+        self.assertTrue(report["evidence_boundary"]["raw_packets_embedded_in_report"])
 
 
 def split_packets(raw):
