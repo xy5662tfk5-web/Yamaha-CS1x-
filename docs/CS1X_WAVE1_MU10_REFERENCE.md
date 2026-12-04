@@ -42,6 +42,19 @@ The required second CS1x chip is:
 
 The public-source searches performed for the exact strings `XS291A00` and `MSM534021B` have not located a verified binary dump or a matching MAME ROM declaration. The QY700 and MU10 matches above establish the Wave ROM 1 reference only; they do not provide a replacement for the separate 512 KiB CS1x Wave ROM 2. Keep IC21 marked as **not dumped / not verified** until an exact chip dump is obtained and its provenance recorded.
 
+
+## Secondary search lead: CS2x Material Voice waveforms (not a direct ROM substitute)
+
+The CS1x sound-ROM description in the March 1997 *Electronic Musician* review separates the pool into 4 MiB of standard MU50 XG sounds and 0.5 MiB of additional “Material Voices”. The second physical CS1x chip is 512 KiB. This size correspondence is consistent with IC21 holding the additional Material Voice waveform data, but the review does not document the physical chip mapping; treat this as a **working hypothesis**, not a proven IC21 content map.
+
+The later Yamaha CS2x is a useful comparison target because its review describes an expanded Performance waveform set that combines most CS1x waveforms with additional content. However, its hardware is not interchangeable with the CS1x:
+- CS2x tone generator: TC203C760HF-002 / XS725A00, **SWP30B**, not CS1x SWP00.
+- CS2x service-manual parts list identifies two waveform ROMs: IC18 / XV537A00 / KM23C64000G-KF74B5 and IC19 / XV538A00 / KM23C64000G-KF74B6.
+- CS2x specifications list 16 MB Wave ROM. Samsung's memory guide describes the KM23C64000G family as 64 Mbit, organized as 8M × 8 / 4M × 16. Two 64-Mbit devices account for 16 MiB total.
+- MAME GitHub source searches did not find declarations for the CS2x ROM markings or these Samsung part strings. No verified CS2x raw waveform image was located in the public sources checked.
+
+The CS2x's two 8-MiB ROMs could be a later comparison source for overlapping CS1x Material Voice waveforms if genuine dumps become available. They cannot be loaded as CS1x IC20/IC21 and must not be substituted for either CS1x chip. CS2x MIDI compatibility is also not proof of waveform-byte identity: its Owner's Manual notes that received CS1x Bulk data can sound different depending on wave and other data.
+
 ## MU50 connection
 
 MAME's MU10 driver describes MU10 as essentially a screen-less MU50 using SWP00 and identical wave ROM content. The MU50 implementation separately maps two 2 MiB mask ROMs into the same 4 MiB SWP00 wave region. This provides an additional reference layout, but the single-ROM MU10 image is the cleaner direct comparison because its Yamaha part number corresponds to CS1x XR709A00.
@@ -86,4 +99,9 @@ No ROM image is downloaded, redistributed or embedded in the source repository.
 - MAME MU10 ROM catalogue (lists `mu10.zip`, `xr709a0.ic11`, CRC32 `4261c0bc`): https://www.planetemu.net/en/rom/mame-roms-merged/mu10
 - MAME MU10 driver and ROM hash: https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymmu10.cpp
 - Yamaha QY700 Service Manual, parts list and block diagram (same XR709A00 / MX23C3210MC-12 32M WAVE ROM): https://medias.audiofanzine.com/files/qy700-service-manual-481770.pdf
+- Yamaha CS2x Service Manual, page 49 parts list (IC18/IC19, KM23C64000G; page 3 lists 16 MB Wave ROM): https://www.manualslib.com/manual/3474933/Yamaha-Cs2x.html
+- Samsung 1995 MOS Memory/DRAM databook, KM23C64000G family organization and 64-Mbit capacity: https://www.bitsavers.org/components/samsung/_Databooks/1995_Samsung_MOS_Memory_DRAM_1110-4091.pdf
+- *Electronic Musician*, March 1997 CS1x review (4 MB MU50 XG plus 0.5 MB Material Voices): https://www.worldradiohistory.com/Archive-All-Music/Electronic-Musician/1997/Electronic-Musician-1997-03.pdf
+- Sound On Sound CS2x review (Performance waveforms combine most CS1x waveforms with additional content): https://www.soundonsound.com/reviews/yamaha-cs2x
+- CS2x Owner's Manual (CS1x Bulk data compatibility and possible sound differences): https://www.deep sonic.ch/deep/docs_manuals/yamaha_cs2x_manual.pdf
 - MAME MU50 driver: https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymmu50.cpp
