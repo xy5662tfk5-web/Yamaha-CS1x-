@@ -504,7 +504,7 @@ int main() {
         zone.rootKey = 60;
         zone.rootPitchWord = 0x0f00;
         zone.sampleId = "dispatcher-sample";
-        zone.evidence = WaveMapEvidence::DumpVerified;
+        zone.evidence = WaveMapEvidence::Hypothesis;
         zone.sourceNote = "synthetic per-element split fixture; not Yamaha factory data";
         Awm2VoiceControlBlock controls;
         controls.registers = {{
