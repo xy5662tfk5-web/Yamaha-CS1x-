@@ -262,6 +262,22 @@ int main() {
     assert(writes[6].address == reg(0x36, 7) && writes[6].value == 0x00);
     assert(writes[7].address == reg(0x37, 7) && writes[7].value == 0x00);
 
+    // The complete format-control byte must pass through unchanged. The
+    // low six bits have format-specific meaning: PCM loop adjustment or
+    // DPCM predictor smoothing/scale controls.
+    const auto verifyFormatControl = [&](const Awm2SampleRecord& sample,
+                                         std::uint8_t expected) {
+        std::array<Swp00SampleRegisterWrite, 8> sampleWrites{};
+        assert(encodeSwp00SampleRegisterWrites(
+            sample, 7, verifiedBus, sampleWrites, false, &encodeError));
+        assert(sampleWrites[2].address == reg(0x30, 7));
+        assert(sampleWrites[2].value == expected);
+    };
+    verifyFormatControl(packed12, 0x40);    // packed PCM12, loop fraction 0
+    verifyFormatControl(pcm8, 0x80);        // PCM8, loop fraction 0
+    verifyFormatControl(compressed, 0xdd);  // DPCM mode=1, scale=7
+    assert(compressed.formatControl == 0xdd);
+
     // End-to-end path: physical Wave ROM 1 bytes -> explicit bus map ->
     // 16 MiB SWP00 image -> validated sample record -> streaming registers
     // -> key-on -> stereo rendering. This is synthetic validation only.
