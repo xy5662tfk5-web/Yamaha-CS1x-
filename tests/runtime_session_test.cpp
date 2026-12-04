@@ -1,4 +1,5 @@
 #include "cs1x/cs1x_runtime_session.hpp"
+#include "cs1x/voice_map.hpp"
 
 #include <algorithm>
 #include <array>
@@ -34,7 +35,9 @@ std::vector<std::uint8_t> makePacket(
     return bytes;
 }
 
-std::vector<std::uint8_t> makePerformanceSysEx() {
+std::vector<std::uint8_t> makePerformanceSysEx(
+    std::uint8_t bankMsb = 0x3f, std::uint8_t bankLsb = 0,
+    std::uint8_t programRaw = 0) {
     constexpr std::uint8_t page = 0x60;
     constexpr std::uint8_t middle = 0x00;
     std::vector<std::uint8_t> common(0x2e, 0x40);
@@ -78,9 +81,9 @@ std::vector<std::uint8_t> makePerformanceSysEx() {
 
     for (std::uint8_t layer = 0; layer < 4; ++layer) {
         std::vector<std::uint8_t> data(0x29, 0x40);
-        data[0] = layer == 0 ? 0x3f : 0x00;
-        data[1] = 0x00;
-        data[2] = 0x00; // MIDI Program Change 0 / Data List Program 1
+        data[0] = layer == 0 ? bankMsb : 0x00;
+        data[1] = layer == 0 ? bankLsb : 0x00;
+        data[2] = layer == 0 ? programRaw : 0x00; // MIDI Program Change / Data List +1
         data[3] = 0x01;
         data[4] = 0x40;
         data[5] = 0x08;
@@ -149,9 +152,13 @@ std::string makeRuntimeIni(const std::string& wave1Path,
     return out.str();
 }
 
-std::string makeVoiceRecord() {
+std::string makeVoiceRecord(std::uint8_t bankMsb = 63,
+                            std::uint8_t bankLsb = 0,
+                            std::uint8_t programNumber = 1) {
     std::ostringstream line;
-    line << "synthetic-test-zone|63|0|1|0|127|1|127|60|0|0x0f00|"
+    line << "synthetic-test-zone|" << static_cast<unsigned>(bankMsb)
+         << '|' << static_cast<unsigned>(bankLsb) << '|'
+         << static_cast<unsigned>(programNumber) << "|0|127|1|127|60|0|0x0f00|"
          << "synthetic-test-sample|hypothesis|synthetic test zone only|"
          << "hypothesis|synthetic 16-register test profile only";
     const std::array<std::uint8_t, 16> registers{{
@@ -163,8 +170,11 @@ std::string makeVoiceRecord() {
     return line.str();
 }
 
-std::string makeVoiceRecordV3(std::uint8_t elementIndex) {
-    auto record = makeVoiceRecord();
+std::string makeVoiceRecordV3(std::uint8_t elementIndex,
+                               std::uint8_t bankMsb = 63,
+                               std::uint8_t bankLsb = 0,
+                               std::uint8_t programNumber = 1) {
+    auto record = makeVoiceRecord(bankMsb, bankLsb, programNumber);
     if (elementIndex != 0) {
         const auto idEnd = record.find('|');
         assert(idEnd != std::string::npos);
@@ -256,6 +266,7 @@ int main() {
     // The records overlap in key/velocity by design but have different indexes.
     const auto v3Root = fs::temp_directory_path() / "cs1x-runtime-session-test-v3";
     fs::remove_all(v3Root, ec);
+    fs::remove_all(xgElementRoot, ec);
     createBundle(v3Root, true);
     Cs1xRuntimeSession v3Session;
     assert(v3Session.loadBundleDirectory(v3Root.string(), true, &error));
@@ -272,6 +283,33 @@ int main() {
     assert(v3NoteOff.status == Swp00MidiBlockStatus::Rendered);
     assert(v3NoteOff.eventsProcessed == 1);
     assert(v3NoteOff.rejectedEvents == 0);
+
+    // Data List EL is a completeness requirement, not merely descriptive metadata.
+    const auto xgElementRoot = fs::temp_directory_path() / "cs1x-runtime-session-xg-elements";
+    fs::remove_all(xgElementRoot, ec);
+    createBundle(xgElementRoot, true);
+    const auto xgProgram = resolveVoice(0, 0, 1);
+    assert(xgProgram.hasElementCount());
+    assert(xgProgram.elementCount >= 1 && xgProgram.elementCount <= 4);
+    writeBytes(xgElementRoot / "performance.syx", makePerformanceSysEx(0, 0, 0));
+    std::string completeXgZones;
+    for (std::uint8_t element = 0; element < xgProgram.elementCount; ++element)
+        completeXgZones += makeVoiceRecordV3(element, 0, 0, 1) + "\n";
+    writeText(xgElementRoot / "voices.psv",
+        "# XG Bank 0 Program 1 with every documented EL element\n" + completeXgZones);
+    Cs1xRuntimeSession completeXgElementsSession;
+    assert(completeXgElementsSession.loadBundleDirectory(xgElementRoot.string(), true, &error));
+    assert(completeXgElementsSession.ready());
+    if (xgProgram.elementCount > 1) {
+        std::string incompleteXgZones;
+        for (std::uint8_t element = 0; element + 1 < xgProgram.elementCount; ++element)
+            incompleteXgZones += makeVoiceRecordV3(element, 0, 0, 1) + "\n";
+        writeText(xgElementRoot / "voices.psv",
+            "# Deliberately missing the final documented element\n" + incompleteXgZones);
+        Cs1xRuntimeSession incompleteXgElementsSession;
+        assert(!incompleteXgElementsSession.loadBundleDirectory(xgElementRoot.string(), true, &error));
+        assert(error.find("missing AWM2 element") != std::string::npos);
+    }
 
     // An element index outside 0..3 is rejected instead of being truncated.
     const auto v3VoicePath = v3Root / "voices.psv";
