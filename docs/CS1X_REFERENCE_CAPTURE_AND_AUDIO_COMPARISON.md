@@ -57,6 +57,30 @@ Keep the files outside the Git repository unless they are cleared for redistribu
 
 Metadata should include the CS1x serial/board revision if known, chip markings, sample rate/bit depth, audio-interface model, input gain/pad, master volume, MIDI file hash, patch selectors, controller/effect state, and any timing adjustment applied. Do not publish copyrighted ROM bytes or board firmware as part of the capture package.
 
+## Capture the actual Current Performance from the CS1x
+
+Yamaha's Data List documents a native CS1x bulk-dump request for Current Performance. Send the following single SysEx message to the CS1x MIDI IN:
+
+```text
+F0 43 2n 4B 60 00 00 F7
+```
+
+`n` is the low-nibble MIDI Device Number configured in the CS1x. Generate the exact request file with:
+
+```sh
+python3 tools/make_cs1x_current_performance_request.py captures/request-current-performance.syx --device-number 0
+```
+
+Set the instrument to **Performance Mode** before sending the request. Yamaha documents Current Performance Data as ignored in Multi Mode. The request is one base-address request at `60 00 00`; the reply is the complete current edit-buffer snapshot, represented by the existing parser as seven concatenated packets: three Common packets plus four Layer packets. The layer blocks use addresses `60 01 00` through `60 04 00`. Do not send five separate requests unless a device capture proves that the target firmware requires that alternative.
+
+Record the CS1x MIDI OUT reply as a raw `.syx` stream, without editing or stripping packet bytes. Then inspect it with the repository's parser:
+
+```sh
+build/cs1x_inspect captures/cs1x-current-performance.syx
+```
+
+Save the raw file, a SHA-256 hash, the instrument mode, MIDI Device Number, selected Performance name/slot, board revision and capture date. The dump recovers genuine Performance/Common/Layer assignments and controls; it does **not** reveal the SWP00 Wave IDs, physical sample offsets, AWM2 sample directory or ROM contents.
+
 ## Repeatable MIDI performance sequence
 
 Generate the same Standard MIDI File for the hardware capture and software render:
