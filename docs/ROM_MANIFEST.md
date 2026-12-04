@@ -2,11 +2,11 @@
 
 No ROM binaries are distributed with this repository.
 
-| Slot | Expected role | Candidate label / file | Size | CRC32 | SHA-1 | Status |
+| Slot | Expected role | Candidate label / file | Size | CRC32 | SHA-1 | SHA-256 | Status |
 |---|---|---|---:|---|---|---|
-| CS1X-WAVE-A | Wave ROM 1 — XR709A00 / MX23C3210MC-12 | 4 MiB physical chip | 4,194,304 | TBD | TBD | Not dumped / not verified |
-| CS1X-WAVE-B | Wave ROM 2 — XS291A00 / MSM534021B | 512 KiB physical chip | 524,288 | TBD | TBD | Not dumped / not verified |
-| CS1X-MAIN | Main ROM — IC15 / XR725C00 / 272AV*** | 8 Mbit | 1,048,576 | TBD | TBD | Not dumped / not verified |
+| CS1X-WAVE-A | Wave ROM 1 — XR709A00 / MX23C3210MC-12 | 4 MiB physical chip | 4,194,304 | TBD | TBD | TBD | Not dumped / not verified |
+| CS1X-WAVE-B | Wave ROM 2 — XS291A00 / MSM534021B | 512 KiB physical chip | 524,288 | TBD | TBD | TBD | Not dumped / not verified |
+| CS1X-MAIN | Main ROM — IC15 / XR725C00 / 272AV*** | 8 Mbit | 1,048,576 | TBD | TBD | TBD | Not dumped / not verified |
 
 ## External comparison leads
 
@@ -45,6 +45,8 @@ This 4 MiB image is a useful comparison candidate for the CS1x 4 MiB Wave ROM 1.
 - Any mismatch between expected and observed size/hash
 
 Never overwrite the untouched raw dump with a transformed image. Keep Wave ROM 1 and Wave ROM 2 as independent physical files; the current code does not presume their concatenation or SWP00 chip-select mapping.
+
+`RomImage` now calculates CRC-32 and SHA-256. `Cs1xWaveRomSet::audit()` exposes both hashes per loaded chip; SHA-256 is rendered as 64 lowercase hexadecimal characters and is covered by the standard `123456789` and `abc` test vectors. These hashes support byte-for-byte identity checks and reproducible evidence records, but do not establish dump authenticity, chip provenance, or a verified address map.
 
 
 ## Embedded keyboard-controller firmware (not a separate ROM IC)
