@@ -44,6 +44,15 @@ The profile enforces exactly 1,048,576 bytes and labels the image IC15 / XR725C0
 
 Preserve the untouched raw read. If a programmer emits multiple reads, retain each read and compare hashes before deciding whether they are stable. Keep any byte-swapped or otherwise transformed copy separate and describe the transformation in the manifest. The repository should store hashes and provenance only, not copyrighted Yamaha firmware bytes.
 
+## Public discussion and unresolved OS revision claims
+
+Two separate public requests for the CS1x Main ROM were checked on 2026-12-04:
+
+- [Gearspace: Yamaha CS1X firmware dump](https://gearspace.com/threads/yamaha-cs1x-firmware-dump.1469082/) was started on 2026-09-26 and explicitly asks for the 8-Mbit IC15 .bin/.hex image. The page still contains the opening request only; no dump or verified revision is attached.
+- [Sequencer.de: Firmware für Yamaha CS1X](https://www.sequencer.de/synthesizer/threads/firmware-fuer-yamaha-cs1x.179923/) was started on 2026-09-24. The author says they had seen commercial offers described as version 1.05; a reply repeats version 1.02 as the latest, but explicitly attributes that statement to an AI answer. Neither version claim is backed by a readable IC15 ROM image, dump hash or Yamaha bulletin in the thread.
+
+Therefore **neither v1.02 nor v1.05 is treated as verified firmware identity**. Record the complete physical IC15 marking, programmer read mode, raw dump size and SHA-256 for any future file. Different version labels must not be inferred from a seller listing or forum post alone.
+
 ## How IC15 could contribute to original AWM2 recovery
 
 IC15 is the next likely research target for the factory voice/sample directory because related Yamaha SWP00 systems store voice tables, sample descriptors and selector relationships in host firmware. That is a cross-model lead, not yet a confirmed CS1x fact.
