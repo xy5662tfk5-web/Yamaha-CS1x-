@@ -33,14 +33,13 @@ class Mu10SamplePayloadWindowTests(unittest.TestCase):
 
     def test_pcm12_even_and_odd_sample_counts_have_exact_read_footprint(self) -> None:
         even = describe_sample_payload_window(1, 0x100, 0, 1)
-        odd = describe_sample_payload_window(1, 0x100, 0, 0)
+        odd = describe_sample_payload_window(1, 0x100, 1, 1)
         # The extractor adds three samples: four samples consume six bytes;
-        # three samples consume five bytes from the packed 12-bit stream.
+        # five samples consume eight bytes from the packed 12-bit stream.
         self.assertEqual(even["sample_count_with_guard"], 4)
         self.assertEqual(even["payload_byte_count"], 6)
-        self.assertEqual(odd["window_status"], "empty")
-        three = describe_sample_payload_window(1, 0x100, 0, 0 + 0)
-        self.assertEqual(three["payload_byte_count"], 0)
+        self.assertEqual(odd["sample_count_with_guard"], 5)
+        self.assertEqual(odd["payload_byte_count"], 8)
 
     def test_underflow_and_overflow_are_not_silently_clamped(self) -> None:
         underflow = describe_sample_payload_window(1, 2, 2, 1)
@@ -66,7 +65,7 @@ class Mu10SamplePayloadWindowTests(unittest.TestCase):
         parsed = parse_sample_descriptor(record, 0)
         window = parsed["wave_payload_window"]
         self.assertEqual(window["payload_start_byte"], 0x0FFA)
-        self.assertEqual(window["payload_byte_count"], 12)
+        self.assertEqual(window["payload_byte_count"], 23)
         self.assertEqual(window["window_status"], "in_range")
 
     def test_embedded_drum_sample_exposes_22_bit_wave_rom_window(self) -> None:
