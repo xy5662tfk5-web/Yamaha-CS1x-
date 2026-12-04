@@ -266,7 +266,6 @@ int main() {
     // The records overlap in key/velocity by design but have different indexes.
     const auto v3Root = fs::temp_directory_path() / "cs1x-runtime-session-test-v3";
     fs::remove_all(v3Root, ec);
-    fs::remove_all(xgElementRoot, ec);
     createBundle(v3Root, true);
     Cs1xRuntimeSession v3Session;
     assert(v3Session.loadBundleDirectory(v3Root.string(), true, &error));
@@ -303,7 +302,7 @@ int main() {
     if (xgProgram.elementCount > 1) {
         std::string incompleteXgZones;
         for (std::uint8_t element = 0; element + 1 < xgProgram.elementCount; ++element)
-            incompleteXgZones += makeVoiceRecordV3(element, 0, 0, 1) + "\n";
+            incompleteXgZones += makeVoiceRecordV3(element, 0, 0, 3) + "\n";
         writeText(xgElementRoot / "voices.psv",
             "# Deliberately missing the final documented element\n" + incompleteXgZones);
         Cs1xRuntimeSession incompleteXgElementsSession;
@@ -414,6 +413,7 @@ int main() {
 
     fs::remove_all(root, ec);
     fs::remove_all(v3Root, ec);
+    fs::remove_all(xgElementRoot, ec);
     std::cout << "CS1x runtime bundle loader tests passed.\n";
     return 0;
 }
