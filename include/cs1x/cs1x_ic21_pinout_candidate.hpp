@@ -9,11 +9,11 @@
 
 namespace cs1x {
 
-// This is a *related-part candidate*, not a confirmed pinout for the
-// CS1x's MSM534021B. The table is transcribed from the 32-pin DIP/SOP
-// drawing for OKI MSM534001E (5 V, 512K x 8), a related 4-Mbit ROM whose
-// datasheet documents 32-pin EPROM pin compatibility. Do not use this
-// candidate to activate a production Wave ROM bus map.
+// Exact-marking indexed information establishes the target MSM534021B
+// organization and electrical class, but not its package drawing. Every
+// numbered pin below belongs only to the comparison device MSM534001E.
+// Do not treat these pins as the CS1x IC21 pinout or activate a production
+// Wave ROM bus map from this comparison table.
 enum class Cs1xRomPinoutEvidence : std::uint8_t {
     ExactTargetPartDatasheet,
     RelatedPartOnly
@@ -26,6 +26,10 @@ struct Cs1xIc21Msm534021bPinoutCandidate {
     static constexpr std::string_view comparisonPartMarking = "MSM534001E";
     static constexpr std::string_view comparisonSource =
         "OKI MSM534001E datasheet, page 2, 32-pin DIP/SOP drawing";
+    static constexpr std::string_view historicalRelatedPartMarking =
+        "MSM534001A";
+    static constexpr std::string_view historicalRelatedPartSource =
+        "OKI 1990/1991 Memory Data Book, printed page 463";
 
     // Exact-target organization is supported by the CS1x parts list plus
     // the indexed OKI description for MSM534021B. This does not establish
@@ -36,22 +40,27 @@ struct Cs1xIc21Msm534021bPinoutCandidate {
     static constexpr std::uint32_t targetCapacityBytes = 512u * 1024u;
     static constexpr std::uint8_t targetLogicalAddressBits = 19;
     static constexpr std::uint8_t targetLogicalDataBits = 8;
+    static constexpr std::uint16_t targetSupplyMillivolts = 5000;
+    static constexpr bool targetTtlCompatible = true;
+    static constexpr bool targetAsynchronousIo = true;
+    static constexpr bool targetPackagePinsVerified = false;
+    static constexpr std::uint8_t targetPackagePinCount = 0;
     static constexpr Cs1xRomPinoutEvidence evidence =
         Cs1xRomPinoutEvidence::RelatedPartOnly;
     static constexpr bool exactTargetPartPinoutVerified = false;
     static constexpr bool boardNetConnectionsVerified = false;
-    static constexpr std::uint8_t packagePins = 32;
-    static constexpr std::uint8_t addressBits = 19;
-    static constexpr std::uint8_t dataBits = 8;
-    static constexpr std::uint8_t chipEnablePin = 22;
-    static constexpr bool comparisonPartChipEnableActiveLow = true;
-    static constexpr std::uint8_t outputEnablePin = 24;
-    static constexpr bool comparisonPartOutputEnableActiveLow = true;
-    static constexpr std::uint8_t groundPin = 16;
-    static constexpr std::uint8_t supplyPin = 32;
+    static constexpr std::uint8_t comparisonPackagePins = 32;
+    static constexpr std::uint8_t comparisonAddressBits = 19;
+    static constexpr std::uint8_t comparisonDataBits = 8;
+    static constexpr std::uint8_t comparisonChipEnablePin = 22;
+    static constexpr bool comparisonChipEnableActiveLow = true;
+    static constexpr std::uint8_t comparisonOutputEnablePin = 24;
+    static constexpr bool comparisonOutputEnableActiveLow = true;
+    static constexpr std::uint8_t comparisonGroundPin = 16;
+    static constexpr std::uint8_t comparisonSupplyPin = 32;
 
-    // Full comparison-part pin table, numbered in physical package order.
-    inline static constexpr std::array<Cs1xRomPin, 32> packagePinsByNumber{{
+    // Full MSM534001E comparison-part pin table in physical package order.
+    inline static constexpr std::array<Cs1xRomPin, 32> comparisonPackagePinsByNumber{{
         {"NC", 1}, {"A16", 2}, {"A15", 3}, {"A12", 4},
         {"A7", 5}, {"A6", 6}, {"A5", 7}, {"A4", 8},
         {"A3", 9}, {"A2", 10}, {"A1", 11}, {"A0", 12},
@@ -62,7 +71,7 @@ struct Cs1xIc21Msm534021bPinoutCandidate {
         {"A14", 29}, {"A17", 30}, {"A18", 31}, {"VCC", 32}
     }};
 
-    inline static constexpr std::array<Cs1xRomPin, 19> addressPins{{
+    inline static constexpr std::array<Cs1xRomPin, 19> comparisonAddressPins{{
         {"A0", 12}, {"A1", 11}, {"A2", 10}, {"A3", 9},
         {"A4", 8}, {"A5", 7}, {"A6", 6}, {"A7", 5},
         {"A8", 27}, {"A9", 26}, {"A10", 23}, {"A11", 25},
@@ -70,7 +79,7 @@ struct Cs1xIc21Msm534021bPinoutCandidate {
         {"A16", 2}, {"A17", 30}, {"A18", 31}
     }};
 
-    inline static constexpr std::array<Cs1xRomPin, 8> dataPins{{
+    inline static constexpr std::array<Cs1xRomPin, 8> comparisonDataPins{{
         {"D0", 13}, {"D1", 14}, {"D2", 15}, {"D3", 17},
         {"D4", 18}, {"D5", 19}, {"D6", 20}, {"D7", 21}
     }};
@@ -78,7 +87,7 @@ struct Cs1xIc21Msm534021bPinoutCandidate {
 
 constexpr bool cs1xIc21CandidatePinsAreUnique() noexcept {
     const auto& pins =
-        Cs1xIc21Msm534021bPinoutCandidate::packagePinsByNumber;
+        Cs1xIc21Msm534021bPinoutCandidate::comparisonPackagePinsByNumber;
     for (std::size_t i = 0; i < pins.size(); ++i) {
         if (pins[i].pin != i + 1) return false;
         for (std::size_t j = i + 1; j < pins.size(); ++j) {
@@ -88,8 +97,10 @@ constexpr bool cs1xIc21CandidatePinsAreUnique() noexcept {
     return true;
 }
 
-static_assert(Cs1xIc21Msm534021bPinoutCandidate::addressPins.size() == 19);
-static_assert(Cs1xIc21Msm534021bPinoutCandidate::dataPins.size() == 8);
+static_assert(Cs1xIc21Msm534021bPinoutCandidate::comparisonAddressPins.size() == 19);
+static_assert(Cs1xIc21Msm534021bPinoutCandidate::comparisonDataPins.size() == 8);
+static_assert(!Cs1xIc21Msm534021bPinoutCandidate::targetPackagePinsVerified);
+static_assert(Cs1xIc21Msm534021bPinoutCandidate::targetPackagePinCount == 0);
 static_assert(cs1xIc21CandidatePinsAreUnique(),
               "IC21 related-part pin table must cover pins 1..32 exactly once");
 
