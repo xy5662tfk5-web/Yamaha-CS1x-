@@ -17,6 +17,7 @@ import zlib
 MU10_FIRMWARE_BYTES = 0x80000
 MU10_REFERENCE_CRC32 = "6438C5A7"
 MU10_REFERENCE_SHA1 = "4C2BB0C53A756D64CF6315B85642CAB3B86E39FC"
+MU10_WAVE_ROM_BYTES = 0x400000
 
 SAMPLE_DESCRIPTOR_OFFSET = 0x46A70
 SAMPLE_DESCRIPTOR_COUNT = 1141
@@ -110,7 +111,7 @@ def describe_sample_payload_window(
     attack_length_samples: int,
     loop_length_samples: int,
     *,
-    wave_rom_bytes: int = 0x400000,
+    wave_rom_bytes: int = MU10_WAVE_ROM_BYTES,
 ) -> dict[str, object]:
     """Describe the MU10 sample byte window used by MUTable's extractor.
 
