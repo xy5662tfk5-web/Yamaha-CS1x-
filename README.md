@@ -73,7 +73,7 @@ python3 tools/export_cs1x_current_performance.py captures/cs1x-current-performan
   --layers-csv captures/cs1x-current-performance-layers.csv
 ```
 
-The exporter validates the seven-packet Current Performance reply and produces a hashed JSON evidence report plus a compact four-layer CSV. This recovers real Performance/Common/Layer assignments, but not Wave IDs or the physical AWM2 sample directory. The MIDI request format and capture steps are documented in [CS1x SysEx Format](docs/CS1X_SYSEX_FORMAT.md). The dry/effects audio procedure and PCM WAV comparator are documented in [CS1x Reference Capture and Audio Comparison](docs/CS1X_REFERENCE_CAPTURE_AND_AUDIO_COMPARISON.md). No real CS1x Performance reply or reference audio is currently included, so no hardware-equivalence result is claimed.
+The exporter validates the seven-packet Current Performance reply and produces a hashed JSON evidence report plus a compact four-layer CSV. This recovers real Performance/Common/Layer assignments, but not Wave IDs or the physical AWM2 sample directory. The MIDI request format and capture steps are documented in [CS1x SysEx Format](docs/CS1X_SYSEX_FORMAT.md). The existing editor archive's strict Current Performance layer inventory is documented in [Current Performance Capture Catalogue](docs/CS1X_CURRENT_PERFORMANCE_CAPTURE_CATALOG.md); those archived captures are not automatically factory presets and do not expose the AWM2 ROM directory. The dry/effects audio procedure and PCM WAV comparator are documented in [CS1x Reference Capture and Audio Comparison](docs/CS1X_REFERENCE_CAPTURE_AND_AUDIO_COMPARISON.md). No real CS1x Performance reply or reference audio is currently included, so no hardware-equivalence result is claimed.
 
 ## ROM policy
 
