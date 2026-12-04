@@ -109,6 +109,7 @@ WaveRomChipAudit Cs1xWaveRomSet::audit(WaveRomChip chip) const {
     if (result.loaded) {
         result.actualBytes = image->size();
         result.crc32 = image->crc32();
+        result.sha256 = image->sha256Hex();
     }
     return result;
 }
