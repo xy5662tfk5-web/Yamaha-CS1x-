@@ -1,0 +1,77 @@
+# CS1x Wave ROM board-trace ledger
+
+Last updated: 2026-12-04
+
+## Purpose and evidence policy
+
+This ledger separates **component-level facts** (a device's package pinout and electrical function) from **board-level facts** (which PCB net reaches that pin, which decoder output drives chip select, and which SWP00 address window results). A correct IC datasheet pinout is not evidence of the board net connected to that pin.
+
+Only add a board connection to the production SWP00 map after it is supported by a legible schematic net trace or a continuity/logic measurement tied to an identified DM-board revision. Do not infer a production bus window from ROM capacities or from a visually plausible line in the low-resolution schematic scan.
+
+## Evidence status
+
+| Device / signal group | Established | Still open | Code representation |
+|---|---|---|---|
+| SWP00 MA0–MA23 | Exact SWP00 package pin and bus-bit assignments from the CS1x Service Manual LSI pin table; MA is the waveform address output | Which MA bit reaches each IC20/IC21 address input; address transforms; chip-select boundary | `swp00_wave_memory_bus_pinout.hpp` and `swp00_wave_memory_bus_pinout_test.cpp` |
+| SWP00 MD0–MD7 | Exact SWP00 package pin and bus-bit assignments from the same LSI pin table; MD is the waveform data input | Which ROM D pin reaches each MD bit; any intermediate buffering or lane transformation | Same SWP00 package-pin table and test |
+| IC20 / MX23C3210MC-12 | Service-manual identity/capacity; exact 44-pin SOP component-datasheet pinout; Byte Mode has D0–D7 and logical address pins A-1, A0–A20 | DM-board pin-to-net trace; physical BYTE strap level; CE/OE control nets; exact MA-to-address mapping | `cs1x_wave_rom_pinout.hpp`; `exactComponentPinoutVerified=true`, `boardNetConnectionsVerified=false`, `byteModeBoardStrapVerified=false` |
+| IC21 / MSM534021B | Service-manual identity/capacity (4 Mbit / 512 KiB); exact-marking indexed OKI record describes 524,288 × 8, 5 V, TTL-compatible I/O | Exact target package/top-view and pin assignment; every board address/data/CE/OE connection | `cs1x_ic21_pinout_candidate.hpp` is a related MSM534001E drawing only; `exactTargetPartPinoutVerified=false`, `boardNetConnectionsVerified=false` |
+| IC9 / TC74HC139AF-TP1 | DM parts list assigns IC9 and confirms device family; standard dual 2-to-4 package section pins are represented | Which section is used; input and active-low enable nets; selected output(s); ROM CE/OE destination | `cs1x_board_decoder.hpp`; `boardNetAssignmentsVerified=false` |
+| IC12 / SN74HC138NSR | DM parts list assigns IC12 and confirms device family; standard 3-to-8 package pins are represented | Select/enable nets and whether any output controls IC20/IC21 or related decode | `cs1x_board_decoder.hpp`; `boardNetAssignmentsVerified=false` |
+
+## SWP00 package-pin reference
+
+The exact ASIC pins recorded from the service-manual LSI pin table are:
+
+| Bus | Logical bits | SWP00 package pins |
+|---|---|---|
+| MD input | MD0–MD7 | 49, 51, 52, 53, 54, 55, 56, 57 |
+| MA output | MA0–MA6 | 59, 60, 61, 62, 63, 64, 65 |
+| MA output | MA7–MA12 | 67, 68, 69, 70, 71, 72 |
+| MA output | MA13–MA18 | 74, 75, 76, 77, 78, 79 |
+| MA output | MA19–MA23 | 81, 82, 83, 84, 85 |
+
+These pin numbers are **not** a netlist to the ROM packages.
+
+## Required trace work
+
+### DM-board identity and visual evidence
+
+- [ ] Record the exact DM board assembly/revision and the fitted markings/orientation of IC18 (SWP00), IC20, IC21, IC9 and IC12.
+- [ ] Obtain a high-resolution DM schematic scan or sharply focused, perpendicular photographs of both PCB sides around these components. The currently indexed low-resolution scan identifies the devices but is not legible enough to resolve every fine signal trace.
+- [ ] Record connector/component pin-1 orientation and the package type before applying package pin numbers.
+
+### IC20 / Wave ROM 1
+
+- [ ] Trace SWP00 MA bits to IC20 A-1 and A0–A20 package pins, recording every intervening gate/resistor/buffer.
+- [ ] Trace SWP00 MD0–MD7 to IC20 D0–D7.
+- [ ] Confirm the measured/static level of BYTE (IC20 pin 33) and that it selects the documented 4M × 8 Byte Mode.
+- [ ] Trace IC20 CE (pin 12) and OE (pin 14) back through the decode/enable logic.
+- [ ] Record whether any MA bits serve as chip-window decode inputs rather than IC20 address bits.
+
+### IC21 / Wave ROM 2
+
+- [ ] Verify the physical IC21 package type/orientation and obtain an exact MSM534021B pin diagram, or establish the package pin functions by continuity and safe electrical inspection.
+- [ ] Trace its 19 logical address inputs and D0–D7 data outputs to named board nets and SWP00 MA/MD bits.
+- [ ] Trace CE/OE through the actual decoder/enable logic.
+- [ ] Do not substitute the MSM534001E related-part drawing as the MSM534021B pinout.
+
+### Decoder logic and address windows
+
+- [ ] Trace IC9 section 1 and section 2: /G, A/B select, Y0–Y3 outputs, and destinations.
+- [ ] Trace IC12: G1, /G2A, /G2B, A/B/C select, Y0–Y7 outputs, and destinations.
+- [ ] Establish the actual Boolean conditions for IC20/IC21 CE/OE, including any upstream H8/SWP00 control.
+- [ ] Derive the SWP00 bus windows and any address-bit permutation/translation from the traced circuit; validate against independent ROM reads or bus captures.
+- [ ] Only then add `SchematicVerified` Wave ROM windows to the production runtime map.
+
+## Explicit non-assumptions
+
+The physical capacities (4 MiB + 512 KiB) do not prove that Wave ROM 1 occupies `0x000000–0x3FFFFF` and Wave ROM 2 occupies `0x400000–0x47FFFF`. That contiguous arrangement exists in the repository only as a `Hypothesis` test fixture. The normal runtime loader rejects hypothesis-only windows.
+
+Likewise, the 24-bit MA bus being wider than IC20's 22 logical Byte-Mode address inputs does not identify the two spare/decode lines. The IC9/IC12 package truth tables do not identify which decoder outputs connect to the ROM selects. No production SWP00 address window or per-bit MA/MD-to-ROM mapping is currently claimed.
+
+## Sources
+
+- Yamaha CS1x Service Manual (June 1996): SWP00 LSI pin description, printed page 17; DM circuit diagram, printed page 62 (PDF page 52); DM component list, printed page 63.
+- Macronix MX23C3210 datasheet: exact IC20 44-pin SOP pinout and Byte Mode description: https://www.mxic.com.tw/Lists/Datasheet/Attachments/8195/MX23C3210%2C%205V%2C%2032Mb%2C%20v3.5.pdf
+- Repository evidence headers: `include/cs1x/swp00_wave_memory_bus_pinout.hpp`, `include/cs1x/cs1x_wave_rom_pinout.hpp`, `include/cs1x/cs1x_ic21_pinout_candidate.hpp`, `include/cs1x/cs1x_board_decoder.hpp`.
