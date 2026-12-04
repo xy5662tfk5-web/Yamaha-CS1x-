@@ -43,6 +43,46 @@ The required second CS1x chip is:
 The public-source searches performed for the exact strings `XS291A00` and `MSM534021B` have not located a verified binary dump or a matching MAME ROM declaration. The QY700 and MU10 matches above establish the Wave ROM 1 reference only; they do not provide a replacement for the separate 512 KiB CS1x Wave ROM 2. Keep IC21 marked as **not dumped / not verified** until an exact chip dump is obtained and its provenance recorded.
 
 
+
+## Wave ROM 2: strongest functional-content lead (PRE12 / new drum samples)
+
+The CS1x service manual identifies IC21 as the separate 512 KiB Wave ROM 2 (XS291A00 / MSM534021B). Independent Yamaha documentation gives a specific 512 KiB sound-content lead:
+
+- The Yamaha Europe **BLUE BOOK**, page 41, says the CS1x has an additional half-megabyte of new drum sounds for Techno, Dance and House, organised as six kits used by Performances 123–128.
+- The same page distinguishes these from ordinary XG Drum Voices: the sounds are exposed as pitched/normal Performance voices and can be assigned to Performance Layers or Multi Parts 5–16.
+- The Yamaha CS1x Data List, page 14, lists the corresponding **PRE12** Performance-voice bank at Bank Select MSB 63 / LSB 12 with six programs:
+  1. Program 1 — TechKt A
+  2. Program 2 — ElctrKtA
+  3. Program 3 — JnglKt A
+  4. Program 4 — HpHpKt A
+  5. Program 5 — 8o8Kit A
+  6. Program 6 — 9o9Kit A
+- The PRE12 drum assignment table maps MIDI notes 13–96 to the six kit-specific sound names and assignments. This is a real voice/key map, not a sample-address map.
+
+**Working hypothesis (high priority, not proven):** IC21 / XS291A00 / MSM534021B stores at least the additional 512 KiB drum-waveform material used by the PRE12 kit voices. This aligns the physical Wave ROM 2 capacity exactly with Yamaha's published “additional half megabyte” sound description. The sources do not explicitly state “IC21 contains PRE12”; only a physical dump/hash analysis or SWP00 bus trace can prove that binding. Do not mark IC21 as found/dumped or fill sample addresses from this hypothesis.
+
+### PRE12 metadata versus ROM contents
+
+The BLUE BOOK's bundled disks are **not Wave ROM dumps**:
+- The Tutorial Disk has `TUTORPFM.MID` with “Bulk Dump ALL” of 128 Tutorial Performances, along with demos, setup and request MIDI files.
+- The BLUE X-TRA disk has `CSEXTRA.MID` (Bulk Dump ALL of 128 EXTRA Performances) and `CSUSER.MID` (Bulk Dump ALL of 128 USER Performances).
+- These SMF files contain editable Performance/SysEx parameter records and demo material. They can help reconstruct selectors, layers, envelopes and factory performance settings, but they do not provide the raw 512 KiB waveform ROM image.
+
+A separate public search for the disk filenames `CSEXTRA.MID` and `EXTRAPF.MID` did not locate a verified disk-image or raw-waveform archive in the sources checked. The project's existing `TUTORPFM.MID` extraction is a Performance-bank source only.
+
+### Six-kit selector reference
+
+| PRE12 program | Bank MSB | Bank LSB | Yamaha Data List voice name |
+|---:|---:|---:|---|
+| 1 | 63 | 12 | TechKt A |
+| 2 | 63 | 12 | ElctrKtA |
+| 3 | 63 | 12 | JnglKt A |
+| 4 | 63 | 12 | HpHpKt A |
+| 5 | 63 | 12 | 8o8Kit A |
+| 6 | 63 | 12 | 9o9Kit A |
+
+The documented drum-key table spans MIDI note numbers 13–96. The table includes percussion identities and per-kit assignments (for example Hi Q, Scratch Push/Pull, Bass Drum, snares, hats and cymbals). It does **not** publish SWP00 sample start addresses, loop points, root-pitch words or ROM offsets.
+
 ## Secondary search lead: CS2x Material Voice waveforms (not a direct ROM substitute)
 
 The CS1x sound-ROM description in the March 1997 *Electronic Musician* review separates the pool into 4 MiB of standard MU50 XG sounds and 0.5 MiB of additional “Material Voices”. The second physical CS1x chip is 512 KiB. This size correspondence is consistent with IC21 holding the additional Material Voice waveform data, but the review does not document the physical chip mapping; treat this as a **working hypothesis**, not a proven IC21 content map.
