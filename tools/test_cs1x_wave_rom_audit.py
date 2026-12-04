@@ -42,11 +42,6 @@ class WaveRomAuditCliTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        parser = argparse.ArgumentParser()
-        parser.add_argument("--exe", required=True, type=Path)
-        args, remaining = parser.parse_known_args()
-        sys.argv = [sys.argv[0], *remaining]
-        cls.executable = args.exe.resolve()
         if not cls.executable.is_file():
             raise SystemExit(f"CLI executable does not exist: {cls.executable}")
 
@@ -126,4 +121,9 @@ class WaveRomAuditCliTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--exe", required=True, type=Path)
+    args, unittest_arguments = parser.parse_known_args()
+    sys.argv = [sys.argv[0], *unittest_arguments]
+    WaveRomAuditCliTests.executable = args.exe.resolve()
     unittest.main(verbosity=2)
