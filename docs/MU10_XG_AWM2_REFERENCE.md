@@ -118,6 +118,11 @@ The parser now reports, for each MU10 sample descriptor and each embedded drum s
 
 The same byte-window arithmetic is based on the *MU10 reference extractor*, not an independent hardware trace. It does not prove CS1x IC20/IC21 chip-select mapping, address translation, or byte-layout equivalence. In particular, keep the 22-bit drum-sample address and 24-bit melodic descriptor address in their original model-specific fields.
 
+### Wave ID → sample descriptor is still unresolved
+
+The open MUTable source does **not** decode the 247-entry Sample Sets table into the 1,141 sample descriptors. Its `print_sample_sets()` routine prints each 16-bit value as a numeric offset, while `extract_samples()` walks all 1,141 descriptors by record index and extracts them independently. Therefore the repository preserves each Wave ID's 16-bit Sample Sets word as `raw_reference_word`; it does not treat that value as a descriptor index or byte offset. The exact reference units and whether a Wave ID can select a group of descriptors still require the real MU10 firmware image or an independently verified table dump.
+
+
 Source implementation: https://github.com/TaleTN/MUTable/blob/main/mu10.cpp (`write_sample()`, `extract_sample()`, `extract_samples()`, `extract_drum_samples()`).
 
 ## Applicability to CS1x
