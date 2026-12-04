@@ -204,7 +204,7 @@ def read_wave_rom_pair(path: pathlib.Path) -> bytes:
 def swp00_sample_window_relative_bytes(
     attack_samples: int,
     loop_samples: int,
-    format_code: int,
+    format_control: int,
 ) -> tuple[int, int]:
     """Return exact [start,end) byte footprint relative to the loop anchor.
 
@@ -215,12 +215,21 @@ def swp00_sample_window_relative_bytes(
     - DPCM reads an encoded delta at m_pos+1, beginning at 1-attack and
       resetting its encoded cursor to 1 at a loop boundary.
     """
-    if attack_samples < 0 or loop_samples < 0 or format_code not in range(4):
-        raise ValueError("invalid SWP00 sample counts or format code")
+    format_code = (format_control >> 6) & 0x03
+    loop_fraction = (format_control & 0x3F) if format_code != 3 else 0
+    if attack_samples < 0 or loop_samples < 0:
+        raise ValueError("invalid SWP00 sample counts")
 
     if loop_samples > 0:
         first_position = -attack_samples if attack_samples else 0
         last_position = loop_samples - 1
+        # On a PCM loop wrap SWP00 adds the low-six-bit fraction to the
+        # residual phase. If that addition overflows, m_pos advances once
+        # more after subtracting the loop length. Include that skipped-to
+        # position and its interpolation neighbour. DPCM uses these bits as
+        # predictor smoothing, so it does not receive this extra loop guard.
+        if loop_fraction:
+            last_position += 1
     elif attack_samples > 0:
         first_position = -attack_samples
         last_position = -1
@@ -296,7 +305,7 @@ def audit_wave_rom_sample_spans(
         loop_samples = int.from_bytes(record[7:9], "big")
         loop_anchor = int.from_bytes(record[9:12], "big")
         relative_start, relative_end = swp00_sample_window_relative_bytes(
-            attack_samples, loop_samples, format_code
+            attack_samples, loop_samples, record[12]
         )
         start = loop_anchor + relative_start
         end = loop_anchor + relative_end
@@ -314,6 +323,13 @@ def audit_wave_rom_sample_spans(
             "descriptor_index": index,
             "format": format_name,
             "format_control": record[12],
+            "loop_fraction_6bit": (
+                record[12] & 0x3F if format_code != 3 else None
+            ),
+            "extra_loop_wrap_guard_samples": (
+                1 if format_code != 3 and loop_samples > 0
+                and (record[12] & 0x3F) else 0
+            ),
             "attack_length_samples": attack_samples,
             "loop_length_samples": loop_samples,
             "loop_anchor_address": loop_anchor,
