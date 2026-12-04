@@ -129,6 +129,50 @@ double render_synthetic_streaming_format(std::uint8_t formatControl) {
 }
 
 
+std::array<float, 256> render_synthetic_dpcm_smoothing(std::uint8_t mode) {
+    cs1x::Swp00 voice;
+    std::vector<std::uint8_t> rom(4096);
+    for (std::size_t i = 0; i < rom.size(); ++i) {
+        // Same deterministic source bytes are used for every smoothing mode.
+        rom[i] = static_cast<std::uint8_t>((i * 73u + (i >> 2u) * 19u + 0x35u) & 0xffu);
+    }
+    voice.set_wave_rom(std::move(rom));
+
+    constexpr unsigned channel = 0;
+    voice.write_register(channel_reg(0x30, channel),
+                         static_cast<std::uint8_t>(0xc0u | 0x04u | (mode & 0x03u)));
+    voice.write_register(channel_reg(0x31, channel), 0x00);
+    voice.write_register(channel_reg(0x32, channel), 0x01);
+    voice.write_register(channel_reg(0x33, channel), 0x00);
+    voice.write_register(channel_reg(0x0a, channel), 0x00);
+    voice.write_register(channel_reg(0x0b, channel), 0x20);
+    voice.write_register(channel_reg(0x34, channel), 0x0f);
+    voice.write_register(channel_reg(0x35, channel), 0x00);
+    voice.write_register(channel_reg(0x36, channel), 0x00);
+    voice.write_register(channel_reg(0x37, channel), 0x00);
+    voice.write_register(channel_reg(0x26, channel), 0xff);
+    voice.write_register(channel_reg(0x27, channel), 0x00);
+    voice.write_register(channel_reg(0x28, channel), 0x00);
+    voice.write_register(channel_reg(0x29, channel), 0x00);
+    voice.write_register(channel_reg(0x2a, channel), 0xff);
+    voice.write_register(channel_reg(0x2b, channel), 0x00);
+    voice.write_register(channel_reg(0x2c, channel), 0xff);
+    voice.write_register(channel_reg(0x2d, channel), 0xff);
+    voice.write_register(channel_reg(0x2e, channel), 0x00);
+    voice.write_register(channel_reg(0x2f, channel), 0x00);
+    voice.write_register(0x200 + 0xbe * 2, 0x00);
+    voice.write_register(0x200 + 0xbe * 2 + 1, 0x80);
+    voice.write_register(0x200 + 0x01 * 2, 0x00);
+    voice.write_register(0x200 + 0x01 * 2 + 1, 0x80);
+    assert(cs1x::triggerSwp00VoiceKeyOn(voice, channel));
+
+    std::array<float, 256> left{};
+    std::array<float, 256> right{};
+    voice.render(left.data(), right.data(), left.size());
+    return left;
+}
+
+
 std::array<float, 256> render_synthetic_pcm_loop(std::uint8_t formatControl) {
     cs1x::Swp00 voice;
     std::vector<std::uint8_t> rom(4096, 0);
@@ -309,6 +353,29 @@ int main()
     assert(pcm8Rms > 0.00001);
     assert(dpcmRms > 0.00001);
 
+
+
+    // SWP00 DPCM low-bit modes are predictor smoothing selectors, not sample
+    // offsets: 0=7/8, 1=3/4, 2=1/2, 3=0. With identical encoded bytes each
+    // mode must render a distinct sequence.
+    const std::array<std::array<float, 256>, 4> dpcmModes = {{
+        render_synthetic_dpcm_smoothing(0),
+        render_synthetic_dpcm_smoothing(1),
+        render_synthetic_dpcm_smoothing(2),
+        render_synthetic_dpcm_smoothing(3)
+    }};
+    for (std::size_t a = 0; a < dpcmModes.size(); ++a) {
+        for (std::size_t b = a + 1; b < dpcmModes.size(); ++b) {
+            bool differs = false;
+            for (std::size_t i = 8; i < dpcmModes[a].size(); ++i) {
+                if (std::abs(dpcmModes[a][i] - dpcmModes[b][i]) > 1.0e-7f) {
+                    differs = true;
+                    break;
+                }
+            }
+            assert(differs);
+        }
+    }
 
     // The low six format bits are PCM loop-phase adjustment. A maximum
     // adjustment must change the rendered sequence once the 16-sample loop
