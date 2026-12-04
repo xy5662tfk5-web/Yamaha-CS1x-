@@ -88,15 +88,19 @@ The CS1x Owner's Manual states that a Performance can combine up to four AWM2 La
 
 **Correct in principle; exact mapping and controller behavior matter.**
 
-The six Sound Control Knobs are:
-1. Knob 1 — Attack;
-2. Knob 2 — Release;
-3. Knob 3 — Assign 1/Data;
-4. Knob 4 — Cutoff;
-5. Knob 5 — Resonance;
-6. Knob 6 — Assign 2.
+The six Sound Control Knobs and their factory MIDI Control Change assignments are:
+1. Knob 1 — Attack, CC 73;
+2. Knob 2 — Release, CC 72;
+3. Knob 3 — Assign 1/Data, CC 17;
+4. Knob 4 — Cutoff/Brightness, CC 74;
+5. Knob 5 — Resonance/Harmonic Contents, CC 71;
+6. Knob 6 — Assign 2, CC 18.
 
-Scene 1 and Scene 2 store snapshots of all six knob positions for each Performance. With both Scene switches activated, the CS1x continuously interpolates between the two stored positions. The factory Utility assignment uses the Modulation Wheel; a Foot Controller can be assigned instead. This is not a generic, arbitrary per-parameter automation matrix: Assign 1 and Assign 2 have their own defined parameter/sensitivity behavior, with Assign 2 supporting up to four target parameters.
+The two Scene memories store snapshots of all six knob positions for each Performance. With both Scene switches activated, the CS1x continuously interpolates between the Scene 1 and Scene 2 positions. The controller's minimum position corresponds to Scene 1 and maximum to Scene 2. The factory default uses the Modulation Wheel; a Foot Controller can be selected instead.
+
+A state nuance matters for an emulator: the BLUE BOOK says the Scene switch ON/OFF state itself cannot be stored in a Performance. A sequencer can enable both scenes with the documented SysEx `F0 43 10 4B 50 00 17 03 F7`; values 00, 01, 02 in the last data byte switch both off, Scene 1 only or Scene 2 only. So Scene enable state must be represented separately from the two stored knob snapshots.
+
+This is not a generic arbitrary per-parameter automation matrix: Assign 1 and Assign 2 have their own assignable parameter/sensitivity behavior, with Assign 2 supporting up to four target parameters. The six knob values should behave as offsets over the underlying Layer/Performance parameters, rather than replacing every Layer's envelope/filter values with one global absolute value.
 
 ### Claim 3: factory Performance bank lives in OS ROM and is easy to download as a SysEx bank
 
