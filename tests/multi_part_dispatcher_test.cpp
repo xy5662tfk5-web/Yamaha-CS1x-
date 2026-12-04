@@ -377,6 +377,61 @@ static int runMultiPartDispatcherTestSuite() {
     assertEnvelopeMode(multiElementPartSwp, 0, 2);
     assertEnvelopeMode(multiElementPartSwp, 1, 2);
 
+    // XG Multi also expands the full AWM2 element range 0..3 into four
+    // independent SWP00 channels. These synthetic fixtures validate allocator
+    // grouping only; they are not CS1x factory voice/sample records.
+    Awm2VoiceMap fourElementMultiVoices;
+    addXgProgramZone(fourElementMultiVoices, 0, 0, 1, 1, 127);
+    for (std::uint8_t elementIndex = 1; elementIndex < 4; ++elementIndex) {
+        Awm2VoiceZone zone = fourElementMultiVoices.zones().front();
+        zone.id = "xg-0-0-1-element-" + std::to_string(elementIndex);
+        zone.elementIndex = elementIndex;
+        zone.sourceNote =
+            "synthetic XG Multi AWM2 element fixture; not Yamaha factory data";
+        assert(fourElementMultiVoices.addZone(zone) ==
+               Awm2VoiceMapStatus::Prepared);
+    }
+    auto fourElementMultiSwpStorage = std::make_unique<Swp00>();
+    Swp00& fourElementMultiSwp = *fourElementMultiSwpStorage;
+    Swp00VoiceDispatcher fourElementMultiDispatcher(
+        fourElementMultiSwp, fourElementMultiVoices, samples, bus);
+    MultiModeState fourElementMultiState;
+    clearElementReserves(fourElementMultiState);
+    assert(fourElementMultiState.applyXgParameterChange(
+        xgPart(0, 0x05, {0x01})).applied()); // Poly
+    assert(fourElementMultiState.applyXgParameterChange(
+        xgPart(0, 0x06, {0x01})).applied()); // Same Note Key On Assign: Multi
+    const auto fourElementMultiStart =
+        fourElementMultiDispatcher.noteOnMultiPart(
+            fourElementMultiState, 0, 60, 100, true);
+    assert(fourElementMultiStart.status == Swp00NoteOnStatus::Started);
+    assert(fourElementMultiStart.startedVoiceCount == 4);
+    assert(fourElementMultiStart.layers.size() == 1);
+    assert(fourElementMultiStart.layers[0].elementCount == 4);
+    std::array<bool, 32> fourElementMultiChannelsSeen{};
+    for (std::uint8_t elementIndex = 0; elementIndex < 4; ++elementIndex) {
+        const auto channel =
+            fourElementMultiStart.layers[0].elementChannels[elementIndex];
+        assert(channel < fourElementMultiChannelsSeen.size());
+        assert(!fourElementMultiChannelsSeen[channel]);
+        fourElementMultiChannelsSeen[channel] = true;
+        assert(fourElementMultiStart.layers[0].elementZoneIds[elementIndex] ==
+               (elementIndex == 0
+                    ? fourElementMultiVoices.zones()[0].id
+                    : "xg-0-0-1-element-" + std::to_string(elementIndex)));
+        assertEnvelopeMode(fourElementMultiSwp, channel, 0);
+    }
+    const auto fourElementMultiOff =
+        fourElementMultiDispatcher.noteOffMultiPart(
+            0, 60, releaseSpeeds);
+    assert(fourElementMultiOff.status == Swp00NoteOffStatus::Released);
+    assert(fourElementMultiOff.releasedVoiceCount == 4);
+    assert(fourElementMultiDispatcher.heldNoteCount() == 0);
+    for (std::uint8_t elementIndex = 0; elementIndex < 4; ++elementIndex)
+        assertEnvelopeMode(
+            fourElementMultiSwp,
+            fourElementMultiStart.layers[0].elementChannels[elementIndex], 2);
+
     // The grouped Multi Part hot path must retain the existing zero-allocation
     // guarantee when channel/result storage is prepared before audio starts.
     Swp00 multiElementAuditSwp;
