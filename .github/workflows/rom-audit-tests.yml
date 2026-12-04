@@ -9,6 +9,8 @@ on:
       - "tools/test_mu10_reference_parser.py"
       - "tools/compare_cs1x_audio.py"
       - "tools/test_compare_cs1x_audio.py"
+      - "tools/generate_cs1x_reference_midi.py"
+      - "tools/test_generate_cs1x_reference_midi.py"
       - "docs/CS1X_REFERENCE_CAPTURE_AND_AUDIO_COMPARISON.md"
       - "docs/MU10_XG_AWM2_REFERENCE.md"
       - "docs/CS1X_WAVE_ROM_INVENTORY.md"
@@ -40,3 +42,4 @@ jobs:
           python3 -m unittest tools/test_rom_audit.py -v
           python3 -m unittest tools/test_mu10_reference_parser.py -v
           python3 -m unittest tools/test_compare_cs1x_audio.py -v
+          python3 -m unittest tools/test_generate_cs1x_reference_midi.py -v
