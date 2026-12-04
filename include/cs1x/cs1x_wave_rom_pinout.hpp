@@ -23,8 +23,10 @@ struct Cs1xMx23c3210Ic20Pinout {
     static constexpr bool byteModeBoardStrapVerified = false;
     static constexpr std::uint32_t capacityBytes = 4u * 1024u * 1024u;
     static constexpr std::uint8_t cePin = 12;
+    static constexpr bool ceActiveLow = true;
     static constexpr std::uint8_t vssPin1 = 13;
     static constexpr std::uint8_t oePin = 14;
+    static constexpr bool oeActiveLow = true;
     static constexpr std::uint8_t vccPin = 23;
     static constexpr std::uint8_t vssPin2 = 32;
     static constexpr std::uint8_t byteModeSelectPin = 33;
