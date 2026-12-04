@@ -62,6 +62,17 @@ Sources:
 - Yamaha PSR-520/PSR-620 Service Manual, PSR-620 parts list identifying IC201/IC203/IC204/IC205: https://www.manuels.solutions/files/PSR520.pdf#page=45
 - Samsung Memory ICs Function Guide, page 143: KM23C16000B(G) is listed as 16 Mbit, 2M × 8 / 1M × 16, programmable CE/OE, 42-DIP/44-SOP: https://manuals.plus/m/574956dcc799c70a1a95a3224c8abf2814e3a74354998432e2fc2e93115ea0bb.pdf#page=134
 
+## QY700 cross-check of SWP00 package pin assignments
+
+The QY700 Service Manual independently lists the TC170C120SF-003 / XQ036A00 SWP00 package. Its printed-page-19 LSI pin table assigns MD0–MD7 to pins 49, 51–57 and MA0–MA23 to pins 59–65, 67–72, 74–79 and 81–85. These package-pin assignments exactly match the CS1x SWP00 table recorded above.
+
+QY700 DM parts list identifies IC30 as SWP00 and IC32 as the exact 32-Mbit Wave ROM part MX23C3210MC-12 / XR709A00 used by CS1x IC20. QY700 has one 32-Mbit Wave ROM; it does not contain the additional 4-Mbit CS1x IC21. The QY700 circuit sheet's indexed text identifies the sound-memory block but is not sufficient for a trustworthy pin-by-pin net trace. Consequently this comparison confirms the ASIC bus pinout and shared IC20 part identity, not the QY700 ROM wiring or any CS1x address window.
+
+Sources:
+- Yamaha QY700 Service Manual, SWP00 LSI pin description (printed page 19): https://medias.audiofanzine.com/files/qy700-service-manual-481770.pdf#page=19
+- Yamaha QY700 Service Manual, circuit diagram 1/2 (DM, printed page 76): https://medias.audiofanzine.com/files/qy700-service-manual-481770.pdf#page=75
+- Yamaha QY700 Service Manual, parts list (IC30 SWP00 / IC32 XR709A00): https://medias.audiofanzine.com/files/qy700-service-manual-481770.pdf#page=83
+
 ## Board-trace ledger
 
 Use the [CS1x DM Wave ROM pin-to-net trace worksheet](CS1X_DM_WAVE_ROM_PIN_TRACE_WORKSHEET.md) to record actual DM-board pin continuity, decoder enable/output nets, IC20/IC21 CE/OE and the derived SWP00 address windows. The worksheet deliberately leaves all unmeasured board nets blank.
