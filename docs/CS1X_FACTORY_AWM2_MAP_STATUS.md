@@ -10,7 +10,7 @@ The term “factory AWM2 map” has several distinct layers. The CS1x documentat
 4. **Physical SWP00 stream layout:** ROM chip, bus address, encoded format, loop anchor, pre-loop/loop lengths and interpolation guard.
 5. **Native SWP00 per-voice registers:** calibrated envelope/filter/LFO/pitch/mix control values.
 
-Only the first two layers are currently available as CS1x production metadata. Layers 3–5 are not reconstructed for factory presets.
+Voice selector metadata is documented for CS1x; the complete factory Performance layer assignments can be obtained from an actual unit through the Current Performance dump request. The archived edit-buffer collection is useful supporting evidence but is not itself a verified factory PRE collection. Layers 3–5 are not reconstructed for factory presets.
 
 ## What the Yamaha Data List proves
 
@@ -32,6 +32,14 @@ Official Yamaha source:
 - CS1x Data List: https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf
 - ManualsLib Data List page 14 (PRE12 drum assignments): https://www.manualslib.com/manual/341072/yamaha-cs1x.html?page=14
 - CS1x Owner's Manual, Bank selection and PRE voice-bank conversion table: https://www.manualslib.com/manual/196672/Yamaha-Cs1x.html?page=38
+
+## Existing Current Performance capture collection (separate from factory ROM data)
+
+The repository already contains uploaded CS1x Editor and Performance SysEx collections. A strict page-0x60 audit of the existing `cs1x-uploaded-assets-review` artifact (workflow run 46621998856) found 192 complete Current Performance snapshots with all seven checksums valid, plus 45 further candidates with checksum errors. The strict set contains 768 Layer rows, 507 enabled Layer rows, 379 distinct 41-byte Layer payloads, 296 distinct Bank MSB/LSB/Program selectors and 102 unique source SHA-256 hashes. Multiple files are byte-identical copies under different archive paths.
+
+This is a useful real-format Performance/layer dataset, but it is an editor/user Performance collection, not a verified factory PRE bank or sound ROM dump. Its selector/range rows can be used for parser/runtime regression and as leads for instrument-side comparison. Do not promote them to a factory preset list without confirming provenance, and do not infer sample IDs or AWM2 element counts from the layer records.
+
+The new [Current Performance capture catalogue](CS1X_CURRENT_PERFORMANCE_CAPTURE_CATALOG.md) documents this evidence boundary. The workflow runs `tools/build_cs1x_current_performance_catalog.py` to regenerate a strict JSON report and layer CSV from the extracted archive. The detailed source records retain packet bytes, checksum status, hashes, and the original 41-byte Layer payload.
 
 ## What the Service Manual proves
 
