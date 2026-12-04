@@ -157,6 +157,22 @@ Each melodic exported record contains a synthetic MU10-only ID, format-control b
 
 This output is intentionally **not inserted into the C++ `Awm2SampleMap` or `Awm2VoiceMap`**. The sample candidates lack a verified CS1x logical bus window, the original Wave ID → descriptor/group relationship is still unresolved, and no verified CS1x voice-zone references point to these descriptor IDs. The exporter is a bridge for comparison and future conversion when an actual local MU10 firmware dump is supplied; it does not make MU10 sound data a CS1x preset bank.
 
+## Related Yamaha SXGWAVE table: a structural lead, not a MU10 decode
+
+A community reverse-engineering note for the separate Yamaha `SXGWAVE4.TBL / SXGWAVE2.TBL` format documents a two-stage waveform lookup: a `dataSeg15` table of 16-bit values points by byte offset into a `dataSeg16` array of 16-byte `WaveEntry` records. Its voice-resolution path is program → prevoice/element → `seg15_idx` → `seg16` WaveEntry, and the WaveEntry contains 24-bit sample-base, negative pre-loop offset, loop offset, format flags and key-range fields. This is useful as an **architectural analogy** for the currently unresolved MU10 indirection, not as a decoding specification for MU10.
+
+The counts are suggestive but not identical: this SXGWAVE note describes 246 offset entries and 1,089 WaveEntry records; the MU10 reference parser has 247 Sample Set words and 1,141 16-byte sample descriptors. Those differences are exactly why the SXGWAVE rule must not be copied into the MU10 parser. The new `sample_set_reference_analysis` report compares only two falsifiable candidates for each MU10 raw word—descriptor ordinal versus aligned byte offset into the 1,141 × 16-byte descriptor area—and reports range/alignment/duplicate counts without assigning meaning.
+
+When a genuine local `xs289a0.ic07` dump is available, the decisive next test is to inspect the resulting 247 raw words:
+1. Are they all descriptor ordinals, aligned byte offsets, scaled offsets, or a mixture?
+2. Do duplicate words imply shared sample groups?
+3. Do word values land on contiguous descriptor runs whose note-limit fields form coherent multisample key zones?
+4. Can element Wave IDs from the 743 normal voices resolve consistently to those runs, including multi-element and velocity-layer cases?
+
+Only if those checks agree with the source layout and the sample descriptor boundaries should an explicit MU10 lookup be implemented. Even a successful MU10 decode would remain a cross-model reference until the CS1x firmware/data path independently confirms the same layout.
+
+Reference: community SXGWAVE reverse-engineering note, [“SXGWAVE4.TBL or SXGWAVE2.TBL decode”](https://gist.github.com/senseab/545ef2745a2c8cfbfd60540dd48ca343), especially its `dataSeg15/dataSeg16` structure and `resolve_note()` chain. It is not Yamaha official documentation and does not claim to describe MU10 firmware.
+
 ## Applicability to CS1x
 
 This is a **format/semantics reference**, not a CS1x production asset:
