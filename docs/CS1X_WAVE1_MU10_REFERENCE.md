@@ -59,7 +59,7 @@ The CS1x service manual identifies IC21 as the separate 512 KiB Wave ROM 2 (XS29
   6. Program 6 — 9o9Kit A
 - The PRE12 drum assignment table maps MIDI notes 13–96 to the six kit-specific sound names and assignments. This is a real voice/key map, not a sample-address map.
 
-**Working hypothesis (high priority, not proven):** IC21 / XS291A00 / MSM534021B stores at least the additional 512 KiB drum-waveform material used by the PRE12 kit voices. This aligns the physical Wave ROM 2 capacity exactly with Yamaha's published “additional half megabyte” sound description. The sources do not explicitly state “IC21 contains PRE12”; only a physical dump/hash analysis or SWP00 bus trace can prove that binding. Do not mark IC21 as found/dumped or fill sample addresses from this hypothesis.
+**Working hypothesis (high priority, not proven):** IC21 / XS291A00 / MSM534021B stores at least part of the additional 512 KiB sound material, including the six PRE12 drum-kit voices. The physical Wave ROM 2 capacity exactly matches Yamaha's published extra half-megabyte. There is a naming nuance in the period literature: *Electronic Musician* (March 1997) describes the same 4 MiB + 0.5 MiB sample-ROM split as “standard MU50 XG sounds” plus “Material Voices”, while the Yamaha BLUE BOOK specifically describes the extra half-megabyte as new drum sounds for six kits. Those descriptions may refer to different aspects of the additional sound pool; neither explicitly names IC21 as the source of PRE12. Only a physical dump/hash analysis or SWP00 bus trace can prove the chip-to-content binding. Do not mark IC21 as found/dumped or fill sample addresses from this hypothesis.
 
 ### PRE12 metadata versus ROM contents
 
@@ -135,6 +135,7 @@ No ROM image is downloaded, redistributed or embedded in the source repository.
 ## Sources
 
 - Yamaha CS1x Service Manual, parts list (IC20 / XR709A00 / MX23C3210MC-12): https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf
+- *Electronic Musician*, March 1997 CS1x review (4 MiB MU50 XG pool + 0.5 MiB Material Voices): https://www.worldradiohistory.com/Archive-All-Music/Electronic-Musician/1997/Electronic-Musician-1997-03.pdf#page=153
 - Yamaha MU10 Service Manual, page 15, DM-board parts list (IC11 / XR709A00 / MX23C3210MC-12; IC07 / XS289A00 system ROM): https://www.manualslib.com/manual/4663143/Yamaha-Mu10.html?page=15
 - MAME MU10 ROM catalogue (lists `mu10.zip`, `xr709a0.ic11`, CRC32 `4261c0bc`): https://www.planetemu.net/en/rom/mame-roms-merged/mu10
 - MAME MU10 driver and ROM hash: https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymmu10.cpp
