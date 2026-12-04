@@ -60,11 +60,20 @@ Consequently, bank/program names and PRE12 note assignments cannot be converted 
 
 The local `tools/mu10_reference_parser.py` extracts a complete MU10-only reference chain: bank family → program → normal voice record → element key/velocity zone → Wave ID → sample-set reference. It also extracts MU10 drum voices, kits and SFX links. This is valuable for understanding Yamaha/SWP00 data structures, but those offsets and records remain `MU10_REFERENCE_ONLY`; they must not be copied into the CS1x production bundle without a CS1x-specific dump or independent corroboration.
 
-## Multi-element runtime status
+## Multi-element runtime status (updated 2026-12-04)
 
-The Data List EL field is now exposed as `VoiceResolution::elementCount` for XG Normal Bank 0 and for all alternative selectors currently present in the named-voice catalog. The PRE performance selector tables have no corresponding XG EL field. The in-memory `Awm2VoiceZone` / `Awm2VoicePlaybackPlan` model also records a zero-based `elementIndex`, and overlapping key/velocity regions are only permitted across different elements. The legacy single-element preparation method now returns `MultipleMatchingElements` when more than one element matches, instead of silently dropping the additional element.
+The Data List EL field is exposed as `VoiceResolution::elementCount` for XG Normal Bank 0 and for documented alternative selectors represented in the named-voice catalogue. PRE Performance selectors do not publish the same EL field.
 
-This is a safety boundary, not completed multielement playback: the native voice dispatcher still needs a grouped multi-channel Note On/Off allocator, and Runtime Bundle V2's current `voices.psv` schema has no element-index column (loaded zones default to element 0). No real factory sample/element zones are present yet.
+The runtime implementation now supports grouped AWM2 elements rather than only describing them:
+
+- `Awm2VoiceZone` and `Awm2VoicePlaybackPlan` retain the zero-based `elementIndex` (0–3).
+- Runtime Bundle V3 adds a final `elementIndex` field to each `voices.psv` record. V2 remains backward-compatible and loads existing rows as element 0.
+- `Awm2VoiceMap::prepareLayerNotes()` resolves the matching key/velocity zone independently for each element, rejects overlapping zones within one element, and returns the selected elements in ascending element order.
+- Performance `Swp00VoiceDispatcher::noteOnInto()` reserves one inactive SWP00 channel per matching element, validates every selected sample/pitch/control plan before issuing Key On, and retains all element leases in one held-note group.
+- Performance Note Off, sustain release and live Pitch Bend operate on each element lease in the group. The dispatcher test exercises a synthetic two-element Performance voice, verifies two distinct SWP00 channels, updates both elements with Pitch Bend and releases both on one Note Off.
+- The runtime bundle loader uses the documented EL count as a completeness gate for selectors where Yamaha publishes it. For example, XG Bank 0 Program 3 requires zones for element 0 and element 1; a bundle missing either is rejected before it can replace the live session.
+
+These are verified software capabilities, not factory voice data. No genuine CS1x factory AWM2 element/sample zones, Wave IDs, ROM offsets, root-pitch words or measured 0x20–0x2F control profiles are populated yet. PRE selector element counts remain unverified where Yamaha does not publish EL. Synthetic fixtures validate dispatcher plumbing only and must not be presented as original CS1x sound mappings.
 
 ## Reconstruction plan
 
