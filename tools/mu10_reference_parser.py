@@ -1074,6 +1074,35 @@ def main() -> int:
     print(f"Drum voices with embedded samples: {stats['drum_voices_with_embedded_sample']}")
     print(f"Drum voices referencing SFX: {stats['drum_voices_referencing_sfx']}")
     print(f"Resolved SFX voice references: {stats['sfx_voice_references_resolved']} / {SFX_VOICE_REFERENCE_COUNT}")
+    print(
+        "SWP00 sample candidates (MU10-only hypotheses): "
+        f"{stats['swp00_sample_candidates_ready']} / {SAMPLE_DESCRIPTOR_COUNT}"
+    )
+    print(
+        "Embedded drum sample candidates (separate 22-bit address field): "
+        f"{stats['swp00_embedded_drum_sample_candidates']}"
+    )
+    refs = report["sample_set_reference_analysis"]
+    print("Wave ID -> sample descriptor mapping: unresolved")
+    print(
+        "Sample Set words: "
+        f"{refs['entry_count']} entries, {refs['unique_raw_word_count']} unique, "
+        f"{refs['duplicate_entry_count']} duplicates"
+    )
+    print(
+        "Raw-word candidates only: "
+        f"descriptor ordinals={refs['descriptor_ordinal_candidate_count']}, "
+        f"aligned 16-byte offsets={refs['descriptor_byte_offset_candidate_count']}"
+    )
+    top_words = refs["top_16_raw_word_frequencies"][:8]
+    if top_words:
+        print(
+            "Most frequent Sample Set words: "
+            + ", ".join(
+                f"0x{item['raw_reference_word']:04X} x{item['count']}"
+                for item in top_words
+            )
+        )
 
     if args.json_report is not None:
         try:
