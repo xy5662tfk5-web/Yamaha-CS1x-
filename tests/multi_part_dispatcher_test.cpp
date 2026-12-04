@@ -437,6 +437,38 @@ static int runMultiPartDispatcherTestSuite() {
             fourElementMultiSwp,
             fourElementMultiStart.layers[0].elementChannels[elementIndex], 2);
 
+    // Four simultaneous elements are admitted only when the aggregate
+    // idle pool still preserves another Part's 28-element reservation.
+    auto fourElementReserveSwp = std::make_unique<Swp00>();
+    Swp00VoiceDispatcher fourElementReserveDispatcher(
+        *fourElementReserveSwp, fourElementMultiVoices, samples, bus);
+    MultiModeState fourElementReserveState;
+    clearElementReserves(fourElementReserveState);
+    assert(fourElementReserveState.applyXgParameterChange(
+        xgPart(1, 0x00, {28})).applied()); // Part 1 reserves 28 idle elements
+    const auto reserveProtectedFourStart =
+        fourElementReserveDispatcher.noteOnMultiPart(
+            fourElementReserveState, 0, 60, 100, true);
+    assert(reserveProtectedFourStart.status == Swp00NoteOnStatus::Started);
+    assert(reserveProtectedFourStart.startedVoiceCount == 4);
+    const auto reserveProtectedFourBlocked =
+        fourElementReserveDispatcher.noteOnMultiPart(
+            fourElementReserveState, 0, 61, 100, true);
+    assert(reserveProtectedFourBlocked.status ==
+           Swp00NoteOnStatus::NoVoiceStarted);
+    assert(reserveProtectedFourBlocked.startedVoiceCount == 0);
+    assert(reserveProtectedFourBlocked.reserveBlockedPartCount == 1);
+    assert(reserveProtectedFourBlocked.layers.size() == 1);
+    assert(reserveProtectedFourBlocked.layers[0].status ==
+           Swp00LayerDispatchStatus::NoVoiceDueToElementReserve);
+    assert(fourElementReserveDispatcher.heldNoteCount() == 1);
+    const auto reserveProtectedFourOff =
+        fourElementReserveDispatcher.noteOffMultiPart(
+            0, 60, releaseSpeeds);
+    assert(reserveProtectedFourOff.status == Swp00NoteOffStatus::Released);
+    assert(reserveProtectedFourOff.releasedVoiceCount == 4);
+    assert(fourElementReserveDispatcher.heldNoteCount() == 0);
+
     // XG Part Hold1 must defer and release every element lease as one
     // group; this is distinct from channel-global Performance Sustain.
     const auto fourElementHoldDown =
