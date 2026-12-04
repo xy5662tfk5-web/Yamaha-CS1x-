@@ -588,6 +588,8 @@ void assertPreparedFourElementSpscMultiBlockHasNoHeapAllocations() {
     baseZone.bankMsb = 0;
     baseZone.bankLsb = 0;
     baseZone.elementIndex = 0;
+    // XG Multi stores Program Number zero-based; the voice resolver uses 1-based IDs.
+    baseZone.programNumber = 2;
 
     Awm2VoiceMap fourElementVoices;
     assert(fourElementVoices.addZone(baseZone) ==
