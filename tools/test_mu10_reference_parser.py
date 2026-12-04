@@ -37,6 +37,9 @@ from tools.mu10_reference_parser import (
     parse_firmware,
     word_swap_16,
     read_mu10_firmware_input,
+    read_mu10_wave_rom1_input,
+    annotate_sample_candidates_with_wave_rom,
+    MU10_WAVE_ROM_BYTES,
 )
 
 
@@ -140,6 +143,70 @@ class Mu10ReferenceParserTests(unittest.TestCase):
             not_zip.write_bytes(b"not an archive")
             with self.assertRaisesRegex(ValueError, "invalid MU10 ZIP"):
                 read_mu10_firmware_input(not_zip)
+
+
+    def test_reads_wave_rom1_from_local_mame_zip(self) -> None:
+        wave_rom = bytes(range(256)) * (MU10_WAVE_ROM_BYTES // 256)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            raw_path = root / "wave1.bin"
+            raw_path.write_bytes(wave_rom)
+            self.assertEqual(read_mu10_wave_rom1_input(raw_path), wave_rom)
+
+            archive_path = root / "mu10.zip"
+            with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr("xs289a0.ic07", b"firmware-member-not-used")
+                archive.writestr("xr709a0.ic11", wave_rom)
+            self.assertEqual(read_mu10_wave_rom1_input(archive_path), wave_rom)
+
+    def test_wave_rom_annotation_hashes_melodic_and_drum_candidate_spans(self) -> None:
+        wave_rom = bytes(range(256)) * (MU10_WAVE_ROM_BYTES // 256)
+        report = {
+            "swp00_sample_candidate_records": [
+                {
+                    "id": "MU10_SAMPLE_0001",
+                    "candidate_status": "candidate_only",
+                    "data_address": 0x100,
+                    "encoded_byte_length": 8,
+                },
+                {
+                    "id": "MU10_SAMPLE_0002",
+                    "candidate_status": "address_underflow",
+                    "data_address": None,
+                    "encoded_byte_length": None,
+                },
+            ],
+            "swp00_embedded_drum_sample_candidate_records": [
+                {
+                    "id": "MU10_DRUM_SAMPLE_0003",
+                    "candidate_status": "candidate_only",
+                    "data_address": 0x200,
+                    "encoded_byte_length": 4,
+                }
+            ],
+            "statistics": {},
+        }
+        annotate_sample_candidates_with_wave_rom(report, wave_rom)
+        melodic = report["swp00_sample_candidate_records"][0]["wave_rom_slice"]
+        drum = report["swp00_embedded_drum_sample_candidate_records"][0]["wave_rom_slice"]
+        self.assertEqual(melodic["status"], "read")
+        self.assertEqual(melodic["start_byte"], 0x100)
+        self.assertEqual(melodic["digest"]["size_bytes"], 8)
+        self.assertEqual(melodic["distinct_byte_values"], 8)
+        self.assertFalse(melodic["all_zero"])
+        self.assertFalse(melodic["all_ff"])
+        self.assertEqual(drum["status"], "read")
+        self.assertEqual(drum["digest"]["size_bytes"], 4)
+        self.assertEqual(report["swp00_sample_candidate_records"][1]["wave_rom_slice"]["status"],
+                         "candidate_not_ready")
+        self.assertEqual(report["statistics"]["wave_rom1_melodic_slices_read"], 1)
+        self.assertEqual(report["statistics"]["wave_rom1_drum_slices_read"], 1)
+        self.assertEqual(report["statistics"]["wave_rom1_candidate_spans_not_ready"], 1)
+        self.assertFalse(report["wave_rom1_reference"]["mame_reference"]["matches_crc32"])
+
+    def test_wave_rom_annotation_rejects_wrong_physical_capacity(self) -> None:
+        with self.assertRaisesRegex(ValueError, "must be exactly"):
+            annotate_sample_candidates_with_wave_rom({}, b"too short")
 
     def test_parse_rejects_wrong_firmware_size(self) -> None:
         with self.assertRaisesRegex(ValueError, "exactly 0x80000 bytes"):
