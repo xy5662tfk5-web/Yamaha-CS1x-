@@ -27,6 +27,8 @@ on:
       - "tools/build_cs1x_current_performance_catalog.py"
       - "tools/test_build_cs1x_current_performance_catalog.py"
       - "tools/test_inspect_performance_collection.py"
+      - "tools/export_cs1x_performance_library.py"
+      - "tools/test_export_cs1x_performance_library.py"
       - "tools/recover_cs1x_crlf_duplicates.py"
       - "tools/test_recover_cs1x_crlf_duplicates.py"
       - "CMakeLists.txt"
