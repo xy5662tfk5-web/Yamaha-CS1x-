@@ -106,6 +106,20 @@ The tool:
 
 Regression coverage checks the word swap, big-endian fields, signed pitch, the four sample-format codes, normal voice records with one/two elements, relative bank/program offsets, the voice/Wave ID/sample-reference chain, drum voice embedded sample controls, drum kit note offsets, SFX pointer resolution, table boundaries, output scope and input-file safety.
 
+## MU10 sample byte windows (new extraction cross-check)
+
+The descriptor's 24-bit address is treated by MUTable as the **loop-point byte address** in the 4-MiB Wave ROM. The attack portion is read immediately before that point. MUTable's extractor uses these byte-address calculations:
+
+- 12-bit packed PCM: pre-loop byte offset is `(attack_samples >> 1) * 3`; two samples occupy three bytes. For the extractor's `attack + loop + 3` sample reads, the exact byte footprint is `(sample_count // 2) * 3 + (2 if sample_count is odd else 0)`.
+- 8-bit PCM and DPCM: pre-loop byte offset is `attack_samples`; each extracted sample consumes one byte.
+- The three extra samples are retained in the reported window because the reference extractor reads them as guard/interpolation data. They are not included in the published attack/loop lengths.
+
+The parser now reports, for each MU10 sample descriptor and each embedded drum sample, the loop point, attack pre-roll in bytes, start address, end-exclusive address, payload byte count and range status (`in_range`, `underflow`, `overflow`, `empty` or `unsupported_format`). Summary statistics count the in-range and invalid windows. This allows a supplied 4-MiB Wave ROM image to be checked against firmware-declared sample spans without silently clipping invalid addresses.
+
+The same byte-window arithmetic is based on the *MU10 reference extractor*, not an independent hardware trace. It does not prove CS1x IC20/IC21 chip-select mapping, address translation, or byte-layout equivalence. In particular, keep the 22-bit drum-sample address and 24-bit melodic descriptor address in their original model-specific fields.
+
+Source implementation: https://github.com/TaleTN/MUTable/blob/main/mu10.cpp (`write_sample()`, `extract_sample()`, `extract_samples()`, `extract_drum_samples()`).
+
 ## Applicability to CS1x
 
 This is a **format/semantics reference**, not a CS1x production asset:
