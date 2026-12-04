@@ -196,6 +196,10 @@ class Mu10ReferenceParserTests(unittest.TestCase):
 
         self.assertEqual(report["statistics"]["normal_voice_records"], NORMAL_VOICE_COUNT)
         self.assertEqual(report["statistics"]["normal_voice_elements"], NORMAL_VOICE_COUNT)
+        self.assertEqual(len(report["swp00_sample_candidate_records"]), SAMPLE_DESCRIPTOR_COUNT)
+        self.assertEqual(report["swp00_sample_candidate_records"][0]["source_model"], "Yamaha MU10")
+        self.assertEqual(report["swp00_sample_candidate_records"][0]["evidence"], "Hypothesis")
+        self.assertIsNone(report["swp00_sample_candidate_records"][0]["target_model"])
         self.assertGreater(report["statistics"]["normal_voice_program_links_resolved"], 0)
         self.assertEqual(report["statistics"]["voice_element_wave_ids_outside_sample_set"], 0)
 
@@ -292,6 +296,8 @@ class Mu10ReferenceParserTests(unittest.TestCase):
         self.assertEqual(report["tables"]["drum_kits"]["count"], DRUM_KIT_COUNT)
         self.assertEqual(report["tables"]["sfx_voice_references"]["count"], 87)
         self.assertEqual(report["sample_descriptor_records"], [])
+        self.assertEqual(report["swp00_sample_candidate_records"], [])
+        self.assertEqual(report["statistics"]["swp00_sample_candidates_ready"], 1141)
         self.assertEqual(report["sample_set_reference_records"], [])
 
     def test_cli_writes_json_without_modifying_source_firmware(self) -> None:
