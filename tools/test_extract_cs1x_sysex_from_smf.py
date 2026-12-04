@@ -66,7 +66,7 @@ class SMFSysExExtractionTests(unittest.TestCase):
         parsed = parse_smf_sysex(build_smf([events]))
         self.assertEqual(len(parsed["messages"]), 1)
         self.assertEqual(parsed["messages"][0]["raw"], msg)
-        self.assertEqual(parsed["messages"][0]["tick"], 7)
+        self.assertEqual(parsed["messages"][0]["tick"], 5)  # tick of the F0 start event
 
     def test_seven_packet_group_classifier_marks_duplicate_09_anomaly(self):
         header = packet(0x2E, (0x70, 3, 0), b"TestName" + bytes([0x40] * 0x26))
