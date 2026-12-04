@@ -124,7 +124,7 @@ class Mu50WaveRomPairAuditTests(unittest.TestCase):
             archive = pathlib.Path(tmp) / "mu50.zip"
             make_mu50_zip(archive, bytes(audit.CHIP_BYTES), bytes(audit.CHIP_BYTES))
             report = audit.audit_mu50_archive(archive)
-            self.assertFalse(report["wave_rom2"]["included_in_this_mu50_waveform_region"])
+            self.assertFalse(report["wave_rom2"]["included_in_this_mu50_wave_pair"])
             self.assertEqual(report["wave_rom2"]["expected_bytes"], 0x080000)
 
 
