@@ -56,9 +56,21 @@ The tool reports file size, CRC32, SHA-1 and SHA-256. CS1x profiles cover IC20 W
 
 The current Wave ROM hardware evidence and unresolved IC20/IC21/decoder trace tasks are tracked in [the Wave ROM board-trace ledger](docs/CS1X_WAVE_ROM_TRACE_LEDGER.md).
 
-## Real-CS1x audio reference comparison
+## Real-CS1x reference capture
 
-The dry/effects capture protocol and the PCM WAV comparison utility are documented in [CS1x Reference Capture and Audio Comparison](docs/CS1X_REFERENCE_CAPTURE_AND_AUDIO_COMPARISON.md). The comparator measures level, error, SNR and normalized correlation without resampling or normalizing either input. No real CS1x reference audio is currently included, so no hardware-equivalence result is claimed.
+The native Current Performance bulk-dump request can be generated with:
+
+```sh
+python3 tools/make_cs1x_current_performance_request.py current-performance-request.syx --device-number 0
+```
+
+Send the request to a CS1x in Performance Mode, record its MIDI OUT reply unmodified, then inspect the seven-packet snapshot:
+
+```sh
+build/cs1x_inspect captures/cs1x-current-performance.syx
+```
+
+This recovers real Performance/Common/Layer assignments, but not Wave IDs or the physical AWM2 sample directory. The MIDI request format and capture steps are documented in [CS1x SysEx Format](docs/CS1X_SYSEX_FORMAT.md). The dry/effects audio procedure and PCM WAV comparator are documented in [CS1x Reference Capture and Audio Comparison](docs/CS1X_REFERENCE_CAPTURE_AND_AUDIO_COMPARISON.md). No real CS1x Performance reply or reference audio is currently included, so no hardware-equivalence result is claimed.
 
 ## ROM policy
 
