@@ -583,15 +583,22 @@ void assertPreparedFourElementSpscMultiBlockHasNoHeapAllocations() {
     addSample(samples, bus);
     Awm2VoiceMap voices;
     addZone(voices, 1);
+    Awm2VoiceZone baseZone = voices.zones().front();
+    baseZone.id = "midi-block-xg-bank0-program1-element-0";
+    baseZone.bankMsb = 0;
+    baseZone.bankLsb = 0;
+    baseZone.elementIndex = 0;
 
-    const Awm2VoiceZone baseZone = voices.zones().front();
+    Awm2VoiceMap fourElementVoices;
+    assert(fourElementVoices.addZone(baseZone) ==
+           Awm2VoiceMapStatus::Prepared);
     for (std::uint8_t elementIndex = 1; elementIndex < 4; ++elementIndex) {
         Awm2VoiceZone zone = baseZone;
         zone.id = baseZone.id + "-element-" + std::to_string(elementIndex);
         zone.elementIndex = elementIndex;
         zone.sourceNote =
             "synthetic four-element XG callback fixture; not Yamaha factory data";
-        assert(voices.addZone(zone) == Awm2VoiceMapStatus::Prepared);
+        assert(fourElementVoices.addZone(zone) == Awm2VoiceMapStatus::Prepared);
     }
 
     std::vector<std::uint8_t> rom(256, 0xff);
@@ -611,10 +618,10 @@ void assertPreparedFourElementSpscMultiBlockHasNoHeapAllocations() {
     swp.write_register(0x200 + 0x01 * 2, 0x00);
     swp.write_register(0x200 + 0x01 * 2 + 1, 0x80);
 
-    Swp00VoiceDispatcher dispatcher(swp, voices, samples, bus);
+    Swp00VoiceDispatcher dispatcher(swp, fourElementVoices, samples, bus);
     MultiModeState multi;
     clearElementReserves(multi);
-    assert(multi.applyXgParameterChange(xgPart(0, 0x01, {63})).applied());
+    assert(multi.applyXgParameterChange(xgPart(0, 0x01, {0})).applied());
     assert(multi.applyXgParameterChange(xgPart(0, 0x03, {1})).applied());
     assert(dispatcher.prepareRealtimeCapacity(1, 4));
 
