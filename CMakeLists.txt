@@ -40,11 +40,17 @@ endif()
 add_executable(cs1x_inspect tools/cs1x_inspect.cpp)
 target_link_libraries(cs1x_inspect PRIVATE cs1x_core)
 
+add_executable(cs1x_wave_rom_audit tools/cs1x_wave_rom_audit.cpp)
+target_link_libraries(cs1x_wave_rom_audit PRIVATE cs1x_core)
+
 if(CS1X_BUILD_TESTS)
     enable_testing()
     add_executable(cs1x_smoke_test tests/smoke_test.cpp)
     target_link_libraries(cs1x_smoke_test PRIVATE cs1x_core)
     add_test(NAME cs1x_smoke_test COMMAND cs1x_smoke_test)
+    add_test(NAME cs1x_wave_rom_audit_help COMMAND cs1x_wave_rom_audit --help)
+    add_test(NAME cs1x_wave_rom_audit_requires_image COMMAND cs1x_wave_rom_audit)
+    set_tests_properties(cs1x_wave_rom_audit_requires_image PROPERTIES WILL_FAIL TRUE)
 
     add_executable(cs1x_swp00_test tests/swp00_smoke_test.cpp)
     target_link_libraries(cs1x_swp00_test PRIVATE cs1x_core)
