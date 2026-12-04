@@ -47,7 +47,7 @@ def make_firmware(*, break_alignment: bool = False) -> bytes:
     for voice_index in range(NORMAL_VOICE_COUNT):
         normalized[position] = 127
         normalized[position + 1] = 1
-        normalized[position + 2:position + 10] = b"TESTVOICE"
+        normalized[position + 2:position + 10] = b"TESTVOIC"
         element = position + 10
         normalized[element] = 0
         normalized[element + 1] = 2
