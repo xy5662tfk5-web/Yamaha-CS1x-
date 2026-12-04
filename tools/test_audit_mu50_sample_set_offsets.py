@@ -225,7 +225,7 @@ class Mu50SampleSetOffsetAuditTests(unittest.TestCase):
         self.assertTrue(all(len(item["slice_sha256"]) == 64
                             for item in report["sample_window_records"]))
         self.assertTrue(all(
-            "nominal source-position sweep" in item["pitch_scope"]
+            "nominal source-position sweep" in item["pitch_scope"].lower()
             for item in report["sample_window_records"]
         ))
         self.assertIn(
