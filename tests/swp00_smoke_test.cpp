@@ -79,6 +79,55 @@ StereoRms render_synthetic_mixer_voice(
     result.right = std::sqrt(result.right / count);
     return result;
 }
+
+double render_synthetic_streaming_format(std::uint8_t formatControl) {
+    cs1x::Swp00 voice;
+    std::vector<std::uint8_t> rom(4096);
+    for (std::size_t i = 0; i < rom.size(); ++i) {
+        // Deterministic non-periodic fixture exercises packed-byte and DPCM
+        // reads without claiming to reproduce any Yamaha ROM contents.
+        rom[i] = static_cast<std::uint8_t>((i * 73u + (i >> 2u) * 19u + 0x35u) & 0xffu);
+    }
+    voice.set_wave_rom(std::move(rom));
+
+    constexpr unsigned channel = 0;
+    voice.write_register(channel_reg(0x30, channel), formatControl);
+    voice.write_register(channel_reg(0x31, channel), 0x00);
+    voice.write_register(channel_reg(0x32, channel), 0x01);
+    voice.write_register(channel_reg(0x33, channel), 0x00); // loop anchor 0x000100
+    voice.write_register(channel_reg(0x0a, channel), 0x00);
+    voice.write_register(channel_reg(0x0b, channel), 0x20); // 32 samples before anchor
+    voice.write_register(channel_reg(0x34, channel), 0x0f);
+    voice.write_register(channel_reg(0x35, channel), 0x00);
+    voice.write_register(channel_reg(0x36, channel), 0x00);
+    voice.write_register(channel_reg(0x37, channel), 0x00); // one-shot
+    voice.write_register(channel_reg(0x26, channel), 0xff);
+    voice.write_register(channel_reg(0x27, channel), 0x00);
+    voice.write_register(channel_reg(0x28, channel), 0x00);
+    voice.write_register(channel_reg(0x29, channel), 0x00);
+    voice.write_register(channel_reg(0x2a, channel), 0xff);
+    voice.write_register(channel_reg(0x2b, channel), 0x00);
+    voice.write_register(channel_reg(0x2c, channel), 0xff);
+    voice.write_register(channel_reg(0x2d, channel), 0xff);
+    voice.write_register(channel_reg(0x2e, channel), 0x00);
+    voice.write_register(channel_reg(0x2f, channel), 0x00);
+    voice.write_register(0x200 + 0xbe * 2, 0x00);
+    voice.write_register(0x200 + 0xbe * 2 + 1, 0x80);
+    voice.write_register(0x200 + 0x01 * 2, 0x00);
+    voice.write_register(0x200 + 0x01 * 2 + 1, 0x80);
+    assert(cs1x::triggerSwp00VoiceKeyOn(voice, channel));
+
+    std::array<float, 256> left{};
+    std::array<float, 256> right{};
+    voice.render(left.data(), right.data(), left.size());
+    double energy = 0.0;
+    for (std::size_t i = 8; i < left.size(); ++i) {
+        energy += static_cast<double>(left[i]) * left[i];
+        energy += static_cast<double>(right[i]) * right[i];
+    }
+    return std::sqrt(energy / static_cast<double>((left.size() - 8) * 2));
+}
+
 }
 
 int main()
@@ -200,6 +249,19 @@ int main()
         audible_right = audible_right || voice_right[i] > 0.001f || voice_right[i] < -0.001f;
     }
     assert(audible_left && audible_right);
+
+
+    // Verify all four hardware streaming formats reach the stereo renderer.
+    // This catches regressions where PCM16 works but packed PCM12, PCM8 or
+    // compressed DPCM silently decodes to zero or stops at the wrong offset.
+    const auto pcm16Rms = render_synthetic_streaming_format(0x00);
+    const auto pcm12Rms = render_synthetic_streaming_format(0x40);
+    const auto pcm8Rms = render_synthetic_streaming_format(0x80);
+    const auto dpcmRms = render_synthetic_streaming_format(0xc4); // scale=1, codec mode=0
+    assert(pcm16Rms > 0.00001);
+    assert(pcm12Rms > 0.00001);
+    assert(pcm8Rms > 0.00001);
+    assert(dpcmRms > 0.00001);
 
     // Measure the native SWP00 mixer transfer independently of any Yamaha
     // XG-to-register conversion. These tests characterize register semantics,
