@@ -15,6 +15,7 @@ int main() {
     static_assert(Candidate::evidence ==
                   cs1x::Cs1xRomPinoutEvidence::RelatedPartOnly);
     static_assert(!Candidate::exactTargetPartPinoutVerified);
+    static_assert(!Candidate::boardNetConnectionsVerified);
 
     assert(Candidate::referenceDesignator == "IC21");
     assert(Candidate::targetPartMarking == "MSM534021B");
