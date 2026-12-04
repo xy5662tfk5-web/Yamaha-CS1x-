@@ -41,7 +41,7 @@ Source: Yamaha QY700 Service Manual, DM block diagram, DM circuit diagram and pa
 
 ## Code
 
-The C++ inventory header `cs1x_board_decoder.hpp` records IC9 = TC74HC139AF-TP1 / XE462A00 and IC12 = SN74HC138NSR / XD835A00 as explicit board components. It stores decoder function sizes only; it deliberately does not assign a section, output or address window to either physical ROM.
+The C++ inventory header `cs1x_board_decoder.hpp` records IC9 = TC74HC139AF-TP1 / XE462A00 and IC12 = SN74HC138NSR / XD835A00 as explicit board components. Decoder package functions are modelled, but each record explicitly has `boardNetAssignmentsVerified=false`; no section, input net, output or address window is assigned to either physical ROM.
 
 `Cs1xWaveRomSet` holds Wave ROM 1 and Wave ROM 2 as independent physical images. It:
 
@@ -57,7 +57,7 @@ The CS1x Service Manual pin table confirms that the SWP00 exposes a 24-bit Wave 
 
 ### IC20 exact 44-pin SOP pinout
 
-The Macronix MX23C3210MC-12 datasheet identifies the IC20 package as 44-pin SOP. In its 4M × 8 Byte Mode it uses 22 address inputs: the special D15/A-1 pin plus A0..A20. BYTE=HIGH selects Byte Mode and D0..D7 are active. The component pinout and power/control pins are encoded and tested in `cs1x_wave_rom_pinout.hpp` / `cs1x_wave_rom_pinout_test`.
+The Macronix MX23C3210MC-12 datasheet identifies the IC20 package as 44-pin SOP. In its 4M × 8 Byte Mode it uses 22 address inputs: the special D15/A-1 pin plus A0..A20. BYTE=HIGH selects Byte Mode and D0..D7 are active. The component pinout and power/control pins are encoded and tested in `cs1x_wave_rom_pinout.hpp` / `cs1x_wave_rom_pinout_test`. The type explicitly marks the component pinout as datasheet-verified while `boardNetConnectionsVerified` and `byteModeBoardStrapVerified` remain false.
 
 This shows that the 24-bit SWP00 MA bus is wider than IC20's 22 physical address inputs. Two SWP00 address signals must be decoded elsewhere or remain unused; this fact does not identify which lines they are, nor the ROM address window. IC21 is a 512K × 8 device (19 logical address bits), but its exact package pin assignment remains unverified. Neither ROM's address pins have been connected to software bus bits until the DM schematic nets are explicitly traced.
 
@@ -65,39 +65,6 @@ Source: Macronix MX23C3210 datasheet, 44-pin SOP / Byte Mode: https://www.mxic.c
 
 
 The Yamaha service parts list identifies the IC21 device as MSM534021B / XS291A00 and classifies it as a 4-Mbit (512-KiB) Wave ROM. Secondary indexed catalog material associates the exact marking with a 524,288-word × 8-bit, 5-V mask ROM, but an authoritative primary MSM534021B datasheet with an exact package drawing has not been located. Do not treat the related-part drawing below as an exact-target datasheet.
-
-### IC21 related-family pinout candidate (not production wiring)
-
-The exact MSM534021B package pinout is still not established. A useful comparison is the OKI MSM534031E datasheet: it documents a 524,288-word × 8-bit mask ROM, 32-pin DIP/SOP/TSOP package options, and pin compatibility with 4-Mbit EPROMs. Its 32-pin DIP/SOP drawing gives this candidate assignment:
-
-| Pin | Related MSM534031E signal | Pin | Related MSM534031E signal |
-|---:|---|---:|---|
-| 1 | NC | 17 | D3 |
-| 2 | A16 | 18 | D4 |
-| 3 | A15 | 19 | D5 |
-| 4 | A12 | 20 | D6 |
-| 5 | A7 | 21 | D7 |
-| 6 | A6 | 22 | CE |
-| 7 | A5 | 23 | A10 |
-| 8 | A4 | 24 | OE |
-| 9 | A3 | 25 | A11 |
-| 10 | A2 | 26 | A9 |
-| 11 | A1 | 27 | A8 |
-| 12 | A0 | 28 | A13 |
-| 13 | D0 | 29 | A14 |
-| 14 | D1 | 30 | A17 |
-| 15 | D2 | 31 | A18 |
-| 16 | VSS | 32 | VCC |
-
-This table belongs to **MSM534031E only**. It is a related-family candidate, not an asserted pinout for the CS1x's MSM534021B. The E datasheet specifies 3.0/3.3-V operation, whereas the CS1x parts list identifies the B variant; suffix, supply, timing and package differences must be checked against an exact MSM534021B primary datasheet or a legible marking/package inspection before transferring any pin assignment. The TSOP drawing is a separate top-view assignment and must not be confused with the DIP/SOP numbering above.
-
-The repository intentionally continues to leave IC21 pin numbers unmodeled. The next evidence needed is an exact MSM534021B datasheet/package code or a clear photograph of the physical IC21 top marking and package orientation, followed by a continuity trace from IC21 pins to DM-board nets. Even a confirmed chip pinout would not by itself reveal which SWP00 MA signals drive the address inputs or which decoder output drives CE/OE.
-
-Sources:
-- OKI MSM534031E datasheet, page 1: organization, package options and EPROM compatibility: https://www.alldatasheet.com/html-pdf/11210/OKI/MSM534031E/49/1/MSM534031E.html
-- OKI MSM534031E datasheet, page 2: DIP/SOP and TSOP pin diagrams: https://www.alldatasheet.com/html-pdf/11210/OKI/MSM534031E/103/2/MSM534031E.html
-- Yamaha CS1x Service Manual: IC21 is listed as MSM534021B / ROM 4M (WAVE2): https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=60
-
 
 ### Higher-confidence 5 V, 32-pin comparison for IC21
 
@@ -126,7 +93,7 @@ An indexed OKI description for the exact CS1x part MSM534021B identifies it as a
 
 The board-level chip-select, address-line and SWP00 MA-to-IC21 mapping remains unresolved even after a future package pinout confirmation. A chip pinout alone does not identify the PCB net connected to each pin.
 
-The related-part drawing is now transcribed into `include/cs1x/cs1x_ic21_pinout_candidate.hpp` and tested by `cs1x_ic21_pinout_candidate_test`. The C++ type records the target marking as MSM534021B but sets evidence to `RelatedPartOnly` and `exactTargetPartPinoutVerified=false`. It is a documentation/research aid only: it does not provide production IC21 pin metadata and does not enable any runtime window.
+The MSM534001E comparison-part drawing is transcribed into `include/cs1x/cs1x_ic21_pinout_candidate.hpp` and tested by `cs1x_ic21_pinout_candidate_test`. The C++ type records the CS1x target marking as MSM534021B but sets evidence to `RelatedPartOnly`, `exactTargetPartPinoutVerified=false`, and `boardNetConnectionsVerified=false`. It is a documentation/research aid only: it does not provide production IC21 pin metadata and does not enable any runtime window.
 
 ### Board-net trace status
 
