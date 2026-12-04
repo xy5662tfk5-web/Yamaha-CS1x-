@@ -4,6 +4,8 @@ import unittest
 
 from tools.mu10_reference_parser import (
     describe_sample_payload_window,
+    build_swp00_sample_candidate,
+    minimum_swp00_encoded_bytes,
     parse_drum_voice_record,
     parse_sample_descriptor,
     SWP00_FORMAT_NAMES,
@@ -69,6 +71,67 @@ class Mu10SamplePayloadWindowTests(unittest.TestCase):
         self.assertEqual(window["payload_byte_count"], 23)
         self.assertEqual(window["window_status"], "in_range")
 
+
+
+    def test_swp00_encoded_byte_sizes_match_four_device_formats(self) -> None:
+        self.assertEqual(minimum_swp00_encoded_bytes(5, 0), 10)
+        self.assertEqual(minimum_swp00_encoded_bytes(5, 1), 12)
+        self.assertEqual(minimum_swp00_encoded_bytes(5, 2), 5)
+        self.assertEqual(minimum_swp00_encoded_bytes(5, 3), 5)
+        self.assertEqual(minimum_swp00_encoded_bytes(0, 1), 0)
+        self.assertEqual(minimum_swp00_encoded_bytes(5, 4), 0)
+
+    def test_swp00_candidate_uses_device_grouping_not_mutable_extractor_window(self) -> None:
+        descriptor = {
+            "sample_format_code": 1,
+            "loop_point_address_24bit": 0x1000,
+            "attack_length_samples": 5,
+            "loop_length_samples": 11,
+            "sample_control_raw": 0x55,
+        }
+        candidate = build_swp00_sample_candidate(descriptor, 12)
+        self.assertEqual(candidate["id"], "MU10_SAMPLE_0012")
+        self.assertEqual(candidate["candidate_status"], "candidate_only")
+        self.assertEqual(candidate["data_address"], 0x0FF4)
+        self.assertEqual(candidate["loop_anchor_address"], 0x1000)
+        self.assertEqual(candidate["minimum_pre_loop_bytes"], 12)
+        self.assertEqual(candidate["minimum_post_anchor_bytes_including_interpolation"], 18)
+        self.assertEqual(candidate["encoded_byte_length"], 30)
+        self.assertEqual(candidate["format"], "pcm12")
+        self.assertEqual(candidate["format_control"], 0x55)
+        self.assertEqual(candidate["evidence"], "Hypothesis")
+        self.assertIsNone(candidate["target_model"])
+
+    def test_swp00_candidate_supports_pcm16_and_marks_address_underflow(self) -> None:
+        descriptor = {
+            "sample_format_code": 0,
+            "loop_point_address_24bit": 0x1000,
+            "attack_length_samples": 5,
+            "loop_length_samples": 11,
+            "sample_control_raw": 0x15,
+        }
+        candidate = build_swp00_sample_candidate(descriptor, 0)
+        self.assertEqual(candidate["format"], "pcm16")
+        self.assertEqual(candidate["data_address"], 0x0FF6)
+        self.assertEqual(candidate["encoded_byte_length"], 34)
+        underflow = build_swp00_sample_candidate({
+            **descriptor, "loop_point_address_24bit": 2
+        }, 1)
+        self.assertEqual(underflow["candidate_status"], "address_underflow")
+        self.assertIsNone(underflow["data_address"])
+        self.assertIsNone(underflow["encoded_byte_length"])
+
+    def test_swp00_zero_length_one_shot_keeps_two_interpolation_positions(self) -> None:
+        candidate = build_swp00_sample_candidate({
+            "sample_format_code": 0,
+            "loop_point_address_24bit": 0x200,
+            "attack_length_samples": 0,
+            "loop_length_samples": 0,
+            "sample_control_raw": 0x00,
+        }, 5)
+        self.assertEqual(candidate["data_address"], 0x200)
+        self.assertEqual(candidate["encoded_byte_length"], 4)
+        self.assertEqual(candidate["minimum_post_anchor_bytes_including_interpolation"], 4)
 
     def test_format_zero_is_unknown_to_mutable_but_16_bit_in_swp00(self) -> None:
         record = bytearray(16)
