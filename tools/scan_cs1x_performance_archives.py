@@ -48,7 +48,7 @@ FACTORY_NAME_TO_NUMBER = {
     for number, name in FACTORY_PRESET_NAMES.items()
 }
 
-SUPPORTED_SUFFIXES = {".mid", ".midi", ".syx", ".sx", ".bin"}
+SUPPORTED_SUFFIXES = {".mid", ".midi", ".syx", ".sx", ".bin", ".bank"}
 MAX_FILE_BYTES = 128 * 1024 * 1024
 MAX_ARCHIVE_MEMBER_BYTES = 64 * 1024 * 1024
 MAX_NESTED_ARCHIVES = 3
