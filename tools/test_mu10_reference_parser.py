@@ -176,6 +176,12 @@ class Mu10ReferenceParserTests(unittest.TestCase):
         normalized[sfx_ref:sfx_ref + 4] = second_voice.to_bytes(4, "big")
         drum_voice_offset = DRUM_VOICE_OFFSET + 7 * 30
         normalized[drum_voice_offset + 16:drum_voice_offset + 18] = (3).to_bytes(2, "big")
+        embedded_drum_offset = DRUM_VOICE_OFFSET + 8 * 30
+        normalized[embedded_drum_offset + 16:embedded_drum_offset + 18] = (0xFFFF).to_bytes(2, "big")
+        normalized[embedded_drum_offset + 19:embedded_drum_offset + 21] = (5).to_bytes(2, "big")
+        normalized[embedded_drum_offset + 22:embedded_drum_offset + 24] = (9).to_bytes(2, "big")
+        normalized[embedded_drum_offset + 24:embedded_drum_offset + 27] = bytes([0x00, 0x10, 0x00])
+        normalized[embedded_drum_offset + 27] = 0x80  # embedded 8-bit PCM
 
         raw = word_swap_16(bytes(normalized))
         report = parse_firmware(raw)
@@ -191,6 +197,12 @@ class Mu10ReferenceParserTests(unittest.TestCase):
         self.assertEqual(report["sfx_voice_reference_records"][3]["normal_voice_name"], "ALIAS")
         self.assertEqual(report["drum_voice_records"][7]["resolved_sfx_normal_voice_record_index"], 1)
         self.assertEqual(report["drum_voice_records"][7]["resolved_sfx_normal_voice_name"], "ALIAS")
+        self.assertEqual(len(report["swp00_embedded_drum_sample_candidate_records"]), 1)
+        drum_candidate = report["swp00_embedded_drum_sample_candidate_records"][0]
+        self.assertEqual(drum_candidate["id"], "MU10_DRUM_SAMPLE_0008")
+        self.assertEqual(drum_candidate["loop_anchor_address_width_bits"], 22)
+        self.assertEqual(drum_candidate["loop_anchor_address"], 0x1000)
+        self.assertEqual(drum_candidate["candidate_status"], "candidate_only")
         self.assertEqual(resolved["voice_name"], "CS1XREF")
         self.assertEqual(resolved["voice_firmware_offset"], NORMAL_VOICE_OFFSET)
 
