@@ -1,7 +1,5 @@
 #include "cs1x/swp00_midi_block_processor.hpp"
 
-#include <cstdio>
-
 #include <limits>
 
 namespace cs1x {
@@ -245,26 +243,6 @@ static Swp00MidiBlockResult renderSwp00MultiPartMidiBlockImpl(
                 drumNoteOnScratch.status == Swp00NoteOnStatus::Started ||
                 drumNoteOnScratch.status == Swp00NoteOnStatus::PartiallyStarted;
             accepted = melodicStarted || drumsStarted;
-            if (!accepted) {
-                std::fprintf(stderr,
-                    "[multi-noteon-detail] melodicStatus=%u started=%zu layers=%zu drumStatus=%u drumStarted=%zu drumLayers=%zu\n",
-                    static_cast<unsigned>(melodicNoteOnScratch.status),
-                    melodicNoteOnScratch.startedVoiceCount,
-                    melodicNoteOnScratch.layers.size(),
-                    static_cast<unsigned>(drumNoteOnScratch.status),
-                    drumNoteOnScratch.startedVoiceCount,
-                    drumNoteOnScratch.layers.size());
-                for (const auto& layer : melodicNoteOnScratch.layers) {
-                    std::fprintf(stderr,
-                        "[multi-noteon-layer] part=%u status=%u map=%u elements=%u message=%.*s\n",
-                        static_cast<unsigned>(layer.layerIndex),
-                        static_cast<unsigned>(layer.status),
-                        static_cast<unsigned>(layer.voiceMapStatus),
-                        static_cast<unsigned>(layer.elementCount),
-                        static_cast<int>(layer.message.view().size()),
-                        layer.message.view().data());
-                }
-            }
             break;
         }
         case Swp00MidiEventType::NoteOff: {
@@ -399,16 +377,8 @@ static Swp00MidiBlockResult renderSwp00MultiPartMidiBlockImpl(
             accepted = panel && applyQueuedPanelControl(*panel, event);
             break;
         }
-        if (!accepted) {
-            std::fprintf(stderr,
-                "[multi-render-reject] type=%u note=%u value=%u cc=%u frame=%llu\n",
-                static_cast<unsigned>(event.type),
-                static_cast<unsigned>(event.note),
-                static_cast<unsigned>(event.value),
-                static_cast<unsigned>(event.controller),
-                static_cast<unsigned long long>(event.absoluteFrame));
+        if (!accepted)
             ++result.rejectedEvents;
-        }
     }
 
     if (renderCursor < blockFrames) {
