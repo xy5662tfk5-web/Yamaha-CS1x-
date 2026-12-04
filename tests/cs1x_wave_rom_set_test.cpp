@@ -41,11 +41,15 @@ int main() {
     assert(nineDigits.crc32() == 0xcbf43926u);
     assert(nineDigits.sha256Hex() ==
            "15e2b0d3c33891ebb0f1ef609ec419420c20e320ce94c65fbc8c3312448eb225");
+    const auto nineDigitDigest = nineDigits.digest();
+    assert(nineDigitDigest.crc32 == 0xcbf43926u);
+    assert(nineDigitDigest.sha256Hex() == nineDigits.sha256Hex());
 
     const auto abc = RomImage::fromBytes(bytesOf("abc"));
     assert(abc.sha256Hex() ==
            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
     assert(abc.sha256().size() == 32u);
+    assert(abc.digest().sha256Hex() == abc.sha256Hex());
 
     // Exercise the SHA-256 one-block/two-block padding boundary and exact
     // 64-byte block boundaries against independently generated vectors.
