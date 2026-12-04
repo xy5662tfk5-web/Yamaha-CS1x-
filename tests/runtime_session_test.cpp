@@ -251,8 +251,12 @@ int main() {
     assert(noteOn.eventsProcessed == 1);
     assert(noteOn.rejectedEvents == 0);
 
-    for (const float sample : output)
+    bool audibleOutput = false;
+    for (const float sample : output) {
         assert(std::isfinite(sample));
+        audibleOutput = audibleOutput || std::abs(sample) > 1.0e-6f;
+    }
+    assert(audibleOutput && "SWP00 runtime must produce non-silent PCM for an accepted mapped MIDI note");
 
     assert(testSession.enqueueMidiAtFrameOffset(0x80, 60, 0, 12) ==
            Swp00HostInputStatus::Accepted);
