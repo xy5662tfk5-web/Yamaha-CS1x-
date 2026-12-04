@@ -60,7 +60,7 @@ Sources:
 - Yamaha PSR-520/PSR-620 Service Manual, SWP00 LSI pin description (printed page 13–14): https://www.manuels.solutions/files/PSR520.pdf#page=12
 - Yamaha PSR-520/PSR-620 Service Manual, overall DM circuit diagram 1/2, sheets 38–40 (KEC-12385-2/4): https://www.manuels.solutions/files/PSR520.pdf#page=46
 - Yamaha PSR-520/PSR-620 Service Manual, PSR-620 parts list identifying IC201/IC203/IC204/IC205: https://www.manuels.solutions/files/PSR520.pdf#page=45
-- Samsung Memory ICs Function Guide, KM23C16000B organization and 42-DIP/44-SOP packages: https://www.bitsavers.org/components/samsung/_Databooks/1993_Samsung_MOS_Memory_EEPROM_Mask_ROM.pdf#page=43
+- Samsung Memory ICs Function Guide, page 143: KM23C16000B(G) is listed as 16 Mbit, 2M × 8 / 1M × 16, programmable CE/OE, 42-DIP/44-SOP: https://manuals.plus/m/574956dcc799c70a1a95a3224c8abf2813e4a74354998432e2fc2e93115ea0bb.pdf#page=134
 
 ## Board-trace ledger
 
