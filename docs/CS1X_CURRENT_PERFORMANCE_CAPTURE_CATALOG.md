@@ -44,10 +44,11 @@ The collection workflow now runs `tools/build_cs1x_current_performance_catalog.p
 python3 tools/build_cs1x_current_performance_catalog.py \
   --input-dir build/asset-review \
   --json-report build/td01-review/current-performance-catalog/catalog.json \
-  --layers-csv build/td01-review/current-performance-catalog/layers.csv
+  --layers-csv build/td01-review/current-performance-catalog/layers.csv \
+  --selectors-csv build/td01-review/current-performance-catalog/selectors.csv
 ```
 
-The JSON report includes per-file SHA-256/CRC32/SHA-1, raw packet data, Common payloads, raw 41-byte Layer payloads, selector/range fields, checksum state, duplicate-source groups, strict/unverified counts and an evidence boundary. The CSV contains one row per strict layer and repeats the source file and SHA-256 so a row can be traced back to its original source file.
+The JSON report includes per-file SHA-256/CRC32/SHA-1, raw packet data, Common payloads, raw 41-byte Layer payloads, selector/range fields, checksum state, duplicate-source groups, strict/unverified counts and an evidence boundary. The Layer CSV contains one row per strict layer and repeats the source file and SHA-256 so a row can be traced back to its original source file. The new selector CSV contains one row per Bank MSB/LSB/1-based Program selector, with total/enabled/disabled Layer occurrences, unique source-file/hash counts, unique raw Layer payload count, source Performance names, and observed key/velocity ranges and note-shift values. The selector CSV is an archive-navigation index, not a factory AWM2 map.
 
 The strict CSV excludes checksum-invalid files. The optional `--include-invalid-checksums` mode places diagnostic snapshots in a distinct `unverified_performances` section; they are not merged into the strict layer CSV. The script never modifies source files.
 
