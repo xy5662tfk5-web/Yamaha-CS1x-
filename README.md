@@ -75,6 +75,10 @@ python3 tools/export_cs1x_current_performance.py captures/cs1x-current-performan
 
 The exporter validates the seven-packet Current Performance reply and produces a hashed JSON evidence report plus a compact four-layer CSV. This recovers real Performance/Common/Layer assignments, but not Wave IDs or the physical AWM2 sample directory. The MIDI request format and capture steps are documented in [CS1x SysEx Format](docs/CS1X_SYSEX_FORMAT.md). The existing editor archive's strict Current Performance layer inventory is documented in [Current Performance Capture Catalogue](docs/CS1X_CURRENT_PERFORMANCE_CAPTURE_CATALOG.md); those archived captures are not automatically factory presets and do not expose the AWM2 ROM directory. The dry/effects audio procedure and PCM WAV comparator are documented in [CS1x Reference Capture and Audio Comparison](docs/CS1X_REFERENCE_CAPTURE_AND_AUDIO_COMPARISON.md). No real CS1x Performance reply or reference audio is currently included, so no hardware-equivalence result is claimed.
 
+## Wave ROM hardware trace
+
+The project now includes the [CS1x Wave ROM board-trace ledger](docs/CS1X_WAVE_ROM_TRACE_LEDGER.md), the [physical Wave ROM inventory](docs/CS1X_WAVE_ROM_INVENTORY.md), and a [DM Wave ROM pin-to-net worksheet](docs/CS1X_DM_WAVE_ROM_PIN_TRACE_WORKSHEET.md) for recording actual MA/MD, IC20/IC21, decoder and CE/OE measurements. Package-level facts remain separate from physical board nets; no unverified chip-select window is installed in the runtime.
+
 ## ROM policy
 
 Do not commit Yamaha firmware, Wave ROM contents, service-manual scans, or other copyrighted dumps unless you have the necessary rights. Keep private/local ROM files under `roms/`; `.gitignore` excludes binary images by default. Record hashes and provenance in `docs/ROM_MANIFEST.md` without uploading the image itself.
