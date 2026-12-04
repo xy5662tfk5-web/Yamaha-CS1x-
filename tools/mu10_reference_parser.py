@@ -676,6 +676,12 @@ def analyze_sample_set_reference_words(
     ]
     unique_words = sorted(set(words))
     duplicate_count = len(words) - len(unique_words)
+    frequencies: dict[int, int] = {}
+    for word in words:
+        frequencies[word] = frequencies.get(word, 0) + 1
+    top_frequencies = sorted(
+        frequencies.items(), key=lambda item: (-item[1], item[0])
+    )[:16]
     return {
         "entry_count": len(words),
         "unique_raw_word_count": len(unique_words),
@@ -683,6 +689,10 @@ def analyze_sample_set_reference_words(
         "zero_value_count": sum(1 for word in words if word == 0),
         "raw_word_min": min(words) if words else None,
         "raw_word_max": max(words) if words else None,
+        "top_16_raw_word_frequencies": [
+            {"raw_reference_word": word, "count": count}
+            for word, count in top_frequencies
+        ],
         "descriptor_ordinal_candidate_count": len(ordinal_hits),
         "descriptor_ordinal_candidate_unique_count": len(set(ordinal_hits)),
         "descriptor_byte_offset_candidate_count": len(byte_offset_hits),
