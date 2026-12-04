@@ -102,9 +102,9 @@ Scene 1 and Scene 2 store snapshots of all six knob positions for each Performan
 
 **Partly supported, but the storage and transfer explanation is overstated.**
 
-The CS1x Owner's Manual confirms 128 preprogrammed Preset Performances and 128 User Performances; edited Performances are stored into the User Bank.
+The CS1x Owner's Manual confirms 128 preprogrammed Preset Performances and 128 User Performances; edited Performances are stored into the User Bank. The Yamaha BLUE BOOK's “Sound Organisation” section makes the storage distinction explicit: the PRESET bank is ROM, while the USER bank is RAM. It also describes the EXTRA bank as an additional file-based bank that can be loaded from disk.
 
-The official CS1x Data List's native bulk-dump types list System Data, User Performance Common Data, User Performance Layer Data and Current Performance Data. The Preset Performance Bank is not among the listed native dump types. Therefore it is not accurate to say that a normal CS1x “Bulk Dump ALL” simply exports the read-only factory Preset Bank.
+The official CS1x Data List's native bulk-dump types list System Data, User Performance Common Data, User Performance Layer Data and Current Performance Data. The Preset Performance Bank is not among the listed native dump types. Therefore it is not accurate to say that a normal CS1x “Bulk Dump ALL” simply exports the read-only factory Preset Bank. The manuals establish that the Preset bank is ROM, but they do not identify which physical ROM chip stores it; in particular, they do not prove that IC15 alone contains the Performance bank.
 
 There is, however, an important file-based route: the Yamaha CS2x SILVER BOOK's Tool Disk file list explicitly lists `CS1xFact/CSPreset.MID` as “128 Preset Performances from the CS1x”. The same directory also lists `CSUser.MID` and `CSExtra.MID`. The SILVER BOOK says the CS1x factory Performance banks are available on the supplied Tool Disk as a MIDI file and describes transferring them to the CS2x USER 1 Bank via a dump.
 
