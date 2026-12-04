@@ -233,6 +233,8 @@ def parse_current_performance(
 ) -> dict[str, Any]:
     messages, outside_bytes = split_sysex_stream(raw)
     fields = [_packet_fields(item["raw"], i) for i, item in enumerate(messages)]
+    for field, message in zip(fields, messages):
+        field["stream_offset"] = message["stream_offset"]
     if require_valid_checksums:
         failures = [item["index"] for item in fields if not item["checksum_valid"]]
         if failures:
