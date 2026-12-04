@@ -107,6 +107,7 @@ The new CTest target uses synthetic ROM bytes and explicitly hypothetical mappin
 - overlap, chip-range, zero-size and 24-bit overflow rejection;
 - one-shot and looping sample-record validation;
 - byte-length checks for all SWP00 sample formats;
+- exact format-control register pass-through checks for PCM12 (`0x40`), PCM8 (`0x80`) and DPCM (`0xDD`), proving that the sample-register encoder preserves loop-fraction / DPCM predictor control bits without rewriting them;
 - duplicate record rejection and evidence-aware map coverage.
 
 No Yamaha sample bytes or actual CS1x bus addresses are asserted by these tests. The end-to-end test demonstrates software wiring only, using an explicitly allowed hypothetical map and generated PCM bytes.
