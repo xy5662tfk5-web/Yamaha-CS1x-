@@ -70,7 +70,7 @@ jobs:
         run: python3 -m unittest tools/test_summarize_cs1x_layer_payloads.py -v
       - name: Test batch Performance collection inspector
         run: python3 -m unittest tools/test_inspect_performance_collection.py -v
-      - name: Test verified Performance library exporter
+      - name: Test verified Performance library exporter including path-traversal protection
         run: python3 -m unittest tools/test_export_cs1x_performance_library.py -v
       - name: Test Current Performance layer catalogue exporter
         run: python3 -m unittest tools/test_export_cs1x_current_performance.py tools/test_build_cs1x_current_performance_catalog.py -v
