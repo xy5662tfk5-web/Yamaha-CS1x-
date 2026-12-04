@@ -343,6 +343,7 @@ def parse_sample_descriptor(record: bytes, index: int) -> dict[str, object]:
         # delta-smoothing modes. Preserve both meanings explicitly.
         "dpcm_scale_code": ((control >> 2) & 0x07) if format_code == 3 else None,
         "mutable_dpcm_offset_code": (control & 0x03) if format_code == 3 else None,
+        "dpcm_offset_code": (control & 0x03) if format_code == 3 else None,  # legacy MUTable alias
         "swp00_dpcm_smoothing_mode": (control & 0x03) if format_code == 3 else None,
         "swp00_dpcm_smoothing": (
             ("7/8", "3/4", "1/2", "0")[control & 0x03]
@@ -528,6 +529,7 @@ def parse_drum_voice_record(record: bytes, index: int) -> dict[str, object]:
         "loop_fraction_6bit": (sample_control & 0x3F) if format_code in (0, 1, 2) else None,
         "dpcm_scale_code": ((sample_control >> 2) & 0x07) if format_code == 3 else None,
         "mutable_dpcm_offset_code": (sample_control & 0x03) if format_code == 3 else None,
+        "dpcm_offset_code": (sample_control & 0x03) if format_code == 3 else None,  # legacy MUTable alias
         "swp00_dpcm_smoothing_mode": (sample_control & 0x03) if format_code == 3 else None,
         "swp00_dpcm_smoothing": (
             ("7/8", "3/4", "1/2", "0")[sample_control & 0x03]
