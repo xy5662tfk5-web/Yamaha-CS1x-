@@ -70,6 +70,19 @@ Source: Macronix MX23C3210 datasheet, 44-pin SOP / Byte Mode: https://www.mxic.c
 
 The Yamaha service parts list identifies the IC21 device as MSM534021B / XS291A00 and classifies it as a 4-Mbit (512-KiB) Wave ROM. An OKI Semiconductor indexed OCR record for the exact `MSM534021B` marking describes a 524,288-word × 8-bit Mask ROM with a single 5.0-V supply and TTL-compatible I/O. This strengthens the device-organization evidence, but the retrieved record does not expose a sufficiently legible primary pin-configuration drawing or an unambiguous package top-view for the exact target suffix. Do not treat the related-part drawing below as an exact-target pinout.
 
+### Exact IC21 logical organization and related-part evidence
+
+A targeted OKI archive search found an indexed description for the exact target marking `MSM534021B`: 524,288-word × 8-bit Mask ROM, single 5.0-V supply and TTL-compatible I/O. This agrees with the Yamaha CS1x parts list's 4-Mbit / 512-KiB designation and confirms the **logical organization** as 19 address bits and 8 data bits. It does not provide a sufficiently legible exact-target package top-view or the physical pin numbers for those signals.
+
+A second OKI indexed description for `MSM534001B` also specifies 524,288-word × 8-bit, 5.0-V, TTL-compatible operation. It is a useful same-capacity B-suffix comparison, but the accessible record does not yet supply a validated exact pin table for the CS1x's 021B.
+
+The code now records these facts separately as `exactTargetOrganizationVerified=true`, `targetCapacityBytes=0x80000`, `targetLogicalAddressBits=19` and `targetLogicalDataBits=8`. The existing pin table remains explicitly tagged as the MSM534001E related-part drawing; its pin numbers are not assigned to MSM534021B.
+
+Sources:
+- OKI MSM534021B indexed OCR description (exact marking, organization, 5.0 V and TTL-compatible I/O): https://www.datasheetarchive.com/?q=0D210
+- OKI MSM534001B indexed OCR description (same 524,288 × 8 / 5.0 V / TTL organization): https://www.datasheetarchive.com/?q=msm5
+- OKI MSM534001E manufacturer datasheet mirror (package options and device-level pin table): https://www.alldatasheet.com/datasheet-pdf/pdf/11207/OKI/MSM534001E.html
+
 ### Higher-confidence 5 V, 32-pin comparison for IC21
 
 A closer electrical-family comparison is now available: the OKI MSM534001E is a 524,288-word × 8-bit mask ROM specified for a single 5.0 V supply and TTL-compatible I/O. Its datasheet lists 32-pin DIP, SOP and TSOP packages and explicitly states 4-Mbit 32-pin EPROM pin compatibility. The page-2 DIP/SOP drawing gives the following pin assignment:
