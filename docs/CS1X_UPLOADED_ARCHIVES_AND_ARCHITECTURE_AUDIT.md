@@ -142,3 +142,33 @@ So a factory 128-Preset MIDI file is documented as part of the CS2x Silver Book 
 - Yamaha CS1x BLUE BOOK: https://medias.audiofanzine.com/files/blue-e-pdf-481500.pdf (Performance Layers/Parts 5–16, scenes, controller behavior and supplementary sounds)
 - Yamaha CS2x SILVER BOOK: https://www.vintagesynth.com/sites/default/files/2017-05/cs2xsbe.pdf (factory CS1x Performance Bank Tool Disk statement and Tool Disk file list)
 - Electronic Musician, March 1997 CS1x review: https://www.worldradiohistory.com/Archive-All-Music/Electronic-Musician/1997/Electronic-Musician-1997-03.pdf (4 MiB standard MU50 XG sounds plus 0.5 MiB additional Material Voices)
+
+## 5. Additional user uploads: `csuser.zip` and `allpatch.zip` (2026-12-04)
+
+### `csuser.zip` / `CSUSER.MID`
+
+The upload contains a single Standard MIDI File, Format 0, one track, PPQN 384. It contains 896 CS1x SysEx events in 128 consecutive seven-event slot groups. Slot names/order agree with the Yamaha User Performance List, and the BLUE X-TRA disk index identifies `CSUSER.MID` as the User Bank "Bulk Dump ALL" file.
+
+The observed packet-shape split is important:
+
+- **103 slots** have the standard seven-packet shape `2E, 17, 09, 29, 29, 29, 29`.
+- **25 slots** (1-based: 4, 6, 8, 10, 12, 36, 38, 39, 40, 41, 42, 43, 45, 47, 71, 73, 75, 77, 79, 107, 108, 109, 110, 112, 114) have `2E, 09, 09, 29, 29, 29, 29`. Their two `09` packets are identical in bytes and address, while the expected `17` Common block is absent. They are incomplete/anomalous fixtures, not complete decoded Performances.
+- All 896 packet sizes agree with the declared Byte Count, but only 7 source checksum values pass the Yamaha checksum equation. A separately generated candidate recalculates only the checksum byte; all 896 checks then pass. This arithmetic repair does not resolve the 25 packet-shape anomalies and has not been verified by loading it into a physical CS1x.
+
+Provenance hashes:
+- `csuser.zip` SHA-256: `6495fdf69ac6d0520055c306dacf9a695bba406273385a106be6a44dd7b5ab74`
+- Original `CSUSER.MID` SHA-256: `b8a7c2c690566f6d877e416a9b473534434b662d3bbd60d54246df67292361c7`
+- Checksum candidate `CSUSER_checksum_candidate.mid` SHA-256: `b05522ed7ea2bada8eb3dd04bc556e4f42b89998d0a67009a0c72cbb62e11782`
+
+### `allpatch.zip`
+
+The archive has 51 separate Current Performance dumps; each has seven CS1x SysEx packets and all 357 source checksums pass. Two files (`CHURCH.SYX`, `GREMLINS.SYX`) have a non-SysEx wrapper before the first `F0`; the cleaned copies remove only that prefix, preserving all packet bytes. The set contains Performance parameters and voice/layer selectors, not Wave ROM content.
+
+- `allpatch.zip` SHA-256: `8d32deb9053ceb4f5db8f69fc7b2dfb9ff30503ef616122f90ccd91d1e84d183`
+
+### Reproducibility in the repository
+
+`tools/extract_cs1x_sysex_from_smf.py` parses Standard MIDI File track events, emits concatenated SysEx without changing packets by default, and records source ticks/track numbers in its JSON manifest. Its seven-packet classifier reports the 103 standard-shape groups separately from the 25 anomalous groups. Checksum rewriting is an explicit opt-in and changes no packet byte except the checksum field.
+
+The user-uploaded ZIPs and binary captures are not committed to the repository. The analysis bundle is delivered separately; its included source uploads, extracted groups, inventories and checksum candidate are all kept distinguishable.
+
