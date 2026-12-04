@@ -129,7 +129,7 @@ double render_synthetic_streaming_format(std::uint8_t formatControl) {
 }
 
 
-std::array<float, 256> render_synthetic_pcm16_loop(std::uint8_t formatControl) {
+std::array<float, 256> render_synthetic_pcm_loop(std::uint8_t formatControl) {
     cs1x::Swp00 voice;
     std::vector<std::uint8_t> rom(4096, 0);
     for (std::size_t i = 0; i < rom.size() / 2; ++i) {
@@ -312,17 +312,23 @@ int main()
 
     // The low six format bits are PCM loop-phase adjustment. A maximum
     // adjustment must change the rendered sequence once the 16-sample loop
-    // wraps; the upper two bits still select 16-bit PCM.
-    const auto loopNoFraction = render_synthetic_pcm16_loop(0x00);
-    const auto loopMaxFraction = render_synthetic_pcm16_loop(0x3f);
-    bool loopFractionChangedOutput = false;
-    for (std::size_t i = 0; i < loopNoFraction.size(); ++i) {
-        if (std::abs(loopNoFraction[i] - loopMaxFraction[i]) > 1.0e-7f) {
-            loopFractionChangedOutput = true;
-            break;
+    // wraps for all three PCM formats; DPCM reserves the low bits for codec
+    // smoothing/scale controls instead.
+    const auto verify_loop_fraction = [](std::uint8_t base, std::uint8_t adjusted) {
+        const auto noFraction = render_synthetic_pcm_loop(base);
+        const auto maxFraction = render_synthetic_pcm_loop(adjusted);
+        bool changed = false;
+        for (std::size_t i = 0; i < noFraction.size(); ++i) {
+            if (std::abs(noFraction[i] - maxFraction[i]) > 1.0e-7f) {
+                changed = true;
+                break;
+            }
         }
-    }
-    assert(loopFractionChangedOutput);
+        assert(changed);
+    };
+    verify_loop_fraction(0x00, 0x3f); // PCM16
+    verify_loop_fraction(0x40, 0x7f); // packed PCM12
+    verify_loop_fraction(0x80, 0xbf); // PCM8
 
     // Measure the native SWP00 mixer transfer independently of any Yamaha
     // XG-to-register conversion. These tests characterize register semantics,
