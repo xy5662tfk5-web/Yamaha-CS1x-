@@ -17,10 +17,13 @@ class ExportPerformanceLibraryTests(unittest.TestCase):
 
             import hashlib
             bank_bytes = b"complete bank fixture"
+            editor_bank_bytes = b"complete editor bank fixture"
             single_bytes = b"seven-packet single fixture"
             editor_bytes = b"editor single fixture"
             bank_path = "Performances/EASYSOUNDS/Fixture.syx"
             (root / "performances_zip" / bank_path).write_bytes(bank_bytes)
+            editor_bank_path = "CS1xEditor/Banks/Preset.bank"
+            (root / "cs1x_editor_lha" / editor_bank_path).write_bytes(editor_bank_bytes)
             (root / "performances_zip" / "Performances" / "single.syx").write_bytes(single_bytes)
             (root / "cs1x_editor_lha" / "CS1xEditor" / "Performances" / "editor.sx").write_bytes(editor_bytes)
 
@@ -37,8 +40,16 @@ class ExportPerformanceLibraryTests(unittest.TestCase):
                     "performance_record_count": 128,
                     "checksum_failures": 0,
                     "records": records,
+                }, {
+                    "source": editor_bank_path,
+                    "source_type": "CS1xEdit12.lha",
+                    "sha256": hashlib.sha256(editor_bank_bytes).hexdigest(),
+                    "complete_128_slot_bank": True,
+                    "performance_record_count": 128,
+                    "checksum_failures": 0,
+                    "records": records,
                 }],
-                "performance_catalog_unique_records": 128,
+                "performance_catalog_unique_records": 256,
                 "performances_zip": {"single_performance_checksum_pass_count": 1, "sysex_files": [{
                     "file": "Performances/single.syx",
                     "size": len(single_bytes),
@@ -60,11 +71,12 @@ class ExportPerformanceLibraryTests(unittest.TestCase):
 
             manifest = export_library(root, output)
 
-            self.assertEqual(manifest["metrics"]["complete_128_slot_banks"], 1)
-            self.assertEqual(manifest["metrics"]["bank_slot_occurrences"], 128)
+            self.assertEqual(manifest["metrics"]["complete_128_slot_banks"], 2)
+            self.assertEqual(manifest["metrics"]["bank_slot_occurrences"], 256)
             self.assertEqual(manifest["metrics"]["unique_single_performances"], 2)
             with zipfile.ZipFile(output) as archive:
                 self.assertEqual(archive.read("banks/performances_zip/01_Fixture.syx"), bank_bytes)
+                self.assertEqual(archive.read("banks/cs1x_editor/02_Preset.bank"), editor_bank_bytes)
                 single_targets = [item["file"] for item in manifest["single_performances"]]
                 self.assertEqual({archive.read(name) for name in single_targets}, {single_bytes, editor_bytes})
 
