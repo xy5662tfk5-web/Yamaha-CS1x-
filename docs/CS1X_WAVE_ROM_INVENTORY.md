@@ -41,6 +41,27 @@ A user-supplied MU50 archive has now provided an even stronger content reference
 
 Source: Yamaha QY700 Service Manual, DM block diagram, DM circuit diagram and parts list: https://medias.audiofanzine.com/files/qy700-service-manual-481770.pdf
 
+## Cross-model hardware reference: Yamaha PSR-520 / PSR-620
+
+The Yamaha PSR-520/PSR-620 Service Manual documents another board using the **same SWP00 device family**, with a useful two-Wave-ROM variant:
+
+| Model | SWP00 | Wave ROM 1 | Wave ROM 2 |
+|---|---|---|---|
+| PSR-520 | IC201, TC170C120SF-003 / XQ036A00 | IC203, KM23C16000B, 16 Mbit | — |
+| PSR-620 | IC201, TC170C120SF-003 / XQ036A00 | IC203, KM23C16000B, 16 Mbit | IC204, KM23C16000B, 16 Mbit |
+
+The parts list explicitly marks IC204 as **PSR-620 only**. The same manual's SWP00 LSI pin table assigns MD0–MD7 as the 8-bit Wave Memory Data Bus and MA0–MA23 as the 24-bit Wave Memory Address Bus; the listed package pin numbers match the CS1x SWP00 bus table. This makes PSR-620 a second concrete example of one SWP00 using two separate physical Wave ROM chips, rather than an assumed concatenated image. It also shows the same SWP00 board family appearing in both one-ROM and two-ROM memory configurations.
+
+The PSR-620 DM schematic sheet KEC-12385-2/4 (printed sheets 38–40) places IC201 (SWP00), IC203 and IC204 together in the Tone Generator section. The components list also identifies IC205 as an SN74HC04N inverter and IC002 as a TC74AC139P/TC74HC139P dual 2-to-4 decoder. These logic parts are **comparison leads only**: the available schematic image has not been transcribed pin-by-pin with enough confidence to assign their inputs/outputs to either ROM's CE/OE pin. No PSR-620 address window or select equation is copied into the CS1x production map.
+
+**Important model boundary:** the PSR-620 uses two 16-Mbit KM23C16000B devices. These are not the CS1x IC20 MX23C3210MC-12 (32 Mbit) or IC21 MSM534021B (4 Mbit). The PSR board therefore helps validate the general SWP00 external-memory interface and gives a real two-ROM schematic to compare, but it does not reveal the CS1x IC20/IC21 address split or pin wiring.
+
+Sources:
+- Yamaha PSR-520/PSR-620 Service Manual, SWP00 LSI pin description (printed page 13–14): https://www.manuels.solutions/files/PSR520.pdf#page=12
+- Yamaha PSR-520/PSR-620 Service Manual, overall DM circuit diagram 1/2, sheets 38–40 (KEC-12385-2/4): https://www.manuels.solutions/files/PSR520.pdf#page=46
+- Yamaha PSR-520/PSR-620 Service Manual, PSR-620 parts list identifying IC201/IC203/IC204/IC205: https://www.manuels.solutions/files/PSR520.pdf#page=45
+- Samsung Memory ICs Function Guide, KM23C16000B organization and 42-DIP/44-SOP packages: https://www.bitsavers.org/components/samsung/_Databooks/1993_Samsung_MOS_Memory_EEPROM_Mask_ROM.pdf#page=43
+
 ## Board-trace ledger
 
 Use the [CS1x DM Wave ROM pin-to-net trace worksheet](CS1X_DM_WAVE_ROM_PIN_TRACE_WORKSHEET.md) to record actual DM-board pin continuity, decoder enable/output nets, IC20/IC21 CE/OE and the derived SWP00 address windows. The worksheet deliberately leaves all unmeasured board nets blank.
