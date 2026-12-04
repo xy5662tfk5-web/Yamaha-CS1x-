@@ -1,6 +1,6 @@
 # CS1x full hardware requirements and implementation inventory
 
-Last research pass: 2026-12-01. Primary hardware source: the June 1996 Yamaha CS1x Service Manual, especially the block diagram (printed pp. 8–9), LSI pin descriptions (pp. 16–18), board diagrams, circuit sheets and parts list (pp. 60–63).
+Last research pass: 2026-12-04. Primary hardware source: the June 1996 Yamaha CS1x Service Manual, especially the block diagram (printed pp. 8–9), LSI pin descriptions (pp. 16–18), board diagrams, circuit sheets and parts list (pp. 60–63).
 
 ## Executive conclusion
 
@@ -18,7 +18,7 @@ The main CPU ROM, keyboard MCU's internal program and both physical Wave ROMs ar
 | Function | Service-manual identity / reference | Role in the instrument | Emulation consequence |
 |---|---|---|---|
 | Main host CPU | IC11, HD6413002FP16, Yamaha XQ375A00; H8/3002 | Performance/Multi control, MIDI, panel, memory and SWP00 host interface | H8/3002 core needed only to boot original code; MAME already has this CPU core |
-| Main program ROM | IC15, 272AV***, 8 Mbit = 1 MiB | Main H8 program/firmware | No verified dump in this repository |
+| Main program ROM | IC15, XR725C00 / 272AV***, 8 Mbit = 1 MiB | Main H8 program/firmware | No verified dump in this repository |
 | Main SRAM | IC16 and IC17; block diagram labels two 256K SRAMs; parts list identifies M5M5256CFP-70LL | Battery-backed working/user data memory | Model as two RAM regions; persistent user state is optional for audio playback |
 | Keyboard-scan MCU | MKS2 board, IC1, HD63B05V0D73P, Yamaha XR951A00 | Separate keyboard-side controller; likely scans the key-contact boards and serializes keyboard data to the H8 | Full machine boot needs its internal 4 KiB mask-ROM contents; a host-MIDI plugin can bypass it |
 | Keyboard MCU memory | Integrated in HD63B05V0 family | Hitachi handbook: V0 family has 4 KiB ROM, 192-byte RAM, 31 I/O terminals and a synchronous serial interface; B-speed V0 family is specified up to 2 MHz | This is internal MCU ROM, not a separate socketed ROM chip; no CS1x-specific dump is present |
