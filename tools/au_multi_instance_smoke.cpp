@@ -3,12 +3,14 @@
 #include <CoreFoundation/CoreFoundation.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -287,6 +289,50 @@ int main(int argc, char** argv) {
         AudioComponentInstanceDispose(first);
         CFRelease(bundle);
         return fail("two AU instances rendered identical audio despite different MIDI notes");
+    }
+
+    // Exercise the actual callback concurrency that occurs when Logic's
+    // MIDI scheduler feeds a track while its audio render thread is active.
+    // Both AU instances receive note-on/off bursts from a producer thread as
+    // the main thread continues rendering each track.
+    std::atomic<bool> producerFailed{false};
+    std::thread midiProducer([&]() {
+        for (UInt32 event = 0; event < 800; ++event) {
+            const UInt8 noteA = static_cast<UInt8>(48 + (event % 24));
+            const UInt8 noteB = static_cast<UInt8>(60 + (event % 24));
+            const UInt32 statusA = (event & 1U) ? 0x80U : 0x90U;
+            const UInt32 statusB = (event & 1U) ? 0x80U : 0x90U;
+            if (MusicDeviceMIDIEvent(first, statusA, noteA,
+                                     (event & 1U) ? 0U : 90U, 0) != noErr)
+                producerFailed.store(true, std::memory_order_relaxed);
+            if (MusicDeviceMIDIEvent(second, statusB, noteB,
+                                     (event & 1U) ? 0U : 100U, 0) != noErr)
+                producerFailed.store(true, std::memory_order_relaxed);
+        }
+    });
+
+    bool concurrentRenderFailed = false;
+    for (UInt32 block = 1; block <= 32; ++block) {
+        bool ignoredAudibleA = false;
+        bool ignoredAudibleB = false;
+        std::vector<float> concurrentA;
+        std::vector<float> concurrentB;
+        if (!render(first, firstFormat, 512.0 * block,
+                    concurrentA, ignoredAudibleA) ||
+            !render(second, secondFormat, 512.0 * block,
+                    concurrentB, ignoredAudibleB)) {
+            concurrentRenderFailed = true;
+            break;
+        }
+    }
+    midiProducer.join();
+    if (producerFailed.load(std::memory_order_relaxed) || concurrentRenderFailed) {
+        AudioUnitUninitialize(first);
+        AudioUnitUninitialize(second);
+        AudioComponentInstanceDispose(second);
+        AudioComponentInstanceDispose(first);
+        CFRelease(bundle);
+        return fail("concurrent MIDI scheduling and AU rendering failed");
     }
 
     AudioUnitUninitialize(second);
