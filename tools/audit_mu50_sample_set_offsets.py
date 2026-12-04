@@ -30,6 +30,8 @@ MU50_WAVE_ROM_MEMBER_BYTES = 0x200000
 MU50_WAVE_ROM_BYTES = 0x400000
 MU50_WAVE_ROM_CRC32 = "4261C0BC"
 MU50_WAVE_ROM_SHA1 = "5286B933976F9E3A9CA82523B8D591B616CF9479"
+MAME_SWP00_SOURCE = "https://github.com/mamedev/mame/blob/a66f101c924ed315f0c3dfe12aa2d5a3b7ede99a/src/devices/sound/swp00.cpp"
+MAME_MU50_DRIVER_SOURCE = "https://github.com/mamedev/mame/blob/a66f101c924ed315f0c3dfe12aa2d5a3b7ede99a/src/mame/yamaha/ymmu50.cpp"
 
 PROFILES = {
     "xq332e0.bin": {
@@ -199,20 +201,6 @@ def read_wave_rom_pair(path: pathlib.Path) -> bytes:
     return members[0] + members[1]
 
 
-def minimum_swp00_encoded_bytes(sample_count: int, format_code: int) -> int:
-    """Conservative encoded byte count using the MAME SWP00 four-format reader."""
-    if sample_count <= 0:
-        return 0
-    if format_code == 0:  # 16-bit PCM
-        return sample_count * 2
-    if format_code == 1:  # packed 12-bit PCM, four samples per six-byte group
-        return ((sample_count + 3) // 4) * 6
-    if format_code in (2, 3):  # 8-bit PCM and compressed DPCM
-        return sample_count
-    return 0
-
-
-
 def swp00_sample_window_relative_bytes(
     attack_samples: int,
     loop_samples: int,
@@ -368,6 +356,8 @@ def audit_wave_rom_sample_spans(
             f"{MU50_WAVE_ROM1_FILENAME} at 0x000000, then "
             f"{MU50_WAVE_ROM2_FILENAME} at 0x200000"
         ),
+        "mame_driver_source": MAME_MU50_DRIVER_SOURCE,
+        "mame_swp00_read_footprint_source": MAME_SWP00_SOURCE,
         "image_digest": image_digest,
         "mame_reference": {
             "size_bytes": MU50_WAVE_ROM_BYTES,
