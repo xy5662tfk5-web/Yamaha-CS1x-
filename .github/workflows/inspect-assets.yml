@@ -16,6 +16,7 @@ on:
       - "tools/test_compare_cs1x_wave1_reference.py"
       - "tools/mu10_reference_parser.py"
       - "tools/test_mu10_sample_payload_window.py"
+      - "tools/test_mu10_reference_parser.py"
       - "tools/summarize_cs1x_layer_payloads.py"
       - "tools/test_summarize_cs1x_layer_payloads.py"
       - "tools/inspect_performance_collection.py"
