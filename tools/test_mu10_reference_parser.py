@@ -32,6 +32,7 @@ from tools.mu10_reference_parser import (
     parse_drum_kit_records,
     parse_sfx_voice_references,
     parse_sample_descriptor,
+    analyze_sample_set_reference_words,
     parse_firmware,
     word_swap_16,
 )
@@ -66,6 +67,31 @@ class Mu10ReferenceParserTests(unittest.TestCase):
         self.assertEqual(parsed["note_limit_low"], 0x24)
         self.assertTrue(parsed["note_limit_high_is_all_notes_sentinel"])
         self.assertTrue(parsed["loop_point_within_4mib_wave_region"])
+
+
+    def test_sample_set_reference_analysis_keeps_index_and_offset_hypotheses_separate(self) -> None:
+        records = [
+            {"raw_reference_word": 0},
+            {"raw_reference_word": 16},
+            {"raw_reference_word": 32},
+            {"raw_reference_word": 1140},
+            {"raw_reference_word": 16},
+            {"raw_reference_word": 0xFFFF},
+            {"raw_reference_word": 12},
+        ]
+        analysis = analyze_sample_set_reference_words(records)
+        self.assertEqual(analysis["entry_count"], 7)
+        self.assertEqual(analysis["unique_raw_word_count"], 6)
+        self.assertEqual(analysis["duplicate_entry_count"], 1)
+        self.assertEqual(analysis["zero_value_count"], 1)
+        self.assertEqual(analysis["descriptor_ordinal_candidate_count"], 6)
+        self.assertEqual(analysis["descriptor_byte_offset_candidate_count"], 3)
+        self.assertEqual(analysis["first_32_descriptor_ordinal_candidates"],
+                         [0, 16, 32, 1140, 16, None, 12])
+        self.assertEqual(analysis["first_32_descriptor_byte_offset_candidates"],
+                         [0, 16, 32, None, 16, None, None])
+        self.assertEqual(analysis["interpretation"], "unresolved")
+        self.assertIn("Do not treat", analysis["note"])
 
     def test_parse_rejects_wrong_firmware_size(self) -> None:
         with self.assertRaisesRegex(ValueError, "exactly 0x80000 bytes"):
