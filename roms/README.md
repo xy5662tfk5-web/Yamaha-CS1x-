@@ -24,6 +24,18 @@ python3 tools/mu10_reference_parser.py /path/to/mu10.zip \
 
 The tool records hashes and checks them against the MAME reference fingerprint; no ROM data is added to Git.
 
+### MU10 descriptor-to-Wave-ROM sample-span check
+
+Use one local MAME archive for both inputs; each member is read in memory and neither is extracted:
+
+```sh
+python3 tools/mu10_reference_parser.py /path/to/mu10.zip \
+  --wave-rom1 /path/to/mu10.zip \
+  --json-report ./mu10-awm2-reference.json
+```
+
+The optional check calculates per-candidate byte-span hashes against `xr709a0.ic11`. The report contains metadata and hashes only, never copied ROM data.
+
 ## Wave ROM 1 reference comparison
 
 CS1x Wave ROM 1 is Yamaha part XR709A00. MAME's MU10 ROM set catalogues a 4 MiB image named `xr709a0.ic11` with CRC32 `4261c0bc` and SHA-1 `5286b933976f9e3a9ca82523b8d591b616cf9479`. The MU10 Service Manual independently identifies IC11 as the same XR709A00 / MX23C3210MC-12 WAVE ROM. The archive is a strong reference candidate, not yet a verified physical CS1x dump.
