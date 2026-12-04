@@ -118,7 +118,7 @@ public:
             if (session->loadBundleDirectory(bundleDirectory, true, &loadError)) {
                 runtimeSession_ = std::move(session);
             } else {
-                std::fprintf(stderr, "CS1x AU: runtime bundle not activated: %s\\n",
+                std::fprintf(stderr, "CS1x AU: runtime bundle not activated: %s\n",
                              loadError.c_str());
             }
         }
