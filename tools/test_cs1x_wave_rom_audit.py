@@ -111,6 +111,14 @@ class WaveRomAuditCliTests(unittest.TestCase):
             self.assertEqual(result.returncode, 2)
             self.assertIn("expected 4194304 bytes, got 9", result.stderr)
 
+    def test_oversized_image_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="cs1x-rom-audit-") as folder:
+            oversized = Path(folder) / "oversized.bin"
+            write_sparse_zero_file(oversized, IC20_BYTES + 1)
+            result = self.run_cli("--ic20", str(oversized))
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("expected 4194304 bytes, got more than expected", result.stderr)
+
     def test_missing_image_argument_is_rejected(self) -> None:
         result = self.run_cli()
         self.assertEqual(result.returncode, 2)
