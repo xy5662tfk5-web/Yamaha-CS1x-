@@ -28,10 +28,10 @@ def _is_current_page_candidate(path: pathlib.Path) -> tuple[bool, str | None]:
         raw = path.read_bytes()
     except OSError as exc:
         return False, str(exc)
-    start = raw.find(b"\\xF0")
+    start = raw.find(b"\xF0")
     if start < 0:
         return False, None
-    end = raw.find(b"\\xF7", start + 1)
+    end = raw.find(b"\xF7", start + 1)
     if end < 0:
         return False, "unterminated first SysEx packet"
     packet = raw[start:end + 1]
