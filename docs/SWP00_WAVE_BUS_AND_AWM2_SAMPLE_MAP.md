@@ -100,6 +100,7 @@ The MU50 audit utility now models the SWP00 byte accesses rather than estimating
 - PCM8 reads bytes `p` and `p+1`.
 - PCM12 reproduces all four MAME `read_12()` branches. It computes the minimum/maximum byte address of every 16-bit word read, including the extra interpolation word when the current sample is at packed position 3. The exact footprint can be smaller than a full six-byte group rounded independently on each side.
 - DPCM starts its byte cursor at `1 - start`, reads through `m_pos + 1`, and resets the encoded cursor to byte 1 when the loop wraps. Its byte window is distinct from treating `attack + loop` as a plain PCM byte count.
+- For PCM only, a non-zero low-six-bit format control can advance the integer position once more when its fractional accumulator overflows during loop wrap. The audit includes one additional post-wrap position plus its interpolation neighbour; DPCM is intentionally excluded because those bits select predictor smoothing.
 
 The implementation is `tools/audit_mu50_sample_set_offsets.py::swp00_sample_window_relative_bytes()`. The resulting start/end offsets are reported both relative to the loop anchor and in the combined Wave ROM image. The audit hashes only the bytes actually read by the model; it does not put ROM data in JSON.
 
