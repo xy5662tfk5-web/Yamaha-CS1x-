@@ -190,6 +190,86 @@ def describe_sample_payload_window(
     return result
 
 
+
+def minimum_swp00_encoded_bytes(sample_count: int, format_code: int) -> int:
+    """Return conservative SWP00 byte coverage for consecutive sample positions.
+
+    PCM12 is addressed in packed groups of four samples per six bytes, as in
+    the MAME SWP00 read path. Other formats use their native per-sample byte
+    widths. This is a span-size calculation, not a ROM-chip address mapping.
+    """
+    if sample_count <= 0:
+        return 0
+    if format_code == 0:  # 16-bit PCM
+        return sample_count * 2
+    if format_code == 1:  # packed 12-bit PCM
+        return ((sample_count + 3) // 4) * 6
+    if format_code in (2, 3):  # 8-bit PCM / compressed 8-bit DPCM
+        return sample_count
+    return 0
+
+
+def build_swp00_sample_candidate(
+    descriptor: dict[str, object],
+    descriptor_index: int,
+) -> dict[str, object]:
+    """Convert a MU10 sample descriptor to a SWP00-only candidate record.
+
+    Candidate data addresses are relative to the MU10 4-MiB Wave ROM 1
+    reference. They are not CS1x-verified logical bus addresses.
+    """
+    format_code = int(descriptor["sample_format_code"])
+    loop_anchor = int(descriptor["loop_point_address_24bit"])
+    pre_loop_samples = int(descriptor["attack_length_samples"])
+    loop_samples = int(descriptor["loop_length_samples"])
+
+    pre_loop_bytes = minimum_swp00_encoded_bytes(pre_loop_samples, format_code)
+    if pre_loop_samples == 0 and loop_samples == 0:
+        post_anchor_bytes = minimum_swp00_encoded_bytes(2, format_code)
+    else:
+        post_anchor_bytes = minimum_swp00_encoded_bytes(loop_samples + 1, format_code)
+
+    if format_code not in SWP00_FORMAT_NAMES:
+        status = "unsupported_format"
+        data_address = None
+        encoded_length = None
+    elif post_anchor_bytes == 0 or (pre_loop_samples > 0 and pre_loop_bytes == 0):
+        status = "invalid_span"
+        data_address = None
+        encoded_length = None
+    elif loop_anchor < pre_loop_bytes:
+        status = "address_underflow"
+        data_address = None
+        encoded_length = None
+    else:
+        status = "candidate_only"
+        data_address = loop_anchor - pre_loop_bytes
+        encoded_length = pre_loop_bytes + post_anchor_bytes
+
+    return {
+        "id": f"MU10_SAMPLE_{descriptor_index:04d}",
+        "descriptor_index": descriptor_index,
+        "source_model": "Yamaha MU10",
+        "target_model": None,
+        "evidence": "Hypothesis",
+        "source_note": (
+            "Derived from MU10 firmware descriptor and MAME SWP00 sample "
+            "format/span semantics; not a verified CS1x bus mapping or ROM read."
+        ),
+        "candidate_status": status,
+        "data_address": data_address,
+        "encoded_byte_length": encoded_length,
+        "loop_anchor_address": loop_anchor,
+        "pre_loop_samples": pre_loop_samples,
+        "loop_samples": loop_samples,
+        "format_code": format_code,
+        "format": SWP00_FORMAT_NAMES.get(format_code, "unknown"),
+        "format_control": int(descriptor["sample_control_raw"]),
+        "minimum_pre_loop_bytes": pre_loop_bytes,
+        "minimum_post_anchor_bytes_including_interpolation": post_anchor_bytes,
+    }
+
+
 def parse_sample_descriptor(record: bytes, index: int) -> dict[str, object]:
     if len(record) != SAMPLE_DESCRIPTOR_BYTES:
         raise ValueError(f"sample descriptor {index} must be 16 bytes")
@@ -568,6 +648,11 @@ def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict
         )
     ]
 
+    sample_candidate_records = [
+        build_swp00_sample_candidate(sample, index)
+        for index, sample in enumerate(sample_records)
+    ]
+
     normal_voice_records, voice_offset_to_index = parse_normal_voice_records(normalized)
     for voice in normal_voice_records:
         for element in voice["elements"]:
@@ -642,6 +727,22 @@ def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict
         "sample_payload_windows_unsupported_format": sum(
             1 for sample in sample_records
             if sample["wave_payload_window"]["window_status"] == "unsupported_format"
+        ),
+        "swp00_sample_candidates_ready": sum(
+            1 for sample in sample_candidate_records
+            if sample["candidate_status"] == "candidate_only"
+        ),
+        "swp00_sample_candidates_with_address_underflow": sum(
+            1 for sample in sample_candidate_records
+            if sample["candidate_status"] == "address_underflow"
+        ),
+        "swp00_sample_candidates_with_invalid_span": sum(
+            1 for sample in sample_candidate_records
+            if sample["candidate_status"] == "invalid_span"
+        ),
+        "swp00_sample_candidates_unsupported_format": sum(
+            1 for sample in sample_candidate_records
+            if sample["candidate_status"] == "unsupported_format"
         ),
         "drum_voices": len(drum_voice_records),
         "drum_voices_with_embedded_sample": sum(
@@ -757,6 +858,7 @@ def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict
         "drum_kit_records": drum_kit_records if include_records else [],
         "sfx_voice_reference_records": sfx_voice_reference_records if include_records else [],
         "sample_descriptor_records": sample_records if include_records else [],
+        "swp00_sample_candidate_records": sample_candidate_records if include_records else [],
         "sample_set_reference_records": sample_set_records if include_records else [],
     }
     return report
