@@ -582,6 +582,8 @@ def main() -> int:
     if args.json_report is not None:
         if args.json_report.resolve() == args.firmware.resolve():
             parser.error("--json-report must not overwrite the source firmware/archive")
+        if wave_source is not None and args.json_report.resolve() == wave_source.resolve():
+            parser.error("--json-report must not overwrite the source Wave ROM image/archive")
         if not args.json_report.parent.exists():
             parser.error(f"JSON report directory does not exist: {args.json_report.parent}")
         args.json_report.write_text(
