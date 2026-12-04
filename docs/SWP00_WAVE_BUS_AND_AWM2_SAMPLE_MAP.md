@@ -80,7 +80,8 @@ The new CTest target uses synthetic ROM bytes and explicitly hypothetical mappin
 - per-chip bus windows and reads;
 - 16 MiB materialization and zero-copy ownership transfer into SWP00;
 - refusal to bind hypothesis-only windows by default and atomic failure behavior;
-- end-to-end synthetic PCM16 playback from a physical chip image through the materialized SWP00 map, sample register encoder, key-on and stereo render.
+- end-to-end synthetic PCM16 playback from a physical chip image through the materialized SWP00 map, sample register encoder, key-on and stereo render;
+- separate SWP00 streaming-block smoke fixtures for all four sample formats (PCM16, packed PCM12, PCM8 and compressed DPCM), each reaching non-silent stereo output through the register/key-on/render path.
 - refusal to read hypothesis mappings unless explicitly allowed;
 - overlap, chip-range, zero-size and 24-bit overflow rejection;
 - one-shot and looping sample-record validation;
