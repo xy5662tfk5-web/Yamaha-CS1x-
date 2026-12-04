@@ -41,6 +41,8 @@ Source: Yamaha QY700 Service Manual, DM block diagram, DM circuit diagram and pa
 
 ## Board-trace ledger
 
+Use the [CS1x DM Wave ROM pin-to-net trace worksheet](CS1X_DM_WAVE_ROM_PIN_TRACE_WORKSHEET.md) to record actual DM-board pin continuity, decoder enable/output nets, IC20/IC21 CE/OE and the derived SWP00 address windows. The worksheet deliberately leaves all unmeasured board nets blank.
+
 The [CS1x Wave ROM board-trace ledger](CS1X_WAVE_ROM_TRACE_LEDGER.md) records which component-level facts are established and lists the remaining IC20/IC21/IC9/IC12 continuity and decode work. Do not interpret the related-part IC21 pinout as a verified target pinout.
 
 ## Code
