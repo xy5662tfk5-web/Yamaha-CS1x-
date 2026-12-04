@@ -278,6 +278,7 @@ class Mu10ReferenceParserTests(unittest.TestCase):
         self.assertEqual(sample["loop_point_address_raw_24bit"], 0x923456)
         self.assertEqual(sample["loop_point_address_22bit"], 0x123456)
         self.assertEqual(sample["sample_format"], "dpcm")
+        self.assertIsNone(sample["loop_fraction_6bit"])
         self.assertEqual(sample["dpcm_scale_code"], 4)
         self.assertEqual(sample["dpcm_offset_code"], 2)
         self.assertEqual(sample["pitch_fine_signed"], -2)
