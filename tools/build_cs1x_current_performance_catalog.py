@@ -15,11 +15,19 @@ import pathlib
 from collections import Counter, defaultdict
 from typing import Any
 
-from tools.export_cs1x_current_performance import (
-    CurrentPerformanceError,
-    parse_current_performance,
-    split_sysex_stream,
-)
+try:
+    from tools.export_cs1x_current_performance import (
+        CurrentPerformanceError,
+        parse_current_performance,
+        split_sysex_stream,
+    )
+except ModuleNotFoundError:
+    # Also support direct execution as: python3 tools/build_cs1x_current_performance_catalog.py
+    from export_cs1x_current_performance import (
+        CurrentPerformanceError,
+        parse_current_performance,
+        split_sysex_stream,
+    )
 
 
 def _is_current_page_candidate(path: pathlib.Path) -> tuple[bool, str | None]:
