@@ -97,8 +97,13 @@ class Mu10ReferenceParserTests(unittest.TestCase):
                          [0, 16, 32, 1140, 16, None, 12])
         self.assertEqual(analysis["first_32_descriptor_byte_offset_candidates"],
                          [0, 16, 32, None, 16, None, None])
-        self.assertEqual(analysis["interpretation"], "unresolved")
-        self.assertIn("Do not treat", analysis["note"])
+        self.assertEqual(analysis["interpretation"], "not_directly_verified_for_mu10")
+        self.assertEqual(
+            analysis["most_supported_cross_model_hypothesis"],
+            "relative_byte_offset_to_16_byte_sample_descriptor_table",
+        )
+        self.assertIn("not a direct MU10", analysis["cross_model_evidence"])
+        self.assertIn("before assigning", analysis["note"])
 
 
     def test_reads_mu10_system_rom_from_zip_without_extracting(self) -> None:
@@ -360,7 +365,16 @@ class Mu10ReferenceParserTests(unittest.TestCase):
         self.assertEqual(voice["elements"][0]["wave_id"], 3)
         self.assertEqual(voice["elements"][0]["sample_set_reference_word"], 12)
         self.assertEqual(report["sample_set_reference_records"][3]["raw_reference_word_hex"], "0x000C")
-        self.assertEqual(report["sample_set_reference_analysis"]["interpretation"], "unresolved")
+        self.assertEqual(
+            report["sample_set_reference_analysis"]["interpretation"],
+            "not_directly_verified_for_mu10",
+        )
+        self.assertEqual(
+            report["sample_set_reference_records"][3][
+                "descriptor_index_from_16byte_offset_candidate"
+            ],
+            0,
+        )
         self.assertEqual(report["sample_set_reference_analysis"]["entry_count"], SAMPLE_SET_REFERENCE_COUNT)
         resolved = report["bank_list_records"][1]["programs"][10]
         self.assertEqual(resolved["voice_record_index"], 0)
