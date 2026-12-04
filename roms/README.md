@@ -13,6 +13,17 @@ record the exact chip marking, board revision, dump method, byte size, CRC32, SH
 and SHA-256 in `../docs/ROM_MANIFEST.md`. A matching filename is not proof
 of identity. Preserve original raw dumps; perform byte swapping/deinterleaving on copies.
 
+## MU10 firmware-table reference
+
+The MU10 AWM2 table parser accepts the local MAME `mu10.zip` directly and reads only the unique 512-KiB `xs289a0.ic07` System ROM member. It does not extract or write ROM bytes. The Wave ROM member `xr709a0.ic11` is not used as firmware input.
+
+```sh
+python3 tools/mu10_reference_parser.py /path/to/mu10.zip \
+  --json-report ./mu10-awm2-reference.json
+```
+
+The tool records hashes and checks them against the MAME reference fingerprint; no ROM data is added to Git.
+
 ## Wave ROM 1 reference comparison
 
 CS1x Wave ROM 1 is Yamaha part XR709A00. MAME's MU10 ROM set catalogues a 4 MiB image named `xr709a0.ic11` with CRC32 `4261c0bc` and SHA-1 `5286b933976f9e3a9ca82523b8d591b616cf9479`. The MU10 Service Manual independently identifies IC11 as the same XR709A00 / MX23C3210MC-12 WAVE ROM. The archive is a strong reference candidate, not yet a verified physical CS1x dump.
