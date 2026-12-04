@@ -120,6 +120,11 @@ class Mu10SamplePayloadWindowTests(unittest.TestCase):
         self.assertEqual(underflow["candidate_status"], "address_underflow")
         self.assertIsNone(underflow["data_address"])
         self.assertIsNone(underflow["encoded_byte_length"])
+        outside = build_swp00_sample_candidate({
+            **descriptor, "loop_point_address_24bit": 0x400000 - 1,
+            "attack_length_samples": 0, "loop_length_samples": 4
+        }, 2)
+        self.assertEqual(outside["candidate_status"], "outside_mu10_wave_rom")
 
     def test_swp00_zero_length_one_shot_keeps_two_interpolation_positions(self) -> None:
         candidate = build_swp00_sample_candidate({
