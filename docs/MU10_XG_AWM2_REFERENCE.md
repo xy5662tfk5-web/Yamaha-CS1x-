@@ -145,7 +145,9 @@ All 1,141 MU50 sample descriptors were checked against the resulting 4-MiB byte 
 - every exact read footprint lies inside the 4-MiB image;
 - zero underflows, zero overflows, zero all-`0x00` windows and zero all-`0xFF` windows.
 
-This confirms the MU50 descriptor addresses and format-specific read footprints are internally consistent with its physical Wave ROM image. It does not prove CS1x IC20/IC21 decoding, and the shared MU50/MU10 Wave ROM hash alone does not establish that their firmware Sample Set directories are identical.
+The audit's address windows are scoped to the nominal source-position sweep, MAME's format-specific memory reads, interpolation neighbours and the possible extra PCM position after a fractional loop wrap. They do not claim a worst-case address bound across every MIDI pitch ratio or external pitch modulation; that requires tracing the exact per-voice pitch values and maximum phase step.
+
+This confirms that the MU50 descriptor addresses and nominal format-specific read footprints are internally consistent with its physical Wave ROM image. It does not prove CS1x IC20/IC21 decoding, and the shared MU50/MU10 Wave ROM hash alone does not establish that their firmware Sample Set directories are identical.
 
 Pinned implementation sources:
 - MAME MU50 ROM load order: [ymmu50.cpp at a66f101](https://github.com/mamedev/mame/blob/a66f101c924ed315f0c3dfe12aa2d5a3b7ede99a/src/mame/yamaha/ymmu50.cpp)
