@@ -15,8 +15,12 @@ from tools.audit_mu50_sample_set_offsets import (
     SAMPLE_SET_COUNT,
     SAMPLE_SET_OFFSET,
     audit_firmware,
+    audit_wave_rom_sample_spans,
     read_firmware_inputs,
+    read_wave_rom_pair,
     word_swap_16,
+    MU50_WAVE_ROM_MEMBER_BYTES,
+    MU50_WAVE_ROM_BYTES,
 )
 
 
@@ -129,6 +133,78 @@ class Mu50SampleSetOffsetAuditTests(unittest.TestCase):
                 archive.writestr("nested/xr174c0.ic7", firmware)
             with self.assertRaisesRegex(ValueError, "duplicate xr174c0.ic7"):
                 read_firmware_inputs(archive_path)
+
+
+    def test_reads_two_wave_rom_members_in_mame_address_order(self) -> None:
+        wave1 = bytes([0x11]) * MU50_WAVE_ROM_MEMBER_BYTES
+        wave2 = bytes([0x22]) * MU50_WAVE_ROM_MEMBER_BYTES
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            archive_path = root / "mu50.zip"
+            with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr("xq057c0.ic18", wave1)
+                archive.writestr("xq058c0.ic19", wave2)
+            combined = read_wave_rom_pair(archive_path)
+            self.assertEqual(len(combined), MU50_WAVE_ROM_BYTES)
+            self.assertEqual(combined[:16], bytes([0x11]) * 16)
+            self.assertEqual(combined[MU50_WAVE_ROM_MEMBER_BYTES:MU50_WAVE_ROM_MEMBER_BYTES + 16],
+                             bytes([0x22]) * 16)
+            self.assertEqual({item.name for item in root.iterdir()}, {"mu50.zip"})
+
+    def test_wave_rom_sample_windows_cover_all_four_swp00_formats(self) -> None:
+        wave_rom = bytes(range(256)) * (MU50_WAVE_ROM_BYTES // 256)
+        descriptors = []
+        for format_code in range(4):
+            record = bytearray(16)
+            record[4:6] = (4).to_bytes(2, "big")
+            record[7:9] = (8).to_bytes(2, "big")
+            anchor = 0x100 + format_code * 0x100
+            record[9:12] = anchor.to_bytes(3, "big")
+            record[12] = format_code << 6
+            descriptors.append(bytes(record))
+
+        report = audit_wave_rom_sample_spans(descriptors, wave_rom)
+        validation = report["descriptor_span_validation"]
+        self.assertEqual(validation["descriptor_count"], 4)
+        self.assertEqual(validation["sample_windows_in_range"], 4)
+        self.assertEqual(validation["sample_windows_underflow"], 0)
+        self.assertEqual(validation["sample_windows_overflow"], 0)
+        self.assertTrue(validation["all_windows_in_range"])
+        self.assertEqual(validation["all_zero_sample_windows"], 0)
+        self.assertEqual(validation["all_ff_sample_windows"], 0)
+        self.assertEqual(validation["sample_format_counts"], {
+            "dpcm": 1, "pcm12": 1, "pcm16": 1, "pcm8": 1
+        })
+        self.assertEqual(len(report["sample_window_records"]), 4)
+        self.assertTrue(all(len(item["slice_sha256"]) == 64
+                            for item in report["sample_window_records"]))
+        self.assertFalse(report["mame_reference"]["matches_both"])
+
+    def test_wave_rom_sample_window_underflow_and_overflow_are_detected(self) -> None:
+        wave_rom = bytes(range(256)) * (MU50_WAVE_ROM_BYTES // 256)
+        underflow = bytearray(16)
+        underflow[4:6] = (4).to_bytes(2, "big")
+        underflow[7:9] = (8).to_bytes(2, "big")
+        underflow[9:12] = (2).to_bytes(3, "big")
+        overflow = bytearray(16)
+        overflow[7:9] = (8).to_bytes(2, "big")
+        overflow[9:12] = (MU50_WAVE_ROM_BYTES - 2).to_bytes(3, "big")
+        result = audit_wave_rom_sample_spans(
+            [bytes(underflow), bytes(overflow)], wave_rom
+        )
+        validation = result["descriptor_span_validation"]
+        self.assertEqual(validation["sample_windows_in_range"], 0)
+        self.assertEqual(validation["sample_windows_underflow"], 1)
+        self.assertEqual(validation["sample_windows_overflow"], 1)
+        self.assertFalse(validation["all_windows_in_range"])
+
+    def test_wave_rom_pair_reader_rejects_missing_member(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            archive_path = pathlib.Path(temp_dir) / "missing.zip"
+            with zipfile.ZipFile(archive_path, "w") as archive:
+                archive.writestr("xq057c0.ic18", bytes(MU50_WAVE_ROM_MEMBER_BYTES))
+            with self.assertRaisesRegex(ValueError, "xq058c0.ic19"):
+                read_wave_rom_pair(archive_path)
 
 
 if __name__ == "__main__":
