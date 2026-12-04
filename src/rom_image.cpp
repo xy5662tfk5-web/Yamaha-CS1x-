@@ -4,6 +4,7 @@
 #include <utility>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <stdexcept>
 
 namespace cs1x {
@@ -124,6 +125,46 @@ RomImage RomImage::load(const std::string& path) {
     }
     if (data.empty()) {
         throw std::runtime_error("ROM image is empty: " + path);
+    }
+    return RomImage(std::move(data));
+}
+
+RomImage RomImage::load(const std::string& path, std::size_t expectedBytes) {
+    if (expectedBytes == 0u) {
+        throw std::invalid_argument("Expected ROM image size must be non-zero");
+    }
+    if (expectedBytes >
+        static_cast<std::size_t>(std::numeric_limits<std::streamsize>::max())) {
+        throw std::length_error("Expected ROM image size exceeds stream limits");
+    }
+
+    std::ifstream input(path, std::ios::binary);
+    if (!input) {
+        throw std::runtime_error("Unable to open ROM image: " + path);
+    }
+
+    std::vector<std::uint8_t> data(expectedBytes);
+    input.read(reinterpret_cast<char*>(data.data()),
+               static_cast<std::streamsize>(expectedBytes));
+    const auto bytesRead = input.gcount();
+    if (input.bad()) {
+        throw std::runtime_error("I/O error while reading ROM image: " + path);
+    }
+    if (bytesRead != static_cast<std::streamsize>(expectedBytes)) {
+        throw std::runtime_error(
+            "ROM image has invalid size: expected " +
+            std::to_string(expectedBytes) + " bytes, got " +
+            std::to_string(bytesRead));
+    }
+
+    char extraByte = 0;
+    if (input.get(extraByte)) {
+        throw std::runtime_error(
+            "ROM image has invalid size: expected " +
+            std::to_string(expectedBytes) + " bytes, got more than expected");
+    }
+    if (input.bad()) {
+        throw std::runtime_error("I/O error while checking ROM image size: " + path);
     }
     return RomImage(std::move(data));
 }
