@@ -53,6 +53,10 @@ The tool reports file size, CRC32, SHA-1 and SHA-256. A matching hash proves ide
 
 The current Wave ROM hardware evidence and unresolved IC20/IC21/decoder trace tasks are tracked in [the Wave ROM board-trace ledger](docs/CS1X_WAVE_ROM_TRACE_LEDGER.md).
 
+## Real-CS1x audio reference comparison
+
+The dry/effects capture protocol and the PCM WAV comparison utility are documented in [CS1x Reference Capture and Audio Comparison](docs/CS1X_REFERENCE_CAPTURE_AND_AUDIO_COMPARISON.md). The comparator measures level, error, SNR and normalized correlation without resampling or normalizing either input. No real CS1x reference audio is currently included, so no hardware-equivalence result is claimed.
+
 ## ROM policy
 
 Do not commit Yamaha firmware, Wave ROM contents, service-manual scans, or other copyrighted dumps unless you have the necessary rights. Keep private/local ROM files under `roms/`; `.gitignore` excludes binary images by default. Record hashes and provenance in `docs/ROM_MANIFEST.md` without uploading the image itself.
