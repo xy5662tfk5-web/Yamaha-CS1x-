@@ -74,7 +74,7 @@ class ExportPerformanceLibraryTests(unittest.TestCase):
             root.mkdir()
             report = {
                 "performance_banks": [{
-                    "source": "../outside.syx",
+                    "source": "../../../outside.syx",
                     "source_type": "Performances.zip",
                     "sha256": "0" * 64,
                     "complete_128_slot_bank": True,
