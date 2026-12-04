@@ -218,6 +218,9 @@ class Mu10ReferenceParserTests(unittest.TestCase):
         self.assertEqual(voice["name"], "CS1XREF")
         self.assertEqual(voice["elements"][0]["wave_id"], 3)
         self.assertEqual(voice["elements"][0]["sample_set_reference_word"], 12)
+        self.assertEqual(report["sample_set_reference_records"][3]["raw_reference_word_hex"], "0x000C")
+        self.assertEqual(report["sample_set_reference_analysis"]["interpretation"], "unresolved")
+        self.assertEqual(report["sample_set_reference_analysis"]["entry_count"], SAMPLE_SET_REFERENCE_COUNT)
         resolved = report["bank_list_records"][1]["programs"][10]
         self.assertEqual(resolved["voice_record_index"], 0)
         self.assertEqual(report["sfx_voice_reference_records"][3]["normal_voice_name"], "ALIAS")
