@@ -6,7 +6,7 @@ No ROM binaries are distributed with this repository.
 |---|---|---|---:|---|---|---|
 | CS1X-WAVE-A | Wave ROM 1 — XR709A00 / MX23C3210MC-12 | 4 MiB physical chip | 4,194,304 | TBD | TBD | Not dumped / not verified |
 | CS1X-WAVE-B | Wave ROM 2 — XS291A00 / MSM534021B | 512 KiB physical chip | 524,288 | TBD | TBD | Not dumped / not verified |
-| CS1X-MAIN | Main ROM — 272AV*** | 8 Mbit | 1,048,576 | TBD | TBD | Not dumped / not verified |
+| CS1X-MAIN | Main ROM — IC15 / XR725C00 / 272AV*** | 8 Mbit | 1,048,576 | TBD | TBD | Not dumped / not verified |
 
 ## External comparison leads
 
