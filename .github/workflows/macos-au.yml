@@ -64,6 +64,9 @@ jobs:
           /usr/bin/codesign --verify --deep --strict build/CS1x.component
           /usr/bin/codesign --force --deep --sign - "build/Yamaha CS1x Standalone.app"
           /usr/bin/codesign --verify --deep --strict "build/Yamaha CS1x Standalone.app"
+      - name: Verify two simultaneous independent AU instances
+        run: |
+          build/cs1x_au_multi_instance_smoke "$PWD/build/CS1x.component"
       - name: Smoke launch Standalone app
         run: |
           APP_EXE="build/Yamaha CS1x Standalone.app/Contents/MacOS/Yamaha CS1x Standalone"
