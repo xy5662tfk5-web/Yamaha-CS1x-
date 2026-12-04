@@ -8,23 +8,30 @@ The catalogue is kept separate from the CS1x factory AWM2 sample map. It recover
 
 ## Snapshot analysed
 
-The initial inventory was produced from GitHub Actions artifact `cs1x-uploaded-assets-review`, workflow run 46621998856, artifact ID 15472943599 (uploaded 2026-12-01). The original archive remains unchanged. The strict pass accepted only complete seven-packet Current Performance streams on page `0x60` with all seven Yamaha CS1x checksums valid.
+The initial inventory was produced from GitHub Actions artifact `cs1x-uploaded-assets-review`, workflow run 47290684269, artifact ID 15818768947 (uploaded 2026-12-04). The successful run used commit `78462ac44060d03513a26d8826b383cb1d42a162` on `feature/cs1x-au-plugin`. The original archive remains unchanged. The strict pass accepted only complete seven-packet Current Performance streams on page `0x60` with all seven Yamaha CS1x checksums valid.
 
 | Metric | Result |
 |---|---:|
-| Strict Current Performance snapshots | 192 |
-| Byte-identical source files (unique SHA-256) | 102 |
-| Layer rows | 768 |
-| Enabled Layer rows | 507 |
-| Unique 41-byte Layer payloads | 379 |
-| Unique Bank MSB / LSB / Program selectors across all Layers | 296 |
-| Unique selectors occurring in enabled Layers | 209 |
+| Files scanned by the archive job | 1,022 |
+| Page-0x60 Current Performance candidates | 226 |
+| Strict seven-packet snapshots (all checksums valid) | 181 |
+| Candidates rejected by the strict parser | 45 |
+| Rejected for checksum errors | 36 |
+| Rejected for structural errors | 9 |
+| Unique source SHA-256 hashes among strict snapshots | 87 |
+| Duplicate-source groups among strict snapshots | 51 |
+| Layer rows | 724 |
+| Enabled Layer rows | 475 |
+| Unique 41-byte Layer payloads | 321 |
+| Unique Bank MSB / LSB / Program selectors across all Layers | 247 |
+| Unique selectors occurring in enabled Layers | 175 |
 
-The figures count every occurrence in the source archive. Exact byte-identical files are preserved as multiple source entries, so the 192 snapshots are not 192 independent hardware measurements. The archive's 45 additional page-0x60 candidates with one or more checksum errors are not included in the strict totals.
+The figures count every accepted occurrence in the archive. There are 94 source-file occurrences beyond the 87 unique content hashes, so multiple byte-identical copies are preserved as distinct archive paths. The strict set is therefore not 181 independent hardware measurements. The 45 rejected candidates comprise 36 with one or more invalid Yamaha checksums and 9 with malformed/incomplete structure; they are kept in the manifest with their rejection reason, not in the strict Layer CSV.
 
-The layer ranges observed in this collection are useful for choosing test cases:
-- 698 of 768 layer rows use the full MIDI key span 0–127; the remaining rows include split-key examples.
-- 745 of 768 rows use velocity range 1–127; only a small subset contains other velocity windows.
+The layer ranges observed in the strict collection are useful for choosing test cases:
+- 666 of 724 Layer rows use the full MIDI key span 0–127; 58 rows use other key ranges.
+- 698 of 724 rows use velocity range 1–127; the remaining rows include other velocity windows.
+- 475 of 724 rows are enabled; mute/disabled rows are preserved rather than dropped.
 - Layer enabled/mute state varies independently of the stored selector and range bytes. Disabled layers are retained in the data but not counted as active selectors.
 
 These are observed distribution counts, not claims about the complete factory preset population.
