@@ -132,7 +132,7 @@ The SPSC ingress and audio timeline queues are fixed-capacity and
 allocation-free; audio-side transfer uses peek/commit so timeline backpressure
 does not discard producer events. End-to-end Performance and Multi SPSC render
 tests transfer, dispatch and render two producer events in a prepared 32-frame
-block with zero heap allocations. Panel-aware SPSC tests also cover applying
+block with zero heap allocations. The four-element XG Multi SPSC regression also runs Note On, Part Sustain-down, Note Off and Sustain-up through the sample-frame callback, requires non-silent output, verifies the held group is fully released, and measures zero heap allocations during the render. These are synthetic voice fixtures, not original CS1x preset data. Panel-aware SPSC tests also cover applying
 Master Output Volume after PCM rendering with zero allocations.
 
 The current branch CI passes 19/19 CTest on Linux and Intel macOS 12. These
