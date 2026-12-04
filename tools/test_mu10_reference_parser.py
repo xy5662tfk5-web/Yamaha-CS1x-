@@ -84,6 +84,8 @@ class Mu10ReferenceParserTests(unittest.TestCase):
         self.assertEqual(analysis["unique_raw_word_count"], 6)
         self.assertEqual(analysis["duplicate_entry_count"], 1)
         self.assertEqual(analysis["zero_value_count"], 1)
+        self.assertEqual(analysis["top_16_raw_word_frequencies"][0],
+                         {"raw_reference_word": 16, "count": 2})
         self.assertEqual(analysis["descriptor_ordinal_candidate_count"], 6)
         self.assertEqual(analysis["descriptor_byte_offset_candidate_count"], 4)
         self.assertEqual(analysis["first_32_descriptor_ordinal_candidates"],
