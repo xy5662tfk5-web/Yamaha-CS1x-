@@ -45,3 +45,7 @@ The ordinary **Load Verified Runtime Bundle…** item does not enable hypothesis
 3. CS1x CPU firmware extraction and reverse-engineering of its AWM2 descriptors, element tables, voice selectors, pitch, amplitude/filter envelopes, LFO and effects setup.
 4. A verified CS1x factory Performance/SysEx and enough captured reference output or register writes to calibrate the control translation.
 5. A run-time bundle generated from those CS1x-specific records; only then should the normal evidence-strict AU/Standalone path be considered authentic.
+
+## DSP output initialization for the reference audition
+
+The current SWP00 model clears its internal coefficient RAM on reset. The final left/right dry-output stages multiply by coefficients at `m_const[0xBE]` and `m_const[0x01]`; when those remain zero, even a correctly mapped and keyed-on waveform is silent. In the explicit hypothesis-enabled reference mode only, the runtime writes `0x0080` to those two coefficient words (unity gain) to expose the dry sample path. No other MEG/chorus/reverb/variation coefficient image is claimed to be recovered. This is an engineering audition bypass, not the Yamaha 8032 DSP initialization sequence.
