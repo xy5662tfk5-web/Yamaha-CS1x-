@@ -1588,6 +1588,16 @@ static int runMultiPartDispatcherTestSuite() {
     secondDrumElement.sourceNote = "synthetic second Drum Setup element";
     assert(multiElementDrumVoices.addZone(secondDrumElement) ==
            Awm2VoiceMapStatus::Prepared);
+    for (std::uint8_t elementIndex = 2; elementIndex < 4; ++elementIndex) {
+        Awm2VoiceZone element = multiElementDrumVoices.zones().front();
+        element.id = "drum-setup-0-127-0-1-k60-element-" +
+                     std::to_string(elementIndex);
+        element.elementIndex = elementIndex;
+        element.sourceNote =
+            "synthetic Drum Setup element fixture; not Yamaha factory data";
+        assert(multiElementDrumVoices.addZone(element) ==
+               Awm2VoiceMapStatus::Prepared);
+    }
     Swp00 multiElementDrumSwp;
     Swp00VoiceDispatcher multiElementDrumDispatcher(
         multiElementDrumSwp, multiElementDrumVoices, samples, bus);
@@ -1612,22 +1622,28 @@ static int runMultiPartDispatcherTestSuite() {
         multiElementDrumDispatcher.noteOnDrumSetup(
             multiElementDrumState, 9, 60, 100, true);
     assert(multiElementDrumStart.status == Swp00NoteOnStatus::Started);
-    assert(multiElementDrumStart.startedVoiceCount == 2);
+    assert(multiElementDrumStart.startedVoiceCount == 4);
     assert(multiElementDrumStart.layers.size() == 1);
-    assert(multiElementDrumStart.layers[0].elementCount == 2);
+    assert(multiElementDrumStart.layers[0].elementCount == 4);
     assert(multiElementDrumStart.layers[0].drumSetupIndex == 0);
     assert(multiElementDrumStart.layers[0].elementChannels[0] == 0);
     assert(multiElementDrumStart.layers[0].elementChannels[1] == 1);
+    assert(multiElementDrumStart.layers[0].elementChannels[2] == 2);
+    assert(multiElementDrumStart.layers[0].elementChannels[3] == 3);
     assertEnvelopeMode(multiElementDrumSwp, 0, 0);
     assertEnvelopeMode(multiElementDrumSwp, 1, 0);
+    assertEnvelopeMode(multiElementDrumSwp, 2, 0);
+    assertEnvelopeMode(multiElementDrumSwp, 3, 0);
     const auto multiElementDrumOff =
         multiElementDrumDispatcher.noteOffMultiPart(
             9, 60, releaseSpeeds);
     assert(multiElementDrumOff.status == Swp00NoteOffStatus::Released);
-    assert(multiElementDrumOff.releasedVoiceCount == 2);
+    assert(multiElementDrumOff.releasedVoiceCount == 4);
     assert(multiElementDrumDispatcher.heldNoteCount() == 0);
     assertEnvelopeMode(multiElementDrumSwp, 0, 2);
     assertEnvelopeMode(multiElementDrumSwp, 1, 2);
+    assertEnvelopeMode(multiElementDrumSwp, 2, 2);
+    assertEnvelopeMode(multiElementDrumSwp, 3, 2);
 
     // Prepared grouped Drum Setup events must also stay allocation-free on
     // the realtime thread, including the shared Drum Note Off path.
@@ -1661,9 +1677,9 @@ static int runMultiPartDispatcherTestSuite() {
         9, 60, releaseSpeeds, multiElementDrumAuditOff);
     trackHeapAllocations.store(false, std::memory_order_relaxed);
     assert(multiElementDrumAuditOn.status == Swp00NoteOnStatus::Started);
-    assert(multiElementDrumAuditOn.startedVoiceCount == 2);
+    assert(multiElementDrumAuditOn.startedVoiceCount == 4);
     assert(multiElementDrumAuditOff.status == Swp00NoteOffStatus::Released);
-    assert(multiElementDrumAuditOff.releasedVoiceCount == 2);
+    assert(multiElementDrumAuditOff.releasedVoiceCount == 4);
     assert(multiElementDrumAuditDispatcher.heldNoteCount() == 0);
     assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
 
