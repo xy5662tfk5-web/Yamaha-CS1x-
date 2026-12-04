@@ -62,11 +62,11 @@ The IC20 component pinout is available from the exact MX23C3210MC-12 datasheet a
 
 The CS1x service-manual parts list identifies IC21 as Yamaha part `XS291A00`, device `MSM534021B`, function `ROM 4M (WAVE2)`. The indexed OKI device description identifies the MSM534021B as a 524,288-word × 8-bit Mask ROM (4 Mbit), on a single 5.0 V supply with TTL-compatible I/O. This is consistent with the 512-KiB Wave ROM 2 capacity enforced by the repository's ROM inventory.
 
-The service-manual parts list confirms device identity and 4-Mbit capacity. The indexed catalog entry is secondary evidence for 524,288 × 8 organization and a 5-V TTL interface; it does **not** provide a sufficiently readable primary pin-configuration drawing for this exact suffix. The existing 32-pin table in `cs1x_ic21_pinout_candidate.hpp` is transcribed from related part MSM534001E and remains tagged `RelatedPartOnly`; do not use its CE/OE/address pin numbers as verified MSM534021B connections. The board-side net trace to IC21 pins, including address-bit order, CE and OE, remains open.
+The service-manual parts list confirms device identity and 4-Mbit capacity. An OKI Semiconductor indexed OCR record for the exact `MSM534021B` marking describes 524,288-word × 8-bit organization, a single 5.0-V supply and TTL-compatible I/O. This is useful exact-marking evidence for the electrical organization, but the retrieved record does **not** provide a sufficiently legible primary pin-configuration drawing or an unambiguous package top-view for this exact suffix. The existing 32-pin table in `cs1x_ic21_pinout_candidate.hpp` is transcribed from related part MSM534001E and remains tagged `RelatedPartOnly`; do not use its CE/OE/address pin numbers as verified MSM534021B connections. The board-side net trace to IC21 pins, including address-bit order, CE and OE, remains open.
 
 Sources:
 - Yamaha CS1x Service Manual, IC parts list / Wave ROM 2 identity: https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf
-- OKI MSM534021B indexed device description: https://www.datasheetarchive.com/?q=4031b
+- OKI MSM534021B indexed device description: https://www.datasheetarchive.com/?q=0d210
 
 ## Board-trace status encoded in C++
 
