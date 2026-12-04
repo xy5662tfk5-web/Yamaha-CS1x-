@@ -57,6 +57,8 @@ The QY700 parts inventory separately names IC14 TC74AC139F decoder and IC20 TC14
 
 **Evidence effect:** QY700 strengthens confidence in the 24-bit MA / 8-bit MD package-pin reference, and confirms that the same SWP00 package family was paired with the exact CS1x IC20 ROM part. It does not resolve the CS1x board's address decoding, IC21 wiring, or memory windows.
 
+**QY700 host-side decode signals worth checking on the schematic:** the QY700 IC20 TC14L010A gate-array pin table lists active-low outputs `/SROM` (pin 44), `/DROM` (45), `/PROM1–/PROM4` (46–49), `/SRAM` (50), `/SWP1` (52) and `/SWP2` (53). This identifies concrete signal names and package pins for that QY700 gate array. It does **not** establish which output, if any, is connected to the Wave ROM IC32 CE/OE; do not equate `/DROM` or `/SROM` with the Wave ROM select without tracing the printed DM schematic. The gate-array pin table is a QY700-only reference and is not transferable to the CS1x IC9/IC12 decoder design.
+
 Sources:
 - Yamaha QY700 Service Manual, SWP00 LSI pin description, printed page 19: https://medias.audiofanzine.com/files/qy700-service-manual-481770.pdf#page=19
 - Yamaha QY700 Service Manual, DM circuit diagram 1/2, printed page 76: https://medias.audiofanzine.com/files/qy700-service-manual-481770.pdf#page=75
