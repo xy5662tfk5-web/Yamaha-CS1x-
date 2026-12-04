@@ -231,6 +231,32 @@ int main(int argc, char** argv) {
         return fail("could not send MIDI note to second AU", status);
     }
 
+    // Logic can deliver bursts of controller automation around region/track
+    // changes. Deliberately exceed the fixed MIDI ingress capacity on BOTH
+    // instances. A full/busy per-instance queue must be accounted for locally
+    // and must never be surfaced as an Audio Unit error to the host.
+    for (UInt32 event = 0; event < 600; ++event) {
+        const UInt8 value = static_cast<UInt8>(event & 0x7fU);
+        status = MusicDeviceMIDIEvent(first, 0xb0, 1, value, 0);
+        if (status != noErr) {
+            AudioUnitUninitialize(first);
+            AudioUnitUninitialize(second);
+            AudioComponentInstanceDispose(second);
+            AudioComponentInstanceDispose(first);
+            CFRelease(bundle);
+            return fail("first AU rejected a dense MIDI controller burst", status);
+        }
+        status = MusicDeviceMIDIEvent(second, 0xb0, 1, value, 0);
+        if (status != noErr) {
+            AudioUnitUninitialize(first);
+            AudioUnitUninitialize(second);
+            AudioComponentInstanceDispose(second);
+            AudioComponentInstanceDispose(first);
+            CFRelease(bundle);
+            return fail("second AU rejected a dense MIDI controller burst", status);
+        }
+    }
+
     std::vector<float> firstSamples;
     std::vector<float> secondSamples;
     bool firstAudible = false;
