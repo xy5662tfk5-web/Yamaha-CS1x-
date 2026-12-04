@@ -67,7 +67,7 @@ jobs:
       - name: Create synthetic hypothesis runtime for AU host test
         run: |
           RUNTIME_DIR="${RUNNER_TEMP}/cs1x-au-runtime-fixture"
-          build/cs1x_runtime_session_test --write-fixture "$RUNTIME_DIR"
+          python3 tools/generate_au_runtime_test_bundle.py "$RUNTIME_DIR"
           test -f "$RUNTIME_DIR/runtime.ini"
           test -f "$RUNTIME_DIR/wave1.bin"
       - name: Verify two simultaneous independent AU instances with ROM runtime
