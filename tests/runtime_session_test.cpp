@@ -288,13 +288,13 @@ int main() {
     const auto xgElementRoot = fs::temp_directory_path() / "cs1x-runtime-session-xg-elements";
     fs::remove_all(xgElementRoot, ec);
     createBundle(xgElementRoot, true);
-    const auto xgProgram = resolveVoice(0, 0, 1);
+    const auto xgProgram = resolveVoice(0, 0, 3);
     assert(xgProgram.hasElementCount());
     assert(xgProgram.elementCount >= 1 && xgProgram.elementCount <= 4);
-    writeBytes(xgElementRoot / "performance.syx", makePerformanceSysEx(0, 0, 0));
+    writeBytes(xgElementRoot / "performance.syx", makePerformanceSysEx(0, 0, 2));
     std::string completeXgZones;
     for (std::uint8_t element = 0; element < xgProgram.elementCount; ++element)
-        completeXgZones += makeVoiceRecordV3(element, 0, 0, 1) + "\n";
+        completeXgZones += makeVoiceRecordV3(element, 0, 0, 3) + "\n";
     writeText(xgElementRoot / "voices.psv",
         "# XG Bank 0 Program 1 with every documented EL element\n" + completeXgZones);
     Cs1xRuntimeSession completeXgElementsSession;
