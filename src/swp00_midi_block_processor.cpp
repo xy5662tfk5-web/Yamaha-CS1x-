@@ -245,6 +245,26 @@ static Swp00MidiBlockResult renderSwp00MultiPartMidiBlockImpl(
                 drumNoteOnScratch.status == Swp00NoteOnStatus::Started ||
                 drumNoteOnScratch.status == Swp00NoteOnStatus::PartiallyStarted;
             accepted = melodicStarted || drumsStarted;
+            if (!accepted) {
+                std::fprintf(stderr,
+                    "[multi-noteon-detail] melodicStatus=%u started=%zu layers=%zu drumStatus=%u drumStarted=%zu drumLayers=%zu\n",
+                    static_cast<unsigned>(melodicNoteOnScratch.status),
+                    melodicNoteOnScratch.startedVoiceCount,
+                    melodicNoteOnScratch.layers.size(),
+                    static_cast<unsigned>(drumNoteOnScratch.status),
+                    drumNoteOnScratch.startedVoiceCount,
+                    drumNoteOnScratch.layers.size());
+                for (const auto& layer : melodicNoteOnScratch.layers) {
+                    std::fprintf(stderr,
+                        "[multi-noteon-layer] part=%u status=%u map=%u elements=%u message=%.*s\n",
+                        static_cast<unsigned>(layer.layerIndex),
+                        static_cast<unsigned>(layer.status),
+                        static_cast<unsigned>(layer.voiceMapStatus),
+                        static_cast<unsigned>(layer.elementCount),
+                        static_cast<int>(layer.message.view().size()),
+                        layer.message.view().data());
+                }
+            }
             break;
         }
         case Swp00MidiEventType::NoteOff: {
