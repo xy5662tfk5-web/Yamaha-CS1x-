@@ -223,18 +223,7 @@ void createBundle(const fs::path& root, bool includeElementIndex = false) {
 }
 } // namespace
 
-int main(int argc, char** argv) {
-    // CI helper: materialize a complete, explicitly hypothesis-tagged V3
-    // runtime bundle so the macOS Audio Unit host smoke test exercises the
-    // actual ROM-loading/SWP00 path, not only the no-bundle audition fallback.
-    if (argc == 3 && std::string(argv[1]) == "--write-fixture") {
-        const fs::path fixtureRoot(argv[2]);
-        std::error_code fixtureError;
-        fs::remove_all(fixtureRoot, fixtureError);
-        createBundle(fixtureRoot, true);
-        return 0;
-    }
-
+int main() {
     const auto root = fs::temp_directory_path() / "cs1x-runtime-session-test";
     std::error_code ec;
     fs::remove_all(root, ec);
