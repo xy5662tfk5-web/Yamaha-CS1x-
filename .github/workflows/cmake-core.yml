@@ -48,3 +48,6 @@ jobs:
 
       - name: Run CTest suite
         run: ctest --test-dir build --output-on-failure
+      
+      - name: Test C++ Wave ROM audit CLI end-to-end
+        run: python3 tools/test_cs1x_wave_rom_audit.py --exe build/cs1x_wave_rom_audit
