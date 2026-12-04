@@ -161,6 +161,17 @@ Each melodic exported record contains a synthetic MU10-only ID, format-control b
 
 This output is intentionally **not inserted into the C++ `Awm2SampleMap` or `Awm2VoiceMap`**. The sample candidates lack a verified CS1x logical bus window, the original Wave ID → descriptor/group relationship is still unresolved, and no verified CS1x voice-zone references point to these descriptor IDs. The exporter is a bridge for comparison and future conversion when an actual local MU10 firmware dump is supplied; it does not make MU10 sound data a CS1x preset bank.
 
+## Running the parser from a MAME ZIP
+
+The parser accepts either a raw 512-KiB `xs289a0.ic07` dump or a local MAME `mu10.zip`. ZIP input is read in place: it looks for exactly one member whose basename is `xs289a0.ic07`, checks its uncompressed size, and reads it directly into memory. It does not extract the member or modify the archive. The 4-MiB `xr709a0.ic11` Wave ROM member is ignored by this firmware-table parser.
+
+```sh
+python3 tools/mu10_reference_parser.py /path/to/mu10.zip \
+  --json-report ./mu10-awm2-reference.json
+```
+
+The JSON contains firmware hashes, parsed table records, sample candidates and Wave ID reference diagnostics; it does not contain copied firmware bytes. The tool compares the input against the known MAME firmware CRC32/SHA-1 and reports whether the hashes match. A hash match is an identity/integrity check against that reference image, not proof of a CS1x dump or a CS1x-compatible sample map.
+
 ## Related Yamaha SXGWAVE table: a structural lead, not a MU10 decode
 
 A community reverse-engineering note for the separate Yamaha `SXGWAVE4.TBL / SXGWAVE2.TBL` format documents a two-stage waveform lookup: a `dataSeg15` table of 16-bit values points by byte offset into a `dataSeg16` array of 16-byte `WaveEntry` records. Its voice-resolution path is program → prevoice/element → `seg15_idx` → `seg16` WaveEntry, and the WaveEntry contains 24-bit sample-base, negative pre-loop offset, loop offset, format flags and key-range fields. This is useful as an **architectural analogy** for the currently unresolved MU10 indirection, not as a decoding specification for MU10.
