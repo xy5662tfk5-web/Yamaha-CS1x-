@@ -49,7 +49,7 @@ int main() {
     }};
     for (std::size_t i = 0; i < expectedAddressNames.size(); ++i) {
         assert(Candidate::comparisonAddressPins[i].signal == expectedAddressNames[i]);
-        assert(Candidate::addressPins[i].pin == expectedAddressNumbers[i]);
+        assert(Candidate::comparisonAddressPins[i].pin == expectedAddressNumbers[i]);
     }
 
     const std::array<std::string_view, 8> expectedDataNames{{
@@ -60,7 +60,7 @@ int main() {
     }};
     for (std::size_t i = 0; i < expectedDataNames.size(); ++i) {
         assert(Candidate::comparisonDataPins[i].signal == expectedDataNames[i]);
-        assert(Candidate::dataPins[i].pin == expectedDataNumbers[i]);
+        assert(Candidate::comparisonDataPins[i].pin == expectedDataNumbers[i]);
     }
 
     return 0;
