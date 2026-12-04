@@ -18,6 +18,9 @@ struct Cs1xMx23c3210Ic20Pinout {
     static constexpr std::string_view referenceDesignator = "IC20";
     static constexpr std::string_view partMarking = "MX23C3210MC-12";
     static constexpr std::uint8_t packagePins = 44;
+    static constexpr bool exactComponentPinoutVerified = true;
+    static constexpr bool boardNetConnectionsVerified = false;
+    static constexpr bool byteModeBoardStrapVerified = false;
     static constexpr std::uint32_t capacityBytes = 4u * 1024u * 1024u;
     static constexpr std::uint8_t cePin = 12;
     static constexpr std::uint8_t vssPin1 = 13;
