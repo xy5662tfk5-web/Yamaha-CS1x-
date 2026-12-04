@@ -21,12 +21,41 @@ MAME's MU10 driver (src/mame/yamaha/ymmu10.cpp) defines a 4 MiB SWP00 waveform R
 - CRC32: `4261c0bc`
 - SHA-1: `5286b933976f9e3a9ca82523b8d591b616cf9479`
 
-The public MAME ROM catalogue lists `mu10.zip` and includes `xr709a0.ic11` with CRC32 `4261c0bc`. The catalogue indicates that its download controls require JavaScript. The archive listing is evidence that this file is publicly catalogued; this repository has not downloaded or embedded the archive, and the binary has not yet been hash-checked locally.
+The public MAME ROM catalogue lists `mu10.zip` and includes `xr709a0.ic11` with CRC32 `4261c0bc`. The catalogue indicates that its download controls require JavaScript. The archive listing alone is not the binary, but the supplied MU50 ZIP provides an independently verifiable route to the same content, described below.
+
+## Exact MU50 pair match verified from the user-supplied archive
+
+The user supplied `mu50.zip`. The MAME MU50 driver maps the two waveform files into the SWP00 region in this order:
+
+| MU50 archive member | MAME SWP00 offset | Size | CRC32 |
+|---|---:|---:|---|
+| `xq057c0.ic18` | `0x000000` | 2,097,152 bytes | `d4adbc7e` |
+| `xq058c0.ic19` | `0x200000` | 2,097,152 bytes | `7b68f475` |
+
+Concatenating those exact two user-supplied members in the MAME-declared address order produces a 4,194,304-byte image with:
+
+- CRC32: `4261c0bc`
+- SHA-1: `5286b933976f9e3a9ca82523b8d591b616cf9479`
+- SHA-256: `9756a9371d3c057b6fd7e1d6716c5e31fac9515356d056ab1ce651306a53ace9`
+
+The CRC32 and SHA-1 are an exact match to MAME's published `xr709a0.ic11` reference. This is a direct byte-content verification of the uploaded MU50 pair against the known MU10 image digest, not merely a part-number or capacity comparison.
+
+**CS1x implication:** CS1x IC20 is specified as Yamaha `XR709A00` / Macronix `MX23C3210MC-12`, the same Yamaha ROM part and physical mask-ROM marking used by MU10 IC11. The MU50 pair is therefore a high-confidence reference candidate for the CS1x IC20 content. It is still not a physical read of the user's specific CS1x IC20; a direct board dump and matching hash would close that final provenance gap.
+
+A derived 4 MiB candidate file and a JSON audit were generated from the supplied archive for the user. The source ROM members are not committed to this repository. The new `tools/audit_mu50_wave_rom_pair.py` utility reproduces the member selection, order, individual hashes and combined comparison from a user's own MU50 ZIP.
 A second independent index listing (NZBKing's Usenet file catalogue) also names `xr709a0.ic11` as 4,194,304 bytes and `xs289a0.ic07` as 524,288 bytes. This corroborates the two member sizes but is an index listing, not a downloaded or cryptographically verified image; the 512 KiB `xs289a0.ic07` remains the MU10 system ROM, not CS1x Wave ROM 2.
 
 A Component Sense listing describes `GMS963200-B` as a part “also known as MX23C3210MC-12” and lists old-stock date codes. This is only a component-supply/cross-reference lead: the seller does not identify any Yamaha XR709A00 programming or waveform content. A mask ROM cannot be assumed to contain Yamaha data just because its electrical part family is similar, so this listing is not a Wave ROM source and is not a validated donor.
 
 **Conclusion:** `xr709a0.ic11` is the strongest located reference candidate for CS1x Wave ROM 1. The exact Yamaha part number and physical ROM marking match across the CS1x and MU10 service manuals, with QY700 providing a third hardware cross-check. A raw CS1x IC20 dump is still required to prove byte-for-byte identity and rule out mask revisions or board-specific variants.
+
+## MU50 ZIP: do not confuse CPU BIOS alternatives with Wave ROM
+
+The same uploaded MU50 archive contains three 512 KiB images: `xq332e0.bin`, `xr174c0.ic7` and `yamaha_mu50.bin`. MAME places them in the `mu50cpu` region as alternative MU50 firmware/BIOS versions, not in the SWP00 sample region. None is the CS1x IC21 Wave ROM 2.
+
+The separate user-supplied `mulcd.zip` contains a 4 KiB HD44780U character ROM and an SVG LCD artwork/layout file. This is an LCD device archive, not sound waveform data.
+
+The supplied `CS1xEdit.zip` is CS1x-Edit V1.24 software (EXE, DLLs, help, README and FILE_ID). It contains no `.syx`, `.mid`, `.bin` or factory Performance-bank payload. Its help is valuable for editor behavior but is not a factory bank itself.
 
 ## Important 512 KiB file-name trap
 
@@ -101,6 +130,18 @@ The CS2x's two 8-MiB ROMs could be a later comparison source for overlapping CS1
 ## MU50 connection
 
 MAME's MU10 driver describes MU10 as essentially a screen-less MU50 using SWP00 and identical wave ROM content. The MU50 implementation separately maps two 2 MiB mask ROMs into the same 4 MiB SWP00 wave region. This provides an additional reference layout, but the single-ROM MU10 image is the cleaner direct comparison because its Yamaha part number corresponds to CS1x XR709A00.
+
+## Reproducing the MU50 pair comparison
+
+Run this against a MAME-compatible `mu50.zip`:
+
+```sh
+python3 tools/audit_mu50_wave_rom_pair.py /path/to/mu50.zip \
+  --write-combined /path/to/xr709a00-wave1-reference.bin \
+  --json /path/to/mu50-wave-rom-audit.json
+```
+
+The tool checks both 2 MiB members by exact basename and expected size, concatenates them in MAME SWP00 offset order, computes CRC32/SHA-1/SHA-256, and compares the combined image to the published MU10 CRC32 and SHA-1. It never edits the input ZIP. The derived output is a reference candidate, not a claim that the user's physical CS1x chip has already been read.
 
 ## Tooling in this repository
 
