@@ -102,7 +102,7 @@ class Mu10ReferenceParserTests(unittest.TestCase):
             analysis["most_supported_cross_model_hypothesis"],
             "relative_byte_offset_to_16_byte_sample_descriptor_table",
         )
-        self.assertIn("not a direct MU10", analysis["cross_model_evidence"])
+        self.assertIn("not yet a direct MU10", analysis["cross_model_evidence"])
         self.assertIn("before assigning", analysis["note"])
 
 
