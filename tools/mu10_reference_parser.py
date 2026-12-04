@@ -242,9 +242,13 @@ def build_swp00_sample_candidate(
         data_address = None
         encoded_length = None
     else:
-        status = "candidate_only"
         data_address = loop_anchor - pre_loop_bytes
         encoded_length = pre_loop_bytes + post_anchor_bytes
+        status = (
+            "outside_mu10_wave_rom"
+            if data_address + encoded_length > MU10_WAVE_ROM_BYTES
+            else "candidate_only"
+        )
 
     return {
         "id": f"MU10_SAMPLE_{descriptor_index:04d}",
@@ -739,6 +743,10 @@ def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict
         "swp00_sample_candidates_with_invalid_span": sum(
             1 for sample in sample_candidate_records
             if sample["candidate_status"] == "invalid_span"
+        ),
+        "swp00_sample_candidates_outside_mu10_wave_rom": sum(
+            1 for sample in sample_candidate_records
+            if sample["candidate_status"] == "outside_mu10_wave_rom"
         ),
         "swp00_sample_candidates_unsupported_format": sum(
             1 for sample in sample_candidate_records
