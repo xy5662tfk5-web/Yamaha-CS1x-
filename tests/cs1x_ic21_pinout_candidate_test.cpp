@@ -12,6 +12,12 @@ int main() {
     static_assert(Candidate::packagePins == 32);
     static_assert(Candidate::addressBits == 19);
     static_assert(Candidate::dataBits == 8);
+    static_assert(Candidate::exactTargetOrganizationVerified);
+    static_assert(Candidate::targetCapacityBytes == 0x080000);
+    static_assert(Candidate::targetLogicalAddressBits == 19);
+    static_assert(Candidate::targetLogicalDataBits == 8);
+    static_assert(!Candidate::exactTargetPartPinoutVerified);
+    static_assert(!Candidate::boardNetConnectionsVerified);
     static_assert(Candidate::evidence ==
                   cs1x::Cs1xRomPinoutEvidence::RelatedPartOnly);
     static_assert(!Candidate::exactTargetPartPinoutVerified);
@@ -21,6 +27,7 @@ int main() {
     assert(Candidate::targetPartMarking == "MSM534021B");
     assert(Candidate::targetYamahaPartNumber == "XS291A00");
     assert(Candidate::comparisonPartMarking == "MSM534001E");
+    assert(!Candidate::targetOrganizationSource.empty());
     assert(Candidate::chipEnablePin == 22);
     assert(Candidate::outputEnablePin == 24);
     assert(Candidate::groundPin == 16);
