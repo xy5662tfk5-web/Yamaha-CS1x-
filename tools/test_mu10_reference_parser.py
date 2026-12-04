@@ -141,7 +141,7 @@ class Mu10ReferenceParserTests(unittest.TestCase):
 
             not_zip = root / "not-zip.zip"
             not_zip.write_bytes(b"not an archive")
-            with self.assertRaisesRegex(ValueError, "invalid MU10 ZIP"):
+            with self.assertRaisesRegex(ValueError, "invalid MAME ZIP archive"):
                 read_mu10_firmware_input(not_zip)
 
 
