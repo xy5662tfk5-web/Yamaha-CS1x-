@@ -87,8 +87,25 @@ bool encodeSwp00SampleRegisterWrites(
     bool allowHypothesis,
     FixedString<255>* error);
 
+struct Swp00SampleReadFootprint {
+    // Signed byte offsets relative to loopAnchorAddress. start is inclusive,
+    // end is exclusive. This covers the nominal source-position sweep and
+    // every 16-bit/byte read used by the SWP00 interpolation decoder.
+    std::int64_t startOffsetFromLoopAnchor{};
+    std::int64_t endOffsetFromLoopAnchor{};
+};
+
 class Awm2SampleMap {
 public:
+    // Exact nominal SWP00 streaming-block read footprint, including the
+    // format-specific interpolation neighbour and possible extra PCM sample
+    // after fractional loop wrap. It is not a worst-case bound for arbitrary
+    // pitch ratios that can skip multiple source positions per output frame.
+    static bool calculateReadFootprint(
+        std::uint32_t preLoopSamples,
+        std::uint32_t loopSamples,
+        std::uint8_t formatControl,
+        Swp00SampleReadFootprint& footprint) noexcept;
     // Packed bytes for a contiguous run of samples (without a following
     // interpolation guard sample).
     static std::size_t minimumEncodedBytes(std::uint64_t sampleCount,
