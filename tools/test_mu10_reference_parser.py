@@ -222,6 +222,18 @@ class Mu10ReferenceParserTests(unittest.TestCase):
             0x4B3AE,
         )
 
+
+    def test_melodic_dpcm_keeps_mutable_offset_and_swp00_mode_separate(self) -> None:
+        record = bytearray(16)
+        record[12] = 0xC1  # DPCM, scale 0, low mode/offset bits 1
+        parsed = parse_sample_descriptor(bytes(record), 0)
+        self.assertEqual(parsed["sample_format"], "dpcm")
+        self.assertEqual(parsed["dpcm_scale_code"], 0)
+        self.assertEqual(parsed["mutable_dpcm_offset_code"], 1)
+        self.assertEqual(parsed["swp00_dpcm_smoothing_mode"], 1)
+        self.assertEqual(parsed["swp00_dpcm_smoothing"], "3/4")
+        self.assertIsNone(parsed["loop_fraction_6bit"])
+
     def test_format_code_mapping_is_explicit_and_keeps_raw_control(self) -> None:
         base = bytearray(16)
         for code, expected in ((0, "unknown"), (1, "pcm12"), (2, "pcm8"), (3, "dpcm")):
@@ -393,7 +405,9 @@ class Mu10ReferenceParserTests(unittest.TestCase):
         self.assertEqual(sample["sample_format"], "dpcm")
         self.assertIsNone(sample["loop_fraction_6bit"])
         self.assertEqual(sample["dpcm_scale_code"], 4)
-        self.assertEqual(sample["dpcm_offset_code"], 2)
+        self.assertEqual(sample["mutable_dpcm_offset_code"], 2)
+        self.assertEqual(sample["swp00_dpcm_smoothing_mode"], 2)
+        self.assertEqual(sample["swp00_dpcm_smoothing"], "1/2")
         self.assertEqual(sample["pitch_fine_signed"], -2)
         self.assertEqual(sample["pitch_coarse_signed"], 3)
 
