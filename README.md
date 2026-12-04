@@ -68,9 +68,12 @@ Send the request to a CS1x in Performance Mode, record its MIDI OUT reply unmodi
 
 ```sh
 build/cs1x_inspect captures/cs1x-current-performance.syx
+python3 tools/export_cs1x_current_performance.py captures/cs1x-current-performance.syx \
+  --json-report captures/cs1x-current-performance.json \
+  --layers-csv captures/cs1x-current-performance-layers.csv
 ```
 
-This recovers real Performance/Common/Layer assignments, but not Wave IDs or the physical AWM2 sample directory. The MIDI request format and capture steps are documented in [CS1x SysEx Format](docs/CS1X_SYSEX_FORMAT.md). The dry/effects audio procedure and PCM WAV comparator are documented in [CS1x Reference Capture and Audio Comparison](docs/CS1X_REFERENCE_CAPTURE_AND_AUDIO_COMPARISON.md). No real CS1x Performance reply or reference audio is currently included, so no hardware-equivalence result is claimed.
+The exporter validates the seven-packet Current Performance reply and produces a hashed JSON evidence report plus a compact four-layer CSV. This recovers real Performance/Common/Layer assignments, but not Wave IDs or the physical AWM2 sample directory. The MIDI request format and capture steps are documented in [CS1x SysEx Format](docs/CS1X_SYSEX_FORMAT.md). The dry/effects audio procedure and PCM WAV comparator are documented in [CS1x Reference Capture and Audio Comparison](docs/CS1X_REFERENCE_CAPTURE_AND_AUDIO_COMPARISON.md). No real CS1x Performance reply or reference audio is currently included, so no hardware-equivalence result is claimed.
 
 ## ROM policy
 
