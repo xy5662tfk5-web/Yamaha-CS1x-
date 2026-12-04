@@ -57,6 +57,30 @@ def digest_file(path: pathlib.Path) -> dict[str, str | int]:
         return digest_stream(stream)
 
 
+def _find_mu10_member_info(archive: zipfile.ZipFile) -> zipfile.ZipInfo:
+    """Find and validate the unique Wave ROM 1 entry in a MAME MU10 archive."""
+    expected_name = MU10_REFERENCE["filename"]
+    matches = [
+        info for info in archive.infolist()
+        if pathlib.PurePosixPath(info.filename).name == expected_name
+    ]
+    if not matches:
+        raise ValueError(
+            f"MAME MU10 archive does not contain {expected_name}"
+        )
+    if len(matches) != 1:
+        raise ValueError(
+            f"MAME MU10 archive contains multiple {expected_name} entries"
+        )
+    member = matches[0]
+    if member.file_size != WAVE1_SIZE:
+        raise ValueError(
+            f"MAME MU10 archive member {expected_name} must be exactly "
+            f"0x{WAVE1_SIZE:X} bytes; got {member.file_size} bytes"
+        )
+    return member
+
+
 @contextmanager
 def open_mu10_reference(path: pathlib.Path) -> Iterator[BinaryIO]:
     """Open the raw MU10 Wave ROM image or its exact member inside mu10.zip.
@@ -74,25 +98,7 @@ def open_mu10_reference(path: pathlib.Path) -> Iterator[BinaryIO]:
         return
 
     with zipfile.ZipFile(path, "r") as archive:
-        expected_name = MU10_REFERENCE["filename"]
-        matches = [
-            info for info in archive.infolist()
-            if pathlib.PurePosixPath(info.filename).name == expected_name
-        ]
-        if not matches:
-            raise ValueError(
-                f"MAME MU10 archive does not contain {expected_name}"
-            )
-        if len(matches) != 1:
-            raise ValueError(
-                f"MAME MU10 archive contains multiple {expected_name} entries"
-            )
-        member = matches[0]
-        if member.file_size != WAVE1_SIZE:
-            raise ValueError(
-                f"MAME MU10 archive member {expected_name} must be exactly "
-                f"0x{WAVE1_SIZE:X} bytes; got {member.file_size} bytes"
-            )
+        member = _find_mu10_member_info(archive)
         with archive.open(member, "r") as stream:
             yield stream
 
@@ -256,11 +262,13 @@ def audit_reference_file(path: pathlib.Path) -> dict[str, object]:
         digest["crc32"] == MU10_REFERENCE["crc32"]
         and digest["sha1"] == MU10_REFERENCE["sha1"]
     )
+    archive_member = None
+    if zipfile.is_zipfile(path):
+        with zipfile.ZipFile(path, "r") as archive:
+            archive_member = _find_mu10_member_info(archive).filename
     return {
         "file": str(path),
-        "archive_member": (
-            MU10_REFERENCE["filename"] if zipfile.is_zipfile(path) else None
-        ),
+        "archive_member": archive_member,
         "digest": digest,
         "matches_known_mu10_reference_hashes": matches,
     }
