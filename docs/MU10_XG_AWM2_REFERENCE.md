@@ -131,6 +131,13 @@ A crucial new cross-model result is now available from **three real MU50 firmwar
 
 This is direct evidence that **MU50 uses relative byte offsets, not descriptor ordinals**, and that each Wave ID selects a contiguous group of one or more multisample descriptors. It is not a direct MU10 firmware read, even though MU10 uses the same table counts, record widths and adjacent table layout in MUTable. Accordingly, the MU10 report now marks the 16-byte-relative-offset rule as the *most supported cross-model hypothesis* and exposes a candidate descriptor index for each raw value, but keeps the interpretation `not_directly_verified_for_mu10` until the actual `xs289a0.ic07` bytes have been parsed.
 
+The same MU50 archive also contains the two 2-MiB Wave ROM members `xq057c0.ic18` and `xq058c0.ic19`. Concatenated in MAME address order, their 4-MiB image has CRC32 `4261C0BC` and SHA-1 `5286B933976F9E3A9CA82523B8D591B616CF9479`, byte-identical to the MAME MU10 `xr709a0.ic11` reference. Using the SWP00 byte-address/loop-anchor rules and format-dependent PCM/DPCM byte widths, all 1,141 MU50 descriptor spans were then checked against this image:
+- 519 packed PCM12, 254 PCM8 and 368 DPCM descriptors (no PCM16 descriptors in this firmware);
+- all 1,141 candidate spans lie within the 4-MiB image;
+- zero underflows, zero overflows, zero all-`0x00` windows and zero all-`0xFF` windows.
+
+This confirms that the MU50 descriptor addresses and format-specific lengths are internally consistent with its physical Wave ROM image. It does not prove CS1x IC20/IC21 decoding, and the shared MU50/MU10 Wave ROM hash alone does not establish that their firmware Sample Set directories are identical.
+
 The reproducible implementation is `tools/audit_mu50_sample_set_offsets.py`; its synthetic tests are in `tools/test_audit_mu50_sample_set_offsets.py`. Run it against the local archive:
 
 ```sh
