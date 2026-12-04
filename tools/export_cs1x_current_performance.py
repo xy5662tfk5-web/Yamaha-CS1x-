@@ -295,7 +295,8 @@ def parse_current_performance(
                 "sample format/loop address/root pitch",
                 "native SWP00 0x20..0x2F register profiles",
             ],
-            "raw_source_preserved": True,
+            "raw_source_modified": False,
+            "raw_packets_embedded_in_report": True,
         },
     }
 
