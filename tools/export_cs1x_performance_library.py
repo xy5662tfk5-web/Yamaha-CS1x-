@@ -59,7 +59,7 @@ def export_library(asset_review: Path, output_zip: Path) -> dict[str, Any]:
         if bank.get("source_type") == "Performances.zip":
             source_path = f"performances_zip/{source}"
             target_dir = "banks/performances_zip"
-        elif bank.get("source_type") == "CS1xEditor":
+        elif bank.get("source_type") == "CS1xEdit12.lha":
             source_path = f"cs1x_editor_lha/{source}"
             target_dir = "banks/cs1x_editor"
         else:
