@@ -9,6 +9,15 @@
 #include <vector>
 
 namespace {
+std::vector<std::uint8_t> bytesOf(const char* text) {
+    std::vector<std::uint8_t> result;
+    for (const auto* p = text; *p != '\0'; ++p) {
+        result.push_back(static_cast<std::uint8_t>(
+            static_cast<unsigned char>(*p)));
+    }
+    return result;
+}
+
 std::vector<std::uint8_t> filled(std::size_t bytes, std::uint8_t value) {
     return std::vector<std::uint8_t>(bytes, value);
 }
@@ -25,12 +34,17 @@ int main() {
     static_assert(Cs1xWaveRomSet::swp00WaveDataBits == 8);
     static_assert(Cs1xWaveRomSet::swp00WaveAddressSpaceBytes == 0x1000000);
 
-    // CRC32 is the standard reflected IEEE polynomial used by zlib and the
-    // Python ROM audit utility, so runtime.ini fingerprints match cross-tool.
-    const std::vector<std::uint8_t> crcKnownVector{
-        '1', '2', '3', '4', '5', '6', '7', '8', '9'
-    };
-    assert(RomImage::fromBytes(crcKnownVector).crc32() == 0xcbf43926u);
+    // CRC-32 and SHA-256 standard test vectors. The same SHA-256 hex format
+    // is used by the Python ROM audit utility.
+    const auto nineDigits = RomImage::fromBytes(bytesOf("123456789"));
+    assert(nineDigits.crc32() == 0xcbf43926u);
+    assert(nineDigits.sha256Hex() ==
+           "15e2b0d3c33891ebb0f1ef609ec419420c20e320ce94c65fbc8c3312448eb225");
+
+    const auto abc = RomImage::fromBytes(bytesOf("abc"));
+    assert(abc.sha256Hex() ==
+           "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    assert(abc.sha256().size() == 32u);
 
     const auto& spec1 = Cs1xWaveRomSet::spec(WaveRomChip::WaveRom1_32Mbit);
     const auto& spec2 = Cs1xWaveRomSet::spec(WaveRomChip::WaveRom2_4Mbit);
@@ -94,8 +108,10 @@ int main() {
     const auto audit = set.auditAll();
     assert(audit[0].loaded && audit[0].actualBytes == 0x400000 && audit[0].crc32 != 0);
     assert(audit[0].spec.boardReferenceDesignator == "IC20");
+    assert(audit[0].sha256.size() == 64u);
     assert(audit[1].loaded && audit[1].actualBytes == 0x080000 && audit[1].crc32 != 0);
     assert(audit[1].spec.boardReferenceDesignator == "IC21");
+    assert(audit[1].sha256.size() == 64u);
     assert(audit[0].spec.partMarking == "MX23C3210MC-12");
     assert(audit[0].spec.yamahaPartNumber == "XR709A00");
     assert(audit[1].spec.partMarking == "MSM534021B");
