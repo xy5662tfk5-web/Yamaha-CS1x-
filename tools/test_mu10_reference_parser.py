@@ -297,7 +297,9 @@ class Mu10ReferenceParserTests(unittest.TestCase):
         self.assertEqual(report["tables"]["sfx_voice_references"]["count"], 87)
         self.assertEqual(report["sample_descriptor_records"], [])
         self.assertEqual(report["swp00_sample_candidate_records"], [])
+        self.assertEqual(report["swp00_embedded_drum_sample_candidate_records"], [])
         self.assertEqual(report["statistics"]["swp00_sample_candidates_ready"], 1141)
+        self.assertEqual(report["statistics"]["swp00_embedded_drum_sample_candidates"], 0)
         self.assertEqual(report["sample_set_reference_records"], [])
 
     def test_cli_writes_json_without_modifying_source_firmware(self) -> None:
