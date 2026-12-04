@@ -128,7 +128,7 @@ A separate OKI 1990/1991 Memory Data Book lists the related but distinct MSM5340
 | OE | **UNRESOLVED** | | | |
 | VCC / VSS | **UNRESOLVED** | | | |
 
-Do not copy the MSM534001E pin 22 / pin 24 CE/OE assignment into this table. That is a comparison-part drawing only, not an exact MSM534021B pinout. The exact-target CE/OE physical pins and their polarity remain unresolved.
+Do not copy the MSM534001E pin 22 / pin 24 CE/OE assignment into this table. That is a comparison-part drawing only, not an exact MSM534021B pinout. The exact-target CE/OE physical pins and their polarity remain unresolved. The July 1999 OKI datasheet CD-ROM lists 32-pin packages for the related MSM534001E/MSM534031E 4-Mbit parts, but it does not list MSM534021B and therefore does not verify IC21's package or pin numbering.
 
 ## Decoder placement note
 
