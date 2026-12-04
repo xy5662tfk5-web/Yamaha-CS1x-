@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 
 from tools.mu10_reference_parser import (
     MU10_FIRMWARE_BYTES,
@@ -35,6 +36,7 @@ from tools.mu10_reference_parser import (
     analyze_sample_set_reference_words,
     parse_firmware,
     word_swap_16,
+    read_mu10_firmware_input,
 )
 
 
@@ -94,6 +96,50 @@ class Mu10ReferenceParserTests(unittest.TestCase):
                          [0, 16, 32, None, 16, None, None])
         self.assertEqual(analysis["interpretation"], "unresolved")
         self.assertIn("Do not treat", analysis["note"])
+
+
+    def test_reads_mu10_system_rom_from_zip_without_extracting(self) -> None:
+        firmware = bytes([0x5A]) * MU10_FIRMWARE_BYTES
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            raw_path = root / "xs289a0.ic07"
+            raw_path.write_bytes(firmware)
+            self.assertEqual(read_mu10_firmware_input(raw_path), firmware)
+
+            archive_path = root / "mu10.zip"
+            with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr("xr709a0.ic11", b"wave-rom-placeholder")
+                archive.writestr("nested/xs289a0.ic07", firmware)
+            self.assertEqual(read_mu10_firmware_input(archive_path), firmware)
+            self.assertEqual([p.name for p in root.iterdir()],
+                             ["xs289a0.ic07", "mu10.zip"])
+
+    def test_mu10_zip_reader_rejects_missing_duplicate_or_wrong_sized_member(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            missing = root / "missing.zip"
+            with zipfile.ZipFile(missing, "w") as archive:
+                archive.writestr("xr709a0.ic11", bytes(MU10_WAVE_ROM_BYTES))
+            with self.assertRaisesRegex(ValueError, "found 0"):
+                read_mu10_firmware_input(missing)
+
+            duplicate = root / "duplicate.zip"
+            with zipfile.ZipFile(duplicate, "w") as archive:
+                archive.writestr("xs289a0.ic07", bytes(MU10_FIRMWARE_BYTES))
+                archive.writestr("folder/xs289a0.ic07", bytes(MU10_FIRMWARE_BYTES))
+            with self.assertRaisesRegex(ValueError, "found 2"):
+                read_mu10_firmware_input(duplicate)
+
+            wrong_size = root / "wrong-size.zip"
+            with zipfile.ZipFile(wrong_size, "w") as archive:
+                archive.writestr("xs289a0.ic07", b"bad")
+            with self.assertRaisesRegex(ValueError, "must be exactly"):
+                read_mu10_firmware_input(wrong_size)
+
+            not_zip = root / "not-zip.zip"
+            not_zip.write_bytes(b"not an archive")
+            with self.assertRaisesRegex(ValueError, "invalid MU10 ZIP"):
+                read_mu10_firmware_input(not_zip)
 
     def test_parse_rejects_wrong_firmware_size(self) -> None:
         with self.assertRaisesRegex(ValueError, "exactly 0x80000 bytes"):
