@@ -1,0 +1,92 @@
+# CS1x reference capture and audio comparison
+
+## Purpose
+
+This procedure defines repeatable captures for comparing the software renderer with a physical Yamaha CS1x. The comparison must use a recording made from a real instrument, not a YouTube mix, factory demo track, synthetic test waveform, or another Yamaha model. It separates the SWP00 sample/voice behaviour from Performance routing, effects and the analog output path.
+
+No real-CS1x audio capture is currently committed to this repository. The procedure and comparator prepare the test; they do not constitute a completed hardware comparison.
+
+## Capture format and signal path
+
+For the primary reference:
+
+1. Connect the CS1x OUTPUT L/MONO and OUTPUT R line outputs to two interface line inputs. Do not capture the headphone output for the primary test.
+2. Use a clean interface path: disable input DSP, automatic gain, noise reduction, normalization, limiting and software monitoring effects. Record the interface input gain and any pad setting.
+3. Capture stereo, uncompressed integer PCM WAV at 44,100 Hz / 24 bit. This matches the current SWP00 core sample rate and preserves headroom for the analog output.
+4. Do not normalize the reference or emulator file. Record the interface gain and CS1x master volume so level differences remain measurable.
+5. Save the MIDI event sequence used for the take and the CS1x mode, Bank MSB/LSB, Program Change, Performance name/slot, receive channel, controller state and effect settings beside the WAV.
+6. Record the CS1x unit's board revision and fitted IC20/IC21 markings when available. This ties sound captures to the same hardware revision used for any ROM dumps.
+
+For a dry engine comparison, use a single XG Multi Part, keep one note active at a time, set chorus/reverb/variation sends to zero, and disable any per-Part effects that would alter the signal. Capture a second effects-on pass separately; do not mix dry and wet results into one baseline.
+
+## Required test set
+
+Use the same MIDI file/event list for the physical CS1x and software renderer. Keep the sequence and event timing unchanged.
+
+| Capture | What it verifies | Minimum metadata |
+|---|---|---|
+| Single-note sustain | Attack, steady-state spectrum, looping and pitch | Bank, program, note, velocity, hold duration |
+| Note-off / release | Release trigger, release time and tail | Same selector; note-off frame |
+| Velocity sweep | Velocity layers and amplitude response | Fixed note; velocities 1, 32, 64, 96, 127 |
+| Key sweep | Key zones, multisample switches and root pitch | Fixed velocity; notes spanning the keyboard |
+| Multi-element voice | Layered elements and element-specific splits | Selector, element count where documented, notes and velocities |
+| Performance mode | CS1x layer routing, detune, note/velocity splits | Performance SysEx snapshot and MIDI sequence |
+| Effects-on pass | Reverb, chorus, variation and mix routing | Exact effect types, parameters and send values |
+
+Start with a one-Part XG Multi test to reduce ambiguity. Do not infer AWM2 element count or sample IDs from a preset name or the Data List's Performance Layers column.
+
+## Files and naming
+
+Keep the files outside the Git repository unless they are cleared for redistribution. A local capture directory can use:
+
+    captures/
+      cs1x-unit/
+        metadata.json
+        dry/
+          bank000_program001_note060_vel100.wav
+          bank000_program001_note060_vel100.mid
+        effects/
+          bank000_program001_note060_vel100.wav
+          bank000_program001_note060_vel100.mid
+      emulator/
+        matching-dry.wav
+        matching-effects.wav
+      reports/
+        dry-comparison.json
+        effects-comparison.json
+
+Metadata should include the CS1x serial/board revision if known, chip markings, sample rate/bit depth, audio-interface model, input gain/pad, master volume, MIDI file hash, patch selectors, controller/effect state, and any timing adjustment applied. Do not publish copyrighted ROM bytes or board firmware as part of the capture package.
+
+## PCM comparison utility
+
+tools/compare_cs1x_audio.py compares two uncompressed integer-PCM WAV files. It supports 8/16/24/32-bit PCM, mono or stereo, and requires identical sample rate and channel count. It never resamples, normalizes, denoises or automatically time-aligns the files.
+
+Example:
+
+    python3 tools/compare_cs1x_audio.py \
+      captures/cs1x-unit/dry/reference.wav \
+      captures/emulator/dry/render.wav \
+      --offset-frames 0 \
+      --json-report captures/reports/dry-comparison.json
+
+--offset-frames is the emulator's start offset relative to the reference: a positive value means the emulator starts later; a negative value means the emulator starts earlier. Use an offset only when the capture start difference is known. Do not adjust the offset merely to maximize the correlation without recording that choice.
+
+The JSON report includes, per channel and for all channels combined:
+
+- DC offset, RMS and peak level for reference and emulator;
+- emulator/reference level delta in dB;
+- RMS error, relative error, maximum absolute error and error level in dBFS;
+- SNR and normalized correlation;
+- exact frame offset and number/duration of compared frames.
+
+Correlation is useful for diagnosing gain, polarity, phase or timing differences; it is not a perceptual similarity score. A high correlation can coexist with a wrong sample, envelope, loop or stereo image. The metrics also include the CS1x DAC/analog output and audio-interface path unless those stages are independently characterized.
+
+Run its regression suite with:
+
+    python3 -m unittest tools/test_compare_cs1x_audio.py -v
+
+## Acceptance gates
+
+A capture is valid for comparison only when the WAV format, MIDI sequence, patch state, timing and signal path are recorded. A sound-engine claim needs repeated takes and separate dry/effects-on reports. A sample-zone or ROM identity claim needs additional ROM/directory evidence; matching one audio note does not prove that an entire ROM or AWM2 map is identical.
+
+The repository currently has no real CS1x WAV references, no validated CS1x Wave ROM 1/2 dumps, and no production IC20/IC21 bus windows. Until those inputs are supplied, the correct output state remains the explicitly labelled Audition Tone fallback rather than a synthetic table presented as factory sound.
