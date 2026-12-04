@@ -134,6 +134,50 @@ int main() {
     assert(Awm2SampleMap::minimumEncodedSpanBytes(0, 0, Swp00SampleFormat::Pcm8) == 2);
     assert(Awm2SampleMap::minimumEncodedSpanBytes(0, 0, Swp00SampleFormat::Compressed8) == 2);
 
+
+    // Exact MAME SWP00 read footprints include the format-specific
+    // interpolation neighbour. These are offsets relative to the loop anchor.
+    const auto footprint = [](std::uint32_t attack, std::uint32_t loop,
+                              std::uint8_t control) {
+        Swp00SampleReadFootprint result;
+        assert(Awm2SampleMap::calculateReadFootprint(attack, loop, control, result));
+        return result;
+    };
+    const auto pcm16Footprint = footprint(5, 4, 0x00);
+    assert(pcm16Footprint.startOffsetFromLoopAnchor == -10);
+    assert(pcm16Footprint.endOffsetFromLoopAnchor == 10);
+    const auto pcm12Footprint = footprint(5, 4, 0x40);
+    assert(pcm12Footprint.startOffsetFromLoopAnchor == -8);
+    assert(pcm12Footprint.endOffsetFromLoopAnchor == 8);
+    const auto pcm8Footprint = footprint(5, 4, 0x80);
+    assert(pcm8Footprint.startOffsetFromLoopAnchor == -5);
+    assert(pcm8Footprint.endOffsetFromLoopAnchor == 5);
+    const auto dpcmFootprint = footprint(5, 4, 0xc0);
+    assert(dpcmFootprint.startOffsetFromLoopAnchor == -4);
+    assert(dpcmFootprint.endOffsetFromLoopAnchor == 5);
+
+    // Packed PCM12 reads the exact 16-bit words selected by p mod 4.
+    const auto pcm12RemainderThree = footprint(0, 3, 0x40);
+    assert(pcm12RemainderThree.startOffsetFromLoopAnchor == 0);
+    assert(pcm12RemainderThree.endOffsetFromLoopAnchor == 6);
+    const auto pcm12OneShot = footprint(4, 0, 0x40);
+    assert(pcm12OneShot.startOffsetFromLoopAnchor == -6);
+    assert(pcm12OneShot.endOffsetFromLoopAnchor == 2);
+
+    // A non-zero PCM loop fraction may add one integer source position after
+    // wrap. DPCM's same low bits select predictor smoothing and must not add
+    // that extra memory-read guard.
+    const auto pcm8NoFraction = footprint(0, 1, 0x80);
+    const auto pcm8WithFraction = footprint(0, 1, 0x81);
+    assert(pcm8NoFraction.endOffsetFromLoopAnchor == 2);
+    assert(pcm8WithFraction.endOffsetFromLoopAnchor == 3);
+    const auto dpcmMode0 = footprint(0, 1, 0xc0);
+    const auto dpcmMode1 = footprint(0, 1, 0xc1);
+    assert(dpcmMode0.startOffsetFromLoopAnchor == 1);
+    assert(dpcmMode0.endOffsetFromLoopAnchor == 2);
+    assert(dpcmMode1.startOffsetFromLoopAnchor == 1);
+    assert(dpcmMode1.endOffsetFromLoopAnchor == 2);
+
     // Exhaustively check the PCM12 physical byte window against the SWP00
     // read_12() word accesses for every low-two-bit sample alignment. The
     // second sample is the interpolation neighbour, including the one-shot
@@ -238,6 +282,46 @@ int main() {
     compressed.encodedByteLength = 17; // 16 DPCM pre-loop bytes + one guard byte
     compressed.loopAnchorAddress = compressed.dataAddress + 16;
     assert(samples.validate(compressed, verifiedBus).valid());
+
+
+    auto shortFractionalPcm8 = record;
+    shortFractionalPcm8.id = "short-fractional-pcm8-loop";
+    shortFractionalPcm8.format = Swp00SampleFormat::Pcm8;
+    shortFractionalPcm8.formatControl = 0x81;
+    shortFractionalPcm8.dataAddress = 0x001120;
+    shortFractionalPcm8.loopAnchorAddress = 0x001120;
+    shortFractionalPcm8.preLoopSamples = 0;
+    shortFractionalPcm8.loopSamples = 1;
+    shortFractionalPcm8.encodedByteLength = 2;
+    assert(samples.validate(shortFractionalPcm8, verifiedBus).status ==
+           SampleMapStatus::InvalidLength);
+    shortFractionalPcm8.encodedByteLength = 3;
+    assert(samples.validate(shortFractionalPcm8, verifiedBus).valid());
+
+    auto shortFractionalPcm12 = record;
+    shortFractionalPcm12.id = "short-fractional-pcm12-loop";
+    shortFractionalPcm12.format = Swp00SampleFormat::Pcm12;
+    shortFractionalPcm12.formatControl = 0x41;
+    shortFractionalPcm12.dataAddress = 0x001140;
+    shortFractionalPcm12.loopAnchorAddress = 0x001140;
+    shortFractionalPcm12.preLoopSamples = 0;
+    shortFractionalPcm12.loopSamples = 1;
+    shortFractionalPcm12.encodedByteLength = 4;
+    assert(samples.validate(shortFractionalPcm12, verifiedBus).status ==
+           SampleMapStatus::InvalidLength);
+    shortFractionalPcm12.encodedByteLength = 6;
+    assert(samples.validate(shortFractionalPcm12, verifiedBus).valid());
+
+    auto dpcmSmoothingOnly = record;
+    dpcmSmoothingOnly.id = "dpcm-smoothing-not-loop-fraction";
+    dpcmSmoothingOnly.format = Swp00SampleFormat::Compressed8;
+    dpcmSmoothingOnly.formatControl = 0xc1;
+    dpcmSmoothingOnly.dataAddress = 0x001160;
+    dpcmSmoothingOnly.loopAnchorAddress = 0x001160;
+    dpcmSmoothingOnly.preLoopSamples = 0;
+    dpcmSmoothingOnly.loopSamples = 1;
+    dpcmSmoothingOnly.encodedByteLength = 2;
+    assert(samples.validate(dpcmSmoothingOnly, verifiedBus).valid());
 
     auto invalidFormat = record;
     invalidFormat.id = "format-control-mismatch";
