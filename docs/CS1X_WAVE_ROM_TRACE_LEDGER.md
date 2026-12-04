@@ -37,7 +37,7 @@ These pin numbers are **not** a netlist to the ROM packages.
 
 These are device-level facts, not DM-board net assignments:
 
-- IC20 MX23C3210MC-12: CE is package pin 12 and active LOW; OE is package pin 14 and active LOW; BYTE is pin 33 and LOW selects the 4M × 8 byte organization. The DM-board net feeding BYTE and the actual CE/OE source nets remain unverified.
+- IC20 MX23C3210MC-12: CE is package pin 12 and active LOW; OE is package pin 14 and active LOW; BYTE is pin 33 and LOW selects the 4M × 8 byte organization. In this mode D15/A-1 is the least-significant address input, then A0–A20. The DM-board net feeding BYTE and the actual CE/OE source nets remain unverified.
 - IC21 MSM534021B: the exact target marking is confirmed by the Yamaha parts list as a 524,288 × 8, 5-V, TTL-compatible mask ROM. An exact-target package drawing is still not available in the evidence set. The related MSM534001E 32-pin drawing has active-low CE/OE at pins 22/24; these pins and polarity remain comparison-part evidence only, not an IC21 board pinout.
 - IC9 TC74HC139 outputs and IC12 SN74HC138 outputs are active LOW by device function. Their truth tables are encoded and tested, but the used section/output, enable nets and destination pins on the DM board remain untraced.
 
