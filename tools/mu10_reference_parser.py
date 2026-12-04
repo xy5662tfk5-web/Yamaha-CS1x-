@@ -103,12 +103,92 @@ def digest(data: bytes) -> dict[str, object]:
     }
 
 
+
+def describe_sample_payload_window(
+    format_code: int,
+    loop_point_address: int,
+    attack_length_samples: int,
+    loop_length_samples: int,
+    *,
+    wave_rom_bytes: int = 0x400000,
+) -> dict[str, object]:
+    """Describe the MU10 sample byte window used by MUTable's extractor.
+
+    The descriptor address is the loop-point address. MUTable reads the
+    attack portion immediately before it. 12-bit PCM packs two samples into
+    three bytes; 8-bit PCM and DPCM use one byte per sample. Its extractor
+    reads three extra guard samples after attack + loop.
+    """
+    result: dict[str, object] = {
+        "address_semantics": "loop_point_byte_address",
+        "loop_point_address_byte": loop_point_address,
+        "attack_length_samples": attack_length_samples,
+        "loop_length_samples": loop_length_samples,
+        "extractor_guard_samples": 3,
+        "wave_rom_bytes": wave_rom_bytes,
+    }
+
+    if format_code not in (1, 2, 3):
+        result.update({
+            "format_supported_by_reference_extractor": False,
+            "payload_start_byte": None,
+            "payload_end_byte_exclusive": None,
+            "payload_byte_count": None,
+            "window_status": "unsupported_format",
+        })
+        return result
+
+    if attack_length_samples == 0 and loop_length_samples == 0:
+        result.update({
+            "format_supported_by_reference_extractor": True,
+            "payload_start_byte": None,
+            "payload_end_byte_exclusive": None,
+            "payload_byte_count": 0,
+            "window_status": "empty",
+        })
+        return result
+
+    total_samples = attack_length_samples + loop_length_samples + 3
+    if format_code == 1:
+        # Mirrors MUTable: buf - (attack >> 1) * 3, then two 12-bit
+        # samples are read from each 3-byte packed pair.
+        preroll_bytes = (attack_length_samples // 2) * 3
+        payload_bytes = (total_samples // 2) * 3 + (2 if total_samples & 1 else 0)
+    else:
+        # 8-bit PCM and 8-bit log DPCM are byte-addressed in MUTable.
+        preroll_bytes = attack_length_samples
+        payload_bytes = total_samples
+
+    payload_start = loop_point_address - preroll_bytes
+    payload_end = payload_start + payload_bytes
+    if payload_start < 0:
+        status = "underflow"
+    elif payload_end > wave_rom_bytes:
+        status = "overflow"
+    else:
+        status = "in_range"
+
+    result.update({
+        "format_supported_by_reference_extractor": True,
+        "sample_count_with_guard": total_samples,
+        "attack_preroll_bytes": preroll_bytes,
+        "payload_start_byte": payload_start,
+        "payload_end_byte_exclusive": payload_end,
+        "payload_byte_count": payload_bytes,
+        "window_status": status,
+    })
+    return result
+
+
 def parse_sample_descriptor(record: bytes, index: int) -> dict[str, object]:
     if len(record) != SAMPLE_DESCRIPTOR_BYTES:
         raise ValueError(f"sample descriptor {index} must be 16 bytes")
     control = record[12]
     format_code = (control >> 6) & 0x03
     loop_point = u24be(record, 9)
+    payload_window = describe_sample_payload_window(
+        format_code, loop_point, u16be(record, 4), u16be(record, 7)
+    )
     return {
         "index": index,
         "firmware_offset": SAMPLE_DESCRIPTOR_OFFSET + index * SAMPLE_DESCRIPTOR_BYTES,
@@ -132,6 +212,7 @@ def parse_sample_descriptor(record: bytes, index: int) -> dict[str, object]:
         "note_limit_high_raw": record[15],
         "note_limit_high_is_all_notes_sentinel": record[15] == 0xFF,
         "loop_point_within_4mib_wave_region": loop_point < 0x400000,
+        "wave_payload_window": payload_window,
     }
 
 
@@ -287,12 +368,18 @@ def parse_drum_voice_record(record: bytes, index: int) -> dict[str, object]:
     sample_control = record[27]
     format_code = (sample_control >> 6) & 0x03
     sample_address_raw = u24be(record, 24)
+    attack_length = u16be(record, 19)
+    loop_length = u16be(record, 22)
+    loop_point_address = ((record[24] & 0x3F) << 16) | (record[25] << 8) | record[26]
     sample = {
-        "attack_length_samples": u16be(record, 19),
+        "attack_length_samples": attack_length,
         "reserved_21": record[21],
-        "loop_length_samples": u16be(record, 22),
+        "loop_length_samples": loop_length,
         "loop_point_address_raw_24bit": sample_address_raw,
-        "loop_point_address_22bit": ((record[24] & 0x3F) << 16) | (record[25] << 8) | record[26],
+        "loop_point_address_22bit": loop_point_address,
+        "wave_payload_window": describe_sample_payload_window(
+            format_code, loop_point_address, attack_length, loop_length
+        ),
         "sample_control_raw": sample_control,
         "sample_format_code": format_code,
         "sample_format": FORMAT_NAMES[format_code],
@@ -519,6 +606,22 @@ def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict
         "sample_loop_points_outside_4mib_wave_region": sum(
             1 for sample in sample_records
             if not sample["loop_point_within_4mib_wave_region"]
+        ),
+        "sample_payload_windows_in_range": sum(
+            1 for sample in sample_records
+            if sample["wave_payload_window"]["window_status"] == "in_range"
+        ),
+        "sample_payload_windows_underflow": sum(
+            1 for sample in sample_records
+            if sample["wave_payload_window"]["window_status"] == "underflow"
+        ),
+        "sample_payload_windows_overflow": sum(
+            1 for sample in sample_records
+            if sample["wave_payload_window"]["window_status"] == "overflow"
+        ),
+        "sample_payload_windows_unsupported_format": sum(
+            1 for sample in sample_records
+            if sample["wave_payload_window"]["window_status"] == "unsupported_format"
         ),
         "drum_voices": len(drum_voice_records),
         "drum_voices_with_embedded_sample": sum(
