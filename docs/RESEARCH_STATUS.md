@@ -31,14 +31,14 @@ Last updated: 2026-12-01
 - Yamaha QY700's service manual independently lists the exact same XR709A00 / MX23C3210MC-12 32-Mbit WAVE ROM.
 - MAME's MU10 driver provides a 4 MiB SWP00-region image xr709a0.ic11, CRC32 4261c0bc, SHA-1 5286b933976f9e3a9ca82523b8d591b616cf9479. The source comment says it groups the MU10 ROM data into one image.
 - Same Yamaha part number and chip organization make this the primary direct reference candidate for CS1x Wave ROM 1. The actual CS1x chip dump has not yet been compared, so byte identity is pending.
-- MU50's two-chip 4 MiB region remains a secondary comparison reference; MAME describes MU10 as sharing MU50's SWP00 and wave ROM content.
+- The user-supplied `mu50.zip` was audited: `xq057c0.ic18` (2 MiB at SWP00 offset 0) + `xq058c0.ic19` (2 MiB at offset 0x200000) concatenate to 4 MiB and match MAME MU10 `xr709a0.ic11` by its published CRC32 `4261c0bc` and SHA-1 `5286b933976f9e3a9ca82523b8d591b616cf9479`. The derived combined SHA-256 is `9756a9371d3c057b6fd7e1d6716c5e31fac9515356d056ab1ce651306a53ace9`. This is the strongest Wave ROM 1 reference candidate so far, but a direct read from the user's physical CS1x IC20 is still needed for board-specific confirmation.
 
 ### MU50 lineage and reference ROM comparison
 
 - Confirmed the CS1x is a descendant of the MU50 tone-generator design; both use the Yamaha SWP00 family (TC170C120SF / Yamaha XQ036A00).
 - Confirmed the host CPU is different: CS1x HD6413002FP16 (H8/3002), MU50 HD6413003TF12 (H8/3003). Do not assume identical CPU firmware or control glue.
 - Documented the different Wave ROM organizations: CS1x 4 MiB + 512 KiB; MU50 2 MiB + 2 MiB.
-- MAME's MU50 4 MiB SWP00 region is recorded with both chip offsets and hashes as a comparison candidate. Exact sample-image identity with CS1x remains unverified.
+- MAME's MU50 4 MiB SWP00 region is now reconstructed from the supplied ZIP in its exact chip order and hash-matches MAME MU10's 4 MiB Wave ROM reference. This confirms the MU50/MU10 image identity. Since CS1x IC20 has the same XR709A00 / MX23C3210MC-12 part identity, it is a high-confidence IC20 content candidate; direct identity with a physical CS1x IC20 is still awaiting an actual chip read.
 - The SY77 relationship is documented as the historical AWM2 technology origin, not a drop-in hardware/ROM match.
 
 ### AWM2 voice-zone map and Performance-to-sample preparation
