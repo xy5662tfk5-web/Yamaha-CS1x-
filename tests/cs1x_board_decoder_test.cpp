@@ -12,6 +12,7 @@ int main() {
     assert(ic9->kind == cs1x::Cs1xDecoderKind::Dual2To4);
     assert(ic9->sections == 2 && ic9->selectInputsPerSection == 2 &&
            ic9->outputsPerSection == 4);
+    assert(!ic9->boardNetAssignmentsVerified);
 
     assert(cs1x::kCs1xIc9PowerPins.vccPin == 16);
     assert(cs1x::kCs1xIc9PowerPins.groundPin == 8);
@@ -35,6 +36,7 @@ int main() {
     assert(ic12->kind == cs1x::Cs1xDecoderKind::ThreeTo8);
     assert(ic12->sections == 1 && ic12->selectInputsPerSection == 3 &&
            ic12->outputsPerSection == 8);
+    assert(!ic12->boardNetAssignmentsVerified);
 
     assert(cs1x::kCs1xIc12PowerPins.vccPin == 16);
     assert(cs1x::kCs1xIc12PowerPins.groundPin == 8);
