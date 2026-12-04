@@ -223,6 +223,19 @@ class Mu10ReferenceParserTests(unittest.TestCase):
         )
 
 
+
+    def test_all_swp00_dpcm_smoothing_modes_are_decoded(self) -> None:
+        expected = ("7/8", "3/4", "1/2", "0")
+        for mode, smoothing in enumerate(expected):
+            record = bytearray(16)
+            record[12] = 0xC0 | mode
+            parsed = parse_sample_descriptor(bytes(record), mode)
+            self.assertEqual(parsed["sample_format_code"], 3)
+            self.assertEqual(parsed["mutable_dpcm_offset_code"], mode)
+            self.assertEqual(parsed["swp00_dpcm_smoothing_mode"], mode)
+            self.assertEqual(parsed["swp00_dpcm_smoothing"], smoothing)
+            self.assertIsNone(parsed["loop_fraction_6bit"])
+
     def test_melodic_dpcm_keeps_mutable_offset_and_swp00_mode_separate(self) -> None:
         record = bytearray(16)
         record[12] = 0xC1  # DPCM, scale 0, low mode/offset bits 1
