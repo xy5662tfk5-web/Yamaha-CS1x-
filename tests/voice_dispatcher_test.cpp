@@ -489,10 +489,8 @@ int main() {
 
     // Validate every element's control profile before issuing the first
     // Key On. A missing second-element profile must not leave element 0 keyed.
-    std::cerr << "[voice-dispatcher] incomplete-profile: begin\n";
     Awm2VoiceMap incompleteElementControls;
     addProgramZone(incompleteElementControls, 1);
-    std::cerr << "[voice-dispatcher] incomplete-profile: first zone added\n";
     Awm2VoiceZone elementWithoutControls =
         incompleteElementControls.zones().front();
     elementWithoutControls.id = "dispatcher-program-1-element-1-no-controls";
@@ -502,26 +500,20 @@ int main() {
         "synthetic missing-control regression fixture";
     assert(incompleteElementControls.addZone(elementWithoutControls) ==
            Awm2VoiceMapStatus::Prepared);
-    std::cerr << "[voice-dispatcher] incomplete-profile: second zone added\n";
     auto incompleteElementControlsSwpStorage = std::make_unique<Swp00>();
     Swp00& incompleteElementControlsSwp = *incompleteElementControlsSwpStorage;
     Swp00VoiceDispatcher incompleteElementControlsDispatcher(
         incompleteElementControlsSwp, incompleteElementControls, samples, bus);
     auto incompleteElementPerformance = makePerformance(1);
-    std::cerr << "[voice-dispatcher] incomplete-profile: dispatcher ready\n";
     const auto incompleteElementStart =
         incompleteElementControlsDispatcher.noteOn(
             incompleteElementPerformance, 14, 60, 100, true);
-    std::cerr << "[voice-dispatcher] incomplete-profile: noteOn returned; status="
-              << static_cast<int>(incompleteElementStart.status)
-              << " layers=" << incompleteElementStart.layers.size() << "\n";
     assert(incompleteElementStart.status == Swp00NoteOnStatus::NoVoiceStarted);
     assert(incompleteElementStart.startedVoiceCount == 0);
     assert(incompleteElementStart.layers.size() == 1);
     assert(incompleteElementStart.layers[0].status ==
            Swp00LayerDispatchStatus::MissingVoiceControlProfile);
     assert(incompleteElementControlsDispatcher.heldNoteCount() == 0);
-    std::cerr << "[voice-dispatcher] incomplete-profile: before channel audit\n";
     for (std::uint8_t channel = 0; channel < 32; ++channel) {
         Swp00EnvelopeStatus envelope{};
         std::string detail;
@@ -529,7 +521,6 @@ int main() {
             incompleteElementControlsSwp, channel, envelope, &detail));
         assert(!envelope.active);
     }
-    std::cerr << "[voice-dispatcher] incomplete-profile: channel audit done\n";
 
     // Key/velocity splits are resolved independently for each simultaneous
     // element. Element 0 is split by velocity; element 1 is split by key.
