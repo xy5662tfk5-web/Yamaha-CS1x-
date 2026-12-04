@@ -17,7 +17,7 @@ For the primary reference:
 5. Save the MIDI event sequence used for the take and the CS1x mode, Bank MSB/LSB, Program Change, Performance name/slot, receive channel, controller state and effect settings beside the WAV.
 6. Record the CS1x unit's board revision and fitted IC20/IC21 markings when available. This ties sound captures to the same hardware revision used for any ROM dumps.
 
-For a dry engine comparison, use a single XG Multi Part, keep one note active at a time, set chorus/reverb/variation sends to zero, and disable any per-Part effects that would alter the signal. Capture a second effects-on pass separately; do not mix dry and wet results into one baseline.
+For a dry engine comparison, use a single XG Multi Part, keep one note active at a time, set chorus/reverb/variation sends to zero, and disable insertion/global effects in the instrument's effect configuration where that mode permits it. The MIDI generator sends CC91/CC93/CC94 = 0; this zeroes the Part send levels but does not itself disable an insertion Variation effect or reset the global effect types/parameters. Record the exact effect configuration. Capture a second effects-on pass separately; do not mix dry and wet results into one baseline.
 
 ## Required test set
 
