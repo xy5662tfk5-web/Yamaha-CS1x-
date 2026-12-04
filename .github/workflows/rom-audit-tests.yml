@@ -4,6 +4,8 @@ on:
     branches: [main, feature/cs1x-au-plugin]
     paths:
       - "tools/rom_audit.py"
+      - "tools/compare_cs1x_wave1_reference.py"
+      - "tools/test_compare_cs1x_wave1_reference.py"
       - "tools/test_rom_audit.py"
       - "tools/mu10_reference_parser.py"
       - "tools/test_mu10_reference_parser.py"
@@ -33,6 +35,8 @@ on:
     branches: [main]
     paths:
       - "tools/rom_audit.py"
+      - "tools/compare_cs1x_wave1_reference.py"
+      - "tools/test_compare_cs1x_wave1_reference.py"
       - "tools/test_rom_audit.py"
       - "tools/mu10_reference_parser.py"
       - "tools/test_mu10_reference_parser.py"
@@ -70,6 +74,7 @@ jobs:
       - name: Run profile and regression tests
         run: |
           python3 -m unittest tools/test_rom_audit.py -v
+          python3 -m unittest tools/test_compare_cs1x_wave1_reference.py -v
           python3 -m unittest tools/test_mu10_reference_parser.py -v
           python3 -m unittest tools/test_compare_cs1x_audio.py -v
           python3 -m unittest tools/test_generate_cs1x_reference_midi.py -v
