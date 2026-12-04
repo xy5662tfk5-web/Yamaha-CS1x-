@@ -171,6 +171,12 @@ class Mu10SamplePayloadWindowTests(unittest.TestCase):
         parsed = parse_sample_descriptor(bytes(record), 0)
         self.assertEqual(parsed["sample_format"], "unknown")
         self.assertEqual(parsed["swp00_device_format_interpretation"], "pcm16")
+        self.assertEqual(parsed["loop_fraction_6bit"], 0x00)
+        record_with_fraction = bytearray(16)
+        record_with_fraction[12] = 0x15
+        parsed_fraction = parse_sample_descriptor(bytes(record_with_fraction), 1)
+        self.assertEqual(parsed_fraction["sample_format_code"], 0)
+        self.assertEqual(parsed_fraction["loop_fraction_6bit"], 0x15)
         self.assertEqual(SWP00_FORMAT_NAMES, {
             0: "pcm16", 1: "pcm12", 2: "pcm8", 3: "dpcm"
         })
