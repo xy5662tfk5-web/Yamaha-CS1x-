@@ -242,6 +242,44 @@ int main() {
     assert(testSession.loadBundleDirectory(root.string(), true, &error));
     assert(testSession.ready());
 
+    // Two simultaneously active runtime sessions may read the same immutable
+    // bundle directory, but each must keep independent SWP00 voices, MIDI
+    // queues and audio state (one AU instance per Logic instrument track).
+    Cs1xRuntimeSession parallelSessionA;
+    Cs1xRuntimeSession parallelSessionB;
+    assert(parallelSessionA.loadBundleDirectory(root.string(), true, &error));
+    assert(parallelSessionB.loadBundleDirectory(root.string(), true, &error));
+    assert(parallelSessionA.ready() && parallelSessionB.ready());
+    std::array<float, 64 * 2> parallelOutputA{};
+    std::array<float, 64 * 2> parallelOutputB{};
+    assert(parallelSessionA.enqueueMidiAtFrameOffset(0x90, 60, 100, 8) ==
+           Swp00HostInputStatus::Accepted);
+    const auto parallelAOn = parallelSessionA.renderInterleaved(
+        parallelOutputA.data(), 64);
+    const auto parallelBSilence = parallelSessionB.renderInterleaved(
+        parallelOutputB.data(), 64);
+    assert(parallelAOn.status == Swp00MidiBlockStatus::Rendered);
+    assert(parallelAOn.eventsProcessed == 1);
+    assert(parallelBSilence.status == Swp00MidiBlockStatus::Rendered);
+    assert(parallelBSilence.eventsProcessed == 0);
+    bool parallelAIsAudible = false;
+    bool parallelBIsSilent = true;
+    for (const auto sample : parallelOutputA)
+        parallelAIsAudible = parallelAIsAudible || std::abs(sample) > 1.0e-6f;
+    for (const auto sample : parallelOutputB)
+        parallelBIsSilent = parallelBIsSilent && std::abs(sample) <= 1.0e-6f;
+    assert(parallelAIsAudible && parallelBIsSilent);
+    assert(parallelSessionB.enqueueMidiAtFrameOffset(0x90, 67, 100, 8) ==
+           Swp00HostInputStatus::Accepted);
+    const auto parallelBOn = parallelSessionB.renderInterleaved(
+        parallelOutputB.data(), 64);
+    assert(parallelBOn.status == Swp00MidiBlockStatus::Rendered);
+    assert(parallelBOn.eventsProcessed == 1);
+    bool parallelBIsAudible = false;
+    for (const auto sample : parallelOutputB)
+        parallelBIsAudible = parallelBIsAudible || std::abs(sample) > 1.0e-6f;
+    assert(parallelBIsAudible);
+
     assert(testSession.enqueueMidiAtFrameOffset(0x90, 60, 100, 8) ==
            Swp00HostInputStatus::Accepted);
     std::array<float, 64 * 2> output{};
