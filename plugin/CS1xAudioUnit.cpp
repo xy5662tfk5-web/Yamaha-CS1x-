@@ -95,20 +95,34 @@ public:
         Globals()->SetParameter(kAssign2, 64.0f);
         Globals()->SetParameter(kAssignSelector, 0.0f);
 
+    }
+
+    OSStatus Initialize() override {
+        // Keep AU construction cheap. Logic may instantiate several copies while
+        // scanning, validating and building tracks; disk I/O, ROM validation and
+        // SWP00 address-space materialization belong to Initialize(), not the
+        // factory/constructor path. Every AU still owns its own session and DSP.
+        const OSStatus status = Base::Initialize();
+        if (status != noErr || runtimeLoadAttempted_)
+            return status;
+
+        runtimeLoadAttempted_ = true;
         const auto bundleDirectory = cs1x::defaultCs1xRuntimeBundleDirectory();
         if (!bundleDirectory.empty()) {
-            runtimeSession_ = std::make_unique<cs1x::Cs1xRuntimeSession>();
+            auto session = std::make_unique<cs1x::Cs1xRuntimeSession>();
             std::string loadError;
             // The AU intentionally accepts the MU50 Wave1 reference bundle as well as
             // evidence-verified CS1x bundles. The reference mapping is experimental:
             // Wave ROM1 is real MU50 data, while the CS1x bus/voice profile remains
             // a hypothesis and is clearly identified in the supplied bundle README.
-            if (!runtimeSession_->loadBundleDirectory(bundleDirectory, true, &loadError)) {
-                std::fprintf(stderr, "CS1x AU: runtime bundle not activated: %s\n",
+            if (session->loadBundleDirectory(bundleDirectory, true, &loadError)) {
+                runtimeSession_ = std::move(session);
+            } else {
+                std::fprintf(stderr, "CS1x AU: runtime bundle not activated: %s\\n",
                              loadError.c_str());
-                runtimeSession_.reset();
             }
         }
+        return noErr;
     }
 
     OSStatus GetParameterInfo(
@@ -575,6 +589,7 @@ private:
     }
 
     std::unique_ptr<cs1x::Cs1xRuntimeSession> runtimeSession_;
+    bool runtimeLoadAttempted_{};
     std::array<Voice, kMaxVoices> voices_{};
     UInt64 ageCounter_{};
 };
