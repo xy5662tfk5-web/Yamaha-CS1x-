@@ -67,6 +67,8 @@ jobs:
         run: python3 -m unittest tools/test_recover_cs1x_crlf_duplicates.py -v
       - name: Inspect uploaded archives and SysEx
         run: python3 tools/inspect_uploaded_assets.py --out build/asset-review
+      - name: Search checked-in CS1x assets for factory Performance bank candidates
+        run: python3 tools/scan_cs1x_performance_archives.py build/asset-review --json-report build/td01-review/cs1x-preset-bank-scan.json
       - name: Inspect full CS1x Performance SysEx collection
         run: |
           python3 tools/inspect_performance_collection.py --inspector build/cpp/cs1x_inspect --input build/asset-review/performances_zip/Performances --out build/td01-review/performance-collection --json build/td01-review/performance-collection-manifest.json
