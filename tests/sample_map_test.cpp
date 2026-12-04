@@ -178,6 +178,77 @@ int main() {
     assert(dpcmMode1.startOffsetFromLoopAnchor == 1);
     assert(dpcmMode1.endOffsetFromLoopAnchor == 2);
 
+
+    // Exhaustively compare calculateReadFootprint() with the exact MAME
+    // read_16/read_12/read_8/read_8c memory accesses for short attack/loop
+    // combinations, including negative PCM12 positions and PCM loop adjust.
+    const auto floorMod4 = [](std::int64_t position) {
+        const auto remainder = position % 4;
+        return remainder < 0 ? remainder + 4 : remainder;
+    };
+    const auto floorDiv4 = [&floorMod4](std::int64_t position) {
+        return (position - floorMod4(position)) / 4;
+    };
+    for (std::uint32_t attack = 0; attack <= 8; ++attack) {
+        for (std::uint32_t loop = 0; loop <= 8; ++loop) {
+            for (std::uint8_t formatCode = 0; formatCode < 4; ++formatCode) {
+                for (std::uint8_t controlLow = 0; controlLow < 2; ++controlLow) {
+                    const auto control = static_cast<std::uint8_t>(
+                        (formatCode << 6) |
+                        (formatCode == 3 ? 0 : controlLow));
+                    Swp00SampleReadFootprint calculated;
+                    assert(Awm2SampleMap::calculateReadFootprint(
+                        attack, loop, control, calculated));
+
+                    const std::int64_t first =
+                        attack ? -static_cast<std::int64_t>(attack) : 0;
+                    std::int64_t last = loop
+                        ? static_cast<std::int64_t>(loop) - 1
+                        : (attack ? -1 : 0);
+                    if (loop && formatCode != 3 && controlLow)
+                        ++last;
+
+                    std::int64_t expectedStart = 0;
+                    std::int64_t expectedEnd = 0;
+                    if (formatCode == 0) {
+                        expectedStart = first * 2;
+                        expectedEnd = (last + 2) * 2;
+                    } else if (formatCode == 2) {
+                        expectedStart = first;
+                        expectedEnd = last + 2;
+                    } else if (formatCode == 3) {
+                        expectedStart = attack ? 1 - static_cast<std::int64_t>(attack) : 1;
+                        expectedEnd = last + 2;
+                    } else {
+                        bool firstRead = true;
+                        for (std::int64_t position = first; position <= last; ++position) {
+                            const auto base = floorDiv4(position) * 6;
+                            std::int64_t readStart = 0;
+                            std::int64_t readEnd = 0;
+                            switch (floorMod4(position)) {
+                            case 0: readStart = base;     readEnd = base + 4; break;
+                            case 1: readStart = base;     readEnd = base + 6; break;
+                            case 2: readStart = base + 2; readEnd = base + 6; break;
+                            default: readStart = base + 4; readEnd = base + 8; break;
+                            }
+                            if (firstRead) {
+                                expectedStart = readStart;
+                                expectedEnd = readEnd;
+                                firstRead = false;
+                            } else {
+                                if (readStart < expectedStart) expectedStart = readStart;
+                                if (readEnd > expectedEnd) expectedEnd = readEnd;
+                            }
+                        }
+                        assert(!firstRead);
+                    }
+                    assert(calculated.startOffsetFromLoopAnchor == expectedStart);
+                    assert(calculated.endOffsetFromLoopAnchor == expectedEnd);
+                }
+            }
+        }
+    }
+
     // Exhaustively check the PCM12 physical byte window against the SWP00
     // read_12() word accesses for every low-two-bit sample alignment. The
     // second sample is the interpolation neighbour, including the one-shot
