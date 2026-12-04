@@ -57,6 +57,7 @@ Sources:
 - Yamaha PSR-520/PSR-620 Service Manual, SWP00 pin description: https://www.manuels.solutions/files/PSR520.pdf#page=12
 - Yamaha PSR-520/PSR-620 Service Manual, DM circuit diagram 1/2, sheets 38–40: https://www.manuels.solutions/files/PSR520.pdf#page=46
 - Yamaha PSR-520/PSR-620 Service Manual, PSR-620 parts list: https://www.manuels.solutions/files/PSR520.pdf#page=45
+- Samsung Memory ICs Function Guide, page 143: KM23C16000B(G) organization and 42-DIP/44-SOP family package options: https://manuals.plus/m/574956dcc799c70a1a95a3224c8abf2813e4a74354998432e2fc2e93115ea0bb.pdf#page=134
 
 ## ROM control-pin polarity at component level
 
