@@ -245,16 +245,16 @@ int main() {
     // Two simultaneously active runtime sessions may read the same immutable
     // bundle directory, but each must keep independent SWP00 voices, MIDI
     // queues and audio state (one AU instance per Logic instrument track).
-    Cs1xRuntimeSession parallelSessionA;
+    // Reuse testSession as the first instance so the memory-intensive test
+    // holds exactly two complete ROM/address-space sessions at the same time.
     Cs1xRuntimeSession parallelSessionB;
-    assert(parallelSessionA.loadBundleDirectory(root.string(), true, &error));
     assert(parallelSessionB.loadBundleDirectory(root.string(), true, &error));
-    assert(parallelSessionA.ready() && parallelSessionB.ready());
+    assert(testSession.ready() && parallelSessionB.ready());
     std::array<float, 64 * 2> parallelOutputA{};
     std::array<float, 64 * 2> parallelOutputB{};
-    assert(parallelSessionA.enqueueMidiAtFrameOffset(0x90, 60, 100, 8) ==
+    assert(testSession.enqueueMidiAtFrameOffset(0x90, 60, 100, 8) ==
            Swp00HostInputStatus::Accepted);
-    const auto parallelAOn = parallelSessionA.renderInterleaved(
+    const auto parallelAOn = testSession.renderInterleaved(
         parallelOutputA.data(), 64);
     const auto parallelBSilence = parallelSessionB.renderInterleaved(
         parallelOutputB.data(), 64);
@@ -279,6 +279,19 @@ int main() {
     for (const auto sample : parallelOutputB)
         parallelBIsAudible = parallelBIsAudible || std::abs(sample) > 1.0e-6f;
     assert(parallelBIsAudible);
+
+    // Release both held notes before continuing with the regular single-session
+    // regression checks below.
+    assert(testSession.enqueueMidiAtFrameOffset(0x80, 60, 0, 0) ==
+           Swp00HostInputStatus::Accepted);
+    assert(parallelSessionB.enqueueMidiAtFrameOffset(0x80, 67, 0, 0) ==
+           Swp00HostInputStatus::Accepted);
+    const auto parallelAOff = testSession.renderInterleaved(
+        parallelOutputA.data(), 64);
+    const auto parallelBOff = parallelSessionB.renderInterleaved(
+        parallelOutputB.data(), 64);
+    assert(parallelAOff.status == Swp00MidiBlockStatus::Rendered);
+    assert(parallelBOff.status == Swp00MidiBlockStatus::Rendered);
 
     assert(testSession.enqueueMidiAtFrameOffset(0x90, 60, 100, 8) ==
            Swp00HostInputStatus::Accepted);
