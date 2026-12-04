@@ -85,6 +85,17 @@ SysExMessage xgPart(std::uint8_t part, std::uint8_t offset,
     return message;
 }
 
+ 
+void clearElementReserves(MultiModeState& multi) {
+    for (std::uint8_t part = 0; part < MultiModeState::partCount; ++part) {
+        const auto* state = multi.findPart(part);
+        assert(state != nullptr);
+        if (state->elementReserve() == 0)
+            continue;
+        assert(multi.applyXgParameterChange(xgPart(part, 0x00, {0x00})).applied());
+    }
+}
+
 void addSample(Awm2SampleMap& samples, Swp00WaveBusMap& bus) {
     std::string error;
     assert(bus.addWindow({
@@ -602,6 +613,7 @@ void assertPreparedFourElementSpscMultiBlockHasNoHeapAllocations() {
 
     Swp00VoiceDispatcher dispatcher(swp, voices, samples, bus);
     MultiModeState multi;
+    clearElementReserves(multi);
     assert(multi.applyXgParameterChange(xgPart(0, 0x01, {63})).applied());
     assert(multi.applyXgParameterChange(xgPart(0, 0x03, {1})).applied());
     assert(dispatcher.prepareRealtimeCapacity(1, 4));
