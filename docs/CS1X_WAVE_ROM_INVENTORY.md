@@ -37,6 +37,8 @@ The QY700 Service Manual identifies:
 
 The QY700 is therefore a second Yamaha SWP00 board using the same 4-MiB physical Wave ROM part as CS1x Wave ROM 1. Its single-wave-ROM circuit is a useful comparison for the 4-MiB part. QY700 does not have the additional CS1x 512-KiB XS291A00 device in its published parts list, so its board wiring cannot be copied as a complete CS1x memory map.
 
+A user-supplied MU50 archive has now provided an even stronger content reference: the MU50 SWP00 members `xq057c0.ic18` + `xq058c0.ic19`, concatenated at offsets 0 and 0x200000 per MAME's layout, match the MAME MU10 `xr709a0.ic11` image by CRC32 and SHA-1. Since CS1x IC20 has the same XR709A00 / MX23C3210MC-12 identity, the ordered MU50 pair is a high-confidence 4-MiB content candidate. It is not a physical dump from a CS1x board; the separate 512-KiB CS1x IC21 image remains missing. See [Wave ROM 1 MU50/MU10 reference](CS1X_WAVE1_MU10_REFERENCE.md) and [uploaded archive audit](CS1X_UPLOADED_ARCHIVES_AND_ARCHITECTURE_AUDIT.md).
+
 Source: Yamaha QY700 Service Manual, DM block diagram, DM circuit diagram and parts list: https://medias.audiofanzine.com/files/qy700-service-manual-481770.pdf
 
 ## Board-trace ledger
