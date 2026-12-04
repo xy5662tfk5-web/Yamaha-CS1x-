@@ -182,16 +182,23 @@ std::array<std::uint8_t, 32> RomImage::sha256() const noexcept {
     return digest;
 }
 
-std::string RomImage::sha256Hex() const {
+RomDigest RomImage::digest() const noexcept {
+    return {crc32(), sha256()};
+}
+
+std::string RomDigest::sha256Hex() const {
     constexpr char kHexDigits[] = "0123456789abcdef";
-    const auto digest = sha256();
     std::string result;
-    result.reserve(digest.size() * 2u);
-    for (const auto byte : digest) {
+    result.reserve(sha256.size() * 2u);
+    for (const auto byte : sha256) {
         result.push_back(kHexDigits[(byte >> 4u) & 0x0fu]);
         result.push_back(kHexDigits[byte & 0x0fu]);
     }
     return result;
+}
+
+std::string RomImage::sha256Hex() const {
+    return RomDigest{0u, sha256()}.sha256Hex();
 }
 
 } // namespace cs1x
