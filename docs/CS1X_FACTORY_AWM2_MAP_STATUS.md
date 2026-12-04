@@ -77,3 +77,9 @@ This is a safety boundary, not completed multielement playback: the native voice
 7. Populate `runtime.ini`, `wave_windows.psv`, `samples.psv` and `voices.psv` only with `schematic_verified` or `dump_verified` evidence. Hypothesis-only profiles remain blocked by the normal runtime loader.
 
 Until those inputs exist, the runtime must continue to display/use the clearly labelled Audition Tone fallback. No synthetic or MU10-derived sample table should be presented as an original CS1x factory map.
+
+## Runtime EL completeness gate (2026-12-04)
+
+The runtime bundle loader now consults the CS1x selector catalogue for any documented Yamaha Data List EL count. For each active Performance layer with a known count, it requires at least one runtime voice zone for every zero-based element index from 0 through EL - 1. A bank/program match with only element 0 is no longer accepted as a complete voice when the Data List says the voice has two elements. PRE Performance selectors remain presence-checked only because the Data List does not publish their per-selector AWM2 element count.
+
+This is a metadata completeness gate, not a claim that a bundle's sample IDs, root pitch words or SWP00 register profiles are factory-authentic. Those fields still require independent schematic_verified or dump_verified evidence. The runtime-session tests now exercise XG Bank 0 Program 3 (EL=2), verify that the complete two-element bundle loads, and verify that removing element 1 causes the loader to reject the bundle before live state is committed.
