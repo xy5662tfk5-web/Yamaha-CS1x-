@@ -480,6 +480,41 @@ class Mu10ReferenceParserTests(unittest.TestCase):
             self.assertIn("Sample formats:", completed.stdout)
             self.assertEqual(firmware.read_bytes(), payload)
 
+
+    def test_cli_reads_both_roms_from_one_mame_zip_and_summary_only(self) -> None:
+        firmware = word_swap_16(bytes(MU10_FIRMWARE_BYTES))
+        wave_rom = bytes(range(256)) * (MU10_WAVE_ROM_BYTES // 256)
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            archive_path = root / "mu10.zip"
+            report_path = root / "mu10-report.json"
+            with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr("xs289a0.ic07", firmware)
+                archive.writestr("xr709a0.ic11", wave_rom)
+
+            completed = subprocess.run(
+                [
+                    sys.executable, "tools/mu10_reference_parser.py",
+                    str(archive_path), "--wave-rom1", str(archive_path),
+                    "--json-report", str(report_path), "--summary-only",
+                ],
+                check=False, capture_output=True, text=True,
+            )
+            self.assertEqual(completed.returncode, 0, completed.stderr + completed.stdout)
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            self.assertEqual(report["wave_rom1_reference"]["image_digest"]["size_bytes"],
+                             MU10_WAVE_ROM_BYTES)
+            self.assertEqual(report["statistics"]["wave_rom1_melodic_slices_read"],
+                             SAMPLE_DESCRIPTOR_COUNT)
+            self.assertEqual(report["statistics"]["wave_rom1_drum_slices_read"], 0)
+            self.assertEqual(report["swp00_sample_candidate_records"], [])
+            self.assertEqual(report["swp00_embedded_drum_sample_candidate_records"], [])
+            self.assertIn("Wave ID -> sample descriptor mapping: unresolved",
+                          completed.stdout)
+            self.assertIn("MU10 Wave ROM 1 hash match: False", completed.stdout)
+            self.assertEqual({entry.name for entry in root.iterdir()},
+                             {"mu10.zip", "mu10-report.json"})
+
     def test_cli_refuses_to_overwrite_source_firmware(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             firmware = pathlib.Path(directory) / "mu10-firmware.bin"
