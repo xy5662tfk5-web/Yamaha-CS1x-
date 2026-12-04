@@ -24,8 +24,10 @@ int main() {
     assert(Pinout::referenceDesignator == "IC20");
     assert(Pinout::partMarking == "MX23C3210MC-12");
     assert(Pinout::cePin == 12);
+    static_assert(Pinout::ceActiveLow);
     assert(Pinout::vssPin1 == 13);
     assert(Pinout::oePin == 14);
+    static_assert(Pinout::oeActiveLow);
     assert(Pinout::vccPin == 23);
     assert(Pinout::vssPin2 == 32);
     assert(Pinout::byteModeSelectPin == 33);
