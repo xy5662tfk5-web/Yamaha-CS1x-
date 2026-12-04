@@ -33,11 +33,11 @@ const WaveRomChipSpec& Cs1xWaveRomSet::spec(WaveRomChip chip) {
 }
 
 void Cs1xWaveRomSet::loadWaveRom1(const std::string& path) {
-    setWaveRom1(RomImage::load(path));
+    setWaveRom1(RomImage::load(path, waveRom1Bytes));
 }
 
 void Cs1xWaveRomSet::loadWaveRom2(const std::string& path) {
-    setWaveRom2(RomImage::load(path));
+    setWaveRom2(RomImage::load(path, waveRom2Bytes));
 }
 
 void Cs1xWaveRomSet::setWaveRom1(RomImage image) {
