@@ -274,6 +274,39 @@ def build_swp00_sample_candidate(
     }
 
 
+
+def build_swp00_drum_sample_candidate(
+    drum_voice: dict[str, object],
+) -> dict[str, object] | None:
+    """Convert one MU10 embedded drum sample to a SWP00-only candidate.
+
+    MU10 drum records store a 22-bit effective address. Keep this distinct
+    from the 24-bit melodic sample-descriptor address.
+    """
+    sample = drum_voice.get("embedded_sample")
+    if not isinstance(sample, dict):
+        return None
+    index = int(drum_voice["drum_voice_index"])
+    descriptor = {
+        "sample_format_code": sample["sample_format_code"],
+        "loop_point_address_24bit": sample["loop_point_address_22bit"],
+        "attack_length_samples": sample["attack_length_samples"],
+        "loop_length_samples": sample["loop_length_samples"],
+        "sample_control_raw": sample["sample_control_raw"],
+    }
+    candidate = build_swp00_sample_candidate(descriptor, index)
+    candidate["id"] = f"MU10_DRUM_SAMPLE_{index:04d}"
+    candidate["source_record_type"] = "embedded_drum_sample"
+    candidate["drum_voice_index"] = index
+    candidate["source_note"] = (
+        "MU10 drum-voice record with SFX number 0xFFFF; effective sample "
+        "address is the 22-bit field. Cross-model hypothesis only."
+    )
+    candidate["loop_anchor_address_width_bits"] = 22
+    candidate["raw_loop_point_address_24bit"] = sample["loop_point_address_raw_24bit"]
+    return candidate
+
+
 def parse_sample_descriptor(record: bytes, index: int) -> dict[str, object]:
     if len(record) != SAMPLE_DESCRIPTOR_BYTES:
         raise ValueError(f"sample descriptor {index} must be 16 bytes")
@@ -669,6 +702,12 @@ def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict
     bank_list_records = parse_bank_lists(normalized, program_bank_records, normal_voice_records)
 
     drum_voice_records = parse_drum_voice_records(normalized)
+    drum_sample_candidate_records = [
+        candidate
+        for voice in drum_voice_records
+        for candidate in (build_swp00_drum_sample_candidate(voice),)
+        if candidate is not None
+    ]
     drum_bank_records = parse_drum_bank_selectors(normalized)
     drum_kit_records = parse_drum_kit_records(normalized)
     sfx_voice_reference_records = parse_sfx_voice_references(normalized, voice_offset_to_index, normal_voice_records)
@@ -752,6 +791,7 @@ def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict
             1 for sample in sample_candidate_records
             if sample["candidate_status"] == "unsupported_format"
         ),
+        "swp00_embedded_drum_sample_candidates": len(drum_sample_candidate_records),
         "drum_voices": len(drum_voice_records),
         "drum_voices_with_embedded_sample": sum(
             1 for voice in drum_voice_records if voice["uses_embedded_drum_sample"]
@@ -867,6 +907,9 @@ def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict
         "sfx_voice_reference_records": sfx_voice_reference_records if include_records else [],
         "sample_descriptor_records": sample_records if include_records else [],
         "swp00_sample_candidate_records": sample_candidate_records if include_records else [],
+        "swp00_embedded_drum_sample_candidate_records": (
+            drum_sample_candidate_records if include_records else []
+        ),
         "sample_set_reference_records": sample_set_records if include_records else [],
     }
     return report
