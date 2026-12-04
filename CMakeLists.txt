@@ -297,6 +297,18 @@ if(CS1X_BUILD_AU)
             "${CS1X_AUDIO_UNIT_SDK_DIR}/LICENSE.txt"
             "${CS1X_AU_COMPONENT_DIR}/Contents/Resources/AudioUnitSDK-Apache-2.0.txt"
         VERBATIM)
+
+    # Host-level integration test: instantiate two independent instances of
+    # the built AUv2 component, initialize both, and verify MIDI/render state
+    # does not leak from the first track into the second.
+    add_executable(cs1x_au_multi_instance_smoke
+        tools/au_multi_instance_smoke.cpp)
+    target_compile_features(cs1x_au_multi_instance_smoke PRIVATE cxx_std_17)
+    target_link_libraries(cs1x_au_multi_instance_smoke PRIVATE
+        "${AUDIOTOOLBOX_FRAMEWORK}"
+        "${AUDIOUNIT_FRAMEWORK}"
+        "${COREFOUNDATION_FRAMEWORK}"
+    )
 endif()
 
 
