@@ -384,15 +384,16 @@ void assertPreparedSpscMultiBlockHasNoHeapAllocations() {
     // The producer-to-audio SPSC path must keep a four-element XG key
     // allocation-free all the way through the sample-frame block renderer.
     for (const std::uint8_t program : {std::uint8_t{1}, std::uint8_t{2}}) {
-        const auto base = std::find_if(
+        const auto baseIt = std::find_if(
             blockVoices.zones().begin(), blockVoices.zones().end(),
             [program](const Awm2VoiceZone& zone) {
                 return zone.programNumber == program && zone.elementIndex == 0;
             });
-        assert(base != blockVoices.zones().end());
+        assert(baseIt != blockVoices.zones().end());
+        const Awm2VoiceZone baseZone = *baseIt;
         for (std::uint8_t elementIndex = 1; elementIndex < 4; ++elementIndex) {
-            Awm2VoiceZone zone = *base;
-            zone.id = base->id + "-element-" + std::to_string(elementIndex);
+            Awm2VoiceZone zone = baseZone;
+            zone.id = baseZone.id + "-element-" + std::to_string(elementIndex);
             zone.elementIndex = elementIndex;
             zone.sourceNote =
                 "synthetic four-element realtime callback fixture; not Yamaha data";
