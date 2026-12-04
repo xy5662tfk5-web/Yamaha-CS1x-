@@ -436,7 +436,7 @@ static int runMultiPartDispatcherTestSuite() {
     // guarantee when channel/result storage is prepared before audio starts.
     Swp00 multiElementAuditSwp;
     Swp00VoiceDispatcher multiElementAuditDispatcher(
-        multiElementAuditSwp, multiElementVoices, samples, bus);
+        multiElementAuditSwp, fourElementMultiVoices, samples, bus);
     assert(multiElementAuditDispatcher.prepareRealtimeCapacity(2, 4));
     MultiModeState multiElementAuditState;
     clearElementReserves(multiElementAuditState);
@@ -454,9 +454,9 @@ static int runMultiPartDispatcherTestSuite() {
         0, 65, releaseSpeeds, multiElementAuditOff);
     trackHeapAllocations.store(false, std::memory_order_relaxed);
     assert(multiElementAuditOn.status == Swp00NoteOnStatus::Started);
-    assert(multiElementAuditOn.startedVoiceCount == 2);
+    assert(multiElementAuditOn.startedVoiceCount == 4);
     assert(multiElementAuditOff.status == Swp00NoteOffStatus::Released);
-    assert(multiElementAuditOff.releasedVoiceCount == 2);
+    assert(multiElementAuditOff.releasedVoiceCount == 4);
     assert(multiElementAuditDispatcher.heldNoteCount() == 0);
     assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
 
