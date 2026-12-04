@@ -126,10 +126,10 @@ A crucial new cross-model result is now available from **three real MU50 firmwar
 - Sample Descriptor table begins at 460,774 (`0x707E6`) and ends at 479,030 (`0x74F36`), exactly where Sample Sets begins.
 - Wave IDs 0–245 contain strictly ascending, 16-byte-aligned relative byte offsets into that 18,256-byte descriptor array. Dividing each raw word by 16 gives the descriptor start index for that Wave ID.
 - Wave ID 246 contains `0x4750` (18,256), exactly the byte size of the descriptor array. It is an end-of-table sentinel, not a live sample set.
-- The 246 live Wave ID ranges partition all 1,141 descriptors. Every one of their descriptor groups has note limits covering MIDI notes 0–127 without gaps or overlaps.
+- The 246 live Wave ID ranges partition all 1,141 descriptors. Every one of their descriptor groups has note limits covering MIDI notes 0–127 without gaps or overlaps; group sizes range from 1 to 72 descriptors (two groups contain 72).
 - The 743 normal voices contain 1,184 elements and use 186 distinct Wave IDs (2–245); no voice references sentinel Wave ID 246.
 
-This is direct evidence that **MU50 uses relative byte offsets, not descriptor ordinals**, and that each Wave ID selects a contiguous group of one or more multisample descriptors. It is not a direct MU10 firmware read, even though MU10 uses the same table counts, record widths and adjacent table layout in MUTable. Accordingly, the MU10 report now marks the 16-byte-relative-offset rule as the *most supported cross-model hypothesis* and exposes a candidate descriptor index for each raw value, but keeps the interpretation `not_directly_verified_for_mu10` until the actual `xs289a0.ic07` bytes have been parsed.
+The descriptor-array SHA-256 is `9969EF15C87C84EB0C63AB7E02D582288F45C71349E20A74E90046D32B275887`; the Sample Sets SHA-256 is `3865083FAC70EE9A7DA01E5F8B2C42A7C0A32D8FECEBEDBE90B0FE8BD34B9659` in all three images. This is direct evidence that **MU50 uses relative byte offsets, not descriptor ordinals**, and that each Wave ID selects a contiguous group of one or more multisample descriptors. It is not a direct MU10 firmware read, even though MU10 uses the same table counts, record widths and adjacent table layout in MUTable. Accordingly, the MU10 report now marks the 16-byte-relative-offset rule as the *most supported cross-model hypothesis* and exposes a candidate descriptor index for each raw value, but keeps the interpretation `not_directly_verified_for_mu10` until the actual `xs289a0.ic07` bytes have been parsed.
 
 The same MU50 archive also contains the two 2-MiB Wave ROM members `xq057c0.ic18` and `xq058c0.ic19`. Concatenated in MAME address order, their 4-MiB image has CRC32 `4261C0BC` and SHA-1 `5286B933976F9E3A9CA82523B8D591B616CF9479`, byte-identical to the MAME MU10 `xr709a0.ic11` reference. Using the SWP00 byte-address/loop-anchor rules and format-dependent PCM/DPCM byte widths, all 1,141 MU50 descriptor spans were then checked against this image:
 - 519 packed PCM12, 254 PCM8 and 368 DPCM descriptors (no PCM16 descriptors in this firmware);
@@ -145,7 +145,7 @@ python3 tools/audit_mu50_sample_set_offsets.py /path/to/mu50.zip \
   --json-report ./mu50-wave-id-audit.json
 ```
 
-The JSON records hashes and descriptor-index ranges only; it never embeds ROM bytes. The source layout and sample extraction implementation are in [TaleTN/MUTable mu50.cpp](https://github.com/TaleTN/MUTable/blob/main/mu50.cpp).
+When the input is a MAME ZIP, the auditor automatically reads both Wave ROM members without extracting them. For raw firmware input, pass the archive or a combined 4-MiB Wave ROM image with `--wave-rom-pair`. The JSON records firmware/table hashes, descriptor-index groups, physical byte ranges and per-window hashes; it never embeds ROM bytes. The source layout and sample extraction implementation are in [TaleTN/MUTable mu50.cpp](https://github.com/TaleTN/MUTable/blob/main/mu50.cpp).
 
 
 Source implementation: https://github.com/TaleTN/MUTable/blob/main/mu10.cpp (`write_sample()`, `extract_sample()`, `extract_samples()`, `extract_drum_samples()`).
