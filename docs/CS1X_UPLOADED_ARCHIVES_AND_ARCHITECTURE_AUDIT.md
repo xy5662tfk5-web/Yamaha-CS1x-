@@ -106,9 +106,14 @@ The CS1x Owner's Manual confirms 128 preprogrammed Preset Performances and 128 U
 
 The official CS1x Data List's native bulk-dump types list System Data, User Performance Common Data, User Performance Layer Data and Current Performance Data. The Preset Performance Bank is not among the listed native dump types. Therefore it is not accurate to say that a normal CS1x “Bulk Dump ALL” simply exports the read-only factory Preset Bank. The manuals establish that the Preset bank is ROM, but they do not identify which physical ROM chip stores it; in particular, they do not prove that IC15 alone contains the Performance bank.
 
-There is, however, an important file-based route: the Yamaha CS2x SILVER BOOK's Tool Disk file list explicitly lists `CS1xFact/CSPreset.MID` as “128 Preset Performances from the CS1x”. The same directory also lists `CSUser.MID` and `CSExtra.MID`. The SILVER BOOK says the CS1x factory Performance banks are available on the supplied Tool Disk as a MIDI file and describes transferring them to the CS2x USER 1 Bank via a dump.
+There is, however, an important file-based route: the Yamaha CS2x SILVER BOOK's Tool Disk file list explicitly lists `CS1xFact/CSPreset.MID` as “128 Preset Performances from the CS1x”. The same directory also lists `CSUser.MID` (“128 User Performances”) and `CSExtra.MID` (“128 Extra Performances”). The SILVER BOOK says the CS1x factory Performance banks are available on the supplied Tool Disk as a MIDI file and describes transferring them to the CS2x USER 1 Bank via a dump.
 
-So a factory 128-Preset MIDI file is documented as part of Yamaha's supplied Tool Disk. It is not present in the user's three supplied ZIPs, and the current `CS1xEdit.zip` contains the editor, not that disk data. The cited sources do not explicitly identify IC15 as the physical storage chip for the Preset Bank. Treat “stored in OS ROM/IC15” as an unverified implementation hypothesis, not as a fact established by these files.
+Do not confuse that Tool Disk with the two disks accompanying the CS1x BLUE BOOK:
+- The **Tutorial Disk** contains `TUTORPFM.MID` (128 Tutorial Performances as “Bulk Dump All”) and tutorial/demo/setup MIDI files.
+- The **BLUE X-TRA** disk contains `CSEXTRA.MID` (128 EXTRA Performances as “Bulk Dump ALL”) and `CSUSER.MID` (128 USER Performances as “Bulk Dump ALL”). The BLUE BOOK describes this as the User Bank Performances (Factory) and the additional EXTRA bank; it is not the 128-entry Preset ROM bank.
+- Yamaha's PD-service catalogue separately lists `PDD-CS1x-01 “Blue is Beautiful”` as 128 Performances plus six demos in Standard MIDI File format. The listing calls this the “Blue is Beautiful” sound disk; it does not identify this set as the factory PRESET bank.
+
+So a factory 128-Preset MIDI file is documented as part of the CS2x Silver Book Tool Disk, and separate routes to CS1x Tutorial/User/Extra Performance data are documented on the BLUE BOOK disks and Yamaha PD-service. None of these MIDI files is present in the user's three supplied ZIPs: `CS1xEdit.zip` contains the editor, not the Tool Disk payload. The cited sources do not explicitly identify IC15 as the physical storage chip for the Preset Bank. The correct conclusion is “the Preset bank is in ROM”; the further claim that IC15 alone contains all 128 Performance records remains unproven.
 
 ## 5. Emulator implications
 
@@ -119,6 +124,9 @@ So a factory 128-Preset MIDI file is documented as part of Yamaha's supplied Too
 5. Obtain and parse Yamaha's `CSPreset.MID` Tool Disk file if it can be recovered. It provides the most promising documented route to the 128 factory Performance records without mislabelling a Current Performance SysEx capture as a whole factory bank.
 
 ## Sources
+
+- Yamaha CS1x BLUE BOOK, introduction and “Sound Organisation” / Appendix file lists (Tutorial Disk, BLUE X-TRA, `TUTORPFM.MID`, `CSEXTRA.MID`, `CSUSER.MID`): https://medias.audiofanzine.com/files/blue-e-pdf-481500.pdf
+- Yamaha PD-Service software catalogue (CS1x PDD-CS1x-01, “Blue is Beautiful” 128 Performances + 6 demos as SMF; CS2x Silver Book + Tool/Setup files): https://chrisarndt.de/files/yamaha/Yamaha%20PD-Software%20INFO.pdf
 
 - MAME MU50 driver: https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymmu50.cpp (SWP00 file order and separate CPU BIOS region)
 - MAME MU10 driver: https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymmu10.cpp (reference `xr709a0.ic11` digest)
