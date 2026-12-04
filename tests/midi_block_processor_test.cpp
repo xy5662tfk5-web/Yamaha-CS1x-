@@ -210,6 +210,7 @@ void assertPreparedPerformanceBlockHasNoHeapAllocations() {
         blockSwp, blockDispatcher, blockQueue, performance(), 0,
         left.data(), right.data(), left.size(), true);
     trackHeapAllocations.store(false, std::memory_order_relaxed);
+    std::cerr << "[multi-block] render returned events=" << rendered.eventsProcessed << " rejected=" << rendered.rejectedEvents << "\n";
 
     assert(rendered.status == Swp00MidiBlockStatus::Rendered);
     assert(rendered.eventsProcessed == 2);
@@ -220,12 +221,14 @@ void assertPreparedPerformanceBlockHasNoHeapAllocations() {
 }
 
 void assertPreparedMultiBlockHasNoHeapAllocations() {
+    std::cerr << "[multi-block] begin\n";
     Awm2SampleMap blockSamples;
     Swp00WaveBusMap blockBus;
     addSample(blockSamples, blockBus);
     Awm2VoiceMap blockVoices;
     addZone(blockVoices, 1);
     addZone(blockVoices, 2);
+    std::cerr << "[multi-block] base zones ready\n";
 
     // Exercise the complete sample-frame/SPSC callback with a four-element
     // XG voice. Each synthetic element maps to its own SWP00 channel.
@@ -245,6 +248,7 @@ void assertPreparedMultiBlockHasNoHeapAllocations() {
             assert(blockVoices.addZone(zone) == Awm2VoiceMapStatus::Prepared);
         }
     }
+    std::cerr << "[multi-block] four-element zones ready\n";
 
     std::vector<std::uint8_t> rom(256, 0xff);
     for (std::size_t i = 0; i < 128; ++i) {
@@ -268,6 +272,7 @@ void assertPreparedMultiBlockHasNoHeapAllocations() {
     assert(multi.applyXgParameterChange(xgPart(0, 0x01, {63})).applied());
     assert(multi.applyXgParameterChange(xgPart(0, 0x03, {1})).applied());
     assert(blockDispatcher.prepareRealtimeCapacity(2, 16));
+    std::cerr << "[multi-block] dispatcher prepared\n";
 
     Swp00MidiEventQueue blockQueue;
     std::array<std::uint8_t, 16> release{};
@@ -293,6 +298,7 @@ void assertPreparedMultiBlockHasNoHeapAllocations() {
     std::array<float, 32> right{};
     trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
     trackHeapAllocations.store(true, std::memory_order_relaxed);
+    std::cerr << "[multi-block] render begin\n";
     const auto rendered = renderSwp00MultiPartMidiBlock(
         blockSwp, blockDispatcher, blockQueue, multi, 0,
         left.data(), right.data(), left.size(), true);
