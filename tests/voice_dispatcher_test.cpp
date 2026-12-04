@@ -1058,7 +1058,7 @@ int main() {
     auto groupedAllocationAuditSwpStorage = std::make_unique<Swp00>();
     Swp00& groupedAllocationAuditSwp = *groupedAllocationAuditSwpStorage;
     Swp00VoiceDispatcher groupedAllocationAuditDispatcher(
-        groupedAllocationAuditSwp, splitElementVoices, samples, bus);
+        groupedAllocationAuditSwp, fourElementVoices, samples, bus);
     assert(groupedAllocationAuditDispatcher.prepareRealtimeCapacity(1, 4));
     Swp00NoteOnResult groupedAllocationAuditOn;
     Swp00NoteOffResult groupedAllocationAuditOff;
@@ -1068,7 +1068,7 @@ int main() {
     trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
     trackHeapAllocations.store(true, std::memory_order_relaxed);
     groupedAllocationAuditDispatcher.noteOnInto(
-        splitElementPerformance, 12, 60, 100,
+        fourElementPerformance, 12, 60, 100,
         groupedAllocationAuditOn, true);
     groupedAllocationAuditDispatcher.noteOffInto(
         12, 60, groupedAllocationAuditRelease, groupedAllocationAuditOff);
@@ -1076,11 +1076,11 @@ int main() {
     const auto groupedTrackedAllocations =
         trackedHeapAllocationCount.load(std::memory_order_relaxed);
     assert(groupedAllocationAuditOn.status == Swp00NoteOnStatus::Started);
-    assert(groupedAllocationAuditOn.startedVoiceCount == 2);
+    assert(groupedAllocationAuditOn.startedVoiceCount == 4);
     assert(groupedAllocationAuditOn.layers.size() == 1);
-    assert(groupedAllocationAuditOn.layers[0].elementCount == 2);
+    assert(groupedAllocationAuditOn.layers[0].elementCount == 4);
     assert(groupedAllocationAuditOff.status == Swp00NoteOffStatus::Released);
-    assert(groupedAllocationAuditOff.releasedVoiceCount == 2);
+    assert(groupedAllocationAuditOff.releasedVoiceCount == 4);
     assert(groupedAllocationAuditDispatcher.heldNoteCount() == 0);
     assert(groupedTrackedAllocations == 0);
 
