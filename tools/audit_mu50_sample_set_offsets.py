@@ -338,7 +338,14 @@ def audit_wave_rom_sample_spans(
             "data_start_byte": start,
             "data_end_byte_exclusive": end,
             "encoded_byte_count": max(0, end - start),
-            "span_method": "exact_swp00_read_footprint_including_interpolation_guard",
+            "span_method": (
+                "mame_swp00_read_footprint_nominal_position_sweep_with_"
+                "interpolation_and_pcm_loop_fraction_guard"
+            ),
+            "pitch_scope": (
+                "Nominal source-position sweep only; dynamic MIDI pitch ratios "
+                "and external pitch modulation are not bounded by this span."
+            ),
             "status": status,
         }
         status_counts[status] += 1
@@ -400,10 +407,18 @@ def audit_wave_rom_sample_spans(
             ),
         },
         "sample_window_records": sample_records,
+        "pitch_scope_note": (
+            "The calculated byte windows cover the nominal descriptor source-"
+            "position sweep, MAME PCM/DPCM read footprints, interpolation "
+            "neighbours and the possible extra PCM position after fractional "
+            "loop wrap. They are not a worst-case bound for every MIDI pitch "
+            "ratio or external pitch modulation."
+        ),
         "interpretation": (
-            "MU50 firmware sample descriptor byte ranges checked against the "
-            "MU50 physical Wave ROM pair in MAME address order. This validates "
-            "MU50 only and does not establish the CS1x IC20/IC21 bus mapping."
+            "MU50 firmware descriptor byte windows for nominal sample-position "
+            "progression checked against the MU50 physical Wave ROM pair in "
+            "MAME address order. This validates MU50 only and does not establish "
+            "the CS1x IC20/IC21 bus mapping."
         ),
     }
 
