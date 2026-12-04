@@ -48,15 +48,25 @@ MAME's MU10 driver describes MU10 as essentially a screen-less MU50 using SWP00 
 
 ## Tooling in this repository
 
-Run with your own lawful dumps:
+Run with your own lawful dumps. The `--reference` argument accepts either the extracted 4 MiB `xr709a0.ic11` image or the complete MAME `mu10.zip` archive. When given the ZIP, the tool opens the unique member whose basename is `xr709a0.ic11` directly (including nested archive paths); it validates the uncompressed member size and streams the bytes without extracting or modifying the archive.
 
 ```sh
 python3 tools/compare_cs1x_wave1_reference.py \
-  --wave1 /path/to/CS1x_XR709A00.bin \
-  --reference /path/to/MAME_MU10_xr709a0.ic11 \
-  --wave2 /path/to/CS1x_XS291A00.bin \
+  --wave1 /path/to/CS1x_IC20_XR709A00.bin \
+  --reference /path/to/mu10.zip \
+  --wave2 /path/to/CS1x_IC21_XS291A00.bin \
   --json wave-rom-comparison.json
 ```
+
+Wave ROM 2 can also be checked on its own against the MU10 Wave ROM 1 archive candidate:
+
+```sh
+python3 tools/compare_cs1x_wave1_reference.py \
+  --wave2 /path/to/CS1x_IC21_XS291A00.bin \
+  --reference /path/to/mu10.zip
+```
+
+The JSON report records the exact internal ZIP member path in `archive_member`. A missing, duplicated or incorrectly sized `xr709a0.ic11` member is rejected. This only tests whether IC21 is an exact 512 KiB byte-for-byte subimage of the 4 MiB MU10 image; a negative result does not rule out partial reuse, a different source ROM or a mask revision.
 
 The script:
 - validates Wave ROM 1 is exactly 4 MiB and Wave ROM 2 is exactly 512 KiB;
