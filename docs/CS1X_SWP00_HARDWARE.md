@@ -15,6 +15,49 @@ The June 1996 CS1x Service Manual identifies the sound generator as:
 
 The two waveform ROM capacities sum to 36 Mbit = 4.5 MiB, matching the CS1x specification. The service-manual parts list is the primary source for these identities and capacities; the block/circuit diagrams show the SWP00, CPU, ROM and panel circuitry.
 
+## SWP00 waveform-bus pins: exact package pin numbers
+
+The SWP00 LSI pin-description table on printed page 17 of the June 1996 service manual gives the physical pin numbers below. The repository mirrors these assignments in `include/cs1x/swp00_wave_memory_bus_pinout.hpp` and checks them in `tests/swp00_wave_memory_bus_pinout_test.cpp`.
+
+| SWP00 signal | SWP00 package pin |
+|---|---:|
+| MD0 | 49 |
+| MD1 | 51 |
+| MD2 | 52 |
+| MD3 | 53 |
+| MD4 | 54 |
+| MD5 | 55 |
+| MD6 | 56 |
+| MD7 | 57 |
+| MA0 | 59 |
+| MA1 | 60 |
+| MA2 | 61 |
+| MA3 | 62 |
+| MA4 | 63 |
+| MA5 | 64 |
+| MA6 | 65 |
+| MA7 | 67 |
+| MA8 | 68 |
+| MA9 | 69 |
+| MA10 | 70 |
+| MA11 | 71 |
+| MA12 | 72 |
+| MA13 | 74 |
+| MA14 | 75 |
+| MA15 | 76 |
+| MA16 | 77 |
+| MA17 | 78 |
+| MA18 | 79 |
+| MA19 | 81 |
+| MA20 | 82 |
+| MA21 | 83 |
+| MA22 | 84 |
+| MA23 | 85 |
+
+These are SWP00 package pins and bus bit numbers, not a completed net-to-pin continuity table for the ROM devices. The DM circuit diagram places SWP00, IC20, IC21 and decode logic in the waveform-memory section, but the remaining board-side trace must still establish which MA bits reach each ROM address pin, how the IC20 byte-mode address input is strapped, how IC21's 19-bit address bus is wired, and which decoder output controls each chip enable.
+
+The IC20 component pinout is available from the exact MX23C3210MC-12 datasheet and is modelled separately in `cs1x_wave_rom_pinout.hpp`; that datasheet pinout alone does not prove which CS1x PCB nets land on those pins. IC21 remains lower-confidence: the current 32-pin table is explicitly a related-part MSM534001E candidate, not a confirmed MSM534021B pinout. IC9/IC12 package-level decoder pin functions are known, but board net assignments and selected output truth table remain open until traced from the schematic or confirmed by continuity measurements.
+
 ## What MAME already provides
 
 MAME has a shared `swp00_device` implementation in `src/devices/sound/swp00.cpp`, and a machine driver for the Yamaha MU50 in `src/mame/yamaha/ymmu50.cpp`.
