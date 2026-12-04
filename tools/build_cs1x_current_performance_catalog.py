@@ -49,26 +49,77 @@ def _is_current_page_candidate(path: pathlib.Path) -> tuple[bool, str | None]:
 
 
 def _summary_for_snapshots(snapshots: list[dict[str, Any]]) -> dict[str, Any]:
-    selectors: dict[tuple[int, int, int], dict[str, int]] = {}
+    selectors: dict[tuple[int, int, int], dict[str, Any]] = {}
     payloads: set[str] = set()
     enabled_layer_count = 0
     layer_rows = 0
     for report in snapshots:
+        source = report["source"]
+        source_file = source["file"]
+        source_sha256 = source["sha256"]
+        performance_name = report["capture"]["decoded_name"]
         for layer in report["layers"]:
             layer_rows += 1
             payloads.add(layer["raw_payload_hex"])
-            if layer["enabled"]:
+            enabled = bool(layer["enabled"])
+            if enabled:
                 enabled_layer_count += 1
             key = (
                 layer["voice_bank_msb"],
                 layer["voice_bank_lsb"],
                 layer["program_number_data_list_1_based"],
             )
-            counts = selectors.setdefault(
-                key, {"appearances": 0, "enabled_appearances": 0}
+            entry = selectors.setdefault(key, {
+                "appearances": 0,
+                "enabled_appearances": 0,
+                "disabled_appearances": 0,
+                "source_files": set(),
+                "source_sha256": set(),
+                "performance_names": set(),
+                "key_ranges": set(),
+                "velocity_ranges": set(),
+                "note_shift_semitones": set(),
+                "unique_layer_payloads": set(),
+            })
+            entry["appearances"] += 1
+            entry["enabled_appearances"] += int(enabled)
+            entry["disabled_appearances"] += int(not enabled)
+            entry["source_files"].add(source_file)
+            entry["source_sha256"].add(source_sha256)
+            if performance_name:
+                entry["performance_names"].add(performance_name)
+            entry["key_ranges"].add(f'{layer["key_low"]}-{layer["key_high"]}')
+            entry["velocity_ranges"].add(
+                f'{layer["velocity_low"]}-{layer["velocity_high"]}'
             )
-            counts["appearances"] += 1
-            counts["enabled_appearances"] += int(layer["enabled"])
+            entry["note_shift_semitones"].add(layer["note_shift_semitones"])
+            entry["unique_layer_payloads"].add(layer["raw_payload_hex"])
+
+    selector_rows = []
+    for key, entry in sorted(selectors.items()):
+        selector_rows.append({
+            "bank_msb": key[0],
+            "bank_lsb": key[1],
+            "program_number_data_list_1_based": key[2],
+            "appearances": entry["appearances"],
+            "enabled_appearances": entry["enabled_appearances"],
+            "disabled_appearances": entry["disabled_appearances"],
+            "unique_source_file_count": len(entry["source_files"]),
+            "unique_source_sha256_count": len(entry["source_sha256"]),
+            "source_files": sorted(entry["source_files"]),
+            "source_sha256": sorted(entry["source_sha256"]),
+            "performance_names": sorted(entry["performance_names"]),
+            "key_ranges": sorted(
+                entry["key_ranges"],
+                key=lambda value: tuple(int(part) for part in value.split("-")),
+            ),
+            "velocity_ranges": sorted(
+                entry["velocity_ranges"],
+                key=lambda value: tuple(int(part) for part in value.split("-")),
+            ),
+            "note_shift_semitones": sorted(entry["note_shift_semitones"]),
+            "unique_layer_payload_count": len(entry["unique_layer_payloads"]),
+        })
 
     return {
         "performance_count": len(snapshots),
@@ -76,17 +127,8 @@ def _summary_for_snapshots(snapshots: list[dict[str, Any]]) -> dict[str, Any]:
         "enabled_layer_rows": enabled_layer_count,
         "unique_layer_payloads_41_bytes": len(payloads),
         "unique_bank_program_selectors": len(selectors),
-        "selectors": [
-            {
-                "bank_msb": key[0],
-                "bank_lsb": key[1],
-                "program_number_data_list_1_based": key[2],
-                **counts,
-            }
-            for key, counts in sorted(selectors.items())
-        ],
+        "selectors": selector_rows,
     }
-
 
 def build_catalog(
     input_dir: pathlib.Path,
@@ -236,11 +278,51 @@ def write_layers_csv(path: pathlib.Path, snapshots: list[dict[str, Any]]) -> int
     return row_count
 
 
+def write_selectors_csv(path: pathlib.Path, snapshots: list[dict[str, Any]]) -> int:
+    """Write one evidence-linked row for each Bank MSB/LSB/Program selector."""
+    columns = [
+        "bank_msb", "bank_lsb", "program_number_data_list_1_based",
+        "layer_occurrences", "enabled_layer_occurrences",
+        "disabled_layer_occurrences", "unique_source_file_count",
+        "unique_source_sha256_count", "unique_layer_payload_count",
+        "source_files", "source_sha256", "performance_names",
+        "observed_key_ranges", "observed_velocity_ranges",
+        "observed_note_shift_semitones",
+    ]
+    summary = _summary_for_snapshots(snapshots)
+    with path.open("w", newline="", encoding="utf-8") as output:
+        writer = csv.DictWriter(output, fieldnames=columns)
+        writer.writeheader()
+        for selector in summary["selectors"]:
+            writer.writerow({
+                "bank_msb": selector["bank_msb"],
+                "bank_lsb": selector["bank_lsb"],
+                "program_number_data_list_1_based":
+                    selector["program_number_data_list_1_based"],
+                "layer_occurrences": selector["appearances"],
+                "enabled_layer_occurrences": selector["enabled_appearances"],
+                "disabled_layer_occurrences": selector["disabled_appearances"],
+                "unique_source_file_count": selector["unique_source_file_count"],
+                "unique_source_sha256_count": selector["unique_source_sha256_count"],
+                "unique_layer_payload_count": selector["unique_layer_payload_count"],
+                "source_files": ";".join(selector["source_files"]),
+                "source_sha256": ";".join(selector["source_sha256"]),
+                "performance_names": ";".join(selector["performance_names"]),
+                "observed_key_ranges": ";".join(selector["key_ranges"]),
+                "observed_velocity_ranges": ";".join(selector["velocity_ranges"]),
+                "observed_note_shift_semitones": ";".join(
+                    str(value) for value in selector["note_shift_semitones"]
+                ),
+            })
+    return len(summary["selectors"])
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input-dir", required=True, type=pathlib.Path)
     parser.add_argument("--json-report", required=True, type=pathlib.Path)
     parser.add_argument("--layers-csv", required=True, type=pathlib.Path)
+    parser.add_argument("--selectors-csv", required=True, type=pathlib.Path)
     parser.add_argument(
         "--include-invalid-checksums", action="store_true",
         help="include checksum-invalid snapshots in a separate unverified section",
@@ -248,9 +330,13 @@ def main() -> int:
     args = parser.parse_args()
 
     input_dir = args.input_dir.resolve()
-    outputs = (args.json_report.resolve(), args.layers_csv.resolve())
-    if outputs[0] == outputs[1]:
-        parser.error("JSON and CSV outputs must use different paths")
+    outputs = (
+        args.json_report.resolve(),
+        args.layers_csv.resolve(),
+        args.selectors_csv.resolve(),
+    )
+    if len(set(outputs)) != len(outputs):
+        parser.error("JSON, layer CSV and selector CSV outputs must use different paths")
     if any(path == input_dir or input_dir in path.parents for path in outputs):
         parser.error("outputs must be outside the scanned input directory")
     for path in outputs:
@@ -263,10 +349,15 @@ def main() -> int:
             include_invalid_checksums=args.include_invalid_checksums,
         )
         csv_rows = write_layers_csv(args.layers_csv, report["strict_valid_performances"])
+        selector_rows = write_selectors_csv(
+            args.selectors_csv, report["strict_valid_performances"]
+        )
         if args.include_invalid_checksums:
             report["source"]["strict_layer_csv_rows"] = csv_rows
+            report["source"]["strict_selector_csv_rows"] = selector_rows
         else:
             report["source"]["layer_csv_rows"] = csv_rows
+            report["source"]["selector_csv_rows"] = selector_rows
         args.json_report.write_text(
             json.dumps(report, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
@@ -289,7 +380,9 @@ def main() -> int:
         ),
         "json_report": str(args.json_report),
         "layers_csv": str(args.layers_csv),
-        "csv_rows": csv_rows,
+        "selectors_csv": str(args.selectors_csv),
+        "layer_csv_rows": csv_rows,
+        "selector_csv_rows": selector_rows,
     }, indent=2, sort_keys=True))
     return 0
 
