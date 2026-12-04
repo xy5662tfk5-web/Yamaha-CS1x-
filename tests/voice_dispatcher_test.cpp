@@ -481,6 +481,40 @@ int main() {
     assertMode(multiElementSwp, 0, 2);
     assertMode(multiElementSwp, 1, 2);
 
+    // Validate every element's control profile before issuing the first
+    // Key On. A missing second-element profile must not leave element 0 keyed.
+    Awm2VoiceMap incompleteElementControls;
+    addProgramZone(incompleteElementControls, 1);
+    Awm2VoiceZone elementWithoutControls =
+        incompleteElementControls.zones().front();
+    elementWithoutControls.id = "dispatcher-program-1-element-1-no-controls";
+    elementWithoutControls.elementIndex = 1;
+    elementWithoutControls.swp00Controls.reset();
+    elementWithoutControls.sourceNote =
+        "synthetic missing-control regression fixture";
+    assert(incompleteElementControls.addZone(elementWithoutControls) ==
+           Awm2VoiceMapStatus::Prepared);
+    Swp00 incompleteElementControlsSwp;
+    Swp00VoiceDispatcher incompleteElementControlsDispatcher(
+        incompleteElementControls, samples, bus, incompleteElementControlsSwp);
+    auto incompleteElementPerformance = makePerformance(1);
+    const auto incompleteElementStart =
+        incompleteElementControlsDispatcher.noteOn(
+            incompleteElementPerformance, 14, 60, 100, true);
+    assert(incompleteElementStart.status == Swp00NoteOnStatus::NoVoiceStarted);
+    assert(incompleteElementStart.startedVoiceCount == 0);
+    assert(incompleteElementStart.layers.size() == 1);
+    assert(incompleteElementStart.layers[0].status ==
+           Swp00LayerDispatchStatus::MissingVoiceControlProfile);
+    assert(incompleteElementControlsDispatcher.heldNoteCount() == 0);
+    for (std::uint8_t channel = 0; channel < 32; ++channel) {
+        Swp00EnvelopeStatus envelope{};
+        std::string detail;
+        assert(readSwp00VoiceEnvelopeStatus(
+            incompleteElementControlsSwp, channel, envelope, &detail));
+        assert(!envelope.active);
+    }
+
     // Key/velocity splits are resolved independently for each simultaneous
     // element. Element 0 is split by velocity; element 1 is split by key.
     // These synthetic fixtures test routing only, not factory CS1x data.
