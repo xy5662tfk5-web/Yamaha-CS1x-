@@ -102,7 +102,7 @@ The new CTest target uses synthetic ROM bytes and explicitly hypothetical mappin
 - refusal to bind hypothesis-only windows by default and atomic failure behavior;
 - end-to-end synthetic PCM16 playback from a physical chip image through the materialized SWP00 map, sample register encoder, key-on and stereo render;
 - separate SWP00 streaming-block smoke fixtures for all four sample formats (PCM16, packed PCM12, PCM8 and compressed DPCM), each reaching non-silent stereo output through the register/key-on/render path;
-- a rendered-audio regression check that toggling the low-six-bit PCM loop-phase adjustment changes the output after a loop wrap (DPCM remains a separate compression-control interpretation).
+- rendered-audio regression checks that toggling the low-six-bit PCM loop-phase adjustment changes output after a loop wrap for PCM16, packed PCM12 and PCM8; DPCM remains a separate compression-control interpretation.
 - refusal to read hypothesis mappings unless explicitly allowed;
 - overlap, chip-range, zero-size and 24-bit overflow rejection;
 - one-shot and looping sample-record validation;
