@@ -25,8 +25,6 @@ int main() {
     static_assert(!Candidate::boardNetConnectionsVerified);
     static_assert(Candidate::evidence ==
                   cs1x::Cs1xRomPinoutEvidence::RelatedPartOnly);
-    static_assert(!Candidate::exactTargetPartPinoutVerified);
-    static_assert(!Candidate::boardNetConnectionsVerified);
 
     assert(Candidate::referenceDesignator == "IC21");
     assert(Candidate::targetPartMarking == "MSM534021B");
@@ -34,6 +32,7 @@ int main() {
     assert(Candidate::comparisonPartMarking == "MSM534001E");
     assert(Candidate::historicalRelatedPartMarking == "MSM534001A");
     assert(!Candidate::targetOrganizationSource.empty());
+    assert(!Candidate::targetElectricalSource.empty());
     assert(!Candidate::historicalRelatedPartSource.empty());
     assert(Candidate::comparisonChipEnablePin == 22);
     assert(Candidate::comparisonOutputEnablePin == 24);
