@@ -34,7 +34,7 @@ cmake --build build --target cs1x_wave_rom_audit --parallel 2
   > cs1x-wave-rom-audit.json
 ```
 
-The utility rejects a file whose size does not match the physical chip capacity (IC20: 4,194,304 bytes; IC21: 524,288 bytes). Its JSON includes the board reference, part marking, Yamaha part number, capacity, actual file size, CRC32 and SHA-256. When only one chip is supplied, the other chip is still listed with `loaded: false` and null digest fields.
+The utility rejects a file whose size does not match the physical chip capacity (IC20: 4,194,304 bytes; IC21: 524,288 bytes). The physical-chip loaders perform bounded reads, allocating only the expected chip size and rejecting both short and oversized files before loading the image into the ROM set. Its JSON includes the board reference, part marking, Yamaha part number, capacity, actual file size, CRC32 and SHA-256. When only one chip is supplied, the other chip is still listed with `loaded: false` and null digest fields.
 
 Exit status is 0 for a successful report, 2 for invalid arguments, file I/O failures or a size mismatch. The report deliberately sets `dump_authenticity_verified` and `swp00_address_map_verified` to false: a matching digest proves byte identity only, not the dump's source, sample format, chip-select wiring or runtime address window.
 
