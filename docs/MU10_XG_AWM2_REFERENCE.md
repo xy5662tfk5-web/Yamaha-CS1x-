@@ -147,7 +147,7 @@ The lower six bits of the format/control byte are interpreted as loop-fraction a
 - MUTable's offline WAV exporter applies a small signed offset table (`0→-7, 1→-6, 2→-4, 3→0`) while converting the encoded stream to linear WAV.
 - The SWP00 hardware/ MAME device model uses those bits as delta-smoothing modes (`0→7/8, 1→3/4, 2→1/2, 3→0`) in its DPCM predictor.
 
-The parser therefore reports `mutable_dpcm_offset_code` and `swp00_dpcm_smoothing_mode` / `swp00_dpcm_smoothing` separately. It does not label the hardware mode as an offset and does not expose DPCM bits as loop fraction. The full raw control byte is always retained.
+The parser therefore reports `mutable_dpcm_offset_code` and `swp00_dpcm_smoothing_mode` / `swp00_dpcm_smoothing` separately. It does not label the hardware mode as an offset and does not expose DPCM bits as loop fraction. The old JSON field `dpcm_offset_code` remains as a backward-compatible alias for `mutable_dpcm_offset_code`; new SWP00-facing code should use `swp00_dpcm_smoothing_mode`. The full raw control byte is always retained.
 
 This is a device-model cross-check, not proof of the CS1x board's complete address decoder. The CS1x service-manual identity of the tone generator as SWP00 supports using this as an engine reference, but the actual CS1x Wave ROM chip-select windows, IC20/IC21 mapping and board-level address translation still require schematic/bus-trace confirmation.
 
