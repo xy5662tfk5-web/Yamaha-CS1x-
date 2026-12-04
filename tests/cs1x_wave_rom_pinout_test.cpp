@@ -17,6 +17,9 @@ int main() {
            cs1x::Cs1xWaveRomSet::spec(cs1x::WaveRomChip::WaveRom1_32Mbit)
                .addressBitsIn8BitOrganization);
     static_assert(Pinout::byteModeSelectHighEnablesByteMode);
+    static_assert(Pinout::exactComponentPinoutVerified);
+    static_assert(!Pinout::boardNetConnectionsVerified);
+    static_assert(!Pinout::byteModeBoardStrapVerified);
 
     assert(Pinout::referenceDesignator == "IC20");
     assert(Pinout::partMarking == "MX23C3210MC-12");
