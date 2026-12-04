@@ -22,7 +22,7 @@ class AudioCompareError(ValueError):
 
 
 def _decode_pcm(raw: bytes, sample_width: int) -> array.array:
-    values = array.array("f")
+    values = array.array("d")
     if sample_width == 1:
         values.extend((sample - 128) / 128.0 for sample in raw)
     elif sample_width == 2:
@@ -71,7 +71,7 @@ def read_pcm_wave(path: pathlib.Path) -> dict[str, Any]:
         )
 
     interleaved = _decode_pcm(raw, sample_width)
-    per_channel = [array.array("f") for _ in range(channels)]
+    per_channel = [array.array("d") for _ in range(channels)]
     for frame in range(frame_count):
         base = frame * channels
         for channel in range(channels):
@@ -104,7 +104,7 @@ def _metrics(reference: array.array, emulator: array.array) -> dict[str, Any]:
     emu_mean = math.fsum(emulator) / count
     ref_rms = math.sqrt(math.fsum(x * x for x in reference) / count)
     emu_rms = math.sqrt(math.fsum(x * x for x in emulator) / count)
-    error_values = array.array("f", (emu - ref for ref, emu in zip(reference, emulator)))
+    error_values = array.array("d", (emu - ref for ref, emu in zip(reference, emulator)))
     error_rms = math.sqrt(math.fsum(x * x for x in error_values) / count)
     max_error = max(abs(x) for x in error_values)
 
@@ -180,8 +180,8 @@ def compare_waves(
         )
 
     channel_metrics = []
-    ref_flat = array.array("f")
-    emu_flat = array.array("f")
+    ref_flat = array.array("d")
+    emu_flat = array.array("d")
     for channel in range(reference["channels"]):
         ref = reference["samples"][channel][reference_start:reference_start + compare_frames]
         emu = emulator["samples"][channel][emulator_start:emulator_start + compare_frames]
