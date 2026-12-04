@@ -560,6 +560,38 @@ int main() {
     assert(splitElementDispatcher.noteOff(
         10, 55, splitElementRelease).releasedVoiceCount == 2);
 
+    // Sustain must defer the whole multi-element note group, then release
+    // every element together when the channel-global pedal comes up.
+    Swp00 sustainMultiElementSwp;
+    Swp00VoiceDispatcher sustainMultiElementDispatcher(
+        sustainMultiElementSwp, splitElementVoices, samples, bus);
+    assert(sustainMultiElementDispatcher.setSustainPedal(11, 127).status ==
+           Swp00SustainStatus::Updated);
+    const auto sustainMultiElementStart = sustainMultiElementDispatcher.noteOn(
+        splitElementPerformance, 11, 60, 100, true);
+    assert(sustainMultiElementStart.status == Swp00NoteOnStatus::Started);
+    assert(sustainMultiElementStart.startedVoiceCount == 2);
+    const auto sustainMultiElementOff = sustainMultiElementDispatcher.noteOff(
+        11, 60, splitElementRelease);
+    assert(sustainMultiElementOff.status ==
+           Swp00NoteOffStatus::DeferredBySustain);
+    assert(sustainMultiElementOff.releasedVoiceCount == 0);
+    assert(sustainMultiElementDispatcher.heldNoteCount() == 1);
+    assertMode(sustainMultiElementSwp,
+               sustainMultiElementStart.layers[0].elementChannels[0], 0);
+    assertMode(sustainMultiElementSwp,
+               sustainMultiElementStart.layers[0].elementChannels[1], 0);
+    const auto sustainMultiElementPedalUp =
+        sustainMultiElementDispatcher.setSustainPedal(11, 0);
+    assert(sustainMultiElementPedalUp.status == Swp00SustainStatus::Updated);
+    assert(sustainMultiElementPedalUp.releasedNoteGroups == 1);
+    assert(sustainMultiElementPedalUp.releasedVoiceCount == 2);
+    assert(sustainMultiElementDispatcher.heldNoteCount() == 0);
+    assertMode(sustainMultiElementSwp,
+               sustainMultiElementStart.layers[0].elementChannels[0], 2);
+    assertMode(sustainMultiElementSwp,
+               sustainMultiElementStart.layers[0].elementChannels[1], 2);
+
     // Three Performance layers allocate distinct SWP00 channels.
     const auto first = dispatcher.noteOn(performance, 2, 60, 100, true);
     assert(first.status == Swp00NoteOnStatus::Started);
