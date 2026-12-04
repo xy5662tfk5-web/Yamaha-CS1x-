@@ -6,11 +6,26 @@ A user-supplied `mu50.zip` contains `xq057c0.ic18` and `xq058c0.ic19`, two 2 MiB
 
 The three 512 KiB files in `mu50.zip` are MAME's alternative MU50 CPU/firmware BIOS images in the `mu50cpu` region, not the `swp00` waveform region. The archive does not supply CS1x IC21 / XS291A00 / MSM534021B. The 4 KiB ROM in `mulcd.zip` is for the LCD controller, not the sound engine.
 
-The supplied `CS1xEdit.zip` contains CS1x-Edit V1.24 application/help files but no Performance bank payloads. Its help documents loading/saving User Performances 1–128, Current Performance and Utility data as `.syx` or `.mid`; its Bank Compiler creates a User Bank from the existing User Bank and sends its result to the User Bank.
+The supplied `CS1xEdit.zip` contains CS1x-Edit V1.24 application/help files but no Performance bank payloads. Its help documents loading/saving User Performances 1–128, Current Performance and Utility data as `.syx` or `.mid`; its Bank Compiler creates a User Bank from the existing User Bank and sends its result to the User Bank. This is a different upload from `CS1xEdit12.lha`, which does contain native editor bank files; those are documented separately below.
 
 The factory Preset MIDI-file route is independently documented in Yamaha's CS2x SilverBook: Tool Disk folder `CS1xFact` lists `CSPreset.MID` as 128 CS1x Preset Performances (alongside `CSUser.MID` and `CSExtra.MID`). That file is not included in the supplied CS1xEdit archive. Yamaha's CS1x Data List native bulk-dump types list System Data, User Performance Common/Layer Data and Current Performance Data; it does not define a Preset-bank bulk dump. The documentation does not explicitly identify IC15 as the physical storage chip for the Preset Bank.
 
 See [Uploaded Archives and Architecture Audit](CS1X_UPLOADED_ARCHIVES_AND_ARCHITECTURE_AUDIT.md) for the complete archive inventory and fact-check of the three Google claims.
+
+## CS1xEdit 1.2 native bank files: factory Preset candidate
+
+A separate user-supplied archive, `CS1xEdit12.lha` (Realtime CS1x Editor v1.2 for AmigaOS), contains four native 128-entry bank files: `default.bank`, `Preset.bank`, `User.bank` and `Extra.bank`. Do not confuse this archive with the separate `CS1xEdit.zip`, which contains the V1.24 application/help distribution but no bank payload.
+
+The four files are each 40,576 bytes (128 × 317 bytes). Each 317-byte record is seven contiguous CS1x 0x4B SysEx messages with packet sizes 57, 32, 20, 52, 52, 52 and 52 bytes. All 512 records across the four banks pass the CS1x packet checksum checks. The source archive and per-bank digests are recorded in `Yamaha-CS1x-upload-review-full.md` / the generated performance catalog.
+
+`Preset.bank` is a strong factory-Preset-bank candidate:
+- It contains 128 ordered records, beginning with slot 0 / P001 `um Trax1`, matching the official Yamaha CS1x Preset Performance List.
+- The extracted Preset-name sequence matches `Preset_Perf.PFN` 127/128 after whitespace normalization; the single noted text discrepancy is slot 2, `SinArp` in the PFN versus official `Sin*Arp` in the Yamaha Data List.
+- The recorded Preset.bank CRC32 is `0A3FA776`; SHA-256 is `ebbe08e7ad5efac5bead4e9179e033cfd3df7502eecb352c031c8f00b0b96600`.
+
+This gives the project a much stronger 128-entry preset-data source than the previously missing `CSPreset.MID` lead. It is still an editor-distribution bank file, not a physical read of the CS1x Preset ROM and not the SilverBook `CSPreset.MID` file. Preserve the original archive/hash and keep this provenance label until compared against an instrument-side capture or another independent factory source. It contains Performance parameter SysEx, not Wave ROM data, Wave IDs or AWM2 sample addresses.
+
+The new `tools/scan_cs1x_performance_archives.py` scans `.bank` files as well as `.syx`, `.sx`, `.mid`, `.midi` and `.bin`. It parses SMF event framing correctly, validates CS1x bulk packet length/checksum, and treats factory-name matches as search evidence rather than proof of physical ROM provenance.
 
 ## Scope
 
