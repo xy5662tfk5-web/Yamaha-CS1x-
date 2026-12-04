@@ -373,7 +373,11 @@ class Mu10ReferenceParserTests(unittest.TestCase):
             report["sample_set_reference_records"][3][
                 "descriptor_index_from_16byte_offset_candidate"
             ],
-            0,
+            None,
+        )
+        self.assertEqual(
+            report["sample_set_reference_records"][3]["descriptor_ordinal_candidate"],
+            12,
         )
         self.assertEqual(report["sample_set_reference_analysis"]["entry_count"], SAMPLE_SET_REFERENCE_COUNT)
         resolved = report["bank_list_records"][1]["programs"][10]
