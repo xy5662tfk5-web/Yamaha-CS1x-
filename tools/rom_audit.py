@@ -30,6 +30,14 @@ CS1X_WAVE_ROM_PROFILES = {
         "capacity_bits": 4 * 1024 * 1024,
         "capacity_bytes": 0x080000,
     },
+    "main": {
+        "logical_name": "Main ROM",
+        "dm_reference_designator": "IC15",
+        "yamaha_part_number": "XR725C00",
+        "physical_marking": "272AV***",
+        "capacity_bits": 8 * 1024 * 1024,
+        "capacity_bytes": 0x100000,
+    },
 }
 
 # MAME MU10 image xr709a0.ic11, used only as a cross-model reference
