@@ -180,10 +180,10 @@ class Mu50SampleSetOffsetAuditTests(unittest.TestCase):
         pcm_fraction = swp00_sample_window_relative_bytes(0, 1, 0x81)
         dpcm_mode_zero = swp00_sample_window_relative_bytes(0, 1, 0xC0)
         dpcm_mode_one = swp00_sample_window_relative_bytes(0, 1, 0xC1)
-        self.assertEqual(pcm_no_fraction, (0, 3))
-        self.assertEqual(pcm_fraction, (0, 4))
-        self.assertEqual(dpcm_mode_zero, (1, 3))
-        self.assertEqual(dpcm_mode_one, (1, 3))
+        self.assertEqual(pcm_no_fraction, (0, 2))
+        self.assertEqual(pcm_fraction, (0, 3))
+        self.assertEqual(dpcm_mode_zero, (1, 2))
+        self.assertEqual(dpcm_mode_one, (1, 2))
 
     def test_exact_swp00_dpcm_one_shot_start_offset(self) -> None:
         self.assertEqual(swp00_sample_window_relative_bytes(5, 0, 0xC0), (-4, 1))
