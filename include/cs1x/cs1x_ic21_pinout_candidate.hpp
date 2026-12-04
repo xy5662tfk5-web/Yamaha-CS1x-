@@ -34,7 +34,9 @@ struct Cs1xIc21Msm534021bPinoutCandidate {
     static constexpr std::uint8_t addressBits = 19;
     static constexpr std::uint8_t dataBits = 8;
     static constexpr std::uint8_t chipEnablePin = 22;
+    static constexpr bool comparisonPartChipEnableActiveLow = true;
     static constexpr std::uint8_t outputEnablePin = 24;
+    static constexpr bool comparisonPartOutputEnableActiveLow = true;
     static constexpr std::uint8_t groundPin = 16;
     static constexpr std::uint8_t supplyPin = 32;
 
