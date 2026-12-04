@@ -16,6 +16,7 @@ from tools.audit_mu50_sample_set_offsets import (
     SAMPLE_SET_OFFSET,
     audit_firmware,
     audit_wave_rom_sample_spans,
+    swp00_sample_window_relative_bytes,
     read_firmware_inputs,
     read_wave_rom_pair,
     word_swap_16,
@@ -163,6 +164,27 @@ class Mu50SampleSetOffsetAuditTests(unittest.TestCase):
         self.assertEqual(validation["sample_windows_overflow"], 0)
         self.assertEqual(len(report["wave_rom_sample_span_validation"]["sample_window_records"]),
                          SAMPLE_DESCRIPTOR_COUNT)
+
+
+    def test_exact_swp00_read_footprints_include_format_specific_guard_reads(self) -> None:
+        # Five pre-loop samples and a four-sample loop. Bounds are relative
+        # to the descriptor's loop-anchor address.
+        self.assertEqual(swp00_sample_window_relative_bytes(5, 4, 0), (-10, 10))
+        self.assertEqual(swp00_sample_window_relative_bytes(5, 4, 1), (-8, 8))
+        self.assertEqual(swp00_sample_window_relative_bytes(5, 4, 2), (-5, 5))
+        self.assertEqual(swp00_sample_window_relative_bytes(5, 4, 3), (-4, 5))
+
+    def test_exact_swp00_dpcm_one_shot_start_offset(self) -> None:
+        self.assertEqual(swp00_sample_window_relative_bytes(5, 0, 3), (-4, 1))
+        self.assertEqual(swp00_sample_window_relative_bytes(0, 0, 3), (1, 2))
+
+    def test_exact_pcm12_window_uses_word_reads_not_only_six_byte_group_rounding(self) -> None:
+        # At sample position 3, read_12() fetches the adjacent word at +6.
+        # The interpolation guard therefore reaches byte +7, not the full
+        # next six-byte group. This exact footprint avoids hashing unrelated ROM.
+        self.assertEqual(swp00_sample_window_relative_bytes(0, 4, 1), (0, 8))
+        self.assertEqual(swp00_sample_window_relative_bytes(4, 0, 1), (-6, 2))
+        self.assertEqual(swp00_sample_window_relative_bytes(0, 3, 1), (0, 6))
 
     def test_wave_rom_sample_windows_cover_all_four_swp00_formats(self) -> None:
         wave_rom = bytes(range(256)) * (MU50_WAVE_ROM_BYTES // 256)
