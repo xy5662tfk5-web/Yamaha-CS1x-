@@ -8,7 +8,7 @@ The catalogue is kept separate from the CS1x factory AWM2 sample map. It recover
 
 ## Snapshot analysed
 
-The initial inventory was produced from GitHub Actions artifact `cs1x-uploaded-assets-review`, workflow run 47290684269, artifact ID 15818768947 (uploaded 2026-12-04). The successful run used commit `78462ac44060d03513a26d8826b383cb1d42a162` on `feature/cs1x-au-plugin`. The original archive remains unchanged. The strict pass accepted only complete seven-packet Current Performance streams on page `0x60` with all seven Yamaha CS1x checksums valid.
+The initial inventory was produced from GitHub Actions artifact `cs1x-uploaded-assets-review`, workflow run 47290935201, artifact ID 15818679024 (uploaded 2026-12-04). The successful run used commit `f8292265905a53cace31340ee0b7f084c08ab52f` on `feature/cs1x-au-plugin`. The original archive remains unchanged. The strict pass accepted only complete seven-packet Current Performance streams on page `0x60` with all seven Yamaha CS1x checksums valid.
 
 | Metric | Result |
 |---|---:|
