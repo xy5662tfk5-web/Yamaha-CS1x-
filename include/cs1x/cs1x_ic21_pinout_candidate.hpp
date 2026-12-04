@@ -36,6 +36,8 @@ struct Cs1xIc21Msm534021bPinoutCandidate {
     // the target package pin numbers or the DM-board net connections.
     static constexpr std::string_view targetOrganizationSource =
         "CS1x Service Manual IC21 parts list; OKI MSM534021B indexed description";
+    static constexpr std::string_view targetElectricalSource =
+        "Exact-marking OKI MSM534021B indexed datasheet excerpt";
     static constexpr bool exactTargetOrganizationVerified = true;
     static constexpr std::uint32_t targetCapacityBytes = 512u * 1024u;
     static constexpr std::uint8_t targetLogicalAddressBits = 19;
@@ -44,6 +46,8 @@ struct Cs1xIc21Msm534021bPinoutCandidate {
     static constexpr bool targetTtlCompatible = true;
     static constexpr bool targetAsynchronousIo = true;
     static constexpr bool targetPackagePinsVerified = false;
+    // Zero is an explicit unknown sentinel; the 32-pin comparison table
+    // below must not be interpreted as the target's package geometry.
     static constexpr std::uint8_t targetPackagePinCount = 0;
     static constexpr Cs1xRomPinoutEvidence evidence =
         Cs1xRomPinoutEvidence::RelatedPartOnly;
