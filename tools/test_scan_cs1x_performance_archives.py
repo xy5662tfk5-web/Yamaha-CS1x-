@@ -52,6 +52,12 @@ class Cs1xArchiveScanTests(unittest.TestCase):
         self.assertEqual(result["checksum_invalid_cs1x_packet_count"], 1)
         self.assertEqual(result["factory_signature_matches"], [])
 
+    def test_editor_bank_extension_is_scanned_as_raw_sysex(self):
+        message = packet(0x2E, (0x70, 0x00, 0x00), b"um Trax1" + bytes(0x26))
+        result = inspect_blob("Preset.bank", message, ".bank")
+        self.assertIsNotNone(result)
+        self.assertEqual(result["common_header_count"], 1)
+
     def test_plain_text_signature_is_not_accepted_as_sysex_evidence(self):
         result = inspect_blob("random.bin", b"1st Step Pulsar TeknoBox", ".bin")
         self.assertIsNone(result)
