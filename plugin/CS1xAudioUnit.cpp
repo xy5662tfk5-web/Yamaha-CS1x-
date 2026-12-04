@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -186,11 +187,8 @@ public:
         if (panelControl != nullptr) {
             const auto panelValue = static_cast<std::uint8_t>(
                 std::clamp<long>(std::lround(value), 0, 127));
-            const auto queued =
-                runtimeSession_->enqueuePanelControlAtFrameOffsetNonBlocking(
-                    panelControl, panelValue, bufferOffsetInFrames);
-            return queued == cs1x::Swp00HostInputStatus::Accepted
-                ? noErr : kAudioUnitErr_InvalidPropertyValue;
+            return enqueueRuntimePanelControl(
+                panelControl, panelValue, bufferOffsetInFrames);
         }
         return noErr;
     }
@@ -246,10 +244,7 @@ public:
         if (runtimeSession_ && runtimeSession_->ready()) {
             const auto status = static_cast<std::uint8_t>(
                 (velocity == 0 ? 0x80U : 0x90U) | channel);
-            const auto queued = runtimeSession_->enqueueMidiAtFrameOffsetNonBlocking(
-                status, note, velocity, startFrame);
-            return queued == cs1x::Swp00HostInputStatus::Accepted
-                ? noErr : kAudioUnitErr_InvalidPropertyValue;
+            return enqueueRuntimeMidi(status, note, velocity, startFrame);
         }
         if (note > 127 || velocity == 0) return noErr;
 
@@ -283,10 +278,8 @@ public:
         UInt8 channel, UInt8 note, UInt8, UInt32 startFrame)
         AUSDK_RTSAFE override {
         if (runtimeSession_ && runtimeSession_->ready()) {
-            const auto queued = runtimeSession_->enqueueMidiAtFrameOffsetNonBlocking(
+            return enqueueRuntimeMidi(
                 static_cast<std::uint8_t>(0x80U | channel), note, 0, startFrame);
-            return queued == cs1x::Swp00HostInputStatus::Accepted
-                ? noErr : kAudioUnitErr_InvalidPropertyValue;
         }
         for (auto& voice : voices_) {
             if (voice.occupied && voice.channel == channel &&
@@ -303,10 +296,8 @@ public:
         UInt8 channel, UInt8 controller, UInt8 value, UInt32 startFrame)
         AUSDK_RTSAFE override {
         if (runtimeSession_ && runtimeSession_->ready()) {
-            const auto queued = runtimeSession_->enqueueMidiAtFrameOffsetNonBlocking(
+            return enqueueRuntimeMidi(
                 static_cast<std::uint8_t>(0xb0U | channel), controller, value, startFrame);
-            return queued == cs1x::Swp00HostInputStatus::Accepted
-                ? noErr : kAudioUnitErr_InvalidPropertyValue;
         }
         if (controller == 120) {
             for (auto& voice : voices_)
@@ -326,11 +317,9 @@ public:
         UInt8 channel, UInt8 pitchLSB, UInt8 pitchMSB, UInt32 startFrame)
         AUSDK_RTSAFE override {
         if (runtimeSession_ && runtimeSession_->ready()) {
-            const auto queued = runtimeSession_->enqueueMidiAtFrameOffsetNonBlocking(
+            return enqueueRuntimeMidi(
                 static_cast<std::uint8_t>(0xe0U | channel),
                 pitchLSB, pitchMSB, startFrame);
-            return queued == cs1x::Swp00HostInputStatus::Accepted
-                ? noErr : kAudioUnitErr_InvalidPropertyValue;
         }
         return noErr;
     }
@@ -339,11 +328,8 @@ public:
         UInt8 channel, UInt8 pressure, UInt32 startFrame)
         AUSDK_RTSAFE override {
         if (runtimeSession_ && runtimeSession_->ready()) {
-            const auto queued = runtimeSession_->enqueueMidiAtFrameOffsetNonBlocking(
-                static_cast<std::uint8_t>(0xd0U | channel),
-                pressure, 0, startFrame);
-            return queued == cs1x::Swp00HostInputStatus::Accepted
-                ? noErr : kAudioUnitErr_InvalidPropertyValue;
+            return enqueueRuntimeMidi(
+                static_cast<std::uint8_t>(0xd0U | channel), pressure, 0, startFrame);
         }
         return noErr;
     }
@@ -351,10 +337,8 @@ public:
     OSStatus HandleProgramChange(UInt8 channel, UInt8 program)
         AUSDK_RTSAFE override {
         if (runtimeSession_ && runtimeSession_->ready()) {
-            const auto queued = runtimeSession_->enqueueMidiAtFrameOffsetNonBlocking(
+            return enqueueRuntimeMidi(
                 static_cast<std::uint8_t>(0xc0U | channel), program, 0, 0);
-            return queued == cs1x::Swp00HostInputStatus::Accepted
-                ? noErr : kAudioUnitErr_InvalidPropertyValue;
         }
         return noErr;
     }
@@ -363,11 +347,8 @@ public:
         UInt8 channel, UInt8 note, UInt8 pressure, UInt32 startFrame)
         AUSDK_RTSAFE override {
         if (runtimeSession_ && runtimeSession_->ready()) {
-            const auto queued = runtimeSession_->enqueueMidiAtFrameOffsetNonBlocking(
-                static_cast<std::uint8_t>(0xa0U | channel),
-                note, pressure, startFrame);
-            return queued == cs1x::Swp00HostInputStatus::Accepted
-                ? noErr : kAudioUnitErr_InvalidPropertyValue;
+            return enqueueRuntimeMidi(
+                static_cast<std::uint8_t>(0xa0U | channel), note, pressure, startFrame);
         }
         return noErr;
     }
@@ -375,10 +356,8 @@ public:
     OSStatus HandleResetAllControllers(UInt8 channel)
         AUSDK_RTSAFE override {
         if (runtimeSession_ && runtimeSession_->ready()) {
-            const auto queued = runtimeSession_->enqueueMidiAtFrameOffsetNonBlocking(
+            return enqueueRuntimeMidi(
                 static_cast<std::uint8_t>(0xb0U | channel), 121, 0, 0);
-            return queued == cs1x::Swp00HostInputStatus::Accepted
-                ? noErr : kAudioUnitErr_InvalidPropertyValue;
         }
         return noErr;
     }
@@ -386,10 +365,8 @@ public:
     OSStatus HandleAllNotesOff(UInt8 channel)
         AUSDK_RTSAFE override {
         if (runtimeSession_ && runtimeSession_->ready()) {
-            const auto queued = runtimeSession_->enqueueMidiAtFrameOffsetNonBlocking(
+            return enqueueRuntimeMidi(
                 static_cast<std::uint8_t>(0xb0U | channel), 123, 0, 0);
-            return queued == cs1x::Swp00HostInputStatus::Accepted
-                ? noErr : kAudioUnitErr_InvalidPropertyValue;
         }
         for (auto& voice : voices_)
             if (voice.occupied && voice.channel == channel)
@@ -400,10 +377,8 @@ public:
     OSStatus HandleAllSoundOff(UInt8 channel)
         AUSDK_RTSAFE override {
         if (runtimeSession_ && runtimeSession_->ready()) {
-            const auto queued = runtimeSession_->enqueueMidiAtFrameOffsetNonBlocking(
+            return enqueueRuntimeMidi(
                 static_cast<std::uint8_t>(0xb0U | channel), 120, 0, 0);
-            return queued == cs1x::Swp00HostInputStatus::Accepted
-                ? noErr : kAudioUnitErr_InvalidPropertyValue;
         }
         for (auto& voice : voices_)
             if (voice.occupied && voice.channel == channel)
@@ -502,6 +477,37 @@ public:
     }
 
 private:
+    // A MIDI event callback must never turn a transient real-time queue
+    // condition into an Audio Unit property error. Logic can deliver dense
+    // MIDI from multiple tracks/controllers in short bursts; if this
+    // instance's fixed-capacity ingress is busy/full, count the dropped event
+    // and return noErr so the host continues rendering instead of treating
+    // the instrument as a failed AU.
+    OSStatus enqueueRuntimeMidi(
+        std::uint8_t status, std::uint8_t data1,
+        std::uint8_t data2, UInt32 frameOffset) AUSDK_RTSAFE {
+        if (!runtimeSession_ || !runtimeSession_->ready())
+            return noErr;
+        const auto queued = runtimeSession_->enqueueMidiAtFrameOffsetNonBlocking(
+            status, data1, data2, frameOffset);
+        if (queued != cs1x::Swp00HostInputStatus::Accepted)
+            droppedMidiEvents_.fetch_add(1, std::memory_order_relaxed);
+        return noErr;
+    }
+
+    OSStatus enqueueRuntimePanelControl(
+        const char* control, std::uint8_t value,
+        UInt32 frameOffset) AUSDK_RTSAFE {
+        if (!runtimeSession_ || !runtimeSession_->ready())
+            return noErr;
+        const auto queued =
+            runtimeSession_->enqueuePanelControlAtFrameOffsetNonBlocking(
+                control, value, frameOffset);
+        if (queued != cs1x::Swp00HostInputStatus::Accepted)
+            droppedPanelEvents_.fetch_add(1, std::memory_order_relaxed);
+        return noErr;
+    }
+
     OSStatus RenderRuntime(
         AudioUnitRenderActionFlags& actionFlags,
         UInt32 frameCount) AUSDK_RTSAFE {
@@ -590,6 +596,8 @@ private:
 
     std::unique_ptr<cs1x::Cs1xRuntimeSession> runtimeSession_;
     bool runtimeLoadAttempted_{};
+    std::atomic<std::uint64_t> droppedMidiEvents_{0};
+    std::atomic<std::uint64_t> droppedPanelEvents_{0};
     std::array<Voice, kMaxVoices> voices_{};
     UInt64 ageCounter_{};
 };
