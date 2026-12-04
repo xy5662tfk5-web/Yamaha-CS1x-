@@ -421,6 +421,11 @@ static int runMultiPartDispatcherTestSuite() {
                     : "xg-0-0-1-element-" + std::to_string(elementIndex)));
         assertEnvelopeMode(fourElementMultiSwp, channel, 0);
     }
+    const auto fourElementMultiBend =
+        fourElementMultiDispatcher.dispatchMultiPartPitchBend(
+            fourElementMultiState, 0, 0x7f, 0x7f);
+    assert(fourElementMultiBend.accepted());
+    assert(fourElementMultiBend.updatedVoiceCount == 4);
     const auto fourElementMultiOff =
         fourElementMultiDispatcher.noteOffMultiPart(
             0, 60, releaseSpeeds);
