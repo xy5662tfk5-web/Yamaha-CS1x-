@@ -2,6 +2,7 @@
 
 #include "cs1x/rom_image.hpp"
 #include "cs1x/sysex.hpp"
+#include "cs1x/voice_map.hpp"
 
 #include <algorithm>
 #include <array>
@@ -432,20 +433,49 @@ bool performanceHasVoiceZones(const DecodedPerformance& performance,
     for (std::size_t layerIndex = 0; layerIndex < performance.layers.size(); ++layerIndex) {
         const auto& layer = performance.layers[layerIndex];
         if (!layer.receivesNotes()) continue;
-        const bool found = std::any_of(
-            voices.zones().begin(), voices.zones().end(),
-            [&layer](const Awm2VoiceZone& zone) {
-                return zone.kind == Awm2VoiceZoneKind::Melodic &&
-                       zone.bankMsb == layer.voiceBankMsb &&
-                       zone.bankLsb == layer.voiceBankLsb &&
-                       zone.programNumber == layer.voiceNumber;
-            });
-        if (!found) {
+        const auto selectorMatches = [&layer](const Awm2VoiceZone& zone) {
+            return zone.kind == Awm2VoiceZoneKind::Melodic &&
+                   zone.bankMsb == layer.voiceBankMsb &&
+                   zone.bankLsb == layer.voiceBankLsb &&
+                   zone.programNumber == layer.voiceNumber;
+        };
+        const auto first = std::find_if(
+            voices.zones().begin(), voices.zones().end(), selectorMatches);
+        if (first == voices.zones().end()) {
             return fail(error, "No voice zone matches active Performance layer " +
                                std::to_string(layerIndex + 1) + " bank/program " +
                                std::to_string(layer.voiceBankMsb) + ":" +
                                std::to_string(layer.voiceBankLsb) + "/" +
                                std::to_string(layer.voiceNumber));
+        }
+
+        // The Yamaha Data List EL field is authoritative for documented XG
+        // selectors. A bundle must contain at least one zone for every
+        // simultaneous element; a single matching zone is not enough to
+        // claim that a two-element factory voice is playable.
+        const auto resolved = resolveVoice(
+            layer.voiceBankMsb, layer.voiceBankLsb, layer.voiceNumber);
+        if (resolved.hasElementCount()) {
+            for (std::uint8_t element = 0;
+                 element < resolved.elementCount; ++element) {
+                const bool elementPresent = std::any_of(
+                    voices.zones().begin(), voices.zones().end(),
+                    [&selectorMatches, element](const Awm2VoiceZone& zone) {
+                        return selectorMatches(zone) &&
+                               zone.elementIndex == element;
+                    });
+                if (!elementPresent) {
+                    return fail(error,
+                        "Runtime bundle is missing AWM2 element " +
+                        std::to_string(element) + " of " +
+                        std::to_string(resolved.elementCount) +
+                        " for active Performance layer " +
+                        std::to_string(layerIndex + 1) + " bank/program " +
+                        std::to_string(layer.voiceBankMsb) + ":" +
+                        std::to_string(layer.voiceBankLsb) + "/" +
+                        std::to_string(layer.voiceNumber));
+                }
+            }
         }
     }
     return true;
