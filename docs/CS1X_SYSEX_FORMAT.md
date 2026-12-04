@@ -21,3 +21,18 @@ The eight unique 40,737-byte bank dumps in Performances.zip contain 910 SysEx pa
 For observed CS1x model 0x4B packets, checksum passes when (sum(packet[5:-1]) & 0x7F) == 0. Do not apply this to Yamaha XG model 0x4C packets.
 
 The C++ parser splits F0...F7 messages, validates manufacturer/model and checksum, accepts the 317-byte and 319-byte forms, classifies one 0x2E header, one 0x15/0x17 packet, one 0x09 packet and four 0x29 layers, and preserves message order. For banks it retains the preamble/trailer and serializes them back to the original concatenated stream.
+
+
+## Requesting the Current Performance from the instrument
+
+The Yamaha CS1x Data List specifies the native bulk-dump request frame:
+
+```text
+F0 43 2n 4B 60 00 00 F7
+```
+
+`n` is the instrument's MIDI Device Number (0..15). The request uses the base address `60 00 00` and must be sent while the CS1x is in Performance Mode; the Data List says Current Performance Data is ignored in Multi Mode. The reply is the current edit-buffer snapshot used by this parser: seven concatenated CS1x packets (three Common blocks and four Layer blocks) in page `0x60`. The four layer parameter payloads are addressed at `60 01 00` through `60 04 00`.
+
+Generate the request with `tools/make_cs1x_current_performance_request.py`, record the unmodified MIDI OUT reply to a `.syx` file, and run `cs1x_inspect` on that reply. This recovers the live Performance's selectors, note/velocity windows, and layer parameter bytes; it does not reveal Wave IDs or the physical AWM2 sample directory.
+
+See [CS1x Reference Capture and Audio Comparison](CS1X_REFERENCE_CAPTURE_AND_AUDIO_COMPARISON.md) for a repeatable capture procedure.
