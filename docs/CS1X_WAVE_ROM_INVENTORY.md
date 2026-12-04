@@ -61,7 +61,7 @@ The CS1x Service Manual pin table confirms that the SWP00 exposes a 24-bit Wave 
 
 ### IC20 exact 44-pin SOP pinout
 
-The Macronix MX23C3210MC-12 datasheet identifies the IC20 package as 44-pin SOP. In its 4M × 8 Byte Mode it uses 22 address inputs: the special D15/A-1 pin plus A0..A20. BYTE=HIGH selects Byte Mode and D0..D7 are active. The component pinout and power/control pins are encoded and tested in `cs1x_wave_rom_pinout.hpp` / `cs1x_wave_rom_pinout_test`. The type explicitly marks the component pinout as datasheet-verified while `boardNetConnectionsVerified` and `byteModeBoardStrapVerified` remain false.
+The Macronix MX23C3210MC-12 datasheet identifies the IC20 package as 44-pin SOP. In its 4M × 8 Byte Mode it uses 22 address inputs: the special D15/A-1 pin plus A0..A20. BYTE=LOW selects Byte Mode and D0..D7 are active. The component pinout and power/control pins are encoded and tested in `cs1x_wave_rom_pinout.hpp` / `cs1x_wave_rom_pinout_test`. The type explicitly marks the component pinout as datasheet-verified while `boardNetConnectionsVerified` and `byteModeBoardStrapVerified` remain false.
 
 This shows that the 24-bit SWP00 MA bus is wider than IC20's 22 physical address inputs. Two SWP00 address signals must be decoded elsewhere or remain unused; this fact does not identify which lines they are, nor the ROM address window. IC21 is a 512K × 8 device (19 logical address bits), but its exact package pin assignment remains unverified. Neither ROM's address pins have been connected to software bus bits until the DM schematic nets are explicitly traced.
 
