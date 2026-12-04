@@ -111,10 +111,10 @@ public:
     static std::size_t minimumEncodedBytes(std::uint64_t sampleCount,
                                            Swp00SampleFormat format) noexcept;
 
-    // Minimum physical span around loopAnchorAddress. preLoopSamples are
-    // stored before the anchor; loopSamples plus one interpolation guard
-    // sample are stored at/after it. PCM12 rounds each side to 4-sample/6-byte
-    // packed groups independently, conservatively covering adjacent words.
+    // Coarse payload-size estimate retained for callers that need a
+    // format-only byte count. PCM12 rounds each side to whole 4-sample/6-byte
+    // groups. It does not account for the low-six-bit loop adjustment and is
+    // not used by validate(); use calculateReadFootprint() for address bounds.
     static std::size_t minimumEncodedSpanBytes(std::uint64_t preLoopSamples,
                                                std::uint64_t loopSamples,
                                                Swp00SampleFormat format) noexcept;
