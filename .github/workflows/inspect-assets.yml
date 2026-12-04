@@ -72,7 +72,8 @@ jobs:
           python3 tools/build_cs1x_current_performance_catalog.py \
             --input-dir build/asset-review \
             --json-report build/td01-review/current-performance-catalog/catalog.json \
-            --layers-csv build/td01-review/current-performance-catalog/layers.csv
+            --layers-csv build/td01-review/current-performance-catalog/layers.csv \
+            --selectors-csv build/td01-review/current-performance-catalog/selectors.csv
       - name: Recover CRLF-derived candidates against checksum-valid same-name references
         run: python3 tools/recover_cs1x_crlf_duplicates.py --candidates build/td01-review/performance-collection/crlf_recovery_candidates --references build/asset-review/performances_zip/Performances --out build/td01-review/performance-collection/crlf_recovered_checksum_valid --json build/td01-review/crlf_recovery_report.json --markdown build/td01-review/crlf_recovery_report.md
       - name: Inspect TD01 tutorial disk MIDI and extract Performance fixtures
