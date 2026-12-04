@@ -469,6 +469,33 @@ static int runMultiPartDispatcherTestSuite() {
     assert(reserveProtectedFourOff.releasedVoiceCount == 4);
     assert(fourElementReserveDispatcher.heldNoteCount() == 0);
 
+    // If only one physical channel is idle, a four-element XG voice must
+    // fail atomically and leave that final channel untouched.
+    auto fourElementShortageSwp = std::make_unique<Swp00>();
+    for (std::uint8_t channel = 0; channel < 31; ++channel)
+        assert(triggerSwp00VoiceKeyOn(*fourElementShortageSwp, channel));
+    Swp00VoiceDispatcher fourElementShortageDispatcher(
+        *fourElementShortageSwp, fourElementMultiVoices, samples, bus);
+    MultiModeState fourElementShortageState;
+    clearElementReserves(fourElementShortageState);
+    assert(fourElementShortageState.applyXgParameterChange(
+        xgPart(0, 0x05, {0x01})).applied());
+    assert(fourElementShortageState.applyXgParameterChange(
+        xgPart(0, 0x06, {0x01})).applied());
+    const auto fourElementShortage =
+        fourElementShortageDispatcher.noteOnMultiPart(
+            fourElementShortageState, 0, 60, 100, true);
+    assert(fourElementShortage.status == Swp00NoteOnStatus::NoVoiceStarted);
+    assert(fourElementShortage.startedVoiceCount == 0);
+    assert(fourElementShortage.layers.size() == 1);
+    assert(fourElementShortage.layers[0].status ==
+           Swp00LayerDispatchStatus::NoIdleVoice);
+    assert(fourElementShortageDispatcher.heldNoteCount() == 0);
+    Swp00EnvelopeStatus lastMultiChannel{};
+    assert(readSwp00VoiceEnvelopeStatus(
+        *fourElementShortageSwp, 31, lastMultiChannel));
+    assert(!lastMultiChannel.active);
+
     // XG Part Hold1 must defer and release every element lease as one
     // group; this is distinct from channel-global Performance Sustain.
     const auto fourElementHoldDown =
