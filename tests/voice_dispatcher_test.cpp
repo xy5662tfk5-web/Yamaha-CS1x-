@@ -659,6 +659,34 @@ int main() {
     assert(fourElementOff.releasedVoiceCount == 4);
     assert(fourElementDispatcher.heldNoteCount() == 0);
 
+    // Performance channel-global Sustain must retain all four element
+    // channels after Note Off and release them together on pedal-up.
+    assert(fourElementDispatcher.setSustainPedal(15, 127).status ==
+           Swp00SustainStatus::Updated);
+    const auto fourElementSustainedStart = fourElementDispatcher.noteOn(
+        fourElementPerformance, 15, 61, 96, true);
+    assert(fourElementSustainedStart.status == Swp00NoteOnStatus::Started);
+    assert(fourElementSustainedStart.startedVoiceCount == 4);
+    const auto fourElementSustainedOff = fourElementDispatcher.noteOff(
+        15, 61, splitElementRelease);
+    assert(fourElementSustainedOff.status ==
+           Swp00NoteOffStatus::DeferredBySustain);
+    assert(fourElementSustainedOff.releasedVoiceCount == 0);
+    for (std::uint8_t elementIndex = 0; elementIndex < 4; ++elementIndex)
+        assertMode(fourElementSwp,
+                   fourElementSustainedStart.layers[0].elementChannels[elementIndex],
+                   0);
+    const auto fourElementSustainUp =
+        fourElementDispatcher.setSustainPedal(15, 0);
+    assert(fourElementSustainUp.status == Swp00SustainStatus::Updated);
+    assert(fourElementSustainUp.releasedNoteGroups == 1);
+    assert(fourElementSustainUp.releasedVoiceCount == 4);
+    assert(fourElementDispatcher.heldNoteCount() == 0);
+    for (std::uint8_t elementIndex = 0; elementIndex < 4; ++elementIndex)
+        assertMode(fourElementSwp,
+                   fourElementSustainedStart.layers[0].elementChannels[elementIndex],
+                   2);
+
     // Sustain must defer the whole multi-element note group, then release
     // every element together when the channel-global pedal comes up.
     auto sustainMultiElementSwpStorage = std::make_unique<Swp00>();
