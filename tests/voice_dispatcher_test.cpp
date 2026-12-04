@@ -602,6 +602,63 @@ int main() {
     assert(splitElementDispatcher.noteOff(
         10, 55, splitElementRelease).releasedVoiceCount == 2);
 
+    // The AWM2 element index range is 0..3. Exercise all four simultaneously
+    // on four independent SWP00 channels; fixtures remain synthetic hypotheses.
+    Awm2VoiceMap fourElementVoices;
+    for (std::uint8_t elementIndex = 0; elementIndex < 4; ++elementIndex) {
+        Awm2VoiceZone zone;
+        zone.id = "dispatcher-four-element-" + std::to_string(elementIndex);
+        zone.bankMsb = 63;
+        zone.bankLsb = 0;
+        zone.programNumber = 1;
+        zone.elementIndex = elementIndex;
+        zone.keyLow = 0;
+        zone.keyHigh = 127;
+        zone.velocityLow = 1;
+        zone.velocityHigh = 127;
+        zone.rootKey = 60;
+        zone.rootPitchWord = 0x0f00;
+        zone.sampleId = "dispatcher-sample";
+        zone.evidence = WaveMapEvidence::Hypothesis;
+        zone.sourceNote = "synthetic four-element routing fixture; not Yamaha factory data";
+        Awm2VoiceControlBlock controls;
+        controls.registers = {{
+            0x27, 0xff, 0x00, 0x00, 0x80, 0x00, 0xff, 0x00,
+            0x03, 0x10, 0xff, 0x00, 0xff, 0xff, 0x00, 0x00
+        }};
+        controls.evidence = WaveMapEvidence::Hypothesis;
+        controls.sourceNote = "synthetic SWP00 profile only; not measured CS1x data";
+        zone.swp00Controls = controls;
+        std::string detail;
+        assert(fourElementVoices.addZone(zone, &detail) ==
+               Awm2VoiceMapStatus::Prepared);
+    }
+    auto fourElementSwpStorage = std::make_unique<Swp00>();
+    Swp00& fourElementSwp = *fourElementSwpStorage;
+    Swp00VoiceDispatcher fourElementDispatcher(
+        fourElementSwp, fourElementVoices, samples, bus);
+    auto fourElementPerformance = makePerformance(1);
+    const auto fourElementStart = fourElementDispatcher.noteOn(
+        fourElementPerformance, 15, 60, 100, true);
+    assert(fourElementStart.status == Swp00NoteOnStatus::Started);
+    assert(fourElementStart.startedVoiceCount == 4);
+    assert(fourElementStart.layers.size() == 1);
+    assert(fourElementStart.layers[0].elementCount == 4);
+    std::array<bool, 32> fourElementChannelsSeen{};
+    for (std::uint8_t elementIndex = 0; elementIndex < 4; ++elementIndex) {
+        const auto channel = fourElementStart.layers[0].elementChannels[elementIndex];
+        assert(channel < fourElementChannelsSeen.size());
+        assert(!fourElementChannelsSeen[channel]);
+        fourElementChannelsSeen[channel] = true;
+        assert(fourElementStart.layers[0].elementZoneIds[elementIndex] ==
+               "dispatcher-four-element-" + std::to_string(elementIndex));
+    }
+    const auto fourElementOff = fourElementDispatcher.noteOff(
+        15, 60, splitElementRelease);
+    assert(fourElementOff.status == Swp00NoteOffStatus::Released);
+    assert(fourElementOff.releasedVoiceCount == 4);
+    assert(fourElementDispatcher.heldNoteCount() == 0);
+
     // Sustain must defer the whole multi-element note group, then release
     // every element together when the channel-global pedal comes up.
     auto sustainMultiElementSwpStorage = std::make_unique<Swp00>();
