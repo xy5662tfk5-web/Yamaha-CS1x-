@@ -210,7 +210,6 @@ void assertPreparedPerformanceBlockHasNoHeapAllocations() {
         blockSwp, blockDispatcher, blockQueue, performance(), 0,
         left.data(), right.data(), left.size(), true);
     trackHeapAllocations.store(false, std::memory_order_relaxed);
-    std::cerr << "[multi-block] render returned events=" << rendered.eventsProcessed << " rejected=" << rendered.rejectedEvents << "\n";
 
     assert(rendered.status == Swp00MidiBlockStatus::Rendered);
     assert(rendered.eventsProcessed == 2);
@@ -221,34 +220,32 @@ void assertPreparedPerformanceBlockHasNoHeapAllocations() {
 }
 
 void assertPreparedMultiBlockHasNoHeapAllocations() {
-    std::cerr << "[multi-block] begin\n";
     Awm2SampleMap blockSamples;
     Swp00WaveBusMap blockBus;
     addSample(blockSamples, blockBus);
     Awm2VoiceMap blockVoices;
     addZone(blockVoices, 1);
     addZone(blockVoices, 2);
-    std::cerr << "[multi-block] base zones ready\n";
 
     // Exercise the complete sample-frame/SPSC callback with a four-element
     // XG voice. Each synthetic element maps to its own SWP00 channel.
     for (const std::uint8_t program : {std::uint8_t{1}, std::uint8_t{2}}) {
-        const auto base = std::find_if(
+        const auto baseIt = std::find_if(
             blockVoices.zones().begin(), blockVoices.zones().end(),
             [program](const Awm2VoiceZone& zone) {
                 return zone.programNumber == program && zone.elementIndex == 0;
             });
-        assert(base != blockVoices.zones().end());
+        assert(baseIt != blockVoices.zones().end());
+        const Awm2VoiceZone baseZone = *baseIt;
         for (std::uint8_t elementIndex = 1; elementIndex < 4; ++elementIndex) {
-            Awm2VoiceZone zone = *base;
-            zone.id = base->id + "-element-" + std::to_string(elementIndex);
+            Awm2VoiceZone zone = baseZone;
+            zone.id = baseZone.id + "-element-" + std::to_string(elementIndex);
             zone.elementIndex = elementIndex;
             zone.sourceNote =
                 "synthetic four-element callback fixture; not Yamaha factory data";
             assert(blockVoices.addZone(zone) == Awm2VoiceMapStatus::Prepared);
         }
     }
-    std::cerr << "[multi-block] four-element zones ready\n";
 
     std::vector<std::uint8_t> rom(256, 0xff);
     for (std::size_t i = 0; i < 128; ++i) {
@@ -272,7 +269,6 @@ void assertPreparedMultiBlockHasNoHeapAllocations() {
     assert(multi.applyXgParameterChange(xgPart(0, 0x01, {63})).applied());
     assert(multi.applyXgParameterChange(xgPart(0, 0x03, {1})).applied());
     assert(blockDispatcher.prepareRealtimeCapacity(2, 16));
-    std::cerr << "[multi-block] dispatcher prepared\n";
 
     Swp00MidiEventQueue blockQueue;
     std::array<std::uint8_t, 16> release{};
@@ -298,7 +294,6 @@ void assertPreparedMultiBlockHasNoHeapAllocations() {
     std::array<float, 32> right{};
     trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
     trackHeapAllocations.store(true, std::memory_order_relaxed);
-    std::cerr << "[multi-block] render begin\n";
     const auto rendered = renderSwp00MultiPartMidiBlock(
         blockSwp, blockDispatcher, blockQueue, multi, 0,
         left.data(), right.data(), left.size(), true);
@@ -2462,15 +2457,10 @@ int main() {
     assert(backpressured.ingressBackpressured);
     assert(backpressureIngress.sizeApprox() == 1);
 
-    std::cerr << "[midi-block] Performance block audit begin\n";
     assertPreparedPerformanceBlockHasNoHeapAllocations();
-    std::cerr << "[midi-block] Performance block audit done\n";
     assertPreparedMultiBlockHasNoHeapAllocations();
-    std::cerr << "[midi-block] Multi block audit done\n";
     assertPreparedSpscPerformanceBlockHasNoHeapAllocations();
-    std::cerr << "[midi-block] SPSC Performance audit done\n";
     assertPreparedSpscMultiBlockHasNoHeapAllocations();
-    std::cerr << "[midi-block] SPSC Multi audit done\n";
     assertPanelModeSwitchRoutesWithinOneAudioBlock();
     assertCrossModeNoteOffUsesGlobalFifo();
     assertUnifiedResetAllControllersClearsBothEngines();
