@@ -432,6 +432,39 @@ static int runMultiPartDispatcherTestSuite() {
             fourElementMultiSwp,
             fourElementMultiStart.layers[0].elementChannels[elementIndex], 2);
 
+    // XG Part Hold1 must defer and release every element lease as one
+    // group; this is distinct from channel-global Performance Sustain.
+    const auto fourElementHoldDown =
+        fourElementMultiDispatcher.dispatchMultiPartControlChange(
+            fourElementMultiState, 0, 64, 127, releaseSpeeds);
+    assert(fourElementHoldDown.accepted());
+    const auto fourElementHeldStart =
+        fourElementMultiDispatcher.noteOnMultiPart(
+            fourElementMultiState, 0, 62, 100, true);
+    assert(fourElementHeldStart.status == Swp00NoteOnStatus::Started);
+    assert(fourElementHeldStart.startedVoiceCount == 4);
+    const auto fourElementHeldOff =
+        fourElementMultiDispatcher.noteOffMultiPart(
+            0, 62, releaseSpeeds);
+    assert(fourElementHeldOff.status == Swp00NoteOffStatus::DeferredBySustain);
+    assert(fourElementHeldOff.releasedVoiceCount == 0);
+    assert(fourElementHeldOff.deferredVoiceCount == 4);
+    assert(fourElementMultiDispatcher.heldNoteCount() == 1);
+    for (std::uint8_t elementIndex = 0; elementIndex < 4; ++elementIndex)
+        assertEnvelopeMode(
+            fourElementMultiSwp,
+            fourElementHeldStart.layers[0].elementChannels[elementIndex], 0);
+    const auto fourElementHoldUp =
+        fourElementMultiDispatcher.dispatchMultiPartControlChange(
+            fourElementMultiState, 0, 64, 0, releaseSpeeds);
+    assert(fourElementHoldUp.accepted());
+    assert(fourElementHoldUp.releasedVoiceCount == 4);
+    assert(fourElementMultiDispatcher.heldNoteCount() == 0);
+    for (std::uint8_t elementIndex = 0; elementIndex < 4; ++elementIndex)
+        assertEnvelopeMode(
+            fourElementMultiSwp,
+            fourElementHeldStart.layers[0].elementChannels[elementIndex], 2);
+
     // The grouped Multi Part hot path must retain the existing zero-allocation
     // guarantee when channel/result storage is prepared before audio starts.
     Swp00 multiElementAuditSwp;
