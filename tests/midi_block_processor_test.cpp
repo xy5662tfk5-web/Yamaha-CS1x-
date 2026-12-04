@@ -2456,10 +2456,15 @@ int main() {
     assert(backpressured.ingressBackpressured);
     assert(backpressureIngress.sizeApprox() == 1);
 
+    std::cerr << "[midi-block] Performance block audit begin\n";
     assertPreparedPerformanceBlockHasNoHeapAllocations();
+    std::cerr << "[midi-block] Performance block audit done\n";
     assertPreparedMultiBlockHasNoHeapAllocations();
+    std::cerr << "[midi-block] Multi block audit done\n";
     assertPreparedSpscPerformanceBlockHasNoHeapAllocations();
+    std::cerr << "[midi-block] SPSC Performance audit done\n";
     assertPreparedSpscMultiBlockHasNoHeapAllocations();
+    std::cerr << "[midi-block] SPSC Multi audit done\n";
     assertPanelModeSwitchRoutesWithinOneAudioBlock();
     assertCrossModeNoteOffUsesGlobalFifo();
     assertUnifiedResetAllControllersClearsBothEngines();
