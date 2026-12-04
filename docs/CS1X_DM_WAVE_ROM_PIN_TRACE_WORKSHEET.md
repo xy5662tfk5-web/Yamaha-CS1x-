@@ -6,13 +6,24 @@ This worksheet is a capture form, not a completed netlist. It separates exact pa
 
 Do not activate a production `wave_windows.psv` entry from package capacities or from a visually adjacent component. Do not assume that IC21 uses the related MSM534001E pin numbers.
 
+## Board identity and available photo references
+
+The Yamaha service parts list identifies the DM circuit board as assembly part `VU395100`, silkscreen family `XR669C0`. A photographed donor board listing shows the silkscreen `XR669 DM A0272`; this is a useful physical identification lead, but the listing does not establish that its suffix/revision matches every CS1x board or the exact revision used for any future ROM dump.
+
+Available visual references:
+- [Audio Destrukt CS1x teardown (2012)](https://audiodestrukt.wordpress.com/2012/05/19/yamaha-cs1x-teardown-and-repair/) states that it contains high-resolution logic-board photographs. The photos are useful for identifying board placement and orientation; the exposed views do not currently provide a readable IC20/IC21 pin-to-net trace.
+- [Reverb donor DM board listing](https://reverb.com/en-fr/item/78987049-yamaha-cs1x-original-main-board-full-working-part-xr669-dm-eprom-bios-xr72500) includes six board photographs. One visible side is partially obstructed by the metal shield; the reverse-side views show board markings and PCB tracks but not enough resolution/continuity context to assign every IC18/IC20/IC21/IC9/IC12 net.
+- The service manual's printed page 62 (PDF page index 51) is the primary schematic reference; its whole-sheet view establishes topology and reference designators, but not every fine net label at the available rendered scale.
+
+Treat the photo references as revision/geometry evidence only. Before marking any pin-to-net row verified, record the exact board marking and compare that same board against the schematic or a continuity/logic capture.
+
 ## Board identification record
 
 | Field | Recorded value |
 |---|---|
 | CS1x serial / region | |
-| DM board assembly marking | |
-| DM PCB revision | |
+| DM board assembly marking | VU395100 (service parts list); verify actual board sticker/silkscreen |
+| DM PCB revision | XR669C0 is the service-manual board designation; confirm exact suffix on the physical unit |
 | IC18 marking / orientation | TC170C120SF-003 / XQ036A00; verify fitted board |
 | IC20 marking / orientation | MX23C3210MC-12 / XR709A00; verify pin 1 |
 | IC21 marking / orientation | MSM534021B / XS291A00; verify package and pin 1 |
