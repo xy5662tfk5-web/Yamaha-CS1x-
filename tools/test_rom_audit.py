@@ -48,6 +48,18 @@ class RomAuditTests(unittest.TestCase):
         self.assertIn("IC21", result.stdout)
         self.assertIn("CS1x physical ROM size check: PASS", result.stdout)
 
+    def test_main_rom_profile_checks_exact_1_mib_size_and_identifiers(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            image = pathlib.Path(directory) / "firmware.bin"
+            image.write_bytes(bytes([0xC3]) * 0x100000)
+            result = self.run_audit(image, "--cs1x-chip", "main")
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertIn("Main ROM", result.stdout)
+        self.assertIn("XR725C00", result.stdout)
+        self.assertIn("IC15", result.stdout)
+        self.assertIn("272AV***", result.stdout)
+        self.assertIn("CS1x physical ROM size check: PASS", result.stdout)
+
     def test_wrong_capacity_fails_even_when_filename_looks_right(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             image = pathlib.Path(directory) / "XR709A00.bin"
