@@ -103,5 +103,5 @@ No ROM image is downloaded, redistributed or embedded in the source repository.
 - Samsung 1995 MOS Memory/DRAM databook, KM23C64000G family organization and 64-Mbit capacity: https://www.bitsavers.org/components/samsung/_Databooks/1995_Samsung_MOS_Memory_DRAM_1110-4091.pdf
 - *Electronic Musician*, March 1997 CS1x review (4 MB MU50 XG plus 0.5 MB Material Voices): https://www.worldradiohistory.com/Archive-All-Music/Electronic-Musician/1997/Electronic-Musician-1997-03.pdf
 - Sound On Sound CS2x review (Performance waveforms combine most CS1x waveforms with additional content): https://www.soundonsound.com/reviews/yamaha-cs2x
-- CS2x Owner's Manual (CS1x Bulk data compatibility and possible sound differences): https://www.deep sonic.ch/deep/docs_manuals/yamaha_cs2x_manual.pdf
+- CS2x Owner's Manual (CS1x Bulk data compatibility and possible sound differences): https://www.deepsonic.ch/deep/docs_manuals/yamaha_cs2x_manual.pdf
 - MAME MU50 driver: https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymmu50.cpp
