@@ -125,7 +125,7 @@ void addSyntheticSample(Awm2SampleMap& samples, Swp00WaveBusMap& bus) {
     sample.loopSamples = 0;
     sample.format = Swp00SampleFormat::Pcm16;
     sample.formatControl = 0x00;
-    sample.evidence = WaveMapEvidence::DumpVerified;
+    sample.evidence = WaveMapEvidence::Hypothesis;
     sample.sourceNote = "synthetic fixture only; not a Yamaha ROM sample";
     assert(samples.add(sample, bus, true).valid());
 }
@@ -151,7 +151,7 @@ void addXgProgramZone(Awm2VoiceMap& voices,
     zone.rootKey = 60;
     zone.rootPitchWord = 0x0f00;
     zone.sampleId = "multi-part-sample";
-    zone.evidence = WaveMapEvidence::DumpVerified;
+    zone.evidence = WaveMapEvidence::Hypothesis;
     zone.sourceNote = "synthetic XG mapping fixture only";
 
     Awm2VoiceControlBlock controls;
@@ -191,7 +191,7 @@ void addXgDrumProgramZone(Awm2VoiceMap& voices,
     zone.rootKey = keyLow;
     zone.rootPitchWord = 0x0f00;
     zone.sampleId = "multi-part-sample";
-    zone.evidence = WaveMapEvidence::DumpVerified;
+    zone.evidence = WaveMapEvidence::Hypothesis;
     zone.sourceNote = "synthetic Drum Setup-specific zone fixture only";
 
     Awm2VoiceControlBlock controls;
@@ -220,7 +220,7 @@ void addPerformanceProgramZone(Awm2VoiceMap& voices) {
     zone.rootKey = 60;
     zone.rootPitchWord = 0x0f00;
     zone.sampleId = "multi-part-sample";
-    zone.evidence = WaveMapEvidence::DumpVerified;
+    zone.evidence = WaveMapEvidence::Hypothesis;
     zone.sourceNote = "synthetic Performance mapping fixture only";
 
     Awm2VoiceControlBlock controls;
