@@ -24,6 +24,12 @@ SAMPLE_DESCRIPTOR_BYTES = 16
 SAMPLE_SET_OFFSET = 479030
 SAMPLE_SET_COUNT = 247
 SAMPLE_SET_ENTRY_BYTES = 2
+MU50_WAVE_ROM1_FILENAME = "xq057c0.ic18"
+MU50_WAVE_ROM2_FILENAME = "xq058c0.ic19"
+MU50_WAVE_ROM_MEMBER_BYTES = 0x200000
+MU50_WAVE_ROM_BYTES = 0x400000
+MU50_WAVE_ROM_CRC32 = "4261C0BC"
+MU50_WAVE_ROM_SHA1 = "5286B933976F9E3A9CA82523B8D591B616CF9479"
 
 PROFILES = {
     "xq332e0.bin": {
@@ -154,7 +160,183 @@ def _note_range_check(records: list[bytes]) -> dict[str, object]:
     return {"valid": cursor == 128, "reason": None if cursor == 128 else "note_range_tail"}
 
 
-def audit_firmware(raw: bytes, filename: str) -> dict[str, object]:
+
+def read_wave_rom_pair(path: pathlib.Path) -> bytes:
+    """Read the two 2-MiB MAME MU50 Wave ROM members in mapped address order."""
+    if path.suffix.lower() != ".zip":
+        data = path.read_bytes()
+        if len(data) != MU50_WAVE_ROM_BYTES:
+            raise ValueError(
+                f"combined MU50 Wave ROM image must be exactly "
+                f"{MU50_WAVE_ROM_BYTES} bytes; got {len(data)}"
+            )
+        return data
+
+    try:
+        with zipfile.ZipFile(path, "r") as archive:
+            members: list[bytes] = []
+            for name in (MU50_WAVE_ROM1_FILENAME, MU50_WAVE_ROM2_FILENAME):
+                matches = [
+                    item for item in archive.infolist()
+                    if not item.is_dir()
+                    and pathlib.PurePosixPath(item.filename).name.lower() == name
+                ]
+                if len(matches) != 1:
+                    raise ValueError(
+                        f"MAME ZIP must contain exactly one {name}; found {len(matches)}"
+                    )
+                if matches[0].file_size != MU50_WAVE_ROM_MEMBER_BYTES:
+                    raise ValueError(
+                        f"{name} must be exactly {MU50_WAVE_ROM_MEMBER_BYTES} bytes"
+                    )
+                member = archive.read(matches[0])
+                if len(member) != MU50_WAVE_ROM_MEMBER_BYTES:
+                    raise ValueError(f"decompressed {name} size mismatch")
+                members.append(member)
+    except zipfile.BadZipFile as exc:
+        raise ValueError(f"invalid MU50 Wave ROM ZIP archive: {path}") from exc
+
+    return members[0] + members[1]
+
+
+def minimum_swp00_encoded_bytes(sample_count: int, format_code: int) -> int:
+    """Conservative encoded byte count using the MAME SWP00 four-format reader."""
+    if sample_count <= 0:
+        return 0
+    if format_code == 0:  # 16-bit PCM
+        return sample_count * 2
+    if format_code == 1:  # packed 12-bit PCM, four samples per six-byte group
+        return ((sample_count + 3) // 4) * 6
+    if format_code in (2, 3):  # 8-bit PCM and compressed DPCM
+        return sample_count
+    return 0
+
+
+def audit_wave_rom_sample_spans(
+    descriptors: list[bytes],
+    wave_rom: bytes,
+) -> dict[str, object]:
+    """Check every descriptor-derived sample window against a real MU50 Wave ROM."""
+    if len(wave_rom) != MU50_WAVE_ROM_BYTES:
+        raise ValueError(
+            f"MU50 Wave ROM pair must be exactly {MU50_WAVE_ROM_BYTES} bytes"
+        )
+    image_digest = digest(wave_rom)
+    status_counts: collections.Counter[str] = collections.Counter()
+    format_counts: collections.Counter[str] = collections.Counter()
+    distinct_byte_counts: collections.Counter[int] = collections.Counter()
+    all_zero_count = 0
+    all_ff_count = 0
+    sample_records: list[dict[str, object]] = []
+
+    format_names = ("pcm16", "pcm12", "pcm8", "dpcm")
+    for index, record in enumerate(descriptors):
+        format_code = (record[12] >> 6) & 0x03
+        format_name = format_names[format_code]
+        attack_samples = int.from_bytes(record[4:6], "big")
+        loop_samples = int.from_bytes(record[7:9], "big")
+        loop_anchor = int.from_bytes(record[9:12], "big")
+        pre_loop_bytes = minimum_swp00_encoded_bytes(attack_samples, format_code)
+        post_anchor_samples = (
+            2 if attack_samples == 0 and loop_samples == 0 else loop_samples + 1
+        )
+        post_anchor_bytes = minimum_swp00_encoded_bytes(
+            post_anchor_samples, format_code
+        )
+        start = loop_anchor - pre_loop_bytes
+        end = loop_anchor + post_anchor_bytes
+
+        if post_anchor_bytes == 0 or (attack_samples > 0 and pre_loop_bytes == 0):
+            status = "unsupported_format_or_span"
+        elif start < 0:
+            status = "underflow"
+        elif end > len(wave_rom):
+            status = "overflow"
+        else:
+            status = "in_range"
+
+        sample_record: dict[str, object] = {
+            "descriptor_index": index,
+            "format": format_name,
+            "format_control": record[12],
+            "attack_length_samples": attack_samples,
+            "loop_length_samples": loop_samples,
+            "loop_anchor_address": loop_anchor,
+            "data_start_byte": start,
+            "data_end_byte_exclusive": end,
+            "encoded_byte_count": max(0, end - start),
+            "status": status,
+        }
+        status_counts[status] += 1
+        format_counts[format_name] += 1
+
+        if status == "in_range":
+            sample_bytes = wave_rom[start:end]
+            all_zero = not any(sample_bytes)
+            all_ff = all(value == 0xFF for value in sample_bytes)
+            distinct = len(set(sample_bytes))
+            if all_zero:
+                all_zero_count += 1
+            if all_ff:
+                all_ff_count += 1
+            distinct_byte_counts[distinct] += 1
+            sample_record.update({
+                "all_zero": all_zero,
+                "all_ff": all_ff,
+                "distinct_byte_values": distinct,
+                "slice_sha256": hashlib.sha256(sample_bytes).hexdigest().upper(),
+            })
+        sample_records.append(sample_record)
+
+    mame_match = (
+        image_digest["crc32"] == MU50_WAVE_ROM_CRC32
+        and image_digest["sha1"] == MU50_WAVE_ROM_SHA1
+    )
+    return {
+        "wave_rom_pair": [MU50_WAVE_ROM1_FILENAME, MU50_WAVE_ROM2_FILENAME],
+        "address_order": (
+            f"{MU50_WAVE_ROM1_FILENAME} at 0x000000, then "
+            f"{MU50_WAVE_ROM2_FILENAME} at 0x200000"
+        ),
+        "image_digest": image_digest,
+        "mame_reference": {
+            "size_bytes": MU50_WAVE_ROM_BYTES,
+            "crc32": MU50_WAVE_ROM_CRC32,
+            "sha1": MU50_WAVE_ROM_SHA1,
+            "matches_crc32": image_digest["crc32"] == MU50_WAVE_ROM_CRC32,
+            "matches_sha1": image_digest["sha1"] == MU50_WAVE_ROM_SHA1,
+            "matches_both": mame_match,
+        },
+        "descriptor_span_validation": {
+            "descriptor_count": len(descriptors),
+            "sample_windows_in_range": status_counts["in_range"],
+            "sample_windows_underflow": status_counts["underflow"],
+            "sample_windows_overflow": status_counts["overflow"],
+            "sample_windows_unsupported": status_counts["unsupported_format_or_span"],
+            "all_windows_in_range": (
+                status_counts["in_range"] == len(descriptors)
+            ),
+            "all_zero_sample_windows": all_zero_count,
+            "all_ff_sample_windows": all_ff_count,
+            "sample_format_counts": dict(sorted(format_counts.items())),
+            "distinct_byte_value_count_histogram": dict(
+                sorted(distinct_byte_counts.items())
+            ),
+        },
+        "sample_window_records": sample_records,
+        "interpretation": (
+            "MU50 firmware sample descriptor byte ranges checked against the "
+            "MU50 physical Wave ROM pair in MAME address order. This validates "
+            "MU50 only and does not establish the CS1x IC20/IC21 bus mapping."
+        ),
+    }
+
+
+def audit_firmware(
+    raw: bytes,
+    filename: str,
+    wave_rom: bytes | None = None,
+) -> dict[str, object]:
     if len(raw) != FIRMWARE_BYTES:
         raise ValueError(
             f"{filename} must be exactly 0x{FIRMWARE_BYTES:X} bytes; got {len(raw)}"
@@ -300,6 +482,10 @@ def audit_firmware(raw: bytes, filename: str) -> dict[str, object]:
             "all_voice_wave_ids_resolve_to_live_sample_sets": not invalid_voice_ids,
         },
         "wave_id_groups": groups,
+        "wave_rom_sample_span_validation": (
+            audit_wave_rom_sample_spans(descriptors, wave_rom)
+            if wave_rom is not None else None
+        ),
     }
 
 
@@ -329,12 +515,23 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("firmware", type=pathlib.Path, help="local MU50 firmware dump or mu50.zip")
     parser.add_argument("--profile", choices=sorted(PROFILES), help="profile name for a raw firmware file")
+    parser.add_argument(
+        "--wave-rom-pair", type=pathlib.Path,
+        help="optional combined 4 MiB Wave ROM image or MAME mu50.zip; ZIP firmware input uses the same ZIP by default",
+    )
     parser.add_argument("--json-report", type=pathlib.Path, help="write audit JSON")
     args = parser.parse_args()
 
     try:
         inputs = read_firmware_inputs(args.firmware, args.profile)
-        reports = [audit_firmware(data, name) for name, data in inputs]
+        wave_source = args.wave_rom_pair
+        if wave_source is None and args.firmware.suffix.lower() == ".zip":
+            wave_source = args.firmware
+        wave_rom = read_wave_rom_pair(wave_source) if wave_source is not None else None
+        reports = [
+            audit_firmware(data, name, wave_rom)
+            for name, data in inputs
+        ]
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
 
@@ -365,6 +562,19 @@ def main() -> int:
             f"{validation['live_offsets_strictly_increasing']}/"
             f"{validation['all_live_offsets_16_byte_aligned']}"
         )
+        wave_check = item["wave_rom_sample_span_validation"]
+        if wave_check is not None:
+            span = wave_check["descriptor_span_validation"]
+            print(
+                "  Wave ROM sample windows in range: "
+                f"{span['sample_windows_in_range']}/{span['descriptor_count']}; "
+                f"underflow={span['sample_windows_underflow']}, "
+                f"overflow={span['sample_windows_overflow']}"
+            )
+            print(
+                "  Wave ROM MAME hash match: "
+                f"{wave_check['mame_reference']['matches_both']}"
+            )
     print("Cross-firmware tables identical: "
           f"{report['cross_firmware_comparison']['descriptor_tables_byte_identical']} descriptors, "
           f"{report['cross_firmware_comparison']['sample_set_tables_byte_identical']} Sample Sets")
