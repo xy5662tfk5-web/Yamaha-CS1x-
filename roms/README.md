@@ -15,15 +15,19 @@ of identity. Preserve original raw dumps; perform byte swapping/deinterleaving o
 
 ## Wave ROM 1 reference comparison
 
-CS1x Wave ROM 1 is Yamaha part XR709A00. The MAME MU10 image xr709a0.ic11 is a 4 MiB reference candidate with CRC32 4261c0bc and SHA-1 5286b933976f9e3a9ca82523b8d591b616cf9479. Use the comparison utility after creating your own local dump:
+CS1x Wave ROM 1 is Yamaha part XR709A00. MAME's MU10 ROM set catalogues a 4 MiB image named `xr709a0.ic11` with CRC32 `4261c0bc` and SHA-1 `5286b933976f9e3a9ca82523b8d591b616cf9479`. The MU10 Service Manual independently identifies IC11 as the same XR709A00 / MX23C3210MC-12 WAVE ROM. The archive is a strong reference candidate, not yet a verified physical CS1x dump.
 
-    python3 tools/compare_cs1x_wave1_reference.py --wave1 /path/to/CS1x_Wave1.bin --reference /path/to/MU10_xr709a0.ic11 --wave2 /path/to/CS1x_Wave2.bin
+The comparison utility accepts either the extracted raw `xr709a0.ic11` file or the complete `mu10.zip` archive. For a ZIP, it reads the unique `xr709a0.ic11` member directly without extracting it:
 
-To search Wave ROM 2 as a possible exact subimage of the MU10 reference without a Wave ROM 1 dump:
+    python3 tools/compare_cs1x_wave1_reference.py --wave1 /path/to/CS1x_Wave1.bin --reference /path/to/mu10.zip --wave2 /path/to/CS1x_Wave2.bin
 
-    python3 tools/compare_cs1x_wave1_reference.py --wave2 /path/to/CS1x_Wave2.bin --reference /path/to/MU10_xr709a0.ic11
+To search Wave ROM 2 as a possible exact subimage of the MU10 4 MiB reference without a Wave ROM 1 dump:
 
-The tool does not download or redistribute ROM data. It reports hashes and byte-difference ranges; it never modifies the original images.
+    python3 tools/compare_cs1x_wave1_reference.py --wave2 /path/to/CS1x_Wave2.bin --reference /path/to/mu10.zip
+
+The MU10 archive also contains `xs289a0.ic07`, a 512 KiB system ROM. It is **not** CS1x Wave ROM 2 and must not be substituted for IC21 (`XS291A00 / MSM534021B`).
+
+The tool does not download or redistribute ROM data. It reports hashes, exact byte identity and difference ranges; it never modifies the original images. See [the full Wave ROM reference note](../docs/CS1X_WAVE1_MU10_REFERENCE.md) for source details and the CS2x comparison lead.
 
 ## Machine-readable audit report
 
