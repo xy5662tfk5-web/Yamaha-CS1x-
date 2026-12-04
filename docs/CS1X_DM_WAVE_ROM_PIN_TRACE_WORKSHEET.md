@@ -116,7 +116,9 @@ IC20 is the 44-pin SOP MX23C3210MC-12. In Byte Mode, BYTE must be LOW, D15/A-1 b
 
 ## IC21 exact-target fields: leave package pins unresolved
 
-The service manual and exact-marking OKI indexed description establish IC21 logical organisation as 524,288 × 8, single 5.0-V supply, TTL-compatible: 19 logical address bits and 8 data bits. The exact MSM534021B package top-view is still unconfirmed in the evidence set.
+The service manual and exact-marking OKI indexed datasheet excerpt establish IC21 logical organisation as 524,288 × 8, single 5.0-V supply, TTL-compatible, with asynchronous I/O requiring no external clock: 19 logical address bits and 8 data bits. The exact MSM534021B package type, pin count and top-view are still unconfirmed.
+
+A separate OKI 1990/1991 Memory Data Book lists the related but distinct MSM534001A as a 512K × 8, 32-pin, +5-V mask ROM. That older device's package count is family context only and does not prove the MSM534021B package. The 32-pin MSM534001E drawing below remains a comparison-part pinout, not an IC21 pinout.
 
 | Logical signal | IC21 physical pin | DM net name | SWP00 source | Evidence / measurement |
 |---|---:|---|---|---|
@@ -126,7 +128,7 @@ The service manual and exact-marking OKI indexed description establish IC21 logi
 | OE | **UNRESOLVED** | | | |
 | VCC / VSS | **UNRESOLVED** | | | |
 
-Do not copy the MSM534001E pin 22 / pin 24 CE/OE assignment into this table. That is a comparison-part drawing only, not an exact MSM534021B pinout.
+Do not copy the MSM534001E pin 22 / pin 24 CE/OE assignment into this table. That is a comparison-part drawing only, not an exact MSM534021B pinout. The exact-target CE/OE physical pins and their polarity remain unresolved.
 
 ## Decoder placement note
 
