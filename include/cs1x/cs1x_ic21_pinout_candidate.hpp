@@ -26,6 +26,16 @@ struct Cs1xIc21Msm534021bPinoutCandidate {
     static constexpr std::string_view comparisonPartMarking = "MSM534001E";
     static constexpr std::string_view comparisonSource =
         "OKI MSM534001E datasheet, page 2, 32-pin DIP/SOP drawing";
+
+    // Exact-target organization is supported by the CS1x parts list plus
+    // the indexed OKI description for MSM534021B. This does not establish
+    // the target package pin numbers or the DM-board net connections.
+    static constexpr std::string_view targetOrganizationSource =
+        "CS1x Service Manual IC21 parts list; OKI MSM534021B indexed description";
+    static constexpr bool exactTargetOrganizationVerified = true;
+    static constexpr std::uint32_t targetCapacityBytes = 512u * 1024u;
+    static constexpr std::uint8_t targetLogicalAddressBits = 19;
+    static constexpr std::uint8_t targetLogicalDataBits = 8;
     static constexpr Cs1xRomPinoutEvidence evidence =
         Cs1xRomPinoutEvidence::RelatedPartOnly;
     static constexpr bool exactTargetPartPinoutVerified = false;
