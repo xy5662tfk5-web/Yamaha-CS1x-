@@ -138,6 +138,7 @@ The audit now reproduces the **actual MAME SWP00 streaming-block read footprints
 - PCM8: the current and next bytes;
 - packed PCM12: the precise four-way `read_12()` word-access pattern. This matters at boundaries: a position with remainder 3 reads the following 16-bit word, so simply rounding the number of samples to six-byte groups can overstate the accessed span;
 - DPCM: the encoded cursor starts at `1 - attack`, advances at `m_pos + 1`, and is reset to byte 1 after loop wrap.
+- PCM loop fractions: when any low-six-bit loop adjustment is set, a fractional accumulator can cross one whole-sample boundary at wrap. The span audit conservatively includes the skipped-to position and its interpolation neighbour. DPCM is excluded because its low bits select predictor smoothing, not loop-phase adjustment.
 
 All 1,141 MU50 sample descriptors were checked against the resulting 4-MiB byte image:
 - 519 packed PCM12, 254 PCM8 and 368 DPCM descriptors (no PCM16 descriptors in this firmware);
