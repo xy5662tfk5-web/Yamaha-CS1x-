@@ -51,6 +51,8 @@ python3 tools/rom_audit.py roms/your_dump.bin
 
 The tool reports file size, CRC32, SHA-1 and SHA-256. A matching hash proves identity only against a known reference hash; a filename or chip label alone does not establish authenticity.
 
+The current Wave ROM hardware evidence and unresolved IC20/IC21/decoder trace tasks are tracked in [the Wave ROM board-trace ledger](docs/CS1X_WAVE_ROM_TRACE_LEDGER.md).
+
 ## ROM policy
 
 Do not commit Yamaha firmware, Wave ROM contents, service-manual scans, or other copyrighted dumps unless you have the necessary rights. Keep private/local ROM files under `roms/`; `.gitignore` excludes binary images by default. Record hashes and provenance in `docs/ROM_MANIFEST.md` without uploading the image itself.
