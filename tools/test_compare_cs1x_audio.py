@@ -22,6 +22,21 @@ def write_pcm16(path: pathlib.Path, channels: list[list[int]], sample_rate: int 
         wav.writeframes(bytes(interleaved))
 
 
+def write_pcm32(path: pathlib.Path, channels: list[list[int]], sample_rate: int = 44100) -> None:
+    channel_count = len(channels)
+    if not channels or len({len(channel) for channel in channels}) != 1:
+        raise ValueError("test channels must have equal lengths")
+    with wave.open(str(path), "wb") as wav:
+        wav.setnchannels(channel_count)
+        wav.setsampwidth(4)
+        wav.setframerate(sample_rate)
+        interleaved = bytearray()
+        for frame in range(len(channels[0])):
+            for channel in channels:
+                interleaved.extend(int(channel[frame]).to_bytes(4, "little", signed=True))
+        wav.writeframes(bytes(interleaved))
+
+
 class CompareCs1xAudioTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -103,6 +118,21 @@ class CompareCs1xAudioTests(unittest.TestCase):
         self.assertEqual(len(result["per_channel"]), 2)
         self.assertAlmostEqual(result["per_channel"][0]["error_rms"], 0.0)
         self.assertGreater(result["per_channel"][1]["error_rms"], 0.0)
+
+
+    def test_preserves_one_lsb_difference_in_32bit_pcm(self):
+        values = [100_000_000, -100_000_000, 200_000_000, -200_000_000]
+        incremented = [value + 1 for value in values]
+        reference = self.root / "real-32bit.wav"
+        emulator = self.root / "emu-32bit.wav"
+        write_pcm32(reference, [values])
+        write_pcm32(emulator, [incremented])
+        result = compare_waves(reference, emulator)
+        expected_error = 1.0 / 2147483648.0
+        self.assertAlmostEqual(
+            result["per_channel"][0]["error_rms"], expected_error, places=15
+        )
+        self.assertGreater(result["per_channel"][0]["error_rms"], 0.0)
 
 
 if __name__ == "__main__":
