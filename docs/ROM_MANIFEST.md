@@ -57,5 +57,6 @@ The Hitachi HD6305V0 family handbook specifies 4 KiB ROM and 192 bytes RAM. The 
 
 
 ## Main firmware public-search status
+A second public request is [Sequencer.de, 2026-09-24](https://www.sequencer.de/synthesizer/threads/firmware-fuer-yamaha-cs1x.179923/). Its author mentions commercial listings labelled v1.05; a reply asserts v1.02 based on an AI answer. Neither version has a published binary or hash in that discussion. Both version labels remain unverified; see [IC15 Main ROM discovery](CS1X_IC15_MAIN_ROM_DISCOVERY.md).
 
 As of 2026-12-04, no verified CS1x IC15 Main ROM image was found in the public sources checked. A Gearspace thread started 2026-09-26 asks for any CS1x 8-Mbit IC15 firmware image and still shows zero replies; its mention of version 1.05 as possibly latest is unverified. The service-manual parts list identifies the Main ROM as Yamaha XR725C00 / 272AV***, 8 Mbit (1 MiB). The local audit tool now accepts `--cs1x-chip main` and checks that exact capacity while recording hashes. Do not substitute MU10/MU50/AN1x firmware. See [CS1x IC15 Main ROM discovery](CS1X_IC15_MAIN_ROM_DISCOVERY.md). Thread: https://gearspace.com/threads/yamaha-cs1x-firmware-dump.1469082/
