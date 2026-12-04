@@ -39,6 +39,25 @@ The full DM circuit sheet (printed page 62 / PDF page index 51) draws the IC9 de
 
 The trace worksheet therefore treats IC9 and IC12 as candidate logic to inspect, not as established ROM chip-select sources. Trace each ROM control pin backward from the physical pin to the actual net before assigning a decoder output or Boolean condition. Also inspect any inverter/buffer or direct SWP00 MA-bit decode path in the lower sound-memory section.
 
+## Cross-model schematic evidence: PSR-520 / PSR-620
+
+The Yamaha PSR-520/PSR-620 Service Manual confirms a second real SWP00 memory configuration for comparison:
+
+- Both use IC201 TC170C120SF-003 / XQ036A00 SWP00.
+- PSR-520 has one 16-Mbit KM23C16000B Wave ROM at IC203.
+- PSR-620 has IC203 and a second 16-Mbit KM23C16000B at IC204; the parts list explicitly marks IC204 PSR-620-only.
+- The manual's SWP00 LSI table uses the same MA0–MA23 / MD0–MD7 waveform bus and package pin numbers used in this ledger's CS1x bus table.
+- The PSR-620 DM circuit sheet (KEC-12385-2/4, sheets 38–40) places the two ROMs beside the SWP00 in the Tone Generator section.
+
+This is a genuine **two-ROM SWP00 board-level comparison**, and it demonstrates that a second physical ROM is a normal supported board topology. However, the PSR-620's ROMs are both 16-Mbit KM23C16000B parts, not the CS1x's 32-Mbit IC20 and 4-Mbit IC21. The scan is not sufficiently legible to transcribe IC203/IC204 CE/OE and every address net confidently. Although the parts list identifies IC002 as a TC74AC139P/TC74HC139P decoder and IC205 as an SN74HC04N inverter, their relationship to the Wave ROM selects is unverified.
+
+**Ledger impact:** this comparison increases confidence in the feasibility of a two-ROM SWP00 configuration, but does not resolve any CS1x MA-to-IC20/IC21-address, MD-to-data, or decoder-to-CE/OE connection. No CS1x production window or decoder assignment changes as a result.
+
+Sources:
+- Yamaha PSR-520/PSR-620 Service Manual, SWP00 pin description: https://www.manuels.solutions/files/PSR520.pdf#page=12
+- Yamaha PSR-520/PSR-620 Service Manual, DM circuit diagram 1/2, sheets 38–40: https://www.manuels.solutions/files/PSR520.pdf#page=46
+- Yamaha PSR-520/PSR-620 Service Manual, PSR-620 parts list: https://www.manuels.solutions/files/PSR520.pdf#page=45
+
 ## ROM control-pin polarity at component level
 
 These are device-level facts, not DM-board net assignments:
