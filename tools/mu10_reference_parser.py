@@ -651,6 +651,58 @@ def parse_sample_set_reference(data: bytes, index: int) -> dict[str, object]:
         "wave_id": index,
         "firmware_offset": SAMPLE_SET_REFERENCE_OFFSET + index * SAMPLE_SET_REFERENCE_BYTES,
         "raw_reference_word": u16be(data, 0),
+        "raw_reference_word_hex": f"0x{u16be(data, 0):04X}",
+    }
+
+
+
+def analyze_sample_set_reference_words(
+    sample_set_records: list[dict[str, object]],
+    *,
+    descriptor_count: int = SAMPLE_DESCRIPTOR_COUNT,
+    descriptor_bytes: int = SAMPLE_DESCRIPTOR_BYTES,
+) -> dict[str, object]:
+    """Report competing Wave-ID reference interpretations without choosing one.
+
+    The two tested candidates are a descriptor ordinal and a byte offset into
+    the contiguous descriptor table. Neither interpretation is asserted.
+    """
+    words = [int(item["raw_reference_word"]) for item in sample_set_records]
+    table_bytes = descriptor_count * descriptor_bytes
+    ordinal_hits = [word for word in words if 0 <= word < descriptor_count]
+    byte_offset_hits = [
+        word for word in words
+        if word < table_bytes and word % descriptor_bytes == 0
+    ]
+    unique_words = sorted(set(words))
+    duplicate_count = len(words) - len(unique_words)
+    return {
+        "entry_count": len(words),
+        "unique_raw_word_count": len(unique_words),
+        "duplicate_entry_count": duplicate_count,
+        "zero_value_count": sum(1 for word in words if word == 0),
+        "raw_word_min": min(words) if words else None,
+        "raw_word_max": max(words) if words else None,
+        "descriptor_ordinal_candidate_count": len(ordinal_hits),
+        "descriptor_ordinal_candidate_unique_count": len(set(ordinal_hits)),
+        "descriptor_byte_offset_candidate_count": len(byte_offset_hits),
+        "descriptor_byte_offset_candidate_unique_count": len(set(byte_offset_hits)),
+        "descriptor_table_bytes": table_bytes,
+        "descriptor_bytes": descriptor_bytes,
+        "first_32_raw_words": words[:32],
+        "first_32_descriptor_ordinal_candidates": [
+            word if word < descriptor_count else None for word in words[:32]
+        ],
+        "first_32_descriptor_byte_offset_candidates": [
+            word if word < table_bytes and word % descriptor_bytes == 0 else None
+            for word in words[:32]
+        ],
+        "interpretation": "unresolved",
+        "note": (
+            "Counts are range/alignment diagnostics only. Do not treat the raw "
+            "word as an ordinal, byte offset or scaled offset without source "
+            "firmware/code confirmation."
+        ),
     }
 
 
@@ -689,6 +741,8 @@ def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict
         build_swp00_sample_candidate(sample, index)
         for index, sample in enumerate(sample_records)
     ]
+
+    sample_set_reference_analysis = analyze_sample_set_reference_words(sample_set_records)
 
     normal_voice_records, voice_offset_to_index = parse_normal_voice_records(normalized)
     for voice in normal_voice_records:
@@ -751,6 +805,10 @@ def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict
         ),
         "sample_descriptor_formats": sample_format_counts,
         "sample_descriptor_swp00_device_format_interpretations": swp00_format_counts,
+        "sample_set_reference_unique_words": sample_set_reference_analysis["unique_raw_word_count"],
+        "sample_set_reference_duplicate_entries": sample_set_reference_analysis["duplicate_entry_count"],
+        "sample_set_reference_descriptor_ordinal_candidates": sample_set_reference_analysis["descriptor_ordinal_candidate_count"],
+        "sample_set_reference_descriptor_byte_offset_candidates": sample_set_reference_analysis["descriptor_byte_offset_candidate_count"],
         "sample_loop_points_outside_4mib_wave_region": sum(
             1 for sample in sample_records
             if not sample["loop_point_within_4mib_wave_region"]
@@ -911,6 +969,7 @@ def parse_firmware(raw_firmware: bytes, *, include_records: bool = True) -> dict
             drum_sample_candidate_records if include_records else []
         ),
         "sample_set_reference_records": sample_set_records if include_records else [],
+        "sample_set_reference_analysis": sample_set_reference_analysis,
     }
     return report
 
