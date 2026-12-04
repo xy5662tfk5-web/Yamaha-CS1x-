@@ -230,6 +230,7 @@ class Mu10ReferenceParserTests(unittest.TestCase):
         self.assertEqual(parsed["sample_format"], "dpcm")
         self.assertEqual(parsed["dpcm_scale_code"], 0)
         self.assertEqual(parsed["mutable_dpcm_offset_code"], 1)
+        self.assertEqual(parsed["dpcm_offset_code"], 1)  # legacy alias
         self.assertEqual(parsed["swp00_dpcm_smoothing_mode"], 1)
         self.assertEqual(parsed["swp00_dpcm_smoothing"], "3/4")
         self.assertIsNone(parsed["loop_fraction_6bit"])
@@ -406,6 +407,7 @@ class Mu10ReferenceParserTests(unittest.TestCase):
         self.assertIsNone(sample["loop_fraction_6bit"])
         self.assertEqual(sample["dpcm_scale_code"], 4)
         self.assertEqual(sample["mutable_dpcm_offset_code"], 2)
+        self.assertEqual(sample["dpcm_offset_code"], 2)  # legacy alias
         self.assertEqual(sample["swp00_dpcm_smoothing_mode"], 2)
         self.assertEqual(sample["swp00_dpcm_smoothing"], "1/2")
         self.assertEqual(sample["pitch_fine_signed"], -2)
