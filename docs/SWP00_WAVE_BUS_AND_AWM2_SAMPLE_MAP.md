@@ -39,7 +39,14 @@ Each sample record stores:
 - format (16/12/8-bit PCM or compressed 8-bit);
 - source/evidence status and note.
 
-The minimum encoded data size calculator follows the four SWP00 format families. Validation checks that the top two format-control bits agree with the selected format while retaining all lower bits verbatim. For packed 12-bit data, MAME decodes four samples from each six-byte group. The encoded span may include additional guard bytes needed by interpolation, so the catalogue stores the verified byte length rather than treating the minimum as an exact physical extent.
+The sample map retains a coarse format-only payload-size helper for cataloguing, but address validation now uses `Awm2SampleMap::calculateReadFootprint()`, which mirrors the actual MAME SWP00 memory reads:
+- PCM16 covers the two adjacent 16-bit word reads used for interpolation.
+- PCM8 covers the current and following byte.
+- PCM12 reproduces the four `read_12()` branches and calculates the minimum/maximum addressed word over every source position, including negative pre-loop positions. This is more precise than independently rounding both sides to six-byte groups.
+- DPCM uses its encoded cursor offset of `1 - start`, reads up to `m_pos + 1` and restarts from encoded byte 1 after loop wrap.
+- A non-zero low-six-bit control on PCM can advance the integer position once more when the fractional loop accumulator crosses a whole-sample boundary. The validator includes that extra possible position and its interpolation neighbour; DPCM is excluded because those bits select predictor smoothing.
+
+The validator checks that the stored data span covers the exact nominal SWP00 read footprint around `loopAnchorAddress`, then checks that the complete stored byte span is covered by eligible verified SWP00 bus windows. The nominal source-position bound does not claim to cover every possible MIDI pitch ratio or external pitch modulation, which can skip multiple source positions per output frame. That pitch-dependent upper bound requires tracing the exact pitch step for the active voice.
 
 A sample record is not considered valid unless its entire encoded byte span is covered by eligible verified SWP00 bus windows. This keeps placeholder addresses out of the live playback path.
 
