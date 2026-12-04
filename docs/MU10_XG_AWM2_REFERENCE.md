@@ -142,6 +142,8 @@ The emulator code's fetch paths are explicit: `read_16()` advances by `pos * 2`,
 
 **Important format-zero discrepancy:** MUTable's sample extractor supports formats 1, 2 and 3 only; its `write_sample()` falls through to an assertion for format 0. The SWP00 device model, however, maps selector `00` to 16-bit PCM. The parser therefore keeps `sample_format="unknown"` in its MUTable-extractor view for format zero, while separately reporting `swp00_device_format_interpretation="pcm16"`. Do not treat those two fields as contradictory: they describe different source implementations and capabilities.
 
+The lower six bits of the format/control byte are now interpreted as loop-fraction adjustment for all non-DPCM formats (`00/01/10`), matching the MAME streaming-block loop-step code. For DPCM (`11`), those bits remain split into compression scale and offset; they are not exposed as loop fraction. The full raw control byte is always retained.
+
 This is a device-model cross-check, not proof of the CS1x board's complete address decoder. The CS1x service-manual identity of the tone generator as SWP00 supports using this as an engine reference, but the actual CS1x Wave ROM chip-select windows, IC20/IC21 mapping and board-level address translation still require schematic/bus-trace confirmation.
 
 Source: https://github.com/mamedev/mame/blob/master/src/devices/sound/swp00.cpp (streaming-block comment, `read_16()`, `read_12()`, `read_8()`, `read_8c()` and `step()`).
