@@ -172,6 +172,18 @@ python3 tools/mu10_reference_parser.py /path/to/mu10.zip \
 
 The JSON contains firmware hashes, parsed table records, sample candidates and Wave ID reference diagnostics; it does not contain copied firmware bytes. The tool compares the input against the known MAME firmware CRC32/SHA-1 and reports whether the hashes match. A hash match is an identity/integrity check against that reference image, not proof of a CS1x dump or a CS1x-compatible sample map.
 
+### Optional sample-span check against Wave ROM 1
+
+To verify that calculated sample windows actually address non-empty bytes in the matching MU10 Wave ROM image, pass the same archive twice (or pass separate raw dumps):
+
+```sh
+python3 tools/mu10_reference_parser.py /path/to/mu10.zip \
+  --wave-rom1 /path/to/mu10.zip \
+  --json-report ./mu10-awm2-reference.json
+```
+
+For every ready melodic and embedded-drum candidate, the report hashes the corresponding Wave ROM byte slice (CRC32, SHA-1, SHA-256), records its byte range and distinct-byte count, and flags all-zero/all-0xFF spans. The full Wave ROM hash is checked against the known MU10 reference fingerprint. This is a strong cross-check of the MU10 firmware addresses against the matching MU10 Wave ROM bytes, but it does not decode audio, prove the Sample Set indirection, or map those addresses onto the CS1x IC20/IC21 bus. No ROM bytes are written into the report or repository.
+
 ## Related Yamaha SXGWAVE table: a structural lead, not a MU10 decode
 
 A community reverse-engineering note for the separate Yamaha `SXGWAVE4.TBL / SXGWAVE2.TBL` format documents a two-stage waveform lookup: a `dataSeg15` table of 16-bit values points by byte offset into a `dataSeg16` array of 16-byte `WaveEntry` records. Its voice-resolution path is program → prevoice/element → `seg15_idx` → `seg16` WaveEntry, and the WaveEntry contains 24-bit sample-base, negative pre-loop offset, loop offset, format flags and key-range fields. This is useful as an **architectural analogy** for the currently unresolved MU10 indirection, not as a decoding specification for MU10.
