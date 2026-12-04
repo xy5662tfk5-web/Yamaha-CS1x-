@@ -128,6 +128,52 @@ double render_synthetic_streaming_format(std::uint8_t formatControl) {
     return std::sqrt(energy / static_cast<double>((left.size() - 8) * 2));
 }
 
+
+std::array<float, 256> render_synthetic_pcm16_loop(std::uint8_t formatControl) {
+    cs1x::Swp00 voice;
+    std::vector<std::uint8_t> rom(4096, 0);
+    for (std::size_t i = 0; i < rom.size() / 2; ++i) {
+        const auto sample = static_cast<std::int16_t>(
+            static_cast<int>((i * 1103u + 733u) % 26000u) - 13000);
+        rom[i * 2] = static_cast<std::uint8_t>(sample & 0xff);
+        rom[i * 2 + 1] = static_cast<std::uint8_t>(
+            (static_cast<std::uint16_t>(sample) >> 8) & 0xff);
+    }
+    voice.set_wave_rom(std::move(rom));
+
+    constexpr unsigned channel = 0;
+    voice.write_register(channel_reg(0x30, channel), formatControl);
+    voice.write_register(channel_reg(0x31, channel), 0x00);
+    voice.write_register(channel_reg(0x32, channel), 0x01);
+    voice.write_register(channel_reg(0x33, channel), 0x00); // loop anchor 0x100
+    voice.write_register(channel_reg(0x0a, channel), 0x00);
+    voice.write_register(channel_reg(0x0b, channel), 0x00); // no pre-loop
+    voice.write_register(channel_reg(0x34, channel), 0x0f);
+    voice.write_register(channel_reg(0x35, channel), 0x00);
+    voice.write_register(channel_reg(0x36, channel), 0x00);
+    voice.write_register(channel_reg(0x37, channel), 0x10); // 16-sample loop
+    voice.write_register(channel_reg(0x26, channel), 0xff);
+    voice.write_register(channel_reg(0x27, channel), 0x00);
+    voice.write_register(channel_reg(0x28, channel), 0x00);
+    voice.write_register(channel_reg(0x29, channel), 0x00);
+    voice.write_register(channel_reg(0x2a, channel), 0xff);
+    voice.write_register(channel_reg(0x2b, channel), 0x00);
+    voice.write_register(channel_reg(0x2c, channel), 0xff);
+    voice.write_register(channel_reg(0x2d, channel), 0xff);
+    voice.write_register(channel_reg(0x2e, channel), 0x00);
+    voice.write_register(channel_reg(0x2f, channel), 0x00);
+    voice.write_register(0x200 + 0xbe * 2, 0x00);
+    voice.write_register(0x200 + 0xbe * 2 + 1, 0x80);
+    voice.write_register(0x200 + 0x01 * 2, 0x00);
+    voice.write_register(0x200 + 0x01 * 2 + 1, 0x80);
+    assert(cs1x::triggerSwp00VoiceKeyOn(voice, channel));
+
+    std::array<float, 256> left{};
+    std::array<float, 256> right{};
+    voice.render(left.data(), right.data(), left.size());
+    return left;
+}
+
 }
 
 int main()
@@ -262,6 +308,21 @@ int main()
     assert(pcm12Rms > 0.00001);
     assert(pcm8Rms > 0.00001);
     assert(dpcmRms > 0.00001);
+
+
+    // The low six format bits are PCM loop-phase adjustment. A maximum
+    // adjustment must change the rendered sequence once the 16-sample loop
+    // wraps; the upper two bits still select 16-bit PCM.
+    const auto loopNoFraction = render_synthetic_pcm16_loop(0x00);
+    const auto loopMaxFraction = render_synthetic_pcm16_loop(0x3f);
+    bool loopFractionChangedOutput = false;
+    for (std::size_t i = 0; i < loopNoFraction.size(); ++i) {
+        if (std::abs(loopNoFraction[i] - loopMaxFraction[i]) > 1.0e-7f) {
+            loopFractionChangedOutput = true;
+            break;
+        }
+    }
+    assert(loopFractionChangedOutput);
 
     // Measure the native SWP00 mixer transfer independently of any Yamaha
     // XG-to-register conversion. These tests characterize register semantics,
