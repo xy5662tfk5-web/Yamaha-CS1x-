@@ -6,6 +6,7 @@ import unittest
 from tools.build_cs1x_current_performance_catalog import (
     build_catalog,
     write_layers_csv,
+    write_selectors_csv,
 )
 
 
@@ -16,7 +17,7 @@ def make_packet(command, address, data):
     return body + bytes([(-sum(body[5:])) & 0x7F, 0xF7])
 
 
-def make_current_dump(name=b"CATALOG"):
+def make_current_dump(name=b"CATALOG", repeat_selector=False):
     common = bytearray([0x40] * 0x2E)
     common[:8] = name.ljust(8, b" ")[:8]
     effects = bytearray([0x00] * 0x17)
@@ -29,8 +30,8 @@ def make_current_dump(name=b"CATALOG"):
     for layer in range(1, 5):
         data = bytearray([0x40] * 0x29)
         data[0] = 63
-        data[1] = layer
-        data[2] = 10 + layer
+        data[1] = 1 if repeat_selector else layer
+        data[2] = 11 if repeat_selector else 10 + layer
         data[11] = 12 * layer
         data[12] = min(127, 12 * layer + 20)
         data[22] = 1
@@ -119,6 +120,39 @@ class Cs1xCurrentPerformanceCatalogTests(unittest.TestCase):
         self.assertEqual(rows[0]["performance_name"], "CATALOG")
         self.assertEqual(rows[0]["program_number_data_list_1_based"], "12")
         self.assertEqual(len(rows[0]["raw_payload_hex"]), 82)
+
+    def test_selector_csv_aggregates_appearances_ranges_and_provenance(self):
+        raw = make_current_dump(repeat_selector=True)
+        first = self.inputs / "one.syx"
+        duplicate = self.inputs / "duplicate.sx"
+        first.write_bytes(raw)
+        duplicate.write_bytes(raw)
+
+        report = build_catalog(self.inputs)
+        selector = report["strict_valid_summary"]["selectors"][0]
+        self.assertEqual(report["strict_valid_summary"]["unique_bank_program_selectors"], 1)
+        self.assertEqual(selector["appearances"], 8)
+        self.assertEqual(selector["enabled_appearances"], 8)
+        self.assertEqual(selector["disabled_appearances"], 0)
+        self.assertEqual(selector["unique_source_file_count"], 2)
+        self.assertEqual(selector["unique_source_sha256_count"], 1)
+        self.assertEqual(selector["key_ranges"], ["12-32", "24-44", "36-56", "48-68"])
+        self.assertEqual(selector["velocity_ranges"], ["1-127"])
+        self.assertEqual(selector["note_shift_semitones"], [0])
+
+        path = self.root / "selectors.csv"
+        count = write_selectors_csv(path, report["strict_valid_performances"])
+        with path.open(newline="", encoding="utf-8") as source:
+            rows = list(csv.DictReader(source))
+        self.assertEqual(count, 1)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["bank_msb"], "63")
+        self.assertEqual(rows[0]["bank_lsb"], "1")
+        self.assertEqual(rows[0]["program_number_data_list_1_based"], "12")
+        self.assertEqual(rows[0]["layer_occurrences"], "8")
+        self.assertEqual(rows[0]["unique_source_file_count"], "2")
+        self.assertEqual(rows[0]["unique_source_sha256_count"], "1")
+        self.assertEqual(len(rows[0]["source_sha256"]), 64)
 
     def test_input_files_are_not_modified(self):
         raw = make_current_dump()
