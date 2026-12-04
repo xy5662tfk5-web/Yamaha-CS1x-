@@ -1,5 +1,7 @@
 #include "cs1x/swp00_midi_block_processor.hpp"
 
+#include <cstdio>
+
 #include <limits>
 
 namespace cs1x {
@@ -377,8 +379,16 @@ static Swp00MidiBlockResult renderSwp00MultiPartMidiBlockImpl(
             accepted = panel && applyQueuedPanelControl(*panel, event);
             break;
         }
-        if (!accepted)
+        if (!accepted) {
+            std::fprintf(stderr,
+                "[multi-render-reject] type=%u note=%u value=%u cc=%u frame=%llu\n",
+                static_cast<unsigned>(event.type),
+                static_cast<unsigned>(event.note),
+                static_cast<unsigned>(event.value),
+                static_cast<unsigned>(event.controller),
+                static_cast<unsigned long long>(event.absoluteFrame));
             ++result.rejectedEvents;
+        }
     }
 
     if (renderCursor < blockFrames) {
