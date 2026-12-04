@@ -22,6 +22,9 @@ MAME's MU10 driver (src/mame/yamaha/ymmu10.cpp) defines a 4 MiB SWP00 waveform R
 - SHA-1: `5286b933976f9e3a9ca82523b8d591b616cf9479`
 
 The public MAME ROM catalogue lists `mu10.zip` and includes `xr709a0.ic11` with CRC32 `4261c0bc`. The catalogue indicates that its download controls require JavaScript. The archive listing is evidence that this file is publicly catalogued; this repository has not downloaded or embedded the archive, and the binary has not yet been hash-checked locally.
+A second independent index listing (NZBKing's Usenet file catalogue) also names `xr709a0.ic11` as 4,194,304 bytes and `xs289a0.ic07` as 524,288 bytes. This corroborates the two member sizes but is an index listing, not a downloaded or cryptographically verified image; the 512 KiB `xs289a0.ic07` remains the MU10 system ROM, not CS1x Wave ROM 2.
+
+A Component Sense listing describes `GMS963200-B` as a part “also known as MX23C3210MC-12” and lists old-stock date codes. This is only a component-supply/cross-reference lead: the seller does not identify any Yamaha XR709A00 programming or waveform content. A mask ROM cannot be assumed to contain Yamaha data just because its electrical part family is similar, so this listing is not a Wave ROM source and is not a validated donor.
 
 **Conclusion:** `xr709a0.ic11` is the strongest located reference candidate for CS1x Wave ROM 1. The exact Yamaha part number and physical ROM marking match across the CS1x and MU10 service manuals, with QY700 providing a third hardware cross-check. A raw CS1x IC20 dump is still required to prove byte-for-byte identity and rule out mask revisions or board-specific variants.
 
@@ -138,6 +141,8 @@ No ROM image is downloaded, redistributed or embedded in the source repository.
 - *Electronic Musician*, March 1997 CS1x review (4 MiB MU50 XG pool + 0.5 MiB Material Voices): https://www.worldradiohistory.com/Archive-All-Music/Electronic-Musician/1997/Electronic-Musician-1997-03.pdf#page=153
 - Yamaha MU10 Service Manual, page 15, DM-board parts list (IC11 / XR709A00 / MX23C3210MC-12; IC07 / XS289A00 system ROM): https://www.manualslib.com/manual/4663143/Yamaha-Mu10.html?page=15
 - MAME MU10 ROM catalogue (lists `mu10.zip`, `xr709a0.ic11`, CRC32 `4261c0bc`): https://www.planetemu.net/en/rom/mame-roms-merged/mu10
+- NZBKing Usenet archive index (lists `xr709a0.ic11` 4,194,304 bytes and `xs289a0.ic07` 524,288 bytes; index metadata only): https://nzbking.com/details%3A65e006e2d3fa714d08ef0aa0/
+- Component Sense GMS963200-B cross-reference to MX23C3210MC-12 (component listing only; no Yamaha ROM contents): https://www.componentsense.com/stock/24498/GMS963200-B
 - MAME MU10 driver and ROM hash: https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymmu10.cpp
 - Yamaha QY700 Service Manual, parts list and block diagram (same XR709A00 / MX23C3210MC-12 32M WAVE ROM): https://medias.audiofanzine.com/files/qy700-service-manual-481770.pdf
 - Yamaha CS2x Service Manual, page 49 parts list (IC18/IC19, KM23C64000G; page 3 lists 16 MB Wave ROM): https://www.manualslib.com/manual/3474933/Yamaha-Cs2x.html
