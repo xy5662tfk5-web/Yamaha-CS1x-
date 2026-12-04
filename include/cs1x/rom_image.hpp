@@ -21,6 +21,9 @@ struct RomDigest {
 class RomImage {
 public:
     static RomImage load(const std::string& path);
+    // Bounded loader for known physical chips: reads exactly expectedBytes
+    // and rejects short/oversized files before allocating an unbounded buffer.
+    static RomImage load(const std::string& path, std::size_t expectedBytes);
     static RomImage fromBytes(std::vector<std::uint8_t> bytes);
 
     const std::vector<std::uint8_t>& bytes() const noexcept { return bytes_; }
