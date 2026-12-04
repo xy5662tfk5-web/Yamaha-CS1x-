@@ -1,5 +1,6 @@
 #include "cs1x/cs1x_wave_rom_set.hpp"
 
+#include <array>
 #include <cassert>
 #include <cstdint>
 #include <iostream>
