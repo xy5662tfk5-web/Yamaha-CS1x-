@@ -103,7 +103,7 @@ void addSyntheticSample(Awm2SampleMap& samples, Swp00WaveBusMap& bus) {
     sample.loopSamples = 0;
     sample.format = Swp00SampleFormat::Pcm16;
     sample.formatControl = 0x00;
-    sample.evidence = WaveMapEvidence::DumpVerified;
+    sample.evidence = WaveMapEvidence::Hypothesis;
     sample.sourceNote = "synthetic fixture only; not a Yamaha sample dump";
     assert(samples.add(sample, bus, true).valid());
 }
@@ -122,7 +122,7 @@ void addProgramZone(Awm2VoiceMap& voices, std::uint8_t program, bool withControl
     zone.rootKey = 60;
     zone.rootPitchWord = 0x0f00;
     zone.sampleId = "dispatcher-sample";
-    zone.evidence = WaveMapEvidence::DumpVerified;
+    zone.evidence = WaveMapEvidence::Hypothesis;
     zone.sourceNote = "synthetic mapping fixture only";
     if (withControlProfile) {
         Awm2VoiceControlBlock controls;
