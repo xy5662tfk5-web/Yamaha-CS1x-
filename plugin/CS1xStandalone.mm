@@ -39,7 +39,7 @@ public:
         const auto bundleDirectory = cs1x::defaultCs1xRuntimeBundleDirectory();
         if (!bundleDirectory.empty()) {
             std::string loadError;
-            if (!loadRuntimeBundle(bundleDirectory, &loadError)) {
+            if (!loadRuntimeBundle(bundleDirectory, false, &loadError)) {
                 NSLog(@"CS1x Standalone: runtime bundle not activated: %s",
                       loadError.c_str());
             }
@@ -50,20 +50,26 @@ public:
     // CoreAudio and disconnects CoreMIDI before calling this method, so the
     // owning pointer is never replaced while a host callback can access it.
     bool loadRuntimeBundle(const std::string& directory,
+                           bool allowHypothesis,
                            std::string* error = nullptr) {
         if (directory.empty()) {
             if (error) *error = "Runtime bundle directory is empty";
             return false;
         }
         auto candidate = std::make_unique<cs1x::Cs1xRuntimeSession>();
-        if (!candidate->loadBundleDirectory(directory, false, error))
+        if (!candidate->loadBundleDirectory(directory, allowHypothesis, error))
             return false;
         runtime_ = std::move(candidate);
+        referenceRuntimeMode_ = allowHypothesis;
         return true;
     }
 
     bool runtimeReady() const noexcept {
         return runtime_ && runtime_->ready();
+    }
+
+    bool referenceRuntimeMode() const noexcept {
+        return runtimeReady() && referenceRuntimeMode_;
     }
 
     void setParameter(UInt32 id,float value) noexcept {
@@ -148,6 +154,7 @@ private:
         else if(command==0xB0&&d1==123){for(auto& v:voices_)if(v.active&&v.channel==channel)v.releasing=true;}
     }
     std::unique_ptr<cs1x::Cs1xRuntimeSession> runtime_;
+    bool referenceRuntimeMode_{};
     std::array<std::atomic<float>,9> parameters_{};
     std::array<MidiEvent,kQueueSize> queue_{};
     std::atomic_flag queueProducerLock_ = ATOMIC_FLAG_INIT;
@@ -259,6 +266,13 @@ private:
         (NSEventModifierFlagCommand | NSEventModifierFlagShift)];
     [loadBundleItem setTarget:self];
     [fileMenu addItem:loadBundleItem];
+    NSMenuItem *loadReferenceItem = [[NSMenuItem alloc]
+        initWithTitle:@"Load MU50 Wave ROM1 Reference Bundle…"
+        action:@selector(loadReferenceRuntimeBundle:) keyEquivalent:@"r"];
+    [loadReferenceItem setKeyEquivalentModifierMask:
+        (NSEventModifierFlagCommand | NSEventModifierFlagOption)];
+    [loadReferenceItem setTarget:self];
+    [fileMenu addItem:loadReferenceItem];
     [fileMenu addItem:[NSMenuItem separatorItem]];
     NSMenuItem *quitItem = [[NSMenuItem alloc] initWithTitle:@"Quit Yamaha CS1x"
         action:@selector(terminate:) keyEquivalent:@"q"];
@@ -278,19 +292,24 @@ private:
 }
 - (void)updateRuntimeWindowTitle {
     if (_window == nil || _engine == nullptr) return;
-    [_window setTitle:_engine->runtimeReady()
-        ? @"Yamaha CS1x — Verified Runtime"
-        : @"Yamaha CS1x — Audition Tone"];
+    if (!_engine->runtimeReady()) {
+        [_window setTitle:@"Yamaha CS1x — Audition Tone"];
+    } else if (_engine->referenceRuntimeMode()) {
+        [_window setTitle:@"Yamaha CS1x — MU50 Wave1 Reference (Experimental)"];
+    } else {
+        [_window setTitle:@"Yamaha CS1x — Verified Runtime"];
+    }
 }
 
-- (void)loadRuntimeBundle:(id)sender {
-    (void)sender;
+- (void)loadBundleWithHypothesisPolicy:(BOOL)allowHypothesis {
     NSOpenPanel *panel = [NSOpenPanel openPanel];
     [panel setCanChooseFiles:NO];
     [panel setCanChooseDirectories:YES];
     [panel setAllowsMultipleSelection:NO];
-    [panel setPrompt:@"Load Runtime Bundle"];
-    [panel setMessage:@"Choose a folder containing runtime.ini and the evidence-verified CS1x runtime assets."];
+    [panel setPrompt:allowHypothesis ? @"Load Experimental Reference" : @"Load Verified Runtime"];
+    [panel setMessage:allowHypothesis
+        ? @"Choose the MU50 Wave ROM1 reference folder. It uses real Wave1 sample bytes but a hypothesis-only bus map and provisional SWP00 voice controls; it is NOT an authentic CS1x preset."
+        : @"Choose a folder containing runtime.ini and evidence-verified CS1x runtime assets."];
 
     if ([panel runModal] != NSModalResponseOK || [panel URL] == nil)
         return;
@@ -298,13 +317,13 @@ private:
     const char *directoryPath = [[panel URL] fileSystemRepresentation];
     if (directoryPath == nullptr) return;
 
-    // Stop both callback sources before swapping the session. The bundle loader
-    // validates into a temporary session; on failure the previous session stays
-    // active and is restarted unchanged.
+    // Stop both callback sources before swapping the session. The selected
+    // policy is explicit: the ordinary item stays strict; the separate
+    // reference item is the only native path that opts into hypotheses.
     if (_audio) _audio->stop();
     std::string loadError;
     const bool loaded = _engine &&
-        _engine->loadRuntimeBundle(directoryPath, &loadError);
+        _engine->loadRuntimeBundle(directoryPath, allowHypothesis == YES, &loadError);
 
     const OSStatus audioStatus = _audio ? _audio->start() : kAudio_ParamError;
     const OSStatus midiStatus = _audio ? _audio->startMIDI() : kAudio_ParamError;
@@ -314,9 +333,11 @@ private:
         NSAlert *alert = [[NSAlert alloc] init];
         alert.alertStyle = NSAlertStyleWarning;
         if (!loaded) {
-            alert.messageText = @"Runtime Bundle was not activated";
+            alert.messageText = allowHypothesis
+                ? @"Reference Bundle was not activated"
+                : @"Runtime Bundle was not activated";
             alert.informativeText = [NSString stringWithUTF8String:
-                (loadError.empty() ? "The selected folder is not a valid CS1x Runtime Bundle."
+                (loadError.empty() ? "The selected folder is not a valid runtime bundle."
                                    : loadError.c_str())];
         } else if (audioStatus != noErr) {
             alert.messageText = @"Audio output could not be restarted";
@@ -332,9 +353,25 @@ private:
     }
 
     NSAlert *alert = [[NSAlert alloc] init];
-    alert.messageText = @"CS1x Runtime Bundle activated";
-    alert.informativeText = @"The verified ROM, SWP00 wave-bus map, AWM2 sample map and voice zones are now active.";
+    if (allowHypothesis) {
+        alert.alertStyle = NSAlertStyleWarning;
+        alert.messageText = @"MU50 Wave ROM1 Reference activated";
+        alert.informativeText = @"MIDI channel 1 now plays MU50 XG Bank 0 Program 1 (Grand Piano) through the SWP00 core using the real 4 MiB Wave ROM1 sample data. This is experimental: IC21 is only an unused all-FF placeholder, the CS1x bus decode is assumed, and the 16 SWP00 control bytes are provisional. It is not a complete original CS1x preset.";
+    } else {
+        alert.messageText = @"CS1x Runtime Bundle activated";
+        alert.informativeText = @"The evidence-verified ROM, SWP00 wave-bus map, AWM2 sample map and voice zones are now active.";
+    }
     [alert beginSheetModalForWindow:_window completionHandler:nil];
+}
+
+- (void)loadRuntimeBundle:(id)sender {
+    (void)sender;
+    [self loadBundleWithHypothesisPolicy:NO];
+}
+
+- (void)loadReferenceRuntimeBundle:(id)sender {
+    (void)sender;
+    [self loadBundleWithHypothesisPolicy:YES];
 }
 
 - (void)userContentController:(WKUserContentController *)userContentController didReceiveScriptMessage:(WKScriptMessage *)message {
