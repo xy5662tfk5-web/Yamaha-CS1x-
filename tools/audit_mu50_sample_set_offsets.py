@@ -212,6 +212,77 @@ def minimum_swp00_encoded_bytes(sample_count: int, format_code: int) -> int:
     return 0
 
 
+
+def swp00_sample_window_relative_bytes(
+    attack_samples: int,
+    loop_samples: int,
+    format_code: int,
+) -> tuple[int, int]:
+    """Return exact [start,end) byte footprint relative to the loop anchor.
+
+    These bounds model the MAME SWP00 streaming block:
+    - PCM16/PCM8 read the current sample and its interpolation neighbour.
+    - PCM12 reproduces the four read_12() branches and aligned 16-bit reads;
+      simple group rounding can overstate some edge cases.
+    - DPCM reads an encoded delta at m_pos+1, beginning at 1-attack and
+      resetting its encoded cursor to 1 at a loop boundary.
+    """
+    if attack_samples < 0 or loop_samples < 0 or format_code not in range(4):
+        raise ValueError("invalid SWP00 sample counts or format code")
+
+    if loop_samples > 0:
+        first_position = -attack_samples if attack_samples else 0
+        last_position = loop_samples - 1
+    elif attack_samples > 0:
+        first_position = -attack_samples
+        last_position = -1
+    else:
+        first_position = 0
+        last_position = 0
+
+    if format_code == 0:  # read_16(): read_word(2*p), read_word(2*p+2)
+        return first_position * 2, (last_position + 2) * 2
+
+    if format_code == 2:  # read_8(): read_byte(p), read_byte(p+1)
+        return first_position, last_position + 2
+
+    if format_code == 3:  # read_8c(): deltas at encoded cursor p+1
+        first_byte = 1 - attack_samples if attack_samples else 1
+        last_byte_exclusive = last_position + 2
+        return first_byte, last_byte_exclusive
+
+    # read_12(): byte offsets within one four-sample/six-byte group.
+    # For p mod 4, MAME reads these 16-bit words:
+    #   0 -> [base, base+4)
+    #   1 -> [base, base+6)
+    #   2 -> [base+2, base+6)
+    #   3 -> [base+4, base+8)
+    def branch_bounds(position: int) -> tuple[int, int]:
+        base = (position // 4) * 6
+        residue = position & 3
+        if residue == 0:
+            return base, base + 4
+        if residue == 1:
+            return base, base + 6
+        if residue == 2:
+            return base + 2, base + 6
+        return base + 4, base + 8
+
+    bounds: list[tuple[int, int]] = []
+    # Read footprints repeat every four sample positions. Inspect the first
+    # and last occurrence of each residue instead of iterating up to 65,535.
+    for residue in range(4):
+        first = first_position + ((residue - (first_position & 3)) & 3)
+        last = last_position - ((last_position - residue) & 3)
+        if first <= last:
+            bounds.append(branch_bounds(first))
+            if last != first:
+                bounds.append(branch_bounds(last))
+    if not bounds:
+        bounds.append(branch_bounds(first_position))
+    return min(item[0] for item in bounds), max(item[1] for item in bounds)
+
+
 def audit_wave_rom_sample_spans(
     descriptors: list[bytes],
     wave_rom: bytes,
@@ -236,17 +307,13 @@ def audit_wave_rom_sample_spans(
         attack_samples = int.from_bytes(record[4:6], "big")
         loop_samples = int.from_bytes(record[7:9], "big")
         loop_anchor = int.from_bytes(record[9:12], "big")
-        pre_loop_bytes = minimum_swp00_encoded_bytes(attack_samples, format_code)
-        post_anchor_samples = (
-            2 if attack_samples == 0 and loop_samples == 0 else loop_samples + 1
+        relative_start, relative_end = swp00_sample_window_relative_bytes(
+            attack_samples, loop_samples, format_code
         )
-        post_anchor_bytes = minimum_swp00_encoded_bytes(
-            post_anchor_samples, format_code
-        )
-        start = loop_anchor - pre_loop_bytes
-        end = loop_anchor + post_anchor_bytes
+        start = loop_anchor + relative_start
+        end = loop_anchor + relative_end
 
-        if post_anchor_bytes == 0 or (attack_samples > 0 and pre_loop_bytes == 0):
+        if end <= start:
             status = "unsupported_format_or_span"
         elif start < 0:
             status = "underflow"
@@ -262,9 +329,12 @@ def audit_wave_rom_sample_spans(
             "attack_length_samples": attack_samples,
             "loop_length_samples": loop_samples,
             "loop_anchor_address": loop_anchor,
+            "relative_data_start_byte": relative_start,
+            "relative_data_end_byte_exclusive": relative_end,
             "data_start_byte": start,
             "data_end_byte_exclusive": end,
             "encoded_byte_count": max(0, end - start),
+            "span_method": "exact_swp00_read_footprint_including_interpolation_guard",
             "status": status,
         }
         status_counts[status] += 1
