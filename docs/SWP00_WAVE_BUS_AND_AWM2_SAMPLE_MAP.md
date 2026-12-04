@@ -108,7 +108,7 @@ Source references are pinned to the MAME revision used for this trace:
 - [MAME SWP00 sample readers and streaming-block loop, a66f101](https://github.com/mamedev/mame/blob/a66f101c924ed315f0c3dfe12aa2d5a3b7ede99a/src/devices/sound/swp00.cpp)
 - [MAME MU50 physical Wave ROM member order, a66f101](https://github.com/mamedev/mame/blob/a66f101c924ed315f0c3dfe12aa2d5a3b7ede99a/src/mame/yamaha/ymmu50.cpp)
 
-Scope: these exact byte footprints are validated for the MU50 firmware descriptors and MU50 Wave ROM. They are not yet a map of the CS1x IC20/IC21 decoder or CS1x sample descriptors.
+Scope: these read footprints are validated for the MU50 firmware descriptors and MU50 Wave ROM, under nominal source-position progression. They include interpolation and fractional loop-wrap guard accesses, but do not bound every possible MIDI pitch ratio or external pitch modulation. They are not yet a map of the CS1x IC20/IC21 decoder or CS1x sample descriptors.
 
 ## Tests
 
