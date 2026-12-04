@@ -30,7 +30,7 @@ struct Cs1xMx23c3210Ic20Pinout {
     static constexpr std::uint8_t vccPin = 23;
     static constexpr std::uint8_t vssPin2 = 32;
     static constexpr std::uint8_t byteModeSelectPin = 33;
-    static constexpr bool byteModeSelectHighEnablesByteMode = true;
+    static constexpr bool byteModeSelectLowEnablesByteMode = true;
     static constexpr std::uint8_t byteModeDataBits = 8;
     static constexpr std::uint8_t byteModeAddressBits = 22; // A-1 plus A0..A20
 
