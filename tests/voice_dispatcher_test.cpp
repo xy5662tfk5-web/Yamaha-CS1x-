@@ -592,6 +592,30 @@ int main() {
     assertMode(sustainMultiElementSwp,
                sustainMultiElementStart.layers[0].elementChannels[1], 2);
 
+    // A grouped two-element voice must not partially start when only one
+    // physical SWP00 channel is free. The final idle channel remains silent.
+    Swp00 insufficientElementChannelsSwp;
+    for (std::uint8_t channel = 0; channel < 31; ++channel)
+        assert(triggerSwp00VoiceKeyOn(insufficientElementChannelsSwp, channel));
+    Swp00VoiceDispatcher insufficientElementChannelsDispatcher(
+        insufficientElementChannelsSwp, multiElementVoices, samples, bus);
+    const auto insufficientElementChannelsStart =
+        insufficientElementChannelsDispatcher.noteOn(
+            multiElementPerformance, 13, 60, 100, true);
+    assert(insufficientElementChannelsStart.status ==
+           Swp00NoteOnStatus::NoVoiceStarted);
+    assert(insufficientElementChannelsStart.startedVoiceCount == 0);
+    assert(insufficientElementChannelsStart.layers.size() == 1);
+    assert(insufficientElementChannelsStart.layers[0].status ==
+           Swp00LayerDispatchStatus::NoIdleVoice);
+    assert(insufficientElementChannelsDispatcher.heldNoteCount() == 0);
+    Swp00EnvelopeStatus lastChannelStatus{};
+    std::string lastChannelError;
+    assert(readSwp00VoiceEnvelopeStatus(
+        insufficientElementChannelsSwp, 31, lastChannelStatus,
+        &lastChannelError));
+    assert(!lastChannelStatus.active);
+
     // Three Performance layers allocate distinct SWP00 channels.
     const auto first = dispatcher.noteOn(performance, 2, 60, 100, true);
     assert(first.status == Swp00NoteOnStatus::Started);
