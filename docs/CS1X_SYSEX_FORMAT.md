@@ -51,3 +51,14 @@ The exporter requires exactly three Current Performance Common blocks and four L
 The exporter deliberately does not synthesize element counts, Wave IDs, sample offsets, root pitch words or native SWP00 register profiles. It is a factory Performance/layer inventory step, not an AWM2 ROM directory extractor.
 
 See [CS1x Reference Capture and Audio Comparison](CS1X_REFERENCE_CAPTURE_AND_AUDIO_COMPARISON.md) for a repeatable capture procedure.
+
+## Newly inspected User Bank MIDI: CSUSER.MID
+
+A later archive review included the Yamaha BLUE X-TRA disk file `CSUSER.MID`. It is a Standard MIDI File (Format 0, one track) containing 896 SysEx messages arranged as 128 consecutive seven-message groups. Its slot names and ordering correspond to the Yamaha User Performance List.
+
+The expected packet-count pattern for a complete record is `2E, 17, 09, 29, 29, 29, 29`. The supplied file has this pattern in 103 slots. The other 25 slots (1-based slot numbers 4, 6, 8, 10, 12, 36, 38, 39, 40, 41, 42, 43, 45, 47, 71, 73, 75, 77, 79, 107, 108, 109, 110, 112, 114) instead have `2E, 09, 09, 29, 29, 29, 29`. In each of these 25 groups, the two `09` messages are byte-identical and address-identical; the expected `17` common-data message is absent. These records must remain structurally unverified. Do not fabricate the missing block or promote them to complete Performance fixtures.
+
+All 896 source packets have lengths consistent with their Byte Count fields, but only 7 of their source checksum bytes pass the Yamaha checksum equation. An explicitly derived copy recalculates checksum bytes only; all 896 checksums then pass arithmetic verification. This does not repair the 25 packet-shape anomalies and is not an instrument-confirmed capture.
+
+The reusable extractor `tools/extract_cs1x_sysex_from_smf.py` parses MIDI track events and extracts complete `F0...F7` streams while retaining source track/tick metadata in its JSON manifest. It leaves extracted packet bytes unchanged by default. The optional `--repair-checksums` mode creates a derived raw SysEx stream and recalculates only CS1x model `0x4B` checksum bytes. Its seven-message classifier reports the 103 standard-shaped groups separately from anomalous groups.
+
