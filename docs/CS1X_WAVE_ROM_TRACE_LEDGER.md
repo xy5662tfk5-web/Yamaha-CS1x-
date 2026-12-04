@@ -33,6 +33,12 @@ The exact ASIC pins recorded from the service-manual LSI pin table are:
 
 These pin numbers are **not** a netlist to the ROM packages.
 
+## Decoder placement caveat from the DM circuit sheet
+
+The full DM circuit sheet (printed page 62 / PDF page index 51) draws the IC9 decoder in the upper control/shift-register region and IC12 in the central H8/SRAM address-logic region. The SWP00 and IC20/IC21 Wave ROM pair are in the lower sound-memory region. This visual placement is useful for locating each device, but it does **not** prove that either IC9 or IC12 drives the physical IC20/IC21 CE or OE pin. Their decoder truth tables and component identities are confirmed; their actual role in the Wave ROM selection path is still unverified.
+
+The trace worksheet therefore treats IC9 and IC12 as candidate logic to inspect, not as established ROM chip-select sources. Trace each ROM control pin backward from the physical pin to the actual net before assigning a decoder output or Boolean condition. Also inspect any inverter/buffer or direct SWP00 MA-bit decode path in the lower sound-memory section.
+
 ## ROM control-pin polarity at component level
 
 These are device-level facts, not DM-board net assignments:
