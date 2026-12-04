@@ -11,6 +11,8 @@ namespace cs1x {
 struct RomDigest {
     std::uint32_t crc32{};
     std::array<std::uint8_t, 32> sha256{};
+
+    std::string sha256Hex() const;
 };
 
 // Lightweight binary image container. Digests identify byte-for-byte images
@@ -25,6 +27,7 @@ public:
     std::size_t size() const noexcept { return bytes_.size(); }
     std::uint32_t crc32() const noexcept;
     std::array<std::uint8_t, 32> sha256() const noexcept;
+    RomDigest digest() const noexcept;
     std::string sha256Hex() const;
 
 private:
