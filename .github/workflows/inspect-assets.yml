@@ -75,6 +75,7 @@ jobs:
           build/cpp/cs1x_inspect build/asset-review/cs1x_editor_lha/CS1xEditor/Banks/Preset.bank | tee build/td01-review/preset-bank-cxx-inspection.txt
           grep -q "bank_records=128" build/td01-review/preset-bank-cxx-inspection.txt
           grep -q "complete=yes" build/td01-review/preset-bank-cxx-inspection.txt
+          if grep -q "parameter_decode=FAILED" build/td01-review/preset-bank-cxx-inspection.txt; then exit 1; fi
       - name: Inspect full CS1x Performance SysEx collection
         run: |
           python3 tools/inspect_performance_collection.py --inspector build/cpp/cs1x_inspect --input build/asset-review/performances_zip/Performances --out build/td01-review/performance-collection --json build/td01-review/performance-collection-manifest.json
