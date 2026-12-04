@@ -111,15 +111,15 @@ class Mu10ReferenceParserTests(unittest.TestCase):
                 archive.writestr("xr709a0.ic11", b"wave-rom-placeholder")
                 archive.writestr("nested/xs289a0.ic07", firmware)
             self.assertEqual(read_mu10_firmware_input(archive_path), firmware)
-            self.assertEqual([p.name for p in root.iterdir()],
-                             ["xs289a0.ic07", "mu10.zip"])
+            self.assertEqual({p.name for p in root.iterdir()},
+                             {"xs289a0.ic07", "mu10.zip"})
 
     def test_mu10_zip_reader_rejects_missing_duplicate_or_wrong_sized_member(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
             missing = root / "missing.zip"
             with zipfile.ZipFile(missing, "w") as archive:
-                archive.writestr("xr709a0.ic11", bytes(MU10_WAVE_ROM_BYTES))
+                archive.writestr("xr709a0.ic11", b"not the MU10 system ROM")
             with self.assertRaisesRegex(ValueError, "found 0"):
                 read_mu10_firmware_input(missing)
 
