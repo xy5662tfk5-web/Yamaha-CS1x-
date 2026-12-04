@@ -15,6 +15,8 @@ The June 1996 CS1x Service Manual identifies the sound generator as:
 
 The two waveform ROM capacities sum to 36 Mbit = 4.5 MiB, matching the CS1x specification. The service-manual parts list is the primary source for these identities and capacities; the block/circuit diagrams show the SWP00, CPU, ROM and panel circuitry.
 
+For the board-level signal-by-signal worklist and current evidence boundaries, see the [Wave ROM board-trace ledger](CS1X_WAVE_ROM_TRACE_LEDGER.md).
+
 ## SWP00 waveform-bus pins: exact package pin numbers
 
 The SWP00 LSI pin-description table on printed page 17 of the June 1996 service manual gives the physical pin numbers below. The repository mirrors these assignments in `include/cs1x/swp00_wave_memory_bus_pinout.hpp` and checks them in `tests/swp00_wave_memory_bus_pinout_test.cpp`.
