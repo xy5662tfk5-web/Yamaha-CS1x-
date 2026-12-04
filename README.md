@@ -25,7 +25,7 @@ include/cs1x/     Public C++ interfaces
 src/              SysEx, Performance, voice-map, physical ROM inventory and SWP00 DSP core
 tests/            Core, host, MIDI, ROM, decoder and parser tests
 roms/             Local ROM dump location; binaries are ignored by Git
-tools/            ROM hash/size audit and MU10 reference parser
+tools/            ROM hash/size audit, native C++ Wave ROM CLI and MU10 reference parser
 docs/             Hardware, ROM, DSP and research notes
 ```
 
@@ -63,6 +63,13 @@ cmake --build build --target cs1x_wave_rom_audit --parallel 2
 ```
 
 The C++ utility validates each selected chip's exact expected size and emits a JSON manifest with CRC32 and SHA-256. It can inspect either chip by itself. Its digest report does not validate ROM authenticity or infer the SWP00 address window; see the [ROM manifest and audit details](docs/ROM_MANIFEST.md).
+
+Run the portable CLI regression (uses temporary synthetic zero-filled files, not Yamaha ROM data):
+
+```sh
+python3 tools/test_cs1x_wave_rom_audit.py --exe build/cs1x_wave_rom_audit
+```
+
 
 
 The current Wave ROM hardware evidence and unresolved IC20/IC21/decoder trace tasks are tracked in [the Wave ROM board-trace ledger](docs/CS1X_WAVE_ROM_TRACE_LEDGER.md).
