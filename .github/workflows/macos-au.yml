@@ -31,6 +31,8 @@ jobs:
         run: cmake --build build --parallel 2
       - name: Run portable core tests
         run: ctest --test-dir build --output-on-failure
+      - name: Test C++ Wave ROM audit CLI end-to-end
+        run: python3 tools/test_cs1x_wave_rom_audit.py --exe build/cs1x_wave_rom_audit
       - name: Verify Intel architecture and bundle metadata
         run: |
           test -d build/CS1x.component
