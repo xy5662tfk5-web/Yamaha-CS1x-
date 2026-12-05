@@ -66,6 +66,8 @@ public:
     // selects slot 1..128 within that bank.
     bool requestPerformanceBankSelect(std::uint8_t bankIndex) noexcept;
     bool requestPerformanceProgramChange(std::uint8_t program) noexcept;
+    bool requestPerformancePreset(std::size_t bankIndex,
+                                  std::size_t slot) noexcept;
 
     Swp00HostInputStatus enqueueMidi(
         std::uint8_t status,
@@ -117,8 +119,9 @@ private:
         std::int16_t firstPlayableSlot{-1};
     };
     std::vector<RuntimePerformanceBank> performanceBanks_;
-    std::atomic<std::int32_t> pendingPerformanceBankIndex_{-1};
-    std::atomic<std::int32_t> pendingPerformanceSlot_{-1};
+    // One packed bank/slot request avoids an intermediate state if a host
+    // Factory Preset selection races the audio callback.
+    std::atomic<std::int32_t> pendingPerformanceSelection_{-1};
     std::atomic<std::int16_t> currentPerformanceBankIndex_{-1};
     std::atomic<std::int16_t> currentPerformanceSlot_{-1};
     std::unique_ptr<Cs1xSwp00AudioHost> host_;
