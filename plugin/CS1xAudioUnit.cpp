@@ -551,8 +551,11 @@ private:
                     if (!runtimeSession_->isPerformanceSlotAvailable(bank, slot))
                         continue;
 
-                    const auto displayName =
+                    const auto bankName =
+                        runtimeSession_->performanceBankName(bank);
+                    const auto presetName =
                         runtimeSession_->performancePresetName(bank, slot);
+                    const auto displayName = bankName + " / " + presetName;
                     CFStringRef name = CFStringCreateWithCString(
                         kCFAllocatorDefault, displayName.c_str(),
                         kCFStringEncodingUTF8);
