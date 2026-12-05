@@ -228,9 +228,11 @@ int main(int argc, char** argv) {
             &secondFactoryPresets, &presetListSize);
     }
     const char* runtimeBundlePath = std::getenv("CS1X_RUNTIME_BUNDLE");
+    struct stat runtimeBundleStat {};
     const bool expectFactoryPresets =
         runtimeBundlePath != nullptr &&
-        std::filesystem::is_directory(runtimeBundlePath);
+        ::stat(runtimeBundlePath, &runtimeBundleStat) == 0 &&
+        S_ISDIR(runtimeBundleStat.st_mode);
     const CFIndex firstPresetCount = firstFactoryPresets != nullptr
         ? CFArrayGetCount(firstFactoryPresets) : -1;
     const CFIndex secondPresetCount = secondFactoryPresets != nullptr
