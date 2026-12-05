@@ -239,7 +239,7 @@ int main(int argc, char** argv) {
     const CFIndex secondPresetCount = secondFactoryPresets != nullptr
         ? CFArrayGetCount(secondFactoryPresets) : -1;
     const bool correctPresetCount = expectFactoryPresets
-        ? firstPresetCount == 256 && secondPresetCount == 256
+        ? firstPresetCount == 257 && secondPresetCount == 257
         : firstPresetCount == 0 && secondPresetCount == 0;
     if (status != noErr || firstFactoryPresets == nullptr ||
         secondFactoryPresets == nullptr ||
@@ -252,18 +252,18 @@ int main(int argc, char** argv) {
         AudioComponentInstanceDispose(first);
         CFRelease(bundle);
         return fail(expectFactoryPresets
-                        ? "both AU instances must expose all 256 compatible Factory Presets"
+                        ? "both AU instances must expose 256 bank slots plus the imported single Performance"
                         : "fallback AU instances must expose an empty Factory Preset list",
                     status);
     }
 
     if (expectFactoryPresets) {
     const auto* firstSelection =
-        static_cast<const AUPreset*>(CFArrayGetValueAtIndex(firstFactoryPresets, 133));
+        static_cast<const AUPreset*>(CFArrayGetValueAtIndex(firstFactoryPresets, 256));
     const auto* secondSelection =
         static_cast<const AUPreset*>(CFArrayGetValueAtIndex(secondFactoryPresets, 2));
     if (firstSelection == nullptr || secondSelection == nullptr ||
-        firstSelection->presetNumber != 133 ||
+        firstSelection->presetNumber != 299 ||
         secondSelection->presetNumber != 2) {
         CFRelease(firstFactoryPresets);
         CFRelease(secondFactoryPresets);
@@ -308,7 +308,7 @@ int main(int argc, char** argv) {
     }
     const bool independentPresetState =
         status == noErr &&
-        firstCurrentPreset.presetNumber == 133 &&
+        firstCurrentPreset.presetNumber == 299 &&
         secondCurrentPreset.presetNumber == 2;
     if (firstCurrentPreset.presetName != nullptr)
         CFRelease(firstCurrentPreset.presetName);
