@@ -212,6 +212,102 @@ int main(int argc, char** argv) {
         return fail("simultaneous AU instances did not expose a consistent supported output format");
     }
 
+    // Factory Presets must enumerate the compatible bank/slot pairs for
+    // each AU instance independently. Bank 1 slot 6 and bank 0 slot 3 are
+    // selected on different instances to prove preset state is not shared.
+    CFArrayRef firstFactoryPresets = nullptr;
+    CFArrayRef secondFactoryPresets = nullptr;
+    UInt32 presetListSize = sizeof(CFArrayRef);
+    status = AudioUnitGetProperty(
+        first, kAudioUnitProperty_FactoryPresets, kAudioUnitScope_Global, 0,
+        &firstFactoryPresets, &presetListSize);
+    if (status == noErr) {
+        presetListSize = sizeof(CFArrayRef);
+        status = AudioUnitGetProperty(
+            second, kAudioUnitProperty_FactoryPresets, kAudioUnitScope_Global, 0,
+            &secondFactoryPresets, &presetListSize);
+    }
+    if (status != noErr || firstFactoryPresets == nullptr ||
+        secondFactoryPresets == nullptr ||
+        CFArrayGetCount(firstFactoryPresets) != 256 ||
+        CFArrayGetCount(secondFactoryPresets) != 256) {
+        if (firstFactoryPresets != nullptr) CFRelease(firstFactoryPresets);
+        if (secondFactoryPresets != nullptr) CFRelease(secondFactoryPresets);
+        AudioUnitUninitialize(first);
+        AudioUnitUninitialize(second);
+        AudioComponentInstanceDispose(second);
+        AudioComponentInstanceDispose(first);
+        CFRelease(bundle);
+        return fail("both AU instances must expose all 256 compatible Factory Presets",
+                    status);
+    }
+
+    const auto* firstSelection =
+        static_cast<const AUPreset*>(CFArrayGetValueAtIndex(firstFactoryPresets, 133));
+    const auto* secondSelection =
+        static_cast<const AUPreset*>(CFArrayGetValueAtIndex(secondFactoryPresets, 2));
+    if (firstSelection == nullptr || secondSelection == nullptr ||
+        firstSelection->presetNumber != 133 ||
+        secondSelection->presetNumber != 2) {
+        CFRelease(firstFactoryPresets);
+        CFRelease(secondFactoryPresets);
+        AudioUnitUninitialize(first);
+        AudioUnitUninitialize(second);
+        AudioComponentInstanceDispose(second);
+        AudioComponentInstanceDispose(first);
+        CFRelease(bundle);
+        return fail("Factory Preset list order must encode bank*128+slot");
+    }
+
+    status = AudioUnitSetProperty(
+        first, kAudioUnitProperty_PresentPreset, kAudioUnitScope_Global, 0,
+        firstSelection, sizeof(AUPreset));
+    if (status == noErr) {
+        status = AudioUnitSetProperty(
+            second, kAudioUnitProperty_PresentPreset, kAudioUnitScope_Global, 0,
+            secondSelection, sizeof(AUPreset));
+    }
+    CFRelease(firstFactoryPresets);
+    CFRelease(secondFactoryPresets);
+    if (status != noErr) {
+        AudioUnitUninitialize(first);
+        AudioUnitUninitialize(second);
+        AudioComponentInstanceDispose(second);
+        AudioComponentInstanceDispose(first);
+        CFRelease(bundle);
+        return fail("host could not select independent Factory Presets", status);
+    }
+
+    AUPreset firstCurrentPreset{};
+    AUPreset secondCurrentPreset{};
+    UInt32 currentPresetSize = sizeof(AUPreset);
+    status = AudioUnitGetProperty(
+        first, kAudioUnitProperty_PresentPreset, kAudioUnitScope_Global, 0,
+        &firstCurrentPreset, &currentPresetSize);
+    if (status == noErr) {
+        currentPresetSize = sizeof(AUPreset);
+        status = AudioUnitGetProperty(
+            second, kAudioUnitProperty_PresentPreset, kAudioUnitScope_Global, 0,
+            &secondCurrentPreset, &currentPresetSize);
+    }
+    const bool independentPresetState =
+        status == noErr &&
+        firstCurrentPreset.presetNumber == 133 &&
+        secondCurrentPreset.presetNumber == 2;
+    if (firstCurrentPreset.presetName != nullptr)
+        CFRelease(firstCurrentPreset.presetName);
+    if (secondCurrentPreset.presetName != nullptr)
+        CFRelease(secondCurrentPreset.presetName);
+    if (!independentPresetState) {
+        AudioUnitUninitialize(first);
+        AudioUnitUninitialize(second);
+        AudioComponentInstanceDispose(second);
+        AudioComponentInstanceDispose(first);
+        CFRelease(bundle);
+        return fail("Factory Preset selection must remain isolated per AU instance",
+                    status);
+    }
+
     // Both independent tracks receive different notes before their first
     // render callback, matching Logic's normal multitrack scheduling path.
     status = MusicDeviceMIDIEvent(first, 0x90, 60, 110, 0);
