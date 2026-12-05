@@ -317,10 +317,16 @@ int main() {
     assert(testSession.currentPerformanceSlot() == 0);
     assert(testSession.isPerformanceSlotAvailable(37));
     assert(!testSession.isPerformanceSlotAvailable(12));
+    std::array<float, 64 * 2> selectionOutput{};
+    assert(testSession.requestPerformancePreset(0, 45));
+    const auto atomicPresetRender =
+        testSession.renderInterleaved(selectionOutput.data(), 64);
+    assert(atomicPresetRender.status == Swp00MidiBlockStatus::Rendered);
+    assert(testSession.currentPerformanceBankIndex() == 0);
+    assert(testSession.currentPerformanceSlot() == 45);
     assert(testSession.requestPerformanceBankSelect(1));
     assert(testSession.requestPerformanceProgramChange(37));
     assert(!testSession.requestPerformanceProgramChange(12));
-    std::array<float, 64 * 2> selectionOutput{};
     const auto selectedSlotRender =
         testSession.renderInterleaved(selectionOutput.data(), 64);
     assert(selectedSlotRender.status == Swp00MidiBlockStatus::Rendered);
