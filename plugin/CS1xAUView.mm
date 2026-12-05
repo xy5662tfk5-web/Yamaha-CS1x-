@@ -50,6 +50,8 @@
     NSMutableDictionary *slotsByBank = [NSMutableDictionary dictionary];
     NSMutableDictionary *bankNames = [NSMutableDictionary dictionary];
     SInt32 firstPresetNumber = -1;
+    NSMutableDictionary<NSNumber *, NSNumber *> *playableCounts =
+        [NSMutableDictionary dictionary];
 
     if (presets != nullptr) {
         const CFIndex count = CFArrayGetCount(presets);
@@ -107,6 +109,10 @@
                 @"available": @YES,
                 @"playable": @(playable)
             }];
+            if (playable) {
+                NSNumber *oldCount = playableCounts[bankKey] ?: @0;
+                playableCounts[bankKey] = @(oldCount.intValue + 1);
+            }
 
             if (firstPresetNumber < 0)
                 firstPresetNumber = preset->presetNumber;
@@ -123,7 +129,7 @@
             @"index": bankKey,
             @"name": bankNames[bankKey] ?: @"Performance Bank",
             @"slots": slots ?: @[],
-            @"availableCount": @([slots count])
+            @"availableCount": (playableCounts[bankKey] ?: @0)
         }];
     }
 
