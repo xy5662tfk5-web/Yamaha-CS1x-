@@ -445,24 +445,73 @@ void Swp00VoiceDispatcher::noteOnInto(
         std::array<std::uint8_t, kMaxAwm2ElementsPerVoice> assignedChannels{{
             0xff, 0xff, 0xff, 0xff
         }};
+        std::array<std::uint8_t, 32> releasedTailChannels{};
+        std::size_t releasedTailCount = 0;
         std::size_t foundChannels = 0;
         FixedString<255> error;
         for (std::size_t channelIndex = 0;
-             channelIndex < voiceOwners_.size() &&
-                 foundChannels < requiredChannels; ++channelIndex) {
+             channelIndex < voiceOwners_.size(); ++channelIndex) {
             Swp00EnvelopeStatus envelope{};
             if (!readSwp00VoiceEnvelopeStatus(
                     swp_, static_cast<std::uint8_t>(channelIndex),
                     envelope, &error))
                 break;
-            if (envelope.active)
+            if (!envelope.active) {
+                // A one-shot may have ended naturally while its MIDI key
+                // remains held. The channel is physically free and can be
+                // assigned again; detach its stale note-group lease below.
+                voiceOwners_[channelIndex] = {};
+                if (foundChannels < requiredChannels)
+                    assignedChannels[foundChannels++] =
+                        static_cast<std::uint8_t>(channelIndex);
                 continue;
+            }
 
-            // A one-shot may have ended naturally while its MIDI key remains
-            // held. The channel is physically free and can be assigned again.
-            voiceOwners_[channelIndex] = {};
-            assignedChannels[foundChannels++] =
-                static_cast<std::uint8_t>(channelIndex);
+            // A Note-Off release tail is eligible for reclamation; a voice
+            // still held by the performer is never stolen by this policy.
+            const auto& owner = voiceOwners_[channelIndex];
+            if (owner.kind != VoiceOwnerKind::None && owner.releaseTail &&
+                releasedTailCount < releasedTailChannels.size())
+                releasedTailChannels[releasedTailCount++] =
+                    static_cast<std::uint8_t>(channelIndex);
+        }
+
+        if (!error.empty()) {
+            layerResult.status = Swp00LayerDispatchStatus::RegisterReadFailed;
+            layerResult.message = error.view();
+            result.layers.push_back(std::move(layerResult));
+            continue;
+        }
+
+        const auto additionalChannels = requiredChannels - foundChannels;
+        if (additionalChannels != 0 &&
+            releasedTailCount >= additionalChannels) {
+            // Reclaim the oldest release tails first. These note groups have
+            // already received Note-Off and have no remaining HeldNote key
+            // bookkeeping, so a later MIDI Note-Off cannot terminate a new key.
+            std::sort(releasedTailChannels.begin(),
+                      releasedTailChannels.begin() +
+                          static_cast<std::ptrdiff_t>(releasedTailCount),
+                      [this](std::uint8_t left, std::uint8_t right) {
+                          return voiceOwners_[left].releaseOrder <
+                                 voiceOwners_[right].releaseOrder;
+                      });
+
+            for (std::size_t tail = 0;
+                 tail < releasedTailCount &&
+                     foundChannels < requiredChannels; ++tail) {
+                const auto channel = releasedTailChannels[tail];
+                if (!voiceOwners_[channel].releaseTail)
+                    continue;
+                if (!swp_.silence_voice_immediately(channel)) {
+                    error = "SWP00 failed to reclaim an already released voice tail";
+                    break;
+                }
+                voiceOwners_[channel] = {};
+                assignedChannels[foundChannels++] = channel;
+                stolenReleaseTailCount_.fetch_add(
+                    1, std::memory_order_relaxed);
+            }
         }
 
         if (!error.empty()) {
@@ -474,7 +523,7 @@ void Swp00VoiceDispatcher::noteOnInto(
         if (foundChannels < requiredChannels) {
             layerResult.status = Swp00LayerDispatchStatus::NoIdleVoice;
             layerResult.message =
-                "Not enough envelope-inactive SWP00 channels for every matching AWM2 element";
+                "SWP00 has no free channels or reclaimable Note-Off release tails for every AWM2 element";
             result.layers.push_back(std::move(layerResult));
             continue;
         }
@@ -2212,6 +2261,12 @@ Swp00LayerReleaseResult Swp00VoiceDispatcher::releaseHeldVoice(
     envelopeBaselines_[lease.channel] = {
         priorDecaySpeed, priorDecayLevel, true
     };
+    auto& owner = voiceOwners_[lease.channel];
+    if (owner.kind != VoiceOwnerKind::None) {
+        owner.releaseTail = true;
+        owner.releaseOrder = nextReleaseOrder_++;
+        if (nextReleaseOrder_ == 0) nextReleaseOrder_ = 1;
+    }
     layerResult.status = Swp00LayerReleaseStatus::Released;
     return layerResult;
 }
