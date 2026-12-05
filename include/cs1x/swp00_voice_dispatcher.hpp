@@ -440,6 +440,9 @@ public:
     std::uint64_t stolenReleaseTailCount() const noexcept {
         return stolenReleaseTailCount_.load(std::memory_order_relaxed);
     }
+    // Call only while the audio host is stopped, immediately before replacing
+    // or resetting the SWP00 runtime. Prepared storage remains reserved.
+    void resetForRuntimeReplacement() noexcept;
 
     // Call on the control/setup thread before starting the audio callback.
     // This reserves the active-group vector and prepares reusable HeldNote
