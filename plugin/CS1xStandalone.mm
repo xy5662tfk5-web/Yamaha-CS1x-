@@ -72,6 +72,48 @@ public:
         return runtimeReady() && referenceRuntimeMode_;
     }
 
+    std::size_t performanceBankCount() const noexcept {
+        return runtimeReady() ? runtime_->performanceBankCount() : 0U;
+    }
+
+    std::string performanceBankName(std::size_t bank) const {
+        return runtimeReady() ? runtime_->performanceBankName(bank) : std::string{};
+    }
+
+    std::size_t performancePresetCount(std::size_t bank) const noexcept {
+        if (!runtimeReady()) return 0U;
+        std::size_t count = 0;
+        for (std::size_t slot = 0; slot < 128; ++slot)
+            if (runtime_->isPerformanceSlotAvailable(bank, slot)) ++count;
+        return count;
+    }
+
+    bool isPerformanceSlotAvailable(std::size_t bank,
+                                    std::size_t slot) const noexcept {
+        return runtimeReady() &&
+               runtime_->isPerformanceSlotAvailable(bank, slot);
+    }
+
+    std::string performancePresetName(std::size_t bank,
+                                      std::size_t slot) const {
+        return runtimeReady()
+            ? runtime_->performancePresetName(bank, slot) : std::string{};
+    }
+
+    std::int16_t currentPerformanceBankIndex() const noexcept {
+        return runtimeReady() ? runtime_->currentPerformanceBankIndex() : -1;
+    }
+
+    std::int16_t currentPerformanceSlot() const noexcept {
+        return runtimeReady() ? runtime_->currentPerformanceSlot() : -1;
+    }
+
+    bool selectPerformancePreset(std::size_t bank,
+                                 std::size_t slot) noexcept {
+        return runtimeReady() &&
+               runtime_->requestPerformancePreset(bank, slot);
+    }
+
     void setParameter(UInt32 id,float value) noexcept {
         const auto clamped = std::clamp(value, 0.0f, 127.0f);
         if (runtime_ && runtime_->ready()) {
@@ -290,6 +332,54 @@ private:
     else if(midiStatus!=noErr)NSLog(@"CS1x Standalone MIDI setup returned %d",(int)midiStatus);
     [_window makeKeyAndOrderFront:nil];[NSApp activateIgnoringOtherApps:YES];
 }
+- (void)sendPerformanceCatalog {
+    if (_webView == nil || _engine == nullptr) return;
+
+    NSMutableArray *banks = [NSMutableArray array];
+    const auto bankCount = _engine->performanceBankCount();
+    for (std::size_t bank = 0; bank < bankCount; ++bank) {
+        NSMutableArray *slots = [NSMutableArray array];
+        for (std::size_t slot = 0; slot < 128; ++slot) {
+            if (!_engine->isPerformanceSlotAvailable(bank, slot)) continue;
+            const auto name = _engine->performancePresetName(bank, slot);
+            NSString *displayName = [NSString stringWithUTF8String:name.c_str()];
+            if (displayName == nil) displayName = [NSString stringWithFormat:@"Performance %03lu",
+                                                    static_cast<unsigned long>(slot + 1)];
+            [slots addObject:@{@"slot": @(slot), @"name": displayName}];
+        }
+
+        const auto name = _engine->performanceBankName(bank);
+        NSString *displayName = [NSString stringWithUTF8String:name.c_str()];
+        if (displayName == nil) displayName = [NSString stringWithFormat:@"Bank %lu",
+                                                static_cast<unsigned long>(bank + 1)];
+        [banks addObject:@{@"index": @(bank), @"name": displayName, @"slots": slots}];
+    }
+
+    const auto currentBank = _engine->currentPerformanceBankIndex();
+    const auto currentSlot = _engine->currentPerformanceSlot();
+    NSDictionary *catalog = @{
+        @"runtimeReady": @(_engine->runtimeReady()),
+        @"banks": banks,
+        @"currentBank": @(currentBank < 0 ? 0 : currentBank),
+        @"currentSlot": @(currentSlot < 0 ? 0 : currentSlot)
+    };
+    NSError *jsonError = nil;
+    NSData *jsonData = [NSJSONSerialization dataWithJSONObject:catalog
+                                                       options:0
+                                                         error:&jsonError];
+    if (jsonData == nil) {
+        NSLog(@"CS1x Standalone: could not serialize Performance catalog: %@",
+              jsonError);
+        return;
+    }
+    NSString *json = [[NSString alloc] initWithData:jsonData
+                                           encoding:NSUTF8StringEncoding];
+    if (json == nil) return;
+    NSString *script = [NSString stringWithFormat:
+        @"window.cs1xUpdatePerformanceCatalog(%@);", json];
+    [_webView evaluateJavaScript:script completionHandler:nil];
+}
+
 - (void)updateRuntimeWindowTitle {
     if (_window == nil || _engine == nullptr) return;
     if (!_engine->runtimeReady()) {
@@ -328,6 +418,7 @@ private:
     const OSStatus audioStatus = _audio ? _audio->start() : kAudio_ParamError;
     const OSStatus midiStatus = _audio ? _audio->startMIDI() : kAudio_ParamError;
     [self updateRuntimeWindowTitle];
+    [self sendPerformanceCatalog];
 
     if (audioStatus != noErr || midiStatus != noErr || !loaded) {
         NSAlert *alert = [[NSAlert alloc] init];
@@ -377,8 +468,27 @@ private:
 - (void)userContentController:(WKUserContentController *)userContentController didReceiveScriptMessage:(WKScriptMessage *)message {
     (void)userContentController;if(![message.body isKindOfClass:[NSDictionary class]])return;
     NSDictionary *payload=(NSDictionary *)message.body;NSString *kind=payload[@"kind"];
-    if([kind isEqualToString:@"parameter"])_engine->setParameter([payload[@"id"] unsignedIntValue],[payload[@"value"] floatValue]);
-    else if([kind isEqualToString:@"midi"])_engine->enqueueMIDI((UInt8)[payload[@"status"] unsignedIntValue],(UInt8)[payload[@"note"] unsignedIntValue],(UInt8)[payload[@"velocity"] unsignedIntValue]);
+    if ([kind isEqualToString:@"ready"]) {
+        [self sendPerformanceCatalog];
+    } else if ([kind isEqualToString:@"performancePreset"]) {
+        const auto bank = [payload[@"bank"] unsignedIntegerValue];
+        const auto slot = [payload[@"slot"] unsignedIntegerValue];
+        const BOOL accepted = _engine &&
+            _engine->selectPerformancePreset(bank, slot);
+        NSString *script = [NSString stringWithFormat:
+            @"window.cs1xPresetSelectionResult(%lu,%lu,%@);",
+            static_cast<unsigned long>(bank),
+            static_cast<unsigned long>(slot),
+            accepted ? @"true" : @"false"];
+        [_webView evaluateJavaScript:script completionHandler:nil];
+    } else if([kind isEqualToString:@"parameter"]) {
+        _engine->setParameter([payload[@"id"] unsignedIntValue],
+                              [payload[@"value"] floatValue]);
+    } else if([kind isEqualToString:@"midi"]) {
+        _engine->enqueueMIDI((UInt8)[payload[@"status"] unsignedIntValue],
+                             (UInt8)[payload[@"note"] unsignedIntValue],
+                             (UInt8)[payload[@"velocity"] unsignedIntValue]);
+    }
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)sender {(void)sender;return YES;}
 @end
