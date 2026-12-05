@@ -20,6 +20,7 @@
 #include <limits>
 #include <memory>
 #include <string>
+#include <stdexcept>
 #include <vector>
 
 extern "C" void* CS1xAudioUnitFactory(const AudioComponentDescription*);
