@@ -238,15 +238,17 @@ body.settings-open #host-settings-panel{display:flex}
     for (const preset of bank.slots) {
       const option = document.createElement('option');
       option.value = String(preset.slot);
-      option.textContent = preset.name;
+      option.textContent = preset.playable === false
+        ? preset.name + ' — AWM2 map required'
+        : preset.name;
       option.disabled = !preset.available;
       slotSelect.appendChild(option);
     }
-    const playable = bank.slots.filter(item => item.available);
-    slotSelect.disabled = playable.length === 0;
-    const selected = playable.some(item => item.slot === selectedSlot)
+    const selectable = bank.slots.filter(item => item.available);
+    slotSelect.disabled = selectable.length === 0;
+    const selected = selectable.some(item => item.slot === selectedSlot)
       ? selectedSlot
-      : (playable[0]?.slot ?? bank.slots[0].slot);
+      : (selectable[0]?.slot ?? bank.slots[0].slot);
     slotSelect.value = String(selected);
   }
 
@@ -276,22 +278,11 @@ body.settings-open #host-settings-panel{display:flex}
       const playableCount = Number(selectedBank?.availableCount || 0);
       const totalPlayable = presetCatalog.banks.reduce(
         (sum, item) => sum + Number(item.availableCount || 0), 0);
-      const totalSlots = presetCatalog.banks.length * 128;
-      if (totalPlayable === 1) {
-        const onlyBank = presetCatalog.banks.find(
-          item => item.slots.some(slot => slot.available));
-        const onlySlot = onlyBank?.slots.find(slot => slot.available);
-        presetStatus.textContent = onlyBank && onlySlot
-          ? 'Only playable here: ' + onlyBank.name + ' / ' + onlySlot.name +
-            ' — other ' + (totalSlots - 1) +
-            ' slots need verified AWM2 maps'
-          : 'Only 1 mapped Performance in this Runtime';
-      } else {
-        presetStatus.textContent = selectedBank
-          ? totalPlayable + ' of ' + totalSlots +
-            ' Performances playable; disabled entries need AWM2 voice/sample maps'
-          : 'Select a bank and Performance';
-      }
+      const totalSelectable = presetCatalog.banks.reduce(
+        (sum, item) => sum + (item.slots || []).filter(slot => slot.available).length, 0);
+      presetStatus.textContent = totalSelectable + ' imported/selectable Performances; ' +
+        totalPlayable + ' have compatible AWM2 voice/sample maps. ' +
+        'Unmapped Performances can load their CS1x parameters, but remain silent until mapped.';
     } else {
       const option = document.createElement('option');
       option.textContent = presetCatalog.runtimeReady
@@ -319,12 +310,14 @@ body.settings-open #host-settings-panel{display:flex}
     const entry = presetCatalog.banks.find(item => item.index === bank)
       ?.slots.find(item => item.slot === slot);
     if (!entry || !entry.available) {
-      presetStatus.textContent = 'This preset needs an AWM2 voice/sample map and cannot be played yet';
+      presetStatus.textContent = 'This Performance is not present in the loaded SysEx library';
       return;
     }
     requestedPerformanceBank = bank;
     requestedPerformanceSlot = slot;
-    presetStatus.textContent = 'Switching Performance…';
+    presetStatus.textContent = entry.playable === false
+      ? 'Loading CS1x Performance parameters… AWM2 voice/sample map is missing; no sound yet'
+      : 'Switching Performance…';
     post({kind:'performancePreset', bank, slot});
   }
 
@@ -376,9 +369,14 @@ body.settings-open #host-settings-panel{display:flex}
     suppressPresetEvents = false;
     const preset = bankEntry.slots.find(item => item.slot === slot);
     const compatibleCount = Number(bankEntry.availableCount || 0);
-    presetStatus.textContent = 'Active: ' + bankEntry.name + ' / ' +
-      (preset?.name || ('Performance ' + (slot + 1))) +
-      ' · ' + compatibleCount + '/128 playable in this bank';
+    if (preset && preset.playable === false) {
+      presetStatus.textContent = 'Loaded: ' + bankEntry.name + ' / ' +
+        preset.name + ' · CS1x SysEx parameters active; AWM2 voice/sample map missing, so this Performance is silent';
+    } else {
+      presetStatus.textContent = 'Active: ' + bankEntry.name + ' / ' +
+        (preset?.name || ('Performance ' + (slot + 1))) +
+        ' · ' + compatibleCount + '/128 with AWM2 maps in this bank';
+    }
   };
 
   // Settings are supplied by the native CoreAudio/CoreMIDI host.
