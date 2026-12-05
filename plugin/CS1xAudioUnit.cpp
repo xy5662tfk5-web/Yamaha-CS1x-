@@ -206,9 +206,7 @@ public:
         const auto program = static_cast<std::uint8_t>(presetNumber % 128U);
         if (bankIndex > 255U ||
             !runtimeSession_->isPerformanceSlotAvailable(bankIndex, program) ||
-            !runtimeSession_->requestPerformanceBankSelect(
-                static_cast<std::uint8_t>(bankIndex)) ||
-            !runtimeSession_->requestPerformanceProgramChange(program))
+            !runtimeSession_->requestPerformancePreset(bankIndex, program))
             return kAudioUnitErr_InvalidPropertyValue;
 
         return SetAFactoryPresetAsCurrent(*found)
