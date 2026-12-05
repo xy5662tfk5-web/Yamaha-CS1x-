@@ -843,9 +843,7 @@ private:
             NSString *displayName = [NSString stringWithUTF8String:name.c_str()];
             if (displayName == nil) displayName = [NSString stringWithFormat:@"Performance %03lu",
                                                     static_cast<unsigned long>(slot + 1)];
-            NSString *menuName = available
-                ? displayName
-                : [displayName stringByAppendingString:@" — AWM2 map required"];
+            NSString *menuName = displayName;
             [slots addObject:@{
                 @"slot": @(slot),
                 @"name": menuName,
