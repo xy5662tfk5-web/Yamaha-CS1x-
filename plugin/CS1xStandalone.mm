@@ -275,6 +275,14 @@ public:
         auto candidate = std::make_unique<cs1x::Cs1xRuntimeSession>();
         if (!candidate->loadBundleDirectory(directory, allowHypothesis, error))
             return false;
+        const auto userPerformanceDirectory =
+            cs1x::defaultCs1xPerformanceLibraryDirectory();
+        std::string importError;
+        if (!candidate->loadPerformanceLibraryDirectory(
+                userPerformanceDirectory, &importError)) {
+            NSLog(@"CS1x Standalone: User Performance import failed: %s",
+                  importError.c_str());
+        }
         runtime_ = std::move(candidate);
         referenceRuntimeMode_ = allowHypothesis;
         return true;
@@ -841,7 +849,8 @@ private:
             [slots addObject:@{
                 @"slot": @(slot),
                 @"name": menuName,
-                @"available": @(available)
+                @"available": @YES,
+                @"playable": @(available)
             }];
         }
 
