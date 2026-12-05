@@ -207,11 +207,15 @@ int main() {
             assert(event.sampleOffset == i);
         }
         expectedFrame += 128;
-        assert(queue.size() == 128);
+        assert(queue.size() == Swp00MidiEventQueue::kCapacity - 128);
         for (std::size_t i = 0; i < 128; ++i) {
             Swp00ScheduledMidiEvent ordered{};
             ordered.type = Swp00MidiEventType::NoteOn;
-            ordered.absoluteFrame = expectedFrame + 128 + i;
+            // Refill at the end of the current logical timeline. This
+            // preserves ordering for both the historical 256-event queue
+            // and the expanded 1024-event production queue.
+            ordered.absoluteFrame =
+                expectedFrame + Swp00MidiEventQueue::kCapacity - 128 + i;
             ordered.midiChannel = 0;
             ordered.note = static_cast<std::uint8_t>((cycle + i) % 128);
             ordered.value = 100;
@@ -220,8 +224,9 @@ int main() {
         assert(queue.size() == Swp00MidiEventQueue::kCapacity);
     }
     const auto finalStart = expectedFrame;
-    for (std::size_t i = 0; i < 256; ++i) {
-        assert(queue.popNextEventInBlock(finalStart, 256, event));
+    for (std::size_t i = 0; i < Swp00MidiEventQueue::kCapacity; ++i) {
+        assert(queue.popNextEventInBlock(
+            finalStart, Swp00MidiEventQueue::kCapacity, event));
         assert(event.absoluteFrame == finalStart + i);
     }
     assert(queue.empty());
