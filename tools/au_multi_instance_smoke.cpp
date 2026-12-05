@@ -284,6 +284,8 @@ int main(int argc, char** argv) {
             secondSelection, sizeof(AUPreset));
     }
     if (status != noErr) {
+        CFRelease(firstFactoryPresets);
+        CFRelease(secondFactoryPresets);
         AudioUnitUninitialize(first);
         AudioUnitUninitialize(second);
         AudioComponentInstanceDispose(second);
