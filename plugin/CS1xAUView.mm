@@ -129,7 +129,7 @@
     UInt32 currentSize = sizeof(currentPreset);
     if (self.audioUnit != nullptr &&
         AudioUnitGetProperty(self.audioUnit,
-                             kAudioUnitProperty_CurrentPreset,
+                             kAudioUnitProperty_PresentPreset,
                              kAudioUnitScope_Global, 0,
                              &currentPreset, &currentSize) == noErr &&
         currentPreset.presetNumber >= 0) {
@@ -201,7 +201,7 @@
                 // change in this AU instance's own RuntimeSession.
                 AUPreset requested = *preset;
                 const OSStatus status = AudioUnitSetProperty(
-                    self.audioUnit, kAudioUnitProperty_CurrentPreset,
+                    self.audioUnit, kAudioUnitProperty_PresentPreset,
                     kAudioUnitScope_Global, 0, &requested, sizeof(requested));
                 accepted = status == noErr;
                 break;
