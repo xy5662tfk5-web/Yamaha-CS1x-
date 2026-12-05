@@ -346,6 +346,35 @@ int main(int argc, char** argv) {
         return fail("Factory Preset selection must remain isolated per AU instance",
                     status);
     }
+
+    // The imported MegaHook selection above verifies that the actual P044
+    // SysEx is enumerable and selectable in AU. Its voice selectors are not
+    // mapped in the current reference Runtime, so restore a mapped fixture
+    // Performance before the audio-isolation assertions below.
+    if (expectUserPerformance) {
+        const auto* mappedFirstSelection =
+            static_cast<const AUPreset*>(
+                CFArrayGetValueAtIndex(firstFactoryPresets, 2));
+        if (mappedFirstSelection == nullptr) {
+            AudioUnitUninitialize(first);
+            AudioUnitUninitialize(second);
+            AudioComponentInstanceDispose(second);
+            AudioComponentInstanceDispose(first);
+            CFRelease(bundle);
+            return fail("mapped fixture Performance is missing from AU preset list");
+        }
+        status = AudioUnitSetProperty(
+            first, kAudioUnitProperty_PresentPreset, kAudioUnitScope_Global, 0,
+            mappedFirstSelection, sizeof(AUPreset));
+        if (status != noErr) {
+            AudioUnitUninitialize(first);
+            AudioUnitUninitialize(second);
+            AudioComponentInstanceDispose(second);
+            AudioComponentInstanceDispose(first);
+            CFRelease(bundle);
+            return fail("could not restore mapped fixture Performance for audio smoke", status);
+        }
+    }
     } // expectFactoryPresets
     CFRelease(firstFactoryPresets);
     CFRelease(secondFactoryPresets);
