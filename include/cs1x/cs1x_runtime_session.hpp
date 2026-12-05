@@ -48,7 +48,8 @@ public:
     // request is atomic and is applied at the next audio-block boundary.
     bool hasPerformanceBank() const noexcept { return performanceBankLoaded_; }
     bool isPerformanceSlotAvailable(std::uint8_t slot) const noexcept {
-        return performanceBankLoaded_ && performanceSlotAvailable_[slot];
+        return performanceBankLoaded_ && slot < 128 &&
+               performanceSlotAvailable_[slot];
     }
     std::int16_t currentPerformanceSlot() const noexcept {
         return currentPerformanceSlot_.load(std::memory_order_acquire);
