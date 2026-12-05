@@ -5,11 +5,13 @@ The optional \`CS1X_BUILD_STANDALONE\` target builds a native macOS \`.app\` aro
 ## What the standalone app does
 
 - Opens as a normal macOS application; Logic Pro is not required.
-- Displays the original CS1x SVG panel in the exact 2048×710 crop used by the supplied reference.
+- Displays the original CS1x SVG panel in the exact 2048×710 crop used by the supplied reference, with a native Performance bank/slot toolbar above it.
+- When a complete Performance library directory is loaded, the toolbar lists only slots compatible with the active AWM2 voice map. Selecting a bank or Performance queues an atomic bank/slot change for the next audio block; the already-loaded ROM/DSP session is retained.
 - Plays a test audition oscillator through the system CoreAudio default output (sine/saw/square; sine is the initial waveform).
 - Accepts the 61 on-screen keys, pitch wheel, modulation wheel and parameter controls through the panel's transparent hit areas.
 - Connects available CoreMIDI input sources when the app starts, with an independent MIDI 1.0 stream parser for each source. The parser handles Note/Control/Pitch messages, Program Change and Channel Pressure, running status, interleaved real-time bytes, SysEx boundaries and messages split across CoreMIDI packets.
 - When a valid, evidence-verified runtime bundle is present, routes CoreMIDI and panel events through the shared `Cs1xRuntimeSession` and portable SWP00 renderer used by the AU.
+- To browse the supplied Performance library, place its `banks/` directory inside the RuntimeBundle and set `performance=banks` in `runtime.ini`. The selectors remain disabled until a runtime containing compatible Performance slots is loaded. Use File → Load Verified Runtime Bundle… to load or reload a bundle while the app is running.
 
 ## Build
 
