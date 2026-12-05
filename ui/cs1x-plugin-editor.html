@@ -274,9 +274,24 @@ body.settings-open #host-settings-panel{display:flex}
       fillPerformanceSlots(current, currentSlot);
       const selectedBank = presetCatalog.banks.find(item => item.index === current);
       const playableCount = Number(selectedBank?.availableCount || 0);
-      presetStatus.textContent = selectedBank
-        ? playableCount + ' of 128 slots playable; disabled entries need AWM2 voice/sample maps'
-        : 'Select a bank and Performance';
+      const totalPlayable = presetCatalog.banks.reduce(
+        (sum, item) => sum + Number(item.availableCount || 0), 0);
+      const totalSlots = presetCatalog.banks.length * 128;
+      if (totalPlayable === 1) {
+        const onlyBank = presetCatalog.banks.find(
+          item => item.slots.some(slot => slot.available));
+        const onlySlot = onlyBank?.slots.find(slot => slot.available);
+        presetStatus.textContent = onlyBank && onlySlot
+          ? 'Only playable here: ' + onlyBank.name + ' / ' + onlySlot.name +
+            ' — other ' + (totalSlots - 1) +
+            ' slots need verified AWM2 maps'
+          : 'Only 1 mapped Performance in this Runtime';
+      } else {
+        presetStatus.textContent = selectedBank
+          ? totalPlayable + ' of ' + totalSlots +
+            ' Performances playable; disabled entries need AWM2 voice/sample maps'
+          : 'Select a bank and Performance';
+      }
     } else {
       const option = document.createElement('option');
       option.textContent = presetCatalog.runtimeReady
