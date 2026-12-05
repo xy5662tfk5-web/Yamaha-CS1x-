@@ -273,6 +273,12 @@ public:
     OSStatus HandleControlChange(
         UInt8 channel, UInt8 controller, UInt8 value, UInt32 startFrame)
         AUSDK_RTSAFE override {
+        // Optional Runtime Bundle library navigation: CC0 value 0..N-1
+        // selects the sorted bank directory entry in Performance mode.
+        // Multi mode and ordinary MIDI control changes keep the normal path.
+        if (controller == 0 && runtimeSession_ && runtimeSession_->ready() &&
+            runtimeSession_->requestPerformanceBankSelect(value))
+            return noErr;
         return enqueueRuntimeMidi(
             static_cast<std::uint8_t>(0xb0U | channel),
             controller, value, startFrame);
@@ -301,13 +307,14 @@ public:
 
     OSStatus HandleProgramChange(UInt8 channel, UInt8 program)
         AUSDK_RTSAFE override {
-        (void)channel;
-        // In Performance mode MIDI Program Change selects a slot in the
-        // complete 128-slot bank supplied as runtime.ini's performance= file.
-        // The runtime applies the request at the next render-block boundary.
-        if (runtimeSession_ && runtimeSession_->ready())
-            (void)runtimeSession_->requestPerformanceProgramChange(program);
-        return noErr;
+        // In Performance mode Program Change selects one of the 128 slots.
+        // If no compatible runtime bank is loaded, preserve the legacy
+        // channel-event route (used by Multi mode) and let the core decide.
+        if (runtimeSession_ && runtimeSession_->ready() &&
+            runtimeSession_->requestPerformanceProgramChange(program))
+            return noErr;
+        return enqueueRuntimeMidi(
+            static_cast<std::uint8_t>(0xc0U | channel), program, 0, 0);
     }
 
     OSStatus HandlePolyPressure(
