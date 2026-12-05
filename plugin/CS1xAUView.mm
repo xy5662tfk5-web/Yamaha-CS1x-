@@ -85,10 +85,14 @@
                 ? [fullName substringToIndex:separator.location]
                 : [NSString stringWithFormat:@"Bank %d",
                    static_cast<int>(bankIndex + 1)];
+            const BOOL playable =
+                [fullName rangeOfString:@" [AWM2 MAP MISSING]"].location == NSNotFound;
+            NSString *cleanName = [fullName stringByReplacingOccurrencesOfString:
+                @" [AWM2 MAP MISSING]" withString:@""];
             NSString *presetName = separator.location != NSNotFound
-                ? [fullName substringFromIndex:
-                    NSMaxRange(separator)]
-                : fullName;
+                ? [cleanName substringFromIndex:
+                    NSMaxRange([cleanName rangeOfString:@" / "])]
+                : cleanName;
 
             NSNumber *bankKey = @(bankIndex);
             NSMutableArray *slots = slotsByBank[bankKey];
@@ -100,7 +104,8 @@
             [slots addObject:@{
                 @"slot": @(slotIndex),
                 @"name": presetName,
-                @"available": @YES
+                @"available": @YES,
+                @"playable": @(playable)
             }];
 
             if (firstPresetNumber < 0)
