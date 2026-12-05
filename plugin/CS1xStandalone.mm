@@ -821,6 +821,8 @@ private:
         NSMutableArray *slots = [NSMutableArray array];
         const auto availableCount = _engine->performancePresetCount(bank);
         for (std::size_t slot = 0; slot < 128; ++slot) {
+            if (!_engine->isPerformanceSlotPresent(bank, slot))
+                continue;
             const bool available =
                 _engine->isPerformanceSlotAvailable(bank, slot);
             const auto name = _engine->performancePresetName(bank, slot);
