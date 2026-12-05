@@ -279,7 +279,26 @@ int main() {
                   << " checksumFailures=" << parsedTestBank.checksumFailures
                   << std::endl;
     assert(parsedTestBank.complete);
-    writeBytes(root / "performance.syx", bankBytes);
+
+    // Runtime Bundle directory mode loads every complete bank in stable
+    // filename order. This fixture uses two different source filenames while
+    // keeping the same compatible selector so slot switching stays audible.
+    const auto performanceLibrary = root / "PerformanceBanks";
+    fs::create_directories(performanceLibrary);
+    writeBytes(performanceLibrary / "01_AnalogPower.syx", bankBytes);
+    writeBytes(performanceLibrary / "02_LondonCD.bank", bankBytes);
+    const auto wave1CrcForLibrary =
+        RomImage::load((root / "wave1.bin").string()).crc32();
+    const auto wave2CrcForLibrary =
+        RomImage::load((root / "wave2.bin").string()).crc32();
+    auto libraryManifest = makeRuntimeIni(
+        "wave1.bin", wave1CrcForLibrary, wave2CrcForLibrary);
+    const auto performanceEntry = libraryManifest.find("performance=performance.syx");
+    assert(performanceEntry != std::string::npos);
+    libraryManifest.replace(performanceEntry,
+                            std::string("performance=performance.syx").size(),
+                            "performance=PerformanceBanks");
+    writeText(root / "runtime.ini", libraryManifest);
 
     // Test-only override proves the full physical-ROM -> bus -> sample/voice
     // map -> Performance dispatcher -> SWP00 host rendering path.
@@ -288,15 +307,19 @@ int main() {
         std::cerr << "Performance bank runtime load failed: " << error << std::endl;
     assert(testSession.ready());
     assert(testSession.hasPerformanceBank());
+    assert(testSession.performanceBankCount() == 2);
+    assert(testSession.currentPerformanceBankIndex() == 0);
     assert(testSession.currentPerformanceSlot() == 0);
     assert(testSession.isPerformanceSlotAvailable(37));
     assert(!testSession.isPerformanceSlotAvailable(12));
+    assert(testSession.requestPerformanceBankSelect(1));
     assert(testSession.requestPerformanceProgramChange(37));
     assert(!testSession.requestPerformanceProgramChange(12));
     std::array<float, 64 * 2> selectionOutput{};
     const auto selectedSlotRender =
         testSession.renderInterleaved(selectionOutput.data(), 64);
     assert(selectedSlotRender.status == Swp00MidiBlockStatus::Rendered);
+    assert(testSession.currentPerformanceBankIndex() == 1);
     assert(testSession.currentPerformanceSlot() == 37);
 
     // Two simultaneously active runtime sessions may read the same immutable
@@ -308,12 +331,16 @@ int main() {
     assert(parallelSessionB.loadBundleDirectory(root.string(), true, &error));
     assert(testSession.ready() && parallelSessionB.ready());
     assert(parallelSessionB.hasPerformanceBank());
+    assert(parallelSessionB.performanceBankCount() == 2);
+    assert(parallelSessionB.currentPerformanceBankIndex() == 0);
     assert(parallelSessionB.currentPerformanceSlot() == 0);
     assert(parallelSessionB.requestPerformanceProgramChange(67));
     const auto parallelSlotRender =
         parallelSessionB.renderInterleaved(selectionOutput.data(), 64);
     assert(parallelSlotRender.status == Swp00MidiBlockStatus::Rendered);
+    assert(parallelSessionB.currentPerformanceBankIndex() == 0);
     assert(parallelSessionB.currentPerformanceSlot() == 67);
+    assert(testSession.currentPerformanceBankIndex() == 1);
     assert(testSession.currentPerformanceSlot() == 37);
     std::array<float, 64 * 2> parallelOutputA{};
     std::array<float, 64 * 2> parallelOutputB{};
