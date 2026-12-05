@@ -20,6 +20,7 @@
 #include <limits>
 #include <memory>
 #include <string>
+#include <vector>
 
 extern "C" void* CS1xAudioUnitFactory(const AudioComponentDescription*);
 
@@ -76,6 +77,10 @@ class CS1xAudioUnit final : public ausdk::MusicDeviceBase {
 
 public:
     explicit CS1xAudioUnit(AudioComponentInstance instance) : Base(instance, 0, 1) {}
+
+    ~CS1xAudioUnit() override {
+        clearFactoryPresetCatalog();
+    }
 
     bool StreamFormatWritable(AudioUnitScope, AudioUnitElement) override { return true; }
     bool CanScheduleParameters() const noexcept AUSDK_RTSAFE override { return true; }
@@ -140,7 +145,73 @@ public:
                          "CS1x AU: runtime bundle activation threw an unknown exception; using audition fallback\n");
             runtimeSession_.reset();
         }
+
+        try {
+            buildFactoryPresetCatalog();
+            if (!factoryPresets_.empty()) {
+                (void)SetAFactoryPresetAsCurrent(factoryPresets_.front());
+                PropertyChanged(kAudioUnitProperty_FactoryPresets,
+                                kAudioUnitScope_Global, 0);
+            }
+        } catch (const std::exception& exception) {
+            clearFactoryPresetCatalog();
+            std::fprintf(stderr,
+                         "CS1x AU: could not build Performance preset list: %s\n",
+                         exception.what());
+        } catch (...) {
+            clearFactoryPresetCatalog();
+            std::fprintf(stderr,
+                         "CS1x AU: could not build Performance preset list (unknown error)\n");
+        }
         return noErr;
+    }
+
+    OSStatus GetPresets(CFArrayRef* outData) const override {
+        // AUBase asks with a null output pointer first to test support.
+        if (outData == nullptr) return noErr;
+
+        CFMutableArrayRef presets = CFArrayCreateMutable(
+            kCFAllocatorDefault,
+            static_cast<CFIndex>(factoryPresets_.size()),
+            nullptr);
+        if (presets == nullptr)
+            return kAudioUnitErr_InvalidPropertyValue;
+
+        // AUPreset is a POD host ABI structure, not a CF object. Keep the
+        // backing vector and each CFString alive for this AU instance.
+        for (const auto& preset : factoryPresets_)
+            CFArrayAppendValue(presets, &preset);
+        *outData = presets;
+        return noErr;
+    }
+
+    OSStatus NewFactoryPresetSet(
+        const AUPreset& requestedPreset) override {
+        if (!runtimeSession_ || !runtimeSession_->ready() ||
+            requestedPreset.presetNumber < 0)
+            return kAudioUnitErr_InvalidPropertyValue;
+
+        const auto found = std::find_if(
+            factoryPresets_.begin(), factoryPresets_.end(),
+            [&requestedPreset](const AUPreset& preset) {
+                return preset.presetNumber == requestedPreset.presetNumber;
+            });
+        if (found == factoryPresets_.end())
+            return kAudioUnitErr_InvalidPropertyValue;
+
+        const auto presetNumber =
+            static_cast<std::uint32_t>(found->presetNumber);
+        const auto bankIndex = presetNumber / 128U;
+        const auto program = static_cast<std::uint8_t>(presetNumber % 128U);
+        if (bankIndex > 255U ||
+            !runtimeSession_->isPerformanceSlotAvailable(bankIndex, program) ||
+            !runtimeSession_->requestPerformanceBankSelect(
+                static_cast<std::uint8_t>(bankIndex)) ||
+            !runtimeSession_->requestPerformanceProgramChange(program))
+            return kAudioUnitErr_InvalidPropertyValue;
+
+        return SetAFactoryPresetAsCurrent(*found)
+            ? noErr : kAudioUnitErr_InvalidPropertyValue;
     }
 
     OSStatus GetParameterInfo(
@@ -453,6 +524,57 @@ public:
     }
 
 private:
+    void clearFactoryPresetCatalog() noexcept {
+        for (const auto name : factoryPresetNames_)
+            if (name != nullptr) CFRelease(name);
+        factoryPresetNames_.clear();
+        factoryPresets_.clear();
+    }
+
+    void buildFactoryPresetCatalog() {
+        clearFactoryPresetCatalog();
+        if (!runtimeSession_ || !runtimeSession_->ready() ||
+            !runtimeSession_->hasPerformanceBank())
+            return;
+
+        std::size_t compatiblePresetCount = 0;
+        const auto bankCount = runtimeSession_->performanceBankCount();
+        for (std::size_t bank = 0; bank < bankCount && bank < 256; ++bank)
+            for (std::size_t slot = 0; slot < 128; ++slot)
+                if (runtimeSession_->isPerformanceSlotAvailable(bank, slot))
+                    ++compatiblePresetCount;
+
+        factoryPresets_.reserve(compatiblePresetCount);
+        factoryPresetNames_.reserve(compatiblePresetCount);
+        try {
+            for (std::size_t bank = 0; bank < bankCount && bank < 256; ++bank) {
+                for (std::size_t slot = 0; slot < 128; ++slot) {
+                    if (!runtimeSession_->isPerformanceSlotAvailable(bank, slot))
+                        continue;
+
+                    const auto displayName =
+                        runtimeSession_->performancePresetName(bank, slot);
+                    CFStringRef name = CFStringCreateWithCString(
+                        kCFAllocatorDefault, displayName.c_str(),
+                        kCFStringEncodingUTF8);
+                    if (name == nullptr)
+                        throw std::runtime_error(
+                            "Core Foundation could not allocate a preset name");
+
+                    AUPreset preset{};
+                    preset.presetNumber =
+                        static_cast<SInt32>(bank * 128U + slot);
+                    preset.presetName = name;
+                    factoryPresetNames_.push_back(name);
+                    factoryPresets_.push_back(preset);
+                }
+            }
+        } catch (...) {
+            clearFactoryPresetCatalog();
+            throw;
+        }
+    }
+
     // A MIDI event callback must never turn a transient real-time queue
     // condition into an Audio Unit property error. Logic can deliver dense
     // MIDI from multiple tracks/controllers in short bursts; if this
@@ -712,6 +834,8 @@ private:
     }
 
     std::unique_ptr<cs1x::Cs1xRuntimeSession> runtimeSession_;
+    std::vector<AUPreset> factoryPresets_;
+    std::vector<CFStringRef> factoryPresetNames_;
     bool runtimeLoadAttempted_{};
     std::atomic<std::uint64_t> droppedMidiEvents_{0};
     std::atomic<std::uint64_t> droppedPanelEvents_{0};
