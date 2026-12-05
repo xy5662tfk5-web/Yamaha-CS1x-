@@ -6,10 +6,15 @@ The optional \`CS1X_BUILD_STANDALONE\` target builds a native macOS \`.app\` aro
 
 - Opens as a normal macOS application; Logic Pro is not required.
 - Displays the original CS1x SVG panel in the exact 2048×710 crop used by the supplied reference, with a native Performance bank/slot toolbar above it.
-- When a complete Performance library directory is loaded, the toolbar lists only slots compatible with the active AWM2 voice map. Selecting a bank or Performance queues an atomic bank/slot change for the next audio block; the already-loaded ROM/DSP session is retained.
+- When a complete Performance library directory is loaded, the toolbar lists only slots compatible with the active AWM2 voice map. Selecting a bank or Performance queues an atomic bank/slot change for the next audio block; the already-loaded ROM/DSP session is retained. The status label polls the applied bank/slot rather than treating queue acceptance as proof that the change has completed. In the current experimental MU50 Wave1 reference bundle only the mapped WidePno (P002) slot is compatible; other library entries require their own verified sample/voice maps before they can be played.
 - Plays a test audition oscillator through the system CoreAudio default output (sine/saw/square; sine is the initial waveform).
 - Accepts the 61 on-screen keys, pitch wheel, modulation wheel and parameter controls through the panel's transparent hit areas.
-- Connects available CoreMIDI input sources when the app starts, with an independent MIDI 1.0 stream parser for each source. The parser handles Note/Control/Pitch messages, Program Change and Channel Pressure, running status, interleaved real-time bytes, SysEx boundaries and messages split across CoreMIDI packets.
+- Opens a **Audio / MIDI Settings** panel from the top toolbar. Select a CoreAudio output device and a device-supported buffer size (64–2048 frames). Buffer size is a CoreAudio device property and may also affect other applications using that device.
+- The current SWP00 engine rate is fixed at 44.1 kHz. The settings panel displays the selected device's nominal rate; it does not claim native 48 kHz SWP00 rendering.
+- Lists CoreMIDI source endpoints and connects only the selected input by default. **All MIDI Inputs** is an explicit option, rather than silently connecting every source.
+- Reports MIDI transport drops and events rejected by the runtime, so queue overflow or voice-map/voice-pool rejection is visible instead of being mistaken for an audio-device setting.
+- Each CoreMIDI input has an independent MIDI 1.0 stream parser. The parser handles Note/Control/Pitch messages, Program Change and Channel Pressure, running status, interleaved real-time bytes, SysEx boundaries and messages split across CoreMIDI packets.
+- The ingress and audio-timeline queues each hold up to 1,024 scheduled events. The SWP00 renderer still has 32 physical voice channels and does not yet implement priority-based active-voice stealing.
 - When a valid, evidence-verified runtime bundle is present, routes CoreMIDI and panel events through the shared `Cs1xRuntimeSession` and portable SWP00 renderer used by the AU.
 - To browse the supplied Performance library, place its `banks/` directory inside the RuntimeBundle and set `performance=banks` in `runtime.ini`. The selectors remain disabled until a runtime containing compatible Performance slots is loaded. Use File → Load Verified Runtime Bundle… to load or reload a bundle while the app is running.
 
