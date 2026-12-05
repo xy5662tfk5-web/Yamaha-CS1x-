@@ -267,12 +267,22 @@ int main() {
     // A complete bank can live in runtime.ini's existing performance= file.
     // Keep the original single-Performance production rejection above, then
     // replace the fixture with 128 checksum-valid edit-buffer records.
-    writeBytes(root / "performance.syx", makePerformanceBank());
+    const auto bankBytes = makePerformanceBank();
+    const auto bankMessages = splitSysEx(bankBytes);
+    const auto parsedTestBank = parsePerformanceBank(bankMessages, true);
+    if (!parsedTestBank.complete)
+        std::cerr << "Synthetic Performance bank parse failed: records="
+                  << parsedTestBank.performances.size()
+                  << " checksumFailures=" << parsedTestBank.checksumFailures
+                  << std::endl;
+    assert(parsedTestBank.complete);
+    writeBytes(root / "performance.syx", bankBytes);
 
     // Test-only override proves the full physical-ROM -> bus -> sample/voice
     // map -> Performance dispatcher -> SWP00 host rendering path.
     Cs1xRuntimeSession testSession;
-    assert(testSession.loadBundleDirectory(root.string(), true, &error));
+    if (!testSession.loadBundleDirectory(root.string(), true, &error))
+        std::cerr << "Performance bank runtime load failed: " << error << std::endl;
     assert(testSession.ready());
     assert(testSession.hasPerformanceBank());
     assert(testSession.currentPerformanceSlot() == 0);
