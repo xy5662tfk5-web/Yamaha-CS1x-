@@ -61,7 +61,8 @@ std::vector<std::uint8_t> makePerformanceSysEx(
     common[44] = 0x07;
     common[45] = 0x01;
 
-    std::vector<std::uint8_t> effects(0x17, 0x00);
+    const std::uint8_t effectsSize = page == 0x70 ? 0x15 : 0x17;
+    std::vector<std::uint8_t> effects(effectsSize, 0x00);
     effects[0] = 0x01;
     effects[1] = 0x00;
     effects[2] = 0x41;
@@ -70,8 +71,10 @@ std::vector<std::uint8_t> makePerformanceSysEx(
     effects[5] = 0x00;
     effects[19] = 0x40;
     effects[20] = 0x30;
-    effects[21] = 0x28;
-    effects[22] = 0x20;
+    if (effects.size() > 21) {
+        effects[21] = 0x28;
+        effects[22] = 0x20;
+    }
 
     std::vector<std::uint8_t> controls(9, 0x40);
     controls[0] = 0x40;
@@ -86,7 +89,7 @@ std::vector<std::uint8_t> makePerformanceSysEx(
         bytes.insert(bytes.end(), packet.begin(), packet.end());
     };
     append(makePacket(0x2e, page, commonMiddle, 0x00, common));
-    append(makePacket(0x17, page, commonMiddle, 0x30, effects));
+    append(makePacket(effectsSize, page, commonMiddle, 0x30, effects));
     append(makePacket(0x09, page, commonMiddle, 0x50, controls));
 
     for (std::uint8_t layer = 0; layer < 4; ++layer) {
