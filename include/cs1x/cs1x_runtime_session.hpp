@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace cs1x {
 
@@ -46,14 +47,19 @@ public:
     // A complete 128-slot Performance bank may be supplied as performance=
     // in runtime.ini. MIDI Program Change selects a compatible slot. The
     // request is atomic and is applied at the next audio-block boundary.
-    bool hasPerformanceBank() const noexcept { return performanceBankLoaded_; }
-    bool isPerformanceSlotAvailable(std::uint8_t slot) const noexcept {
-        return performanceBankLoaded_ && slot < 128 &&
-               performanceSlotAvailable_[slot];
+    bool hasPerformanceBank() const noexcept { return !performanceBanks_.empty(); }
+    std::size_t performanceBankCount() const noexcept { return performanceBanks_.size(); }
+    bool isPerformanceSlotAvailable(std::uint8_t slot) const noexcept;
+    std::int16_t currentPerformanceBankIndex() const noexcept {
+        return currentPerformanceBankIndex_.load(std::memory_order_acquire);
     }
     std::int16_t currentPerformanceSlot() const noexcept {
         return currentPerformanceSlot_.load(std::memory_order_acquire);
     }
+    // Bank selection is an AU library extension: MIDI CC 0 value N selects
+    // the Nth sorted bank in a Performance directory, then Program Change
+    // selects slot 1..128 within that bank.
+    bool requestPerformanceBankSelect(std::uint8_t bankIndex) noexcept;
     bool requestPerformanceProgramChange(std::uint8_t program) noexcept;
 
     Swp00HostInputStatus enqueueMidi(
@@ -99,12 +105,18 @@ private:
     Swp00VoiceDispatcher dispatcher_;
     std::array<std::uint8_t, 4> releaseByLayer_{};
     std::array<std::uint8_t, 16> releaseByPart_{};
-    std::array<DecodedPerformance, 128> bankPerformances_{};
-    std::array<bool, 128> performanceSlotAvailable_{};
+    struct RuntimePerformanceBank {
+        std::string name;
+        std::array<DecodedPerformance, 128> performances{};
+        std::array<bool, 128> slotAvailable{};
+        std::int16_t firstPlayableSlot{-1};
+    };
+    std::vector<RuntimePerformanceBank> performanceBanks_;
+    std::atomic<std::int32_t> pendingPerformanceBankIndex_{-1};
     std::atomic<std::int32_t> pendingPerformanceSlot_{-1};
+    std::atomic<std::int16_t> currentPerformanceBankIndex_{-1};
     std::atomic<std::int16_t> currentPerformanceSlot_{-1};
     std::unique_ptr<Cs1xSwp00AudioHost> host_;
-    bool performanceBankLoaded_{};
     bool ready_{};
 
     void applyPendingPerformanceSelection() noexcept;
