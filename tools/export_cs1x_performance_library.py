@@ -58,16 +58,16 @@ def export_library(asset_review: Path, output_zip: Path) -> dict[str, Any]:
         source = bank["source"]
         if bank.get("source_type") == "Performances.zip":
             source_path = f"performances_zip/{source}"
-            target_dir = "banks/performances_zip"
         elif bank.get("source_type") == "CS1xEdit12.lha":
             source_path = f"cs1x_editor_lha/{source}"
-            target_dir = "banks/cs1x_editor"
         else:
             raise ValueError(f"Unknown Performance bank source type: {bank.get('source_type')}")
 
         data = _read_verified(asset_review, source_path, bank["sha256"])
         filename = PurePosixPath(source).name
-        target = f"{target_dir}/{index:02d}_{filename}"
+        # Keep all complete banks in one flat, globally numbered directory so
+        # Runtime Bundle lexicographic ordering matches manifest bank IDs.
+        target = f"banks/{index:02d}_{filename}"
         bank_entries.append((target, data))
         banks_manifest.append({
             "id": index,
