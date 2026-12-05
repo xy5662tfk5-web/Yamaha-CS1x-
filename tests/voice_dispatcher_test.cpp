@@ -352,6 +352,20 @@ int main() {
         assert(capacityDispatcher.availablePreparedHeldNoteSlots() == 2);
     }
 
+    // Replacing the runtime clears active note bookkeeping without discarding
+    // the preallocated realtime storage that the new ROM/maps will reuse.
+    const auto beforeRuntimeReset = capacityDispatcher.noteOn(
+        performance, 0, 75, 100, true);
+    assert(beforeRuntimeReset.status == Swp00NoteOnStatus::Started);
+    assert(capacityDispatcher.heldNoteCount() == 1);
+    assert(capacityDispatcher.availablePreparedHeldNoteSlots() == 1);
+    capacitySwp.reset();
+    capacityDispatcher.resetForRuntimeReplacement();
+    assert(capacityDispatcher.heldNoteCount() == 0);
+    assert(capacityDispatcher.hasPreparedRealtimeCapacity());
+    assert(capacityDispatcher.availablePreparedHeldNoteSlots() == 2);
+    assert(capacityDispatcher.stolenReleaseTailCount() == 0);
+
     // Caller-owned Note Off storage survives repeated releases. Seed a
     // long diagnostic string in slot 0; successful release writes back into
     // that slot without discarding its existing capacity.
