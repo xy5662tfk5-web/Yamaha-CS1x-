@@ -631,7 +631,7 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
     if (fs::is_directory(performancePath)) {
         // Directory mode accepts a library folder containing complete banks.
         // Paths are sorted for stable CC0 bank numbering across launches.
-        std::vector<fs::path> bankFiles;
+        std::vector<std::pair<std::string, fs::path>> bankFiles;
         std::error_code iteratorError;
         for (fs::recursive_directory_iterator it(
                  performancePath, fs::directory_options::skip_permission_denied,
@@ -643,16 +643,28 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
                            [](unsigned char ch) {
                                return static_cast<char>(std::tolower(ch));
                            });
-            if (extension == ".bank" || extension == ".syx" ||
-                extension == ".sx")
-                bankFiles.push_back(it->path());
+            if (extension != ".bank" && extension != ".syx" &&
+                extension != ".sx")
+                continue;
+
+            // A regular-file symlink can still resolve outside the selected
+            // Runtime Bundle. Re-resolve every bank through the same canonical
+            // root-containment check used by runtime.ini resources.
+            const auto relative = it->path().lexically_relative(root).generic_string();
+            fs::path safeBankPath;
+            if (!resolveBundleFile(root, relative, safeBankPath, error))
+                return false;
+            bankFiles.emplace_back(relative, std::move(safeBankPath));
         }
         if (iteratorError)
             return fail(error, "Could not enumerate Performance library directory: " +
                                iteratorError.message());
-        std::sort(bankFiles.begin(), bankFiles.end());
+        std::sort(bankFiles.begin(), bankFiles.end(),
+                  [](const auto& left, const auto& right) {
+                      return left.first < right.first;
+                  });
         for (const auto& bankFile : bankFiles)
-            if (!parseBankFile(bankFile)) return false;
+            if (!parseBankFile(bankFile.second)) return false;
         if (parsedPerformanceBanks.empty())
             return fail(error, "Performance library directory contains no complete .bank/.syx/.sx 128-slot banks");
     } else {
