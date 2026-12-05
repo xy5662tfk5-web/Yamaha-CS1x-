@@ -877,6 +877,54 @@ bool Cs1xRuntimeSession::isPerformanceSlotAvailable(
         .slotAvailable[slot];
 }
 
+bool Cs1xRuntimeSession::isPerformanceSlotAvailable(
+    std::size_t bankIndex, std::size_t slot) const noexcept {
+    return bankIndex < performanceBanks_.size() && slot < 128 &&
+           performanceBanks_[bankIndex].slotAvailable[slot];
+}
+
+std::string Cs1xRuntimeSession::performanceBankName(
+    std::size_t bankIndex) const {
+    if (bankIndex >= performanceBanks_.size()) return {};
+    auto name = performanceBanks_[bankIndex].name;
+    if (name.size() > 3 &&
+        std::isdigit(static_cast<unsigned char>(name[0])) &&
+        std::isdigit(static_cast<unsigned char>(name[1])) &&
+        name[2] == '_')
+        name.erase(0, 3);
+    return name;
+}
+
+std::string Cs1xRuntimeSession::performancePresetName(
+    std::size_t bankIndex, std::size_t slot) const {
+    if (!isPerformanceSlotAvailable(bankIndex, slot)) return {};
+
+    const auto& common =
+        performanceBanks_[bankIndex].performances[slot].common;
+    std::string performanceName;
+    performanceName.reserve(common.name.size());
+    for (const auto value : common.name) {
+        const auto ch = static_cast<unsigned char>(value);
+        if (ch == 0) break;
+        if (std::isprint(ch)) performanceName.push_back(static_cast<char>(ch));
+    }
+    while (!performanceName.empty() &&
+           std::isspace(static_cast<unsigned char>(performanceName.back())))
+        performanceName.pop_back();
+    while (!performanceName.empty() &&
+           std::isspace(static_cast<unsigned char>(performanceName.front())))
+        performanceName.erase(performanceName.begin());
+    if (performanceName.empty()) performanceName = "Performance";
+
+    auto bankName = performanceBankName(bankIndex);
+    if (bankName.empty()) bankName = "Bank " + std::to_string(bankIndex + 1);
+    const auto program = slot + 1;
+    std::string programLabel = std::to_string(program);
+    if (programLabel.size() < 3)
+        programLabel.insert(programLabel.begin(), 3 - programLabel.size(), '0');
+    return bankName + " / " + performanceName + " (P" + programLabel + ")";
+}
+
 bool Cs1xRuntimeSession::requestPerformanceBankSelect(
     std::uint8_t bankIndex) noexcept {
     if (!ready_ || panel_.audioMode() != Cs1xPanelMode::Performance ||
