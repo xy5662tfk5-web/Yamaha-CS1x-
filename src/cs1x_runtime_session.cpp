@@ -789,6 +789,12 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
     currentPerformanceSlot_.store(nextCurrentPerformanceSlot,
                                   std::memory_order_release);
     pendingPerformanceSelection_.store(-1, std::memory_order_release);
+    // This method is called only while the host callbacks are stopped.
+    // Drop the old host before replacing its referenced Performance/maps, and
+    // clear its voice leases before resetting the SWP00 hardware state.
+    host_.reset();
+    dispatcher_.resetForRuntimeReplacement();
+    ready_ = false;
     releaseByLayer_ = nextReleaseByLayer;
     releaseByPart_ = nextReleaseByPart;
     swp_.set_wave_rom(std::move(logicalWaveAddressSpace));
