@@ -73,14 +73,22 @@ jobs:
           test -f "$RUNTIME_DIR/banks/01_AUFactoryBankA.syx"
           test -f "$RUNTIME_DIR/banks/02_AUFactoryBankB.bank"
           test -f "$RUNTIME_DIR/banks/03_SinglePerformance.syx"
+      - name: Stage the actual uploaded LD_MegaHook User Performance
+        run: |
+          USER_PERFORMANCE_DIR="${RUNNER_TEMP}/cs1x-user-performances"
+          mkdir -p "$USER_PERFORMANCE_DIR"
+          cp resources/user-performances/044_LD_MegaHook.SYX \
+            "$USER_PERFORMANCE_DIR/04_LD_MegaHook.SYX"
+          test "$(wc -c < "$USER_PERFORMANCE_DIR/04_LD_MegaHook.SYX" | tr -d ' ')" = "317"
       - name: Verify two simultaneous AU instances without RuntimeBundle (fallback path)
         env:
           CS1X_RUNTIME_BUNDLE: ${{ runner.temp }}/cs1x-no-runtime-bundle
         run: |
           build/cs1x_au_multi_instance_smoke "$PWD/build/CS1x.component"
-      - name: Verify two simultaneous AU instances with ROM runtime
+      - name: Verify two simultaneous AU instances with ROM runtime and imported LD_MegaHook
         env:
           CS1X_RUNTIME_BUNDLE: ${{ runner.temp }}/cs1x-au-runtime-fixture
+          CS1X_USER_PERFORMANCE_LIBRARY: ${{ runner.temp }}/cs1x-user-performances
         run: |
           build/cs1x_au_multi_instance_smoke "$PWD/build/CS1x.component"
       - name: Smoke launch Standalone app

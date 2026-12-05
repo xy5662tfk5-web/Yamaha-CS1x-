@@ -234,13 +234,22 @@ int main(int argc, char** argv) {
         runtimeBundlePath != nullptr &&
         ::stat(runtimeBundlePath, &runtimeBundleStat) == 0 &&
         S_ISDIR(runtimeBundleStat.st_mode);
+    const char* userPerformancePath =
+        std::getenv("CS1X_USER_PERFORMANCE_LIBRARY");
+    struct stat userPerformanceStat {};
+    const bool expectUserPerformance =
+        userPerformancePath != nullptr &&
+        ::stat(userPerformancePath, &userPerformanceStat) == 0 &&
+        S_ISDIR(userPerformanceStat.st_mode);
+    const CFIndex expectedPresetCount = expectFactoryPresets
+        ? (expectUserPerformance ? 258 : 257) : 0;
     const CFIndex firstPresetCount = firstFactoryPresets != nullptr
         ? CFArrayGetCount(firstFactoryPresets) : -1;
     const CFIndex secondPresetCount = secondFactoryPresets != nullptr
         ? CFArrayGetCount(secondFactoryPresets) : -1;
-    const bool correctPresetCount = expectFactoryPresets
-        ? firstPresetCount == 257 && secondPresetCount == 257
-        : firstPresetCount == 0 && secondPresetCount == 0;
+    const bool correctPresetCount =
+        firstPresetCount == expectedPresetCount &&
+        secondPresetCount == expectedPresetCount;
     if (status != noErr || firstFactoryPresets == nullptr ||
         secondFactoryPresets == nullptr ||
         firstPresetCount != secondPresetCount || !correctPresetCount) {
@@ -258,13 +267,27 @@ int main(int argc, char** argv) {
     }
 
     if (expectFactoryPresets) {
+    const CFIndex finalPresetIndex = expectUserPerformance ? 257 : 256;
     const auto* firstSelection =
-        static_cast<const AUPreset*>(CFArrayGetValueAtIndex(firstFactoryPresets, 256));
+        static_cast<const AUPreset*>(CFArrayGetValueAtIndex(
+            firstFactoryPresets, finalPresetIndex));
     const auto* secondSelection =
         static_cast<const AUPreset*>(CFArrayGetValueAtIndex(secondFactoryPresets, 2));
+    const SInt32 expectedFinalPresetNumber = expectUserPerformance ? 427 : 299;
+    bool importedMegaHookNameMatches = !expectUserPerformance;
+    if (expectUserPerformance && firstSelection != nullptr &&
+        firstSelection->presetName != nullptr) {
+        char importedName[512] = {};
+        importedMegaHookNameMatches = CFStringGetCString(
+            firstSelection->presetName, importedName, sizeof(importedName),
+            kCFStringEncodingUTF8) &&
+            std::strstr(importedName, "MegaHook") != nullptr &&
+            std::strstr(importedName, "AWM2 MAP MISSING") != nullptr;
+    }
     if (firstSelection == nullptr || secondSelection == nullptr ||
-        firstSelection->presetNumber != 299 ||
-        secondSelection->presetNumber != 2) {
+        firstSelection->presetNumber != expectedFinalPresetNumber ||
+        secondSelection->presetNumber != 2 ||
+        !importedMegaHookNameMatches) {
         CFRelease(firstFactoryPresets);
         CFRelease(secondFactoryPresets);
         AudioUnitUninitialize(first);
@@ -308,7 +331,7 @@ int main(int argc, char** argv) {
     }
     const bool independentPresetState =
         status == noErr &&
-        firstCurrentPreset.presetNumber == 299 &&
+        firstCurrentPreset.presetNumber == expectedFinalPresetNumber &&
         secondCurrentPreset.presetNumber == 2;
     if (firstCurrentPreset.presetName != nullptr)
         CFRelease(firstCurrentPreset.presetName);

@@ -162,3 +162,13 @@ The exporter writes all complete banks flat under `banks/` with a two-digit glob
 | 11 | `12_default.bank` | CS1x Editor default |
 
 Each slot number is Program Change value + 1. This table is specific to the exported archive; changing the folder contents changes the lexicographic index assignment, so keep the numeric filename prefixes intact.
+
+## User Performance import
+
+The native AU and Standalone also scan the per-user directory:
+
+    ~/Library/Application Support/Yamaha CS1x/Performances/
+
+Place one checksum-valid User Performance file per .SYX/.SX file in this directory. Each complete seven-packet, page-0x70 SysEx is imported as a separate selectable bank entry while preserving its original slot number and decoded Common, Effect, Control and four Layer parameter blocks. This import does not require editing runtime.ini or copying files into the Runtime Bundle.
+
+A SysEx record whose layer bank/program selectors are absent from voices.psv is still selectable so its Performance parameters can be loaded. The UI and AU preset name explicitly mark it as **AWM2 MAP MISSING**; selecting it does not invent sample addresses, voice zones or sound. It remains silent until a matching, evidence-tagged AWM2 sample/voice map is supplied.
