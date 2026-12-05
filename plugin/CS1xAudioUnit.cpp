@@ -127,6 +127,15 @@ public:
                 // a hypothesis and is clearly identified in the supplied bundle README.
                 if (session->loadBundleDirectory(bundleDirectory, true, &loadError)) {
                     runtimeSession_ = std::move(session);
+                    const auto userPerformanceDirectory =
+                        cs1x::defaultCs1xPerformanceLibraryDirectory();
+                    std::string importError;
+                    if (!runtimeSession_->loadPerformanceLibraryDirectory(
+                            userPerformanceDirectory, &importError)) {
+                        std::fprintf(stderr,
+                            "CS1x AU: User Performance library import failed: %s\\n",
+                            importError.c_str());
+                    }
                 } else {
                     std::fprintf(stderr, "CS1x AU: runtime bundle not activated: %s\n",
                                  loadError.c_str());
@@ -205,7 +214,7 @@ public:
         const auto bankIndex = presetNumber / 128U;
         const auto program = static_cast<std::uint8_t>(presetNumber % 128U);
         if (bankIndex > 255U ||
-            !runtimeSession_->isPerformanceSlotAvailable(bankIndex, program) ||
+            !runtimeSession_->isPerformanceSlotPresent(bankIndex, program) ||
             !runtimeSession_->requestPerformancePreset(bankIndex, program))
             return kAudioUnitErr_InvalidPropertyValue;
 
@@ -540,7 +549,7 @@ private:
         const auto bankCount = runtimeSession_->performanceBankCount();
         for (std::size_t bank = 0; bank < bankCount && bank < 256; ++bank)
             for (std::size_t slot = 0; slot < 128; ++slot)
-                if (runtimeSession_->isPerformanceSlotAvailable(bank, slot))
+                if (runtimeSession_->isPerformanceSlotPresent(bank, slot))
                     ++compatiblePresetCount;
 
         factoryPresets_.reserve(compatiblePresetCount);
@@ -548,14 +557,16 @@ private:
         try {
             for (std::size_t bank = 0; bank < bankCount && bank < 256; ++bank) {
                 for (std::size_t slot = 0; slot < 128; ++slot) {
-                    if (!runtimeSession_->isPerformanceSlotAvailable(bank, slot))
+                    if (!runtimeSession_->isPerformanceSlotPresent(bank, slot))
                         continue;
 
                     const auto bankName =
                         runtimeSession_->performanceBankName(bank);
                     const auto presetName =
                         runtimeSession_->performancePresetName(bank, slot);
-                    const auto displayName = bankName + " / " + presetName;
+                    const auto displayName = bankName + " / " + presetName +
+                        (runtimeSession_->isPerformanceSlotAvailable(bank, slot)
+                            ? std::string{} : std::string(" [AWM2 MAP MISSING]"));
                     CFStringRef name = CFStringCreateWithCString(
                         kCFAllocatorDefault, displayName.c_str(),
                         kCFStringEncodingUTF8);
