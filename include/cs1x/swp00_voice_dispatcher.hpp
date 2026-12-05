@@ -25,6 +25,7 @@ enum class Swp00LayerDispatchStatus : std::uint8_t {
     NoVoiceDueToElementReserve,
     VoiceMapRejected,
     MissingVoiceControlProfile,
+    RegisterReadFailed,
     RegisterWriteFailed
 };
 
