@@ -4,18 +4,240 @@
 #import <AudioToolbox/MusicDevice.h>
 #import <AudioUnit/AUCocoaUIView.h>
 
+#include <map>
+#include <string>
+
 @interface CS1xAUMessageHandler : NSObject <WKScriptMessageHandler>
 @property(nonatomic, assign) AudioUnit audioUnit;
+@property(nonatomic, assign) WKWebView *webView;
+@property(nonatomic, assign) SInt32 selectedBank;
+@property(nonatomic, assign) SInt32 selectedSlot;
 @end
 
 @implementation CS1xAUMessageHandler
+
+- (CFArrayRef)copyFactoryPresets {
+    if (self.audioUnit == nullptr) return nullptr;
+
+    CFArrayRef presets = nullptr;
+    UInt32 size = sizeof(presets);
+    const OSStatus status = AudioUnitGetProperty(
+        self.audioUnit, kAudioUnitProperty_FactoryPresets,
+        kAudioUnitScope_Global, 0, &presets, &size);
+    if (status != noErr || presets == nullptr) {
+        NSLog(@"CS1x AU: FactoryPresets query failed (%d)",
+              static_cast<int>(status));
+        return nullptr;
+    }
+    return presets;
+}
+
+- (void)evaluateJavaScript:(NSString *)script {
+    if (self.webView == nil || script == nil) return;
+    [self.webView evaluateJavaScript:script completionHandler:nil];
+}
+
+- (void)sendPerformanceStatus {
+    NSString *script = [NSString stringWithFormat:
+        @"window.cs1xPerformanceStatus(%d,%d,false);",
+        static_cast<int>(self.selectedBank),
+        static_cast<int>(self.selectedSlot)];
+    [self evaluateJavaScript:script];
+}
+
+- (void)sendPerformanceCatalog {
+    CFArrayRef presets = [self copyFactoryPresets];
+    NSMutableDictionary *slotsByBank = [NSMutableDictionary dictionary];
+    NSMutableDictionary *bankNames = [NSMutableDictionary dictionary];
+    SInt32 firstPresetNumber = -1;
+
+    if (presets != nullptr) {
+        const CFIndex count = CFArrayGetCount(presets);
+        for (CFIndex index = 0; index < count; ++index) {
+            // CS1xAudioUnit::GetPresets publishes pointers to stable AUPreset
+            // entries owned by this AU instance. The backing vector and its
+            // CFStrings remain alive for the lifetime of the AU.
+            const auto *preset = static_cast<const AUPreset *>(
+                CFArrayGetValueAtIndex(presets, index));
+            if (preset == nullptr || preset->presetNumber < 0) continue;
+
+            const SInt32 bankIndex = preset->presetNumber / 128;
+            const SInt32 slotIndex = preset->presetNumber % 128;
+            if (bankIndex < 0 || bankIndex > 255 ||
+                slotIndex < 0 || slotIndex > 127)
+                continue;
+
+            char nameBuffer[512] = {};
+            if (preset->presetName != nullptr)
+                (void)CFStringGetCString(
+                    preset->presetName, nameBuffer, sizeof(nameBuffer),
+                    kCFStringEncodingUTF8);
+            NSString *fullName = nameBuffer[0] != '\\0'
+                ? [NSString stringWithUTF8String:nameBuffer]
+                : [NSString stringWithFormat:@"Performance %03d",
+                   static_cast<int>(slotIndex + 1)];
+            if (fullName == nil)
+                fullName = [NSString stringWithFormat:@"Performance %03d",
+                            static_cast<int>(slotIndex + 1)];
+
+            const NSRange separator = [fullName rangeOfString:@" / "];
+            NSString *bankName = separator.location != NSNotFound
+                ? [fullName substringToIndex:separator.location]
+                : [NSString stringWithFormat:@"Bank %d",
+                   static_cast<int>(bankIndex + 1)];
+            NSString *presetName = separator.location != NSNotFound
+                ? [fullName substringFromIndex:
+                    NSMaxRange(separator)]
+                : fullName;
+
+            NSNumber *bankKey = @(bankIndex);
+            NSMutableArray *slots = slotsByBank[bankKey];
+            if (slots == nil) {
+                slots = [NSMutableArray array];
+                slotsByBank[bankKey] = slots;
+                bankNames[bankKey] = bankName;
+            }
+            [slots addObject:@{
+                @"slot": @(slotIndex),
+                @"name": presetName,
+                @"available": @YES
+            }];
+
+            if (firstPresetNumber < 0)
+                firstPresetNumber = preset->presetNumber;
+        }
+        CFRelease(presets);
+    }
+
+    NSMutableArray *banks = [NSMutableArray array];
+    NSArray<NSNumber *> *sortedBankKeys =
+        [[slotsByBank allKeys] sortedArrayUsingSelector:@selector(compare:)];
+    for (NSNumber *bankKey in sortedBankKeys) {
+        NSArray *slots = slotsByBank[bankKey];
+        [banks addObject:@{
+            @"index": bankKey,
+            @"name": bankNames[bankKey] ?: @"Performance Bank",
+            @"slots": slots ?: @[],
+            @"availableCount": @([slots count])
+        }];
+    }
+
+    // Prefer the AU's persisted CurrentPreset when Logic has restored one;
+    // otherwise the first factory preset is the AU's initialization default.
+    SInt32 selectedPresetNumber = firstPresetNumber;
+    AUPreset currentPreset{};
+    UInt32 currentSize = sizeof(currentPreset);
+    if (self.audioUnit != nullptr &&
+        AudioUnitGetProperty(self.audioUnit,
+                             kAudioUnitProperty_CurrentPreset,
+                             kAudioUnitScope_Global, 0,
+                             &currentPreset, &currentSize) == noErr &&
+        currentPreset.presetNumber >= 0) {
+        const NSNumber *currentKey = @(currentPreset.presetNumber);
+        for (NSNumber *bankKey in sortedBankKeys) {
+            NSArray *slots = slotsByBank[bankKey];
+            for (NSDictionary *slot in slots) {
+                const SInt32 number =
+                    bankKey.intValue * 128 + [slot[@"slot"] intValue];
+                if (number == currentKey.intValue) {
+                    selectedPresetNumber = number;
+                    break;
+                }
+            }
+            if (selectedPresetNumber == currentKey.intValue) break;
+        }
+    }
+
+    if (selectedPresetNumber >= 0) {
+        self.selectedBank = selectedPresetNumber / 128;
+        self.selectedSlot = selectedPresetNumber % 128;
+    } else {
+        self.selectedBank = -1;
+        self.selectedSlot = -1;
+    }
+
+    NSDictionary *catalog = @{
+        @"runtimeReady": @(banks.count > 0),
+        @"audioUnitHost": @YES,
+        @"banks": banks,
+        @"currentBank": @(self.selectedBank < 0 ? 0 : self.selectedBank),
+        @"currentSlot": @(self.selectedSlot < 0 ? 0 : self.selectedSlot)
+    };
+    NSError *error = nil;
+    NSData *jsonData = [NSJSONSerialization dataWithJSONObject:catalog
+                                                       options:0
+                                                         error:&error];
+    if (jsonData == nil) {
+        NSLog(@"CS1x AU: could not serialize factory preset list: %@", error);
+        return;
+    }
+    NSString *json = [[NSString alloc] initWithData:jsonData
+                                           encoding:NSUTF8StringEncoding];
+    if (json == nil) return;
+    NSString *script = [NSString stringWithFormat:
+        @"window.cs1xSetAudioUnitMode(true);window.cs1xUpdatePerformanceCatalog(%@);",
+        json];
+    [self evaluateJavaScript:script];
+}
+
+- (void)selectPerformanceBank:(SInt32)bank slot:(SInt32)slot {
+    BOOL accepted = NO;
+    if (self.audioUnit != nullptr && bank >= 0 && bank <= 255 &&
+        slot >= 0 && slot < 128) {
+        const SInt32 requestedNumber = bank * 128 + slot;
+        CFArrayRef presets = [self copyFactoryPresets];
+        if (presets != nullptr) {
+            const CFIndex count = CFArrayGetCount(presets);
+            for (CFIndex index = 0; index < count; ++index) {
+                const auto *preset = static_cast<const AUPreset *>(
+                    CFArrayGetValueAtIndex(presets, index));
+                if (preset == nullptr ||
+                    preset->presetNumber != requestedNumber)
+                    continue;
+
+                // Route the UI selection through the public AU preset
+                // property. This invokes CS1xAudioUnit::NewFactoryPresetSet,
+                // which validates the slot and queues the bank/Performance
+                // change in this AU instance's own RuntimeSession.
+                AUPreset requested = *preset;
+                const OSStatus status = AudioUnitSetProperty(
+                    self.audioUnit, kAudioUnitProperty_CurrentPreset,
+                    kAudioUnitScope_Global, 0, &requested, sizeof(requested));
+                accepted = status == noErr;
+                break;
+            }
+            CFRelease(presets);
+        }
+    }
+
+    if (accepted) {
+        self.selectedBank = bank;
+        self.selectedSlot = slot;
+    }
+
+    NSString *script = [NSString stringWithFormat:
+        @"window.cs1xPresetSelectionResult(%d,%d,%@);",
+        static_cast<int>(bank), static_cast<int>(slot),
+        accepted ? @"true" : @"false"];
+    [self evaluateJavaScript:script];
+    if (accepted) [self sendPerformanceStatus];
+}
+
 - (void)userContentController:(WKUserContentController *)userContentController
       didReceiveScriptMessage:(WKScriptMessage *)message {
     (void)userContentController;
     if (![message.body isKindOfClass:[NSDictionary class]]) return;
     NSDictionary *payload = (NSDictionary *)message.body;
     NSString *kind = payload[@"kind"];
-    if ([kind isEqualToString:@"parameter"]) {
+
+    if ([kind isEqualToString:@"ready"]) {
+        [self sendPerformanceCatalog];
+    } else if ([kind isEqualToString:@"performancePreset"]) {
+        [self selectPerformanceBank:[payload[@"bank"] intValue]
+                                slot:[payload[@"slot"] intValue]];
+    } else if ([kind isEqualToString:@"performanceStatus"]) {
+        [self sendPerformanceStatus];
+    } else if ([kind isEqualToString:@"parameter"]) {
         const AudioUnitParameterID parameter =
             (AudioUnitParameterID)[payload[@"id"] unsignedIntValue];
         const AudioUnitParameterValue value = [payload[@"value"] floatValue];
@@ -40,19 +262,24 @@
     NSBundle *bundle = [NSBundle bundleForClass:[self class]];
     NSURL *htmlURL = [bundle URLForResource:@"cs1x-plugin-editor" withExtension:@"html"];
     if (htmlURL == nil)
-        return [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 1440, 499)];
+        return [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 1440, 547)];
 
     WKWebViewConfiguration *configuration = [[WKWebViewConfiguration alloc] init];
     WKUserContentController *controller = [[WKUserContentController alloc] init];
     CS1xAUMessageHandler *handler = [[CS1xAUMessageHandler alloc] init];
     handler.audioUnit = audioUnit;
+    handler.selectedBank = -1;
+    handler.selectedSlot = -1;
     [controller addScriptMessageHandler:handler name:@"cs1x"];
     configuration.userContentController = controller;
 
     const CGFloat width = preferredSize.width > 0 ? preferredSize.width : 1440;
-    const CGFloat height = width * 710.0 / 2048.0;
+    // The common editor reserves a 48 px toolbar above the original 2048:710
+    // CS1x front panel. Keep the artwork at its native aspect ratio in Logic.
+    const CGFloat height = width * 710.0 / 2048.0 + 48.0;
     WKWebView *webView = [[WKWebView alloc]
         initWithFrame:NSMakeRect(0, 0, width, height) configuration:configuration];
+    handler.webView = webView;
     webView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     webView.wantsLayer = YES;
     webView.layer.backgroundColor =
