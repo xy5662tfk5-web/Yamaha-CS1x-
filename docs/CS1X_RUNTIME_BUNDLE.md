@@ -140,3 +140,25 @@ The supplied archive has 12 complete banks; with the current exporter file names
 Both the bank and Program Change requests are applied at the next render-block boundary. The audio thread does not enumerate directories, read SysEx files or allocate memory when changing programs. Existing held notes are released using the configured Performance release speeds before the new layer routing is installed. Bank and slot state belongs to each AU instance independently.
 
 If `performance=` points to one complete bank file rather than a directory, Program Change selects its 128 slots and CC 0 archive navigation is not available. If it points to a single seven-packet Performance file, the session behaves as before and MIDI Program Change does not change the active edit-buffer Performance.
+
+
+### Bank indexes in the verified library archive
+
+The exporter writes all complete banks flat under `banks/` with a two-digit global prefix. In the supplied December 2026 archive the custom CC0 index map is:
+
+| CC 0 value | Runtime filename | Original bank |
+|---:|---|---|
+| 0 | `01_CS1x_Extra.syx` | CS1x_Extra |
+| 1 | `02_PowerGenerator.syx` | PowerGenerator |
+| 2 | `03_LondonCD.syx` | LondonCD |
+| 3 | `04_TutorialPFM.syx` | TutorialPFM |
+| 4 | `05_EquiDance.syx` | EquiDance |
+| 5 | `06_UniversalCollection.syx` | UniversalCollection |
+| 6 | `07_AnalogPower.syx` | AnalogPower |
+| 7 | `08_Emty_Bank.syx` | Emty_Bank |
+| 8 | `09_Extra.bank` | CS1x Editor Extra |
+| 9 | `10_Preset.bank` | CS1x Editor Preset |
+| 10 | `11_User.bank` | CS1x Editor User |
+| 11 | `12_default.bank` | CS1x Editor default |
+
+Each slot number is Program Change value + 1. This table is specific to the exported archive; changing the folder contents changes the lexicographic index assignment, so keep the numeric filename prefixes intact.
