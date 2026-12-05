@@ -26,6 +26,7 @@ namespace cs1x {
 // Uses CS1X_RUNTIME_BUNDLE when set; otherwise points to the standard
 // per-user Application Support directory.
 std::string defaultCs1xRuntimeBundleDirectory();
+std::string defaultCs1xPerformanceLibraryDirectory();
 
 class Cs1xRuntimeSession {
 public:
@@ -41,6 +42,12 @@ public:
     bool loadBundleDirectory(const std::string& directory,
                              bool allowHypothesis = false,
                              std::string* error = nullptr);
+
+    // Import checksum-valid individual User Performance .syx/.sx files from
+    // the per-user library. Imported records remain selectable even when the
+    // current AWM2 map cannot yet render their voice selectors.
+    bool loadPerformanceLibraryDirectory(const std::string& directory,
+                                         std::string* error = nullptr);
 
     bool ready() const noexcept { return ready_; }
 
