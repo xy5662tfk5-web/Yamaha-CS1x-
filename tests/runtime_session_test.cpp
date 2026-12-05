@@ -38,7 +38,7 @@ std::vector<std::uint8_t> makePacket(
 std::vector<std::uint8_t> makePerformanceSysEx(
     std::uint8_t bankMsb = 0x3f, std::uint8_t bankLsb = 0,
     std::uint8_t programRaw = 0, std::uint8_t page = 0x60,
-    std::uint8_t slot = 0) {
+    std::uint8_t slot = 0, const std::string& name = {}) {
     const std::uint8_t commonMiddle = page == 0x70 ? slot : 0x00;
     std::vector<std::uint8_t> common(0x2e, 0x40);
     const std::array<std::uint8_t, 8> currentName{{'R','U','N','T','I','M','E','1'}};
@@ -52,6 +52,11 @@ std::vector<std::uint8_t> makePerformanceSysEx(
             static_cast<std::uint8_t>('0' + slot % 10)
         }};
         std::copy(bankName.begin(), bankName.end(), common.begin());
+        if (!name.empty()) {
+            std::fill(common.begin(), common.begin() + 8, static_cast<std::uint8_t>(' '));
+            std::copy_n(name.begin(), std::min<std::size_t>(name.size(), 8),
+                        common.begin());
+        }
     }
     common[8] = 0x12;
     common[9] = 0x64;
@@ -287,6 +292,15 @@ int main() {
     fs::create_directories(performanceLibrary);
     writeBytes(performanceLibrary / "01_AnalogPower.syx", bankBytes);
     writeBytes(performanceLibrary / "02_LondonCD.bank", bankBytes);
+    // A seven-packet single Performance is a sparse bank entry. This mapped
+    // example proves that its actual slot address is retained for selection.
+    writeBytes(performanceLibrary / "03_SingleMapped.syx",
+        makePerformanceSysEx(0x3f, 0, 0, 0x70, 7, "Single01"));
+    // The user's LD_MegaHook P044 record uses separate CS1x voice banks
+    // (63/4..7, program 44). This fixture intentionally has no such voice
+    // maps: it must be listed as present but unavailable, not fabricated.
+    writeBytes(performanceLibrary / "04_044_LD_MegaHook.syx",
+        makePerformanceSysEx(0x3f, 4, 43, 0x70, 43, "MegaHook"));
     const auto wave1CrcForLibrary =
         RomImage::load((root / "wave1.bin").string()).crc32();
     const auto wave2CrcForLibrary =
@@ -307,9 +321,20 @@ int main() {
         std::cerr << "Performance bank runtime load failed: " << error << std::endl;
     assert(testSession.ready());
     assert(testSession.hasPerformanceBank());
-    assert(testSession.performanceBankCount() == 2);
+    assert(testSession.performanceBankCount() == 4);
     assert(testSession.performanceBankName(0) == "AnalogPower");
     assert(testSession.performanceBankName(1) == "LondonCD");
+    assert(testSession.performanceBankName(2) == "03_SingleMapped");
+    assert(testSession.performanceBankName(3) == "04_044_LD_MegaHook");
+    assert(testSession.isPerformanceSlotPresent(2, 7));
+    assert(testSession.isPerformanceSlotAvailable(2, 7));
+    assert(testSession.performancePresetName(2, 7) ==
+           "03_SingleMapped / Single01");
+    assert(testSession.isPerformanceSlotPresent(3, 43));
+    assert(!testSession.isPerformanceSlotAvailable(3, 43));
+    assert(testSession.performancePresetName(3, 43) ==
+           "04_044_LD_MegaHook / MegaHook");
+    assert(!testSession.isPerformanceSlotPresent(3, 42));
     assert(testSession.performancePresetName(0, 37) ==
            "AnalogPower / SLOT0037 (P038)");
     assert(testSession.isPerformanceSlotAvailable(1, 37));
@@ -342,7 +367,7 @@ int main() {
     assert(parallelSessionB.loadBundleDirectory(root.string(), true, &error));
     assert(testSession.ready() && parallelSessionB.ready());
     assert(parallelSessionB.hasPerformanceBank());
-    assert(parallelSessionB.performanceBankCount() == 2);
+    assert(parallelSessionB.performanceBankCount() == 4);
     assert(parallelSessionB.currentPerformanceBankIndex() == 0);
     assert(parallelSessionB.currentPerformanceSlot() == 0);
     assert(parallelSessionB.requestPerformanceProgramChange(67));
