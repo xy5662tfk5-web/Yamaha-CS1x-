@@ -227,10 +227,20 @@ int main(int argc, char** argv) {
             second, kAudioUnitProperty_FactoryPresets, kAudioUnitScope_Global, 0,
             &secondFactoryPresets, &presetListSize);
     }
+    const char* runtimeBundlePath = std::getenv("CS1X_RUNTIME_BUNDLE");
+    const bool expectFactoryPresets =
+        runtimeBundlePath != nullptr &&
+        std::filesystem::is_directory(runtimeBundlePath);
+    const CFIndex firstPresetCount = firstFactoryPresets != nullptr
+        ? CFArrayGetCount(firstFactoryPresets) : -1;
+    const CFIndex secondPresetCount = secondFactoryPresets != nullptr
+        ? CFArrayGetCount(secondFactoryPresets) : -1;
+    const bool correctPresetCount = expectFactoryPresets
+        ? firstPresetCount == 256 && secondPresetCount == 256
+        : firstPresetCount == 0 && secondPresetCount == 0;
     if (status != noErr || firstFactoryPresets == nullptr ||
         secondFactoryPresets == nullptr ||
-        CFArrayGetCount(firstFactoryPresets) != 256 ||
-        CFArrayGetCount(secondFactoryPresets) != 256) {
+        firstPresetCount != secondPresetCount || !correctPresetCount) {
         if (firstFactoryPresets != nullptr) CFRelease(firstFactoryPresets);
         if (secondFactoryPresets != nullptr) CFRelease(secondFactoryPresets);
         AudioUnitUninitialize(first);
@@ -238,10 +248,13 @@ int main(int argc, char** argv) {
         AudioComponentInstanceDispose(second);
         AudioComponentInstanceDispose(first);
         CFRelease(bundle);
-        return fail("both AU instances must expose all 256 compatible Factory Presets",
+        return fail(expectFactoryPresets
+                        ? "both AU instances must expose all 256 compatible Factory Presets"
+                        : "fallback AU instances must expose an empty Factory Preset list",
                     status);
     }
 
+    if (expectFactoryPresets) {
     const auto* firstSelection =
         static_cast<const AUPreset*>(CFArrayGetValueAtIndex(firstFactoryPresets, 133));
     const auto* secondSelection =
@@ -307,6 +320,9 @@ int main(int argc, char** argv) {
         return fail("Factory Preset selection must remain isolated per AU instance",
                     status);
     }
+    } // expectFactoryPresets
+    CFRelease(firstFactoryPresets);
+    CFRelease(secondFactoryPresets);
 
     // Both independent tracks receive different notes before their first
     // render callback, matching Logic's normal multitrack scheduling path.
