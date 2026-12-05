@@ -150,27 +150,39 @@ bool readManifest(const fs::path& path,
     return true;
 }
 
-bool resolveBundleFile(const fs::path& root,
+bool resolveBundlePath(const fs::path& root,
                        const std::string& relativeName,
                        fs::path& resolved,
                        std::string* error) {
     const fs::path relative(relativeName);
     if (relative.empty() || relative.is_absolute())
-        return fail(error, "Bundle file paths must be non-empty and relative");
+        return fail(error, "Bundle paths must be non-empty and relative");
     for (const auto& component : relative) {
         if (component == "..")
-            return fail(error, "Bundle file path cannot contain '..': " + relativeName);
+            return fail(error, "Bundle path cannot contain '..': " + relativeName);
     }
 
     std::error_code ec;
     const auto candidate = fs::canonical(root / relative, ec);
-    if (ec || !fs::is_regular_file(candidate))
-        return fail(error, "Bundle file is missing or not a regular file: " + relativeName);
+    if (ec || (!fs::is_regular_file(candidate) && !fs::is_directory(candidate)))
+        return fail(error, "Bundle path is missing or is not a regular file/directory: " +
+                           relativeName);
     const auto inside = candidate.lexically_relative(root);
     if (inside.empty() || *inside.begin() == "..")
-        return fail(error, "Bundle file resolves outside the selected directory: " +
+        return fail(error, "Bundle path resolves outside the selected directory: " +
                            relativeName);
     resolved = candidate;
+    return true;
+}
+
+bool resolveBundleFile(const fs::path& root,
+                       const std::string& relativeName,
+                       fs::path& resolved,
+                       std::string* error) {
+    if (!resolveBundlePath(root, relativeName, resolved, error))
+        return false;
+    if (!fs::is_regular_file(resolved))
+        return fail(error, "Bundle path is not a regular file: " + relativeName);
     return true;
 }
 
