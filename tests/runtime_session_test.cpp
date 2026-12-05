@@ -506,6 +506,23 @@ int main() {
     assert(v3NoteOff.eventsProcessed == 1);
     assert(v3NoteOff.rejectedEvents == 0);
 
+    // A runtime loaded from a 0x60 Current-Edit-Buffer SysEx has no numbered
+    // preset bank yet. Importing a user P044 must make it the initial active
+    // Performance on the next audio block, rather than only listing it.
+    const auto editBufferUserLibrary = v3Root / "UserPerformances";
+    fs::create_directories(editBufferUserLibrary);
+    writeBytes(editBufferUserLibrary / "04_LD_MegaHook.SYX",
+        makePerformanceSysEx(0x3f, 4, 43, 0x70, 43, "MegaHook"));
+    assert(v3Session.currentPerformanceBankIndex() < 0);
+    assert(v3Session.loadPerformanceLibraryDirectory(
+        editBufferUserLibrary.string(), &error));
+    assert(v3Session.hasPendingPerformanceSelection());
+    const auto importedDefaultRender =
+        v3Session.renderInterleaved(output.data(), 64);
+    assert(importedDefaultRender.status == Swp00MidiBlockStatus::Rendered);
+    assert(v3Session.currentPerformanceBankIndex() == 0);
+    assert(v3Session.currentPerformanceSlot() == 43);
+
     // Data List EL is a completeness requirement, not merely descriptive metadata.
     const auto xgElementRoot = fs::temp_directory_path() / "cs1x-runtime-session-xg-elements";
     fs::remove_all(xgElementRoot, ec);

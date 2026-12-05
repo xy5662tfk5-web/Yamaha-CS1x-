@@ -159,7 +159,14 @@ public:
         try {
             buildFactoryPresetCatalog();
             if (!factoryPresets_.empty()) {
-                (void)SetAFactoryPresetAsCurrent(factoryPresets_.front());
+                const bool runtimeHasNumberedSelection =
+                    runtimeSession_ &&
+                    runtimeSession_->currentPerformanceBankIndex() >= 0 &&
+                    runtimeSession_->currentPerformanceSlot() >= 0;
+                if (runtimeHasNumberedSelection)
+                    (void)SetAFactoryPresetAsCurrent(factoryPresets_.front());
+                else
+                    (void)NewFactoryPresetSet(factoryPresets_.front());
                 PropertyChanged(kAudioUnitProperty_FactoryPresets,
                                 kAudioUnitScope_Global, 0);
             }

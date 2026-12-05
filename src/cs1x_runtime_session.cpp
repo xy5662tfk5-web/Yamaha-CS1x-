@@ -909,6 +909,7 @@ bool Cs1xRuntimeSession::loadPerformanceLibraryDirectory(
         return fail(error, "Could not enumerate User Performance library: " +
                            ec.message());
     std::sort(files.begin(), files.end());
+    std::int32_t firstImportedSelection = -1;
 
     for (const auto& path : files) {
         const auto bankName = path.stem().string();
@@ -952,6 +953,22 @@ bool Cs1xRuntimeSession::loadPerformanceLibraryDirectory(
             bank.firstPlayableSlot = static_cast<std::int16_t>(source.slot);
 
         performanceBanks_.push_back(std::move(bank));
+        if (firstImportedSelection < 0) {
+            firstImportedSelection = static_cast<std::int32_t>(
+                (performanceBanks_.size() - 1U) * 128U + source.slot);
+        }
+    }
+
+    // A single Current-Edit-Buffer performance in runtime.ini has no bank/slot
+    // identity. If no numbered Performance was active before this import, make
+    // the first user-supplied record the initial selection at the next render
+    // boundary. Existing banked Runtime selections are left untouched.
+    if (currentPerformanceBankIndex_.load(std::memory_order_acquire) < 0 &&
+        currentPerformanceSlot_.load(std::memory_order_acquire) < 0 &&
+        firstImportedSelection >= 0 &&
+        pendingPerformanceSelection_.load(std::memory_order_acquire) < 0) {
+        pendingPerformanceSelection_.store(
+            firstImportedSelection, std::memory_order_release);
     }
     return true;
 }
