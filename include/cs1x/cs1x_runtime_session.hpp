@@ -49,6 +49,8 @@ public:
     // request is atomic and is applied at the next audio-block boundary.
     bool hasPerformanceBank() const noexcept { return !performanceBanks_.empty(); }
     std::size_t performanceBankCount() const noexcept { return performanceBanks_.size(); }
+    bool isPerformanceSlotPresent(std::size_t bankIndex,
+                                  std::size_t slot) const noexcept;
     bool isPerformanceSlotAvailable(std::uint8_t slot) const noexcept;
     bool isPerformanceSlotAvailable(std::size_t bankIndex,
                                     std::size_t slot) const noexcept;
@@ -121,6 +123,9 @@ private:
     struct RuntimePerformanceBank {
         std::string name;
         std::array<DecodedPerformance, 128> performances{};
+        // slotPresent distinguishes a real imported Performance record from an
+        // empty position in a sparse folder of individual .syx files.
+        std::array<bool, 128> slotPresent{};
         std::array<bool, 128> slotAvailable{};
         std::int16_t firstPlayableSlot{-1};
     };
