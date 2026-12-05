@@ -133,6 +133,171 @@ int main() {
     assert(Awm2SampleMap::minimumEncodedSpanBytes(0, 0, Swp00SampleFormat::Pcm12) == 6);
     assert(Awm2SampleMap::minimumEncodedSpanBytes(0, 0, Swp00SampleFormat::Pcm8) == 2);
     assert(Awm2SampleMap::minimumEncodedSpanBytes(0, 0, Swp00SampleFormat::Compressed8) == 2);
+
+
+    // Exact MAME SWP00 read footprints include the format-specific
+    // interpolation neighbour. These are offsets relative to the loop anchor.
+    const auto footprint = [](std::uint32_t attack, std::uint32_t loop,
+                              std::uint8_t control) {
+        Swp00SampleReadFootprint result;
+        assert(Awm2SampleMap::calculateReadFootprint(attack, loop, control, result));
+        return result;
+    };
+    const auto pcm16Footprint = footprint(5, 4, 0x00);
+    assert(pcm16Footprint.startOffsetFromLoopAnchor == -10);
+    assert(pcm16Footprint.endOffsetFromLoopAnchor == 10);
+    const auto pcm12Footprint = footprint(5, 4, 0x40);
+    assert(pcm12Footprint.startOffsetFromLoopAnchor == -8);
+    assert(pcm12Footprint.endOffsetFromLoopAnchor == 8);
+    const auto pcm8Footprint = footprint(5, 4, 0x80);
+    assert(pcm8Footprint.startOffsetFromLoopAnchor == -5);
+    assert(pcm8Footprint.endOffsetFromLoopAnchor == 5);
+    const auto dpcmFootprint = footprint(5, 4, 0xc0);
+    assert(dpcmFootprint.startOffsetFromLoopAnchor == -4);
+    assert(dpcmFootprint.endOffsetFromLoopAnchor == 5);
+
+    // Packed PCM12 reads the exact 16-bit words selected by p mod 4.
+    const auto pcm12RemainderThree = footprint(0, 3, 0x40);
+    assert(pcm12RemainderThree.startOffsetFromLoopAnchor == 0);
+    assert(pcm12RemainderThree.endOffsetFromLoopAnchor == 6);
+    const auto pcm12OneShot = footprint(4, 0, 0x40);
+    assert(pcm12OneShot.startOffsetFromLoopAnchor == -6);
+    assert(pcm12OneShot.endOffsetFromLoopAnchor == 2);
+
+    // A non-zero PCM loop fraction may add one integer source position after
+    // wrap. DPCM's same low bits select predictor smoothing and must not add
+    // that extra memory-read guard.
+    const auto pcm8NoFraction = footprint(0, 1, 0x80);
+    const auto pcm8WithFraction = footprint(0, 1, 0x81);
+    assert(pcm8NoFraction.endOffsetFromLoopAnchor == 2);
+    assert(pcm8WithFraction.endOffsetFromLoopAnchor == 3);
+    const auto dpcmMode0 = footprint(0, 1, 0xc0);
+    const auto dpcmMode1 = footprint(0, 1, 0xc1);
+    assert(dpcmMode0.startOffsetFromLoopAnchor == 1);
+    assert(dpcmMode0.endOffsetFromLoopAnchor == 2);
+    assert(dpcmMode1.startOffsetFromLoopAnchor == 1);
+    assert(dpcmMode1.endOffsetFromLoopAnchor == 2);
+
+
+    // Exhaustively compare calculateReadFootprint() with the exact MAME
+    // read_16/read_12/read_8/read_8c memory accesses for short attack/loop
+    // combinations, including negative PCM12 positions and PCM loop adjust.
+    const auto floorMod4 = [](std::int64_t position) {
+        const auto remainder = position % 4;
+        return remainder < 0 ? remainder + 4 : remainder;
+    };
+    const auto floorDiv4 = [&floorMod4](std::int64_t position) {
+        return (position - floorMod4(position)) / 4;
+    };
+    for (std::uint32_t attack = 0; attack <= 8; ++attack) {
+        for (std::uint32_t loop = 0; loop <= 8; ++loop) {
+            for (std::uint8_t formatCode = 0; formatCode < 4; ++formatCode) {
+                for (std::uint8_t controlLow = 0; controlLow < 2; ++controlLow) {
+                    const auto control = static_cast<std::uint8_t>(
+                        (formatCode << 6) |
+                        (formatCode == 3 ? 0 : controlLow));
+                    Swp00SampleReadFootprint calculated;
+                    assert(Awm2SampleMap::calculateReadFootprint(
+                        attack, loop, control, calculated));
+
+                    const std::int64_t first =
+                        attack ? -static_cast<std::int64_t>(attack) : 0;
+                    std::int64_t last = loop
+                        ? static_cast<std::int64_t>(loop) - 1
+                        : (attack ? -1 : 0);
+                    if (loop && formatCode != 3 && controlLow)
+                        ++last;
+
+                    std::int64_t expectedStart = 0;
+                    std::int64_t expectedEnd = 0;
+                    if (formatCode == 0) {
+                        expectedStart = first * 2;
+                        expectedEnd = (last + 2) * 2;
+                    } else if (formatCode == 2) {
+                        expectedStart = first;
+                        expectedEnd = last + 2;
+                    } else if (formatCode == 3) {
+                        expectedStart = attack ? 1 - static_cast<std::int64_t>(attack) : 1;
+                        expectedEnd = last + 2;
+                    } else {
+                        bool firstRead = true;
+                        for (std::int64_t position = first; position <= last; ++position) {
+                            const auto base = floorDiv4(position) * 6;
+                            std::int64_t readStart = 0;
+                            std::int64_t readEnd = 0;
+                            switch (floorMod4(position)) {
+                            case 0: readStart = base;     readEnd = base + 4; break;
+                            case 1: readStart = base;     readEnd = base + 6; break;
+                            case 2: readStart = base + 2; readEnd = base + 6; break;
+                            default: readStart = base + 4; readEnd = base + 8; break;
+                            }
+                            if (firstRead) {
+                                expectedStart = readStart;
+                                expectedEnd = readEnd;
+                                firstRead = false;
+                            } else {
+                                if (readStart < expectedStart) expectedStart = readStart;
+                                if (readEnd > expectedEnd) expectedEnd = readEnd;
+                            }
+                        }
+                        assert(!firstRead);
+                    }
+                    assert(calculated.startOffsetFromLoopAnchor == expectedStart);
+                    assert(calculated.endOffsetFromLoopAnchor == expectedEnd);
+                }
+            }
+        }
+    }
+
+    // Exhaustively check the PCM12 physical byte window against the SWP00
+    // read_12() word accesses for every low-two-bit sample alignment. The
+    // second sample is the interpolation neighbour, including the one-shot
+    // case where loopSamples == 0.
+    for (std::uint32_t preLoop = 0; preLoop <= 32; ++preLoop) {
+        for (std::uint32_t loop = 0; loop <= 32; ++loop) {
+            const auto beforeBytes = Awm2SampleMap::minimumEncodedBytes(
+                preLoop, Swp00SampleFormat::Pcm12);
+            const auto afterBytes = Awm2SampleMap::minimumEncodedBytes(
+                static_cast<std::uint64_t>(loop) + 1u,
+                Swp00SampleFormat::Pcm12);
+            assert((preLoop == 0 || beforeBytes != 0) && afterBytes != 0);
+
+            const std::int64_t firstPosition = -static_cast<std::int64_t>(preLoop);
+            const std::int64_t lastPosition =
+                loop == 0 ? 0 : static_cast<std::int64_t>(loop) - 1;
+            std::int64_t minReadOffset = 0;
+            std::int64_t maxReadOffset = 0;
+            bool firstRead = true;
+
+            for (std::int64_t position = firstPosition;
+                 position <= lastPosition; ++position) {
+                const std::int64_t groupBase = (position >> 2) * 6;
+                std::int64_t readStart = 0;
+                std::int64_t readEnd = 0;
+                switch (static_cast<unsigned>(position) & 3u) {
+                case 0: readStart = groupBase;     readEnd = groupBase + 4; break;
+                case 1: readStart = groupBase;     readEnd = groupBase + 6; break;
+                case 2: readStart = groupBase + 2; readEnd = groupBase + 6; break;
+                case 3: readStart = groupBase + 4; readEnd = groupBase + 8; break;
+                }
+
+                if (firstRead) {
+                    minReadOffset = readStart;
+                    maxReadOffset = readEnd;
+                    firstRead = false;
+                } else {
+                    if (readStart < minReadOffset) minReadOffset = readStart;
+                    if (readEnd > maxReadOffset) maxReadOffset = readEnd;
+                }
+            }
+
+            assert(!firstRead);
+            assert(minReadOffset >= -static_cast<std::int64_t>(beforeBytes));
+            assert(maxReadOffset <= static_cast<std::int64_t>(afterBytes));
+            assert(Awm2SampleMap::minimumEncodedSpanBytes(
+                preLoop, loop, Swp00SampleFormat::Pcm12) == beforeBytes + afterBytes);
+        }
+    }
     assert(Awm2SampleMap::minimumEncodedBytes(UINT64_MAX, Swp00SampleFormat::Pcm16) == 0);
     assert(samples.validate(record, verifiedBus).valid());
 
@@ -189,6 +354,46 @@ int main() {
     compressed.loopAnchorAddress = compressed.dataAddress + 16;
     assert(samples.validate(compressed, verifiedBus).valid());
 
+
+    auto shortFractionalPcm8 = record;
+    shortFractionalPcm8.id = "short-fractional-pcm8-loop";
+    shortFractionalPcm8.format = Swp00SampleFormat::Pcm8;
+    shortFractionalPcm8.formatControl = 0x81;
+    shortFractionalPcm8.dataAddress = 0x001120;
+    shortFractionalPcm8.loopAnchorAddress = 0x001120;
+    shortFractionalPcm8.preLoopSamples = 0;
+    shortFractionalPcm8.loopSamples = 1;
+    shortFractionalPcm8.encodedByteLength = 2;
+    assert(samples.validate(shortFractionalPcm8, verifiedBus).status ==
+           SampleMapStatus::InvalidLength);
+    shortFractionalPcm8.encodedByteLength = 3;
+    assert(samples.validate(shortFractionalPcm8, verifiedBus).valid());
+
+    auto shortFractionalPcm12 = record;
+    shortFractionalPcm12.id = "short-fractional-pcm12-loop";
+    shortFractionalPcm12.format = Swp00SampleFormat::Pcm12;
+    shortFractionalPcm12.formatControl = 0x41;
+    shortFractionalPcm12.dataAddress = 0x001140;
+    shortFractionalPcm12.loopAnchorAddress = 0x001140;
+    shortFractionalPcm12.preLoopSamples = 0;
+    shortFractionalPcm12.loopSamples = 1;
+    shortFractionalPcm12.encodedByteLength = 4;
+    assert(samples.validate(shortFractionalPcm12, verifiedBus).status ==
+           SampleMapStatus::InvalidLength);
+    shortFractionalPcm12.encodedByteLength = 6;
+    assert(samples.validate(shortFractionalPcm12, verifiedBus).valid());
+
+    auto dpcmSmoothingOnly = record;
+    dpcmSmoothingOnly.id = "dpcm-smoothing-not-loop-fraction";
+    dpcmSmoothingOnly.format = Swp00SampleFormat::Compressed8;
+    dpcmSmoothingOnly.formatControl = 0xc1;
+    dpcmSmoothingOnly.dataAddress = 0x001160;
+    dpcmSmoothingOnly.loopAnchorAddress = 0x001160;
+    dpcmSmoothingOnly.preLoopSamples = 0;
+    dpcmSmoothingOnly.loopSamples = 1;
+    dpcmSmoothingOnly.encodedByteLength = 2;
+    assert(samples.validate(dpcmSmoothingOnly, verifiedBus).valid());
+
     auto invalidFormat = record;
     invalidFormat.id = "format-control-mismatch";
     invalidFormat.formatControl = 0x80;
@@ -211,6 +416,22 @@ int main() {
     assert(writes[5].address == reg(0x33, 7) && writes[5].value == 0x20);
     assert(writes[6].address == reg(0x36, 7) && writes[6].value == 0x00);
     assert(writes[7].address == reg(0x37, 7) && writes[7].value == 0x00);
+
+    // The complete format-control byte must pass through unchanged. The
+    // low six bits have format-specific meaning: PCM loop adjustment or
+    // DPCM predictor smoothing/scale controls.
+    const auto verifyFormatControl = [&](const Awm2SampleRecord& sample,
+                                         std::uint8_t expected) {
+        std::array<Swp00SampleRegisterWrite, 8> sampleWrites{};
+        assert(encodeSwp00SampleRegisterWrites(
+            sample, 7, verifiedBus, sampleWrites, false, &encodeError));
+        assert(sampleWrites[2].address == reg(0x30, 7));
+        assert(sampleWrites[2].value == expected);
+    };
+    verifyFormatControl(packed12, 0x40);    // packed PCM12, loop fraction 0
+    verifyFormatControl(pcm8, 0x80);        // PCM8, loop fraction 0
+    verifyFormatControl(compressed, 0xdd);  // DPCM mode=1, scale=7
+    assert(compressed.formatControl == 0xdd);
 
     // End-to-end path: physical Wave ROM 1 bytes -> explicit bus map ->
     // 16 MiB SWP00 image -> validated sample record -> streaming registers

@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Yamaha CS1x</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#b99a74}
+body{-webkit-user-select:none;user-select:none}
+#preset-toolbar{height:48px;width:100%;display:flex;align-items:center;gap:10px;padding:0 18px;background:linear-gradient(180deg,#30393e,#1c2327);border-bottom:1px solid #111a1e;color:#e8e5dd;font:600 11px/1 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.09em}
+#preset-toolbar .brand{color:#86c9d5;white-space:nowrap}
+#preset-toolbar label{display:flex;align-items:center;gap:7px;white-space:nowrap}
+#preset-toolbar select{height:29px;min-width:210px;max-width:360px;padding:0 28px 0 9px;border:1px solid #647077;border-radius:4px;background:#e6e4dd;color:#20272b;font:500 12px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:0}
+#preset-toolbar select:disabled{opacity:.45}
+#preset-status{margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#b7c0c3;font:400 11px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:0}
+#settings-toggle{height:29px;padding:0 10px;border:1px solid #637178;border-radius:4px;background:linear-gradient(#56646a,#343f44);color:#edf2f1;font:600 10px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.08em;white-space:nowrap;cursor:pointer}
+#settings-toggle[aria-expanded="true"]{background:#86c9d5;color:#172328}
+#host-settings-panel{display:none;position:absolute;z-index:30;top:48px;left:0;right:0;min-height:56px;align-items:center;gap:14px;padding:10px 18px;background:linear-gradient(180deg,rgba(36,45,50,.98),rgba(22,29,33,.98));border-bottom:1px solid #10191d;box-shadow:0 8px 18px rgba(0,0,0,.34);color:#e8e5dd;font:600 10px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.07em}
+body.settings-open #host-settings-panel{display:flex}
+#host-settings-panel label{display:flex;align-items:center;gap:7px;white-space:nowrap}
+#host-settings-panel select{height:29px;min-width:160px;max-width:320px;padding:0 26px 0 8px;border:1px solid #68767c;border-radius:4px;background:#e6e4dd;color:#20272b;font:500 12px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:0}
+#host-settings-panel select:disabled{opacity:.45}
+#host-settings-panel button{height:29px;padding:0 9px;border:1px solid #637178;border-radius:4px;background:#354147;color:#edf2f1;font:600 10px -apple-system,BlinkMacSystemFont,sans-serif;cursor:pointer}
+#engine-rate,#host-diagnostics,#host-settings-status{font:400 10px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:0;color:#bac5c8;white-space:nowrap}
+#host-settings-status{margin-left:auto;overflow:hidden;text-overflow:ellipsis}
+#stage{position:relative;width:100vw;height:calc(100vh - 48px);aspect-ratio:2048/710;overflow:hidden;touch-action:none}
+@media(max-width:1200px){#preset-toolbar{gap:6px;padding:0 8px}#preset-toolbar select{min-width:125px;max-width:210px}#preset-status{max-width:160px}#host-settings-panel{gap:7px;padding:8px}#host-settings-panel select{min-width:100px;max-width:190px}}
+@media(max-width:820px){#host-settings-panel{flex-wrap:wrap;top:48px}#host-settings-status{margin-left:0}}
+#front-panel{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:fill;pointer-events:none}
+#overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.hit{position:absolute;display:block;margin:0;padding:0;border:0;border-radius:0;background:transparent;opacity:0;pointer-events:auto;outline:none;touch-action:none}
+.hit.knob{border-radius:50%;cursor:ns-resize}
+.hit.wheel{cursor:ns-resize}
+#keybed{position:absolute;inset:0;pointer-events:none}
+#white-keys,#black-keys{position:absolute;pointer-events:none}
+.key{position:absolute;display:block;margin:0;padding:0;border:0;background:transparent;opacity:0;pointer-events:auto;outline:none;touch-action:none}
+</style>
+</head>
+<body>
+<header id="preset-toolbar" aria-label="Performance preset selector">
+  <span class="brand">CS1x</span>
+  <label for="performance-bank">BANK</label>
+  <select id="performance-bank" disabled aria-label="Performance bank">
+    <option>Load Runtime Bundle…</option>
+  </select>
+  <label for="performance-slot">PERFORMANCE</label>
+  <select id="performance-slot" disabled aria-label="Performance preset">
+    <option>—</option>
+  </select>
+  <button id="settings-toggle" type="button" aria-expanded="false">AUDIO / MIDI ⚙</button>
+  <span id="preset-status" role="status">Load a Runtime Bundle to browse Performance banks</span>
+</header>
+<section id="host-settings-panel" aria-label="Audio and MIDI settings">
+  <label for="audio-device">AUDIO OUT
+    <select id="audio-device" disabled><option>Detecting devices…</option></select>
+  </label>
+  <label for="audio-buffer">BUFFER
+    <select id="audio-buffer" disabled><option>—</option></select>
+  </label>
+  <span id="engine-rate">Engine: 44.1 kHz</span>
+  <label for="midi-input">MIDI INPUT
+    <select id="midi-input" disabled><option>Detecting MIDI inputs…</option></select>
+  </label>
+  <button id="refresh-host-settings" type="button">REFRESH</button>
+  <span id="host-diagnostics">MIDI drops: 0 · rejected: 0 · tail steals: 0 · SWP00 max: 32 voices</span>
+  <span id="host-settings-status" role="status">64/128 frames lower latency; raise the buffer if audio crackles</span>
+</section>
+<main id="stage" aria-label="Yamaha CS1x front panel">
+  <img id="front-panel" src="cs1x-front-panel.svg" alt="Yamaha CS1x front panel, cropped from the original supplied vector artwork">
+  <div id="overlay">
+    <!-- Transparent controls sit over the exact artwork; no visible panel is redrawn. -->
+    <button class="hit knob" data-param="0" aria-label="Master Volume" style="left:9.25%;top:16.6%;width:3.75%;height:11.5%"></button>
+    <button class="hit knob" data-param="1" aria-label="Attack" style="left:17.55%;top:16.2%;width:3.8%;height:11.5%"></button>
+    <button class="hit knob" data-param="2" aria-label="Release" style="left:22.05%;top:16.2%;width:3.8%;height:11.5%"></button>
+    <button class="hit knob" data-param="6" aria-label="Assign 1 Data" style="left:26.55%;top:16.2%;width:3.8%;height:11.5%"></button>
+    <button class="hit knob" data-param="4" aria-label="Filter Cutoff" style="left:17.7%;top:28.8%;width:3.8%;height:11.5%"></button>
+    <button class="hit knob" data-param="5" aria-label="Filter Resonance" style="left:22.05%;top:28.8%;width:3.8%;height:11.5%"></button>
+    <button class="hit knob" data-param="7" aria-label="Assign 2" style="left:26.55%;top:28.8%;width:3.8%;height:11.5%"></button>
+    <button class="hit knob" data-param="8" aria-label="Assign parameter selector" style="left:57.45%;top:18.3%;width:3.8%;height:10.5%"></button>
+    <button class="hit wheel" id="pitch-wheel" aria-label="Pitch wheel" style="left:6.1%;top:57.1%;width:2.85%;height:18.5%"></button>
+    <button class="hit wheel" id="mod-wheel" aria-label="Modulation wheel" style="left:10.05%;top:57.1%;width:2.9%;height:18.5%"></button>
+    <div id="keybed" aria-label="61-key keyboard">
+      <div id="white-keys"></div>
+      <div id="black-keys"></div>
+    </div>
+  </div>
+</main>
+<script>
+(() => {
+  const post = message => {
+    try { window.webkit?.messageHandlers?.cs1x?.postMessage(message); } catch (_) {}
+  };
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const keyboard = {x:285, y:342, width:1703, height:294, blackHeight:204};
+  const naturalPitchClasses = new Set([0,2,4,5,7,9,11]);
+  const notes = [];
+  for (let note=36; note<=96; note++) {
+    if (naturalPitchClasses.has(note % 12)) notes.push(note);
+  }
+  const naturalWidth = keyboard.width / notes.length;
+  const pct = (value, total) => (value / total * 100).toFixed(6) + '%';
+  const whiteHost = document.getElementById('white-keys');
+  const blackHost = document.getElementById('black-keys');
+
+  for (const host of [whiteHost, blackHost]) {
+    host.style.left = pct(keyboard.x, 2048);
+    host.style.top = pct(keyboard.y, 710);
+    host.style.width = pct(keyboard.width, 2048);
+  }
+  whiteHost.style.height = pct(keyboard.height, 710);
+  blackHost.style.height = pct(keyboard.blackHeight, 710);
+
+  const held = new Set();
+  function sendNoteOn(key) {
+    const note = Number(key.dataset.note);
+    if (held.has(note)) return;
+    held.add(note);
+    post({kind:'midi',status:0x90,note,velocity:100});
+  }
+  function sendNoteOff(key) {
+    const note = Number(key.dataset.note);
+    if (!held.has(note)) return;
+    held.delete(note);
+    post({kind:'midi',status:0x80,note,velocity:0});
+  }
+  function bindKey(key) {
+    key.addEventListener('pointerdown',event=>{
+      event.preventDefault();
+      key.setPointerCapture?.(event.pointerId);
+      sendNoteOn(key);
+    });
+    key.addEventListener('pointerup',()=>sendNoteOff(key));
+    key.addEventListener('pointercancel',()=>sendNoteOff(key));
+    key.addEventListener('lostpointercapture',()=>sendNoteOff(key));
+  }
+
+  notes.forEach((note,index)=>{
+    const key=document.createElement('button');
+    key.type='button';
+    key.className='key';
+    key.dataset.note=String(note);
+    key.setAttribute('aria-label','MIDI note '+note);
+    key.style.left=pct(index*naturalWidth,keyboard.width);
+    key.style.top='0';
+    key.style.width=pct(naturalWidth,keyboard.width);
+    key.style.height='100%';
+    whiteHost.appendChild(key);
+    bindKey(key);
+  });
+
+  for(let note=36;note<=96;note++){
+    if(naturalPitchClasses.has(note%12)) continue;
+    const precedingNaturals=notes.filter(value=>value<note).length;
+    const center=precedingNaturals*naturalWidth;
+    const key=document.createElement('button');
+    key.type='button';
+    key.className='key';
+    key.dataset.note=String(note);
+    key.setAttribute('aria-label','MIDI note '+note);
+    key.style.left=pct(center-16.5,keyboard.width);
+    key.style.top='0';
+    key.style.width=pct(33,keyboard.width);
+    key.style.height='100%';
+    blackHost.appendChild(key);
+    bindKey(key);
+  }
+
+  const values = new Map([[0,96],[1,12],[2,48],[4,64],[5,0],[6,64],[7,64],[8,0]]);
+  document.querySelectorAll('[data-param]').forEach(control=>{
+    let dragging=false;
+    const update=event=>{
+      const id=Number(control.dataset.param);
+      const rect=control.getBoundingClientRect();
+      const value=Math.round(127-clamp((event.clientY-rect.top)/rect.height,0,1)*127);
+      if(values.get(id)===value) return;
+      values.set(id,value);
+      post({kind:'parameter',id,value});
+    };
+    control.addEventListener('pointerdown',event=>{
+      event.preventDefault();
+      dragging=true;
+      control.setPointerCapture?.(event.pointerId);
+      update(event);
+    });
+    control.addEventListener('pointermove',event=>{if(dragging)update(event);});
+    const stop=()=>{dragging=false;};
+    control.addEventListener('pointerup',stop);
+    control.addEventListener('pointercancel',stop);
+    control.addEventListener('lostpointercapture',stop);
+  });
+
+  function bindWheel(element,kind){
+    let dragging=false;
+    const update=event=>{
+      const rect=element.getBoundingClientRect();
+      const value=Math.round((1-clamp((event.clientY-rect.top)/rect.height,0,1))*127);
+      if(kind==='pitch'){
+        const bend=Math.round(value/127*16383);
+        post({kind:'midi',status:0xE0,note:bend&0x7F,velocity:(bend>>7)&0x7F});
+      }else{
+        post({kind:'midi',status:0xB0,note:1,velocity:value});
+      }
+    };
+    element.addEventListener('pointerdown',event=>{
+      event.preventDefault();dragging=true;
+      element.setPointerCapture?.(event.pointerId);update(event);
+    });
+    element.addEventListener('pointermove',event=>{if(dragging)update(event);});
+    const stop=()=>{dragging=false;};
+    element.addEventListener('pointerup',stop);
+    element.addEventListener('pointercancel',stop);
+    element.addEventListener('lostpointercapture',stop);
+  }
+  bindWheel(document.getElementById('pitch-wheel'),'pitch');
+  bindWheel(document.getElementById('mod-wheel'),'mod');
+
+  const bankSelect = document.getElementById('performance-bank');
+  const slotSelect = document.getElementById('performance-slot');
+  const presetStatus = document.getElementById('preset-status');
+  let presetCatalog = {banks:[], currentBank:0, currentSlot:0};
+  let suppressPresetEvents = false;
+  let lastConfirmedBank = null;
+  let lastConfirmedSlot = null;
+  let requestedPerformanceBank = null;
+  let requestedPerformanceSlot = null;
+
+  function fillPerformanceSlots(bankIndex, selectedSlot) {
+    const bank = presetCatalog.banks.find(item => item.index === bankIndex);
+    slotSelect.replaceChildren();
+    if (!bank || !bank.slots.length) {
+      const option = document.createElement('option');
+      option.textContent = 'No Performance bank';
+      slotSelect.appendChild(option);
+      slotSelect.disabled = true;
+      return;
+    }
+    for (const preset of bank.slots) {
+      const option = document.createElement('option');
+      option.value = String(preset.slot);
+      option.textContent = preset.playable === false
+        ? preset.name + ' — AWM2 map required'
+        : preset.name;
+      option.disabled = !preset.available;
+      slotSelect.appendChild(option);
+    }
+    const selectable = bank.slots.filter(item => item.available);
+    slotSelect.disabled = selectable.length === 0;
+    const selected = selectable.some(item => item.slot === selectedSlot)
+      ? selectedSlot
+      : (selectable[0]?.slot ?? bank.slots[0].slot);
+    slotSelect.value = String(selected);
+  }
+
+  window.cs1xUpdatePerformanceCatalog = catalog => {
+    suppressPresetEvents = true;
+    presetCatalog = catalog || {banks:[]};
+    bankSelect.replaceChildren();
+    for (const bank of (presetCatalog.banks || [])) {
+      const option = document.createElement('option');
+      option.value = String(bank.index);
+      option.textContent = bank.name;
+      bankSelect.appendChild(option);
+    }
+
+    const hasBanks = presetCatalog.banks && presetCatalog.banks.length > 0;
+    bankSelect.disabled = !hasBanks;
+    if (hasBanks) {
+      const current = presetCatalog.banks.some(
+        item => item.index === Number(presetCatalog.currentBank))
+        ? Number(presetCatalog.currentBank) : presetCatalog.banks[0].index;
+      const currentSlot = Number(presetCatalog.currentSlot);
+      lastConfirmedBank = current;
+      lastConfirmedSlot = currentSlot;
+      bankSelect.value = String(current);
+      fillPerformanceSlots(current, currentSlot);
+      const selectedBank = presetCatalog.banks.find(item => item.index === current);
+      const playableCount = Number(selectedBank?.availableCount || 0);
+      const totalPlayable = presetCatalog.banks.reduce(
+        (sum, item) => sum + Number(item.availableCount || 0), 0);
+      const totalSelectable = presetCatalog.banks.reduce(
+        (sum, item) => sum + (item.slots || []).filter(slot => slot.available).length, 0);
+      presetStatus.textContent = totalSelectable + ' imported/selectable Performances; ' +
+        totalPlayable + ' have compatible AWM2 voice/sample maps. ' +
+        'Unmapped Performances can load their CS1x parameters, but remain silent until mapped.';
+    } else {
+      const option = document.createElement('option');
+      option.textContent = presetCatalog.runtimeReady
+        ? 'No Performance bank loaded' : 'Load Runtime Bundle…';
+      bankSelect.appendChild(option);
+      slotSelect.replaceChildren();
+      const empty = document.createElement('option');
+      empty.textContent = '—';
+      slotSelect.appendChild(empty);
+      slotSelect.disabled = true;
+      presetStatus.textContent = presetCatalog.audioUnitHost
+        ? 'No compatible Factory Presets are exposed by this AU Runtime'
+        : (presetCatalog.runtimeReady
+          ? 'Runtime active, but performance=banks is not configured'
+          : 'File → Load Verified Runtime Bundle…');
+    }
+    suppressPresetEvents = false;
+  };
+
+  function requestPerformanceSelection() {
+    if (suppressPresetEvents || bankSelect.disabled || slotSelect.disabled) return;
+    const bank = Number(bankSelect.value);
+    const slot = Number(slotSelect.value);
+    if (!Number.isInteger(bank) || !Number.isInteger(slot)) return;
+    const entry = presetCatalog.banks.find(item => item.index === bank)
+      ?.slots.find(item => item.slot === slot);
+    if (!entry || !entry.available) {
+      presetStatus.textContent = 'This Performance is not present in the loaded SysEx library';
+      return;
+    }
+    requestedPerformanceBank = bank;
+    requestedPerformanceSlot = slot;
+    presetStatus.textContent = entry.playable === false
+      ? 'Loading CS1x Performance parameters… AWM2 voice/sample map is missing; no sound yet'
+      : 'Switching Performance…';
+    post({kind:'performancePreset', bank, slot});
+  }
+
+  bankSelect.addEventListener('change', () => {
+    const bank = Number(bankSelect.value);
+    const entry = presetCatalog.banks.find(item => item.index === bank);
+    if (!entry || !entry.slots.length) return;
+    const firstPlayable = entry.slots.find(item => item.available);
+    fillPerformanceSlots(bank, firstPlayable?.slot ?? entry.slots[0].slot);
+    if (!firstPlayable) {
+      presetStatus.textContent = '0 of 128 slots playable in this bank; AWM2 voice/sample maps are missing';
+      return;
+    }
+    presetStatus.textContent = entry.availableCount +
+      ' of 128 slots playable; selecting a mapped Performance…';
+    requestPerformanceSelection();
+  });
+  slotSelect.addEventListener('change', requestPerformanceSelection);
+
+  window.cs1xPresetSelectionResult = (bank, slot, accepted) => {
+    if (accepted) {
+      presetStatus.textContent = 'Selection queued — waiting for the next audio block…';
+    } else {
+      requestedPerformanceBank = null;
+      requestedPerformanceSlot = null;
+      presetStatus.textContent = 'Preset unavailable in the loaded AWM2 voice map';
+    }
+  };
+
+  window.cs1xPerformanceStatus = (bank, slot, pending) => {
+    if (pending) {
+      presetStatus.textContent = 'Switch pending — waiting for the audio block boundary';
+      return;
+    }
+    if (bank < 0 || slot < 0) return;
+    const changed = bank !== lastConfirmedBank || slot !== lastConfirmedSlot;
+    const confirmsRequest =
+      bank === requestedPerformanceBank && slot === requestedPerformanceSlot;
+    if (!changed && !confirmsRequest) return;
+    lastConfirmedBank = bank;
+    lastConfirmedSlot = slot;
+    requestedPerformanceBank = null;
+    requestedPerformanceSlot = null;
+    const bankEntry = presetCatalog.banks.find(item => item.index === bank);
+    if (!bankEntry) return;
+    suppressPresetEvents = true;
+    bankSelect.value = String(bank);
+    fillPerformanceSlots(bank, slot);
+    suppressPresetEvents = false;
+    const preset = bankEntry.slots.find(item => item.slot === slot);
+    const compatibleCount = Number(bankEntry.availableCount || 0);
+    if (preset && preset.playable === false) {
+      presetStatus.textContent = 'Loaded: ' + bankEntry.name + ' / ' +
+        preset.name + ' · CS1x SysEx parameters active; AWM2 voice/sample map missing, so this Performance is silent';
+    } else {
+      presetStatus.textContent = 'Active: ' + bankEntry.name + ' / ' +
+        (preset?.name || ('Performance ' + (slot + 1))) +
+        ' · ' + compatibleCount + '/128 with AWM2 maps in this bank';
+    }
+  };
+
+  // Settings are supplied by the native CoreAudio/CoreMIDI host.
+  const settingsToggle = document.getElementById('settings-toggle');
+  const settingsPanel = document.getElementById('host-settings-panel');
+  const audioDeviceSelect = document.getElementById('audio-device');
+  const audioBufferSelect = document.getElementById('audio-buffer');
+  const midiInputSelect = document.getElementById('midi-input');
+  const engineRate = document.getElementById('engine-rate');
+  const hostDiagnostics = document.getElementById('host-diagnostics');
+  const hostSettingsStatus = document.getElementById('host-settings-status');
+  window.cs1xSetAudioUnitMode = enabled => {
+    if (!enabled) return;
+    // Logic owns audio-device, buffer and MIDI-input routing for an AU.
+    // These controls exist only in the Standalone host.
+    settingsToggle.hidden = true;
+    settingsPanel.style.display = 'none';
+    document.body.classList.remove('settings-open');
+  };
+  let hostSettings = null;
+  let updatingHostControls = false;
+
+  function populateBufferChoices(device, selectedFrames) {
+    audioBufferSelect.replaceChildren();
+    const choices = [64,128,256,512,1024,2048];
+    const min = Number(device?.bufferMinimum || 0);
+    const max = Number(device?.bufferMaximum || 0);
+    const canSet = Boolean(device?.bufferSettable);
+    const allowed = choices.filter(value =>
+      (!min || value >= min) && (!max || value <= max));
+    const current = Number(selectedFrames || device?.bufferFrames || 0);
+    if (current && !allowed.includes(current)) allowed.unshift(current);
+    if (!allowed.length && current) allowed.push(current);
+    for (const frames of allowed) {
+      const option = document.createElement('option');
+      option.value = String(frames);
+      option.textContent = frames + ' frames';
+      audioBufferSelect.appendChild(option);
+    }
+    audioBufferSelect.disabled = !canSet || allowed.length === 0;
+    if (current && allowed.includes(current))
+      audioBufferSelect.value = String(current);
+  }
+
+  window.cs1xUpdateHostSettings = settings => {
+    updatingHostControls = true;
+    hostSettings = settings || {};
+    audioDeviceSelect.replaceChildren();
+    const audioDevices = hostSettings.audioDevices || [];
+    for (const device of audioDevices) {
+      const option = document.createElement('option');
+      option.value = device.uid;
+      const rate = Math.round(Number(device.sampleRate || 0));
+      option.textContent = device.name + (rate ? ' · ' + (rate / 1000).toFixed(1) + ' kHz' : '');
+      audioDeviceSelect.appendChild(option);
+    }
+    const selectedDevice = audioDevices.find(
+      device => device.uid === hostSettings.selectedAudioUID);
+    audioDeviceSelect.disabled = audioDevices.length === 0;
+    if (selectedDevice) {
+      audioDeviceSelect.value = selectedDevice.uid;
+      populateBufferChoices(selectedDevice, Number(hostSettings.bufferFrames));
+    } else {
+      const option = document.createElement('option');
+      option.textContent = 'No output device found';
+      audioDeviceSelect.appendChild(option);
+      audioDeviceSelect.disabled = true;
+      audioBufferSelect.replaceChildren();
+      const emptyBuffer = document.createElement('option');
+      emptyBuffer.textContent = '—';
+      audioBufferSelect.appendChild(emptyBuffer);
+      audioBufferSelect.disabled = true;
+    }
+
+    midiInputSelect.replaceChildren();
+    const midiInputs = hostSettings.midiInputs || [];
+    for (const input of midiInputs) {
+      const option = document.createElement('option');
+      option.value = String(input.uniqueID);
+      option.textContent = input.name;
+      midiInputSelect.appendChild(option);
+    }
+    const selectedMidi = String(hostSettings.selectedMidiID ?? 0);
+    if (midiInputs.some(item => String(item.uniqueID) === selectedMidi))
+      midiInputSelect.value = selectedMidi;
+    midiInputSelect.disabled = midiInputs.length === 0;
+
+    const deviceRate = Math.round(Number(hostSettings.deviceSampleRate || 0));
+    const engine = Number(hostSettings.engineSampleRate || 44100);
+    engineRate.textContent = 'Engine ' + (engine / 1000).toFixed(1) +
+      ' kHz' + (deviceRate ? ' · Device ' + (deviceRate / 1000).toFixed(1) + ' kHz' : '');
+    hostDiagnostics.textContent = 'MIDI drops: ' +
+      Number(hostSettings.droppedMidiEvents || 0) + ' · rejected: ' +
+      Number(hostSettings.rejectedMidiEvents || 0) + ' · tail steals: ' +
+      Number(hostSettings.stolenReleaseTailVoices || 0) + ' · SWP00 max: 32 voices';
+    updatingHostControls = false;
+  };
+
+  window.cs1xHostSettingsApplied = result => {
+    hostSettingsStatus.textContent = result?.message ||
+      (result?.success ? 'Settings applied' : 'Could not apply settings');
+    hostSettingsStatus.style.color = result?.success ? '#9fd3b0' : '#f0aa8c';
+  };
+
+  settingsToggle.addEventListener('click', () => {
+    const open = !document.body.classList.contains('settings-open');
+    document.body.classList.toggle('settings-open', open);
+    settingsToggle.setAttribute('aria-expanded', String(open));
+    if (open) post({kind:'refreshHostSettings'});
+  });
+
+  document.getElementById('refresh-host-settings').addEventListener('click', () => {
+    post({kind:'refreshHostSettings'});
+  });
+
+  audioDeviceSelect.addEventListener('change', () => {
+    if (updatingHostControls || !hostSettings) return;
+    const device = (hostSettings.audioDevices || []).find(
+      item => item.uid === audioDeviceSelect.value);
+    if (!device) return;
+    populateBufferChoices(device, Number(device.bufferFrames));
+    post({kind:'audioSettings',deviceUID:device.uid,
+          bufferFrames:Number(audioBufferSelect.value || device.bufferFrames || 0)});
+  });
+
+  audioBufferSelect.addEventListener('change', () => {
+    if (updatingHostControls || !hostSettings) return;
+    post({kind:'audioSettings',deviceUID:audioDeviceSelect.value,
+          bufferFrames:Number(audioBufferSelect.value)});
+  });
+
+  midiInputSelect.addEventListener('change', () => {
+    if (updatingHostControls) return;
+    post({kind:'midiInput',uniqueID:Number(midiInputSelect.value)});
+  });
+
+  post({kind:'ready'});
+  window.setInterval(() => {
+    post({kind:'performanceStatus'});
+    if (document.body.classList.contains('settings-open'))
+      post({kind:'refreshHostSettings'});
+  }, 1000);
+
+  window.addEventListener('blur',()=>{
+    for(const note of held) post({kind:'midi',status:0x80,note,velocity:0});
+    held.clear();
+  });
+})();
+</script>
+</body>
+</html>

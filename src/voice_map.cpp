@@ -1128,101 +1128,116 @@ constexpr std::array<VoiceName, 128> kXgBank0Names{{
     {"Sound Effects","Gunshot"}
 }};
 
-constexpr std::string_view kXgAlternativeVoiceRows = R"XGBANK(1|1|Piano|GrandPnoK
-1|2|Piano|BritePnoK
-1|3|Piano|EGrPnoK
-1|4|Piano|HnkyTnkK
-1|5|Piano|ELPno1K
-1|6|Piano|ELPno2K
-1|7|Piano|Harpsi.K
-1|8|Piano|Clavi.K
-1|12|Chromatic Percussion|VibesK
-1|13|Chromatic Percussion|MarimbaK
-3|49|Ensemble|S.Strings
-3|50|Ensemble|S.SlwStr
-3|53|Ensemble|S.Choir
-6|40|Bass|MelloSB1
-6|61|Brass|FrHnSolo
-6|81|Synth Lead|Square 2
-6|82|Synth Lead|Saw 2
-8|41|Strings|SlowVln
-8|45|Strings|SlowTrStr
-8|49|Ensemble|Slow Str
-8|50|Ensemble|LegatoSt
-8|81|Synth Lead|LMSquare
-8|82|Synth Lead|ThickSaw
-8|103|Synth Effects|EchoPad2
-12|40|Bass|Seq Bass
-12|63|Brass|QuackBr
-12|99|Synth Effects|SynDrCmp
-14|99|Synth Effects|Popcorn
-14|103|Synth Effects|Echo Pan
-16|25|Guitar|NylonGt2
-16|26|Guitar|SteelGt2
-16|53|Ensemble|Ch.Aahs2
-16|57|Brass|Trumpet2
-16|59|Brass|Tuba 2
-16|89|Synth Pad|Big&Low
-17|57|Brass|BriteTrp
-17|90|Synth Pad|Soft Pad
-18|5|Piano|MelloEP1
-18|27|Guitar|MelloGtr
-18|34|Bass|FingrDrk
-18|39|Bass|SynBa1Dk
-18|40|Bass|ClkSynBa
-18|58|Brass|Trmbone2
-18|64|Brass|Soft Brs
-18|81|Synth Lead|Hollow
-18|90|Synth Pad|SinePad
-18|99|Synth Effects|TinyBell
-18|100|Synth Effects|WarmAtms
-19|40|Bass|SynBa2Dk
-19|81|Synth Lead|Shmoog
-19|82|Synth Lead|DigiSaw
-19|100|Synth Effects|HollwRls
-20|39|Bass|FastResB
-20|63|Brass|RezSynBr
-20|82|Synth Lead|Big Lead
-20|96|Synth Effects|Shwimmer
-24|18|Organ|70sPcOr1
-24|39|Bass|AcidBass
-24|49|Ensemble|ArcoStr
-24|63|Brass|PolyBrss
-24|82|Synth Lead|HeavySyn
-24|86|Synth Lead|SynthAah
-40|1|Piano|PianoStr
-40|3|Piano|ElGrPno1
-40|5|Piano|HardEl.P
-40|6|Piano|DX Phase
-40|17|Organ|16+2'2/3
-40|20|Organ|NotreDam
-40|21|Organ|Puff Org
-40|25|Guitar|Nyln&Stl
-40|29|Guitar|FunkGtr
-40|31|Guitar|FeedbkGt
-40|33|Bass|JazzRthm
-40|34|Bass|Ba&DstEG
-40|39|Bass|TeknoBa
-40|40|Bass|ModulrBa
-40|45|Strings|Susp Str
-40|47|Strings|YangChin
-40|49|Ensemble|Orchestr
-40|50|Ensemble|Warm Str
-40|53|Ensemble|ChoirStr
-40|55|Ensemble|SynVox2
-40|57|Brass|WarmTrp
-40|62|Brass|BrssSec2
-40|64|Brass|SynBras4
-40|66|Reed|Sax Sect
-40|67|Reed|BrthTnSx
-40|82|Synth Lead|PulseSaw
-40|99|Synth Effects|GlockChi
-40|100|Synth Effects|NylonEP
+// Yamaha CS1x Data List, XG Normal Voice List (Bank 0–24), printed page 6.
+// EL is the published number of voice elements for each XG Bank 0 program.
+// It is not a sample count, Wave ID or ROM address.
+constexpr std::array<std::uint8_t, 128> kXgBank0ElementCounts{{
+1, 1, 2, 2, 2, 2, 1, 2, 1, 1, 2, 1, 1, 1, 1, 1,
+1, 1, 2, 2, 1, 2, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1,
+1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1,
+1, 1, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 1,
+1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1,
+2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 2, 1, 1,
+2, 2, 2, 1, 1, 2, 1, 1, 2, 2, 2, 2, 1, 1, 1, 1
+}};
+
+constexpr std::string_view kXgAlternativeVoiceRows = R"XGBANK(1|1|Piano|GrandPnoK|1
+1|2|Piano|BritePnoK|1
+1|3|Piano|EGrPnoK|2
+1|4|Piano|HnkyTnkK|2
+1|5|Piano|ELPno1K|1
+1|6|Piano|ELPno2K|1
+1|7|Piano|Harpsi.K|1
+1|8|Piano|Clavi.K|1
+1|12|Chromatic Percussion|VibesK|1
+1|13|Chromatic Percussion|MarimbaK|1
+3|49|Ensemble|S.Strings|2
+3|50|Ensemble|S.SlwStr|2
+3|53|Ensemble|S.Choir|2
+6|40|Bass|MelloSB1|1
+6|61|Brass|FrHnSolo|2
+6|81|Synth Lead|Square 2|1
+6|82|Synth Lead|Saw 2|1
+8|41|Strings|SlowVln|1
+8|45|Strings|SlowTrStr|1
+8|49|Ensemble|Slow Str|1
+8|50|Ensemble|LegatoSt|2
+8|81|Synth Lead|LMSquare|2
+8|82|Synth Lead|ThickSaw|2
+8|103|Synth Effects|EchoPad2|2
+12|40|Bass|Seq Bass|2
+12|63|Brass|QuackBr|2
+12|99|Synth Effects|SynDrCmp|2
+14|99|Synth Effects|Popcorn|2
+14|103|Synth Effects|Echo Pan|2
+16|25|Guitar|NylonGt2|1
+16|26|Guitar|SteelGt2|1
+16|53|Ensemble|Ch.Aahs2|2
+16|57|Brass|Trumpet2|1
+16|59|Brass|Tuba 2|1
+16|89|Synth Pad|Big&Low|2
+17|57|Brass|BriteTrp|2
+17|90|Synth Pad|Soft Pad|2
+18|5|Piano|MelloEP1|2
+18|27|Guitar|MelloGtr|1
+18|34|Bass|FingrDrk|2
+18|39|Bass|SynBa1Dk|1
+18|40|Bass|ClkSynBa|2
+18|58|Brass|Trmbone2|2
+18|64|Brass|Soft Brs|2
+18|81|Synth Lead|Hollow|1
+18|90|Synth Pad|SinePad|2
+18|99|Synth Effects|TinyBell|2
+18|100|Synth Effects|WarmAtms|2
+19|40|Bass|SynBa2Dk|1
+19|81|Synth Lead|Shmoog|2
+19|82|Synth Lead|DigiSaw|2
+19|100|Synth Effects|HollwRls|2
+20|39|Bass|FastResB|1
+20|63|Brass|RezSynBr|2
+20|82|Synth Lead|Big Lead|2
+20|96|Synth Effects|Shwimmer|2
+24|18|Organ|70sPcOr1|2
+24|39|Bass|AcidBass|1
+24|49|Ensemble|ArcoStr|2
+24|63|Brass|PolyBrss|2
+24|82|Synth Lead|HeavySyn|2
+24|86|Synth Lead|SynthAah|2
+40|1|Piano|PianoStr|2
+40|3|Piano|ElGrPno1|2
+40|5|Piano|HardEl.P|2
+40|6|Piano|DX Phase|2
+40|17|Organ|16+2'2/3|2
+40|20|Organ|NotreDam|2
+40|21|Organ|Puff Org|2
+40|25|Guitar|Nyln&Stl|2
+40|29|Guitar|FunkGtr|2
+40|31|Guitar|FeedbkGt|2
+40|33|Bass|JazzRthm|2
+40|34|Bass|Ba&DstEG|2
+40|39|Bass|TeknoBa|2
+40|40|Bass|ModulrBa|2
+40|45|Strings|Susp Str|2
+40|47|Strings|YangChin|2
+40|49|Ensemble|Orchestr|2
+40|50|Ensemble|Warm Str|2
+40|53|Ensemble|ChoirStr|2
+40|55|Ensemble|SynVox2|2
+40|57|Brass|WarmTrp|2
+40|62|Brass|BrssSec2|2
+40|64|Brass|SynBras4|2
+40|66|Reed|Sax Sect|2
+40|67|Reed|BrthTnSx|2
+40|82|Synth Lead|PulseSaw|2
+40|99|Synth Effects|GlockChi|2
+40|100|Synth Effects|NylonEP|2
 )XGBANK";
 
 bool findXgAlternativeVoice(std::uint8_t bank,
                             std::uint8_t program,
-                            VoiceName& voice) noexcept {
+                            VoiceName& voice,
+                            std::uint8_t& elementCount) noexcept {
     std::size_t cursor = 0;
     while (cursor < kXgAlternativeVoiceRows.size()) {
         const auto end = kXgAlternativeVoiceRows.find('\n', cursor);
@@ -1234,16 +1249,19 @@ bool findXgAlternativeVoice(std::uint8_t bank,
         const auto a = line.find('|');
         const auto b = a == std::string_view::npos ? a : line.find('|', a + 1);
         const auto c = b == std::string_view::npos ? b : line.find('|', b + 1);
+        const auto d = c == std::string_view::npos ? c : line.find('|', c + 1);
         if (a == std::string_view::npos || b == std::string_view::npos ||
-            c == std::string_view::npos) continue;
+            c == std::string_view::npos || d == std::string_view::npos) continue;
 
-        std::uint8_t rowBank = 0, rowProgram = 0;
+        std::uint8_t rowBank = 0, rowProgram = 0, rowElementCount = 0;
         if (!parseSmallNumber(line.substr(0, a), rowBank) ||
-            !parseSmallNumber(line.substr(a + 1, b - a - 1), rowProgram))
+            !parseSmallNumber(line.substr(a + 1, b - a - 1), rowProgram) ||
+            !parseSmallNumber(line.substr(d + 1), rowElementCount))
             continue;
         if (rowBank == bank && rowProgram == program) {
             voice.category = line.substr(b + 1, c - b - 1);
-            voice.name = line.substr(c + 1);
+            voice.name = line.substr(c + 1, d - c - 1);
+            elementCount = rowElementCount;
             return true;
         }
     }
@@ -1348,7 +1366,9 @@ VoiceResolution resolveVoice(std::uint8_t msb,
         VoiceName voice{};
         if (lsb == 0) {
             voice = kXgBank0Names[programNumber - 1];
-        } else if (!findXgAlternativeVoice(lsb, programNumber, voice)) {
+            result.elementCount = kXgBank0ElementCounts[programNumber - 1];
+        } else if (!findXgAlternativeVoice(
+                       lsb, programNumber, voice, result.elementCount)) {
             result.status = VoiceResolveStatus::ValidBankNameNotCatalogued;
             return result;
         }

@@ -2,20 +2,33 @@ name: Inspect uploaded CS1x assets
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/cs1x-au-plugin]
     paths:
       - "1550.syx"
       - "Performances.zip"
       - "CS1xEdit12.lha"
       - "yamaha-cs1x-tutorial-disk-td01-cs1xye.zip"
       - "tools/inspect_uploaded_assets.py"
+      - "tools/scan_cs1x_performance_archives.py"
+      - "tools/test_scan_cs1x_performance_archives.py"
       - "tools/inspect_td01_disk.py"
       - "tools/compare_cs1x_wave1_reference.py"
       - "tools/test_compare_cs1x_wave1_reference.py"
+      - "tools/mu10_reference_parser.py"
+      - "tools/audit_mu50_sample_set_offsets.py"
+      - "tools/test_audit_mu50_sample_set_offsets.py"
+      - "tools/test_mu10_sample_payload_window.py"
+      - "tools/test_mu10_reference_parser.py"
       - "tools/summarize_cs1x_layer_payloads.py"
       - "tools/test_summarize_cs1x_layer_payloads.py"
       - "tools/inspect_performance_collection.py"
+      - "tools/export_cs1x_current_performance.py"
+      - "tools/test_export_cs1x_current_performance.py"
+      - "tools/build_cs1x_current_performance_catalog.py"
+      - "tools/test_build_cs1x_current_performance_catalog.py"
       - "tools/test_inspect_performance_collection.py"
+      - "tools/export_cs1x_performance_library.py"
+      - "tools/test_export_cs1x_performance_library.py"
       - "tools/recover_cs1x_crlf_duplicates.py"
       - "tools/test_recover_cs1x_crlf_duplicates.py"
       - "CMakeLists.txt"
@@ -49,17 +62,46 @@ jobs:
           ctest --test-dir build/cpp --output-on-failure
       - name: Test CS1x Wave ROM 1 / MU10 comparison utility
         run: python3 -m unittest tools/test_compare_cs1x_wave1_reference.py -v
+      - name: Test MU10 AWM2 sample-to-Wave-ROM byte windows
+        run: python3 -m unittest tools/test_mu10_sample_payload_window.py tools/test_mu10_reference_parser.py -v
+      - name: Test MU50 Wave ID to sample descriptor offset auditor
+        run: python3 -m unittest tools/test_audit_mu50_sample_set_offsets.py -v
+      - name: Test CS1x Performance archive scanner
+        run: python3 -m unittest tools/test_scan_cs1x_performance_archives.py -v
       - name: Test raw CS1x Layer parameter summarizer
         run: python3 -m unittest tools/test_summarize_cs1x_layer_payloads.py -v
       - name: Test batch Performance collection inspector
         run: python3 -m unittest tools/test_inspect_performance_collection.py -v
+      - name: Test verified Performance library exporter across ZIP and Editor LHA banks
+        run: python3 -m unittest tools/test_export_cs1x_performance_library.py -v
+      - name: Test Current Performance layer catalogue exporter
+        run: python3 -m unittest tools/test_export_cs1x_current_performance.py tools/test_build_cs1x_current_performance_catalog.py -v
       - name: Test exact-reference CR-to-LF Performance recovery
         run: python3 -m unittest tools/test_recover_cs1x_crlf_duplicates.py -v
       - name: Inspect uploaded archives and SysEx
         run: python3 tools/inspect_uploaded_assets.py --out build/asset-review
+      - name: Export verified CS1x Performance banks and individual records
+        run: python3 tools/export_cs1x_performance_library.py --asset-review build/asset-review --output build/td01-review/CS1x-Performance-Library-Verified.zip
+      - name: Search checked-in CS1x assets for factory Performance bank candidates
+        run: python3 tools/scan_cs1x_performance_archives.py build/asset-review --json-report build/td01-review/cs1x-preset-bank-scan.json
+      - name: Validate the 128-slot Preset.bank with the C++ Performance decoder
+        run: |
+          set -o pipefail
+          build/cpp/cs1x_inspect build/asset-review/cs1x_editor_lha/CS1xEditor/Banks/Preset.bank | tee build/td01-review/preset-bank-cxx-inspection.txt
+          grep -q "bank_records=128" build/td01-review/preset-bank-cxx-inspection.txt
+          grep -q "complete=yes" build/td01-review/preset-bank-cxx-inspection.txt
+          if grep -q "parameter_decode=FAILED" build/td01-review/preset-bank-cxx-inspection.txt; then exit 1; fi
       - name: Inspect full CS1x Performance SysEx collection
         run: |
           python3 tools/inspect_performance_collection.py --inspector build/cpp/cs1x_inspect --input build/asset-review/performances_zip/Performances --out build/td01-review/performance-collection --json build/td01-review/performance-collection-manifest.json
+      - name: Build strict Current Performance layer catalogue
+        run: |
+          mkdir -p build/td01-review/current-performance-catalog
+          python3 tools/build_cs1x_current_performance_catalog.py \
+            --input-dir build/asset-review \
+            --json-report build/td01-review/current-performance-catalog/catalog.json \
+            --layers-csv build/td01-review/current-performance-catalog/layers.csv \
+            --selectors-csv build/td01-review/current-performance-catalog/selectors.csv
       - name: Recover CRLF-derived candidates against checksum-valid same-name references
         run: python3 tools/recover_cs1x_crlf_duplicates.py --candidates build/td01-review/performance-collection/crlf_recovery_candidates --references build/asset-review/performances_zip/Performances --out build/td01-review/performance-collection/crlf_recovered_checksum_valid --json build/td01-review/crlf_recovery_report.json --markdown build/td01-review/crlf_recovery_report.md
       - name: Inspect TD01 tutorial disk MIDI and extract Performance fixtures
@@ -95,6 +137,13 @@ jobs:
           else
             echo "No exact-reference CRLF Performance recoveries."
           fi
+      - name: Upload verified Performance library archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: CS1x-Performance-Library-Verified
+          path: build/td01-review/CS1x-Performance-Library-Verified.zip
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload inspection report and extracted data files
         uses: actions/upload-artifact@v4
         with:

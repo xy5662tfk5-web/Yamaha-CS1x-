@@ -16,7 +16,9 @@ import hashlib
 import json
 import pathlib
 import zlib
-from typing import BinaryIO
+import zipfile
+from contextlib import contextmanager
+from typing import BinaryIO, Iterator
 
 WAVE1_SIZE = 0x400000
 WAVE2_SIZE = 0x080000
@@ -32,23 +34,73 @@ MU10_REFERENCE = {
 }
 
 
-def digest_file(path: pathlib.Path) -> dict[str, str | int]:
+def digest_stream(stream: BinaryIO) -> dict[str, str | int]:
     crc = 0
     sha1 = hashlib.sha1()
     sha256 = hashlib.sha256()
     size = 0
-    with path.open("rb") as stream:
-        while chunk := stream.read(CHUNK_SIZE):
-            size += len(chunk)
-            crc = zlib.crc32(chunk, crc)
-            sha1.update(chunk)
-            sha256.update(chunk)
+    while chunk := stream.read(CHUNK_SIZE):
+        size += len(chunk)
+        crc = zlib.crc32(chunk, crc)
+        sha1.update(chunk)
+        sha256.update(chunk)
     return {
         "size_bytes": size,
         "crc32": f"{crc & 0xFFFFFFFF:08X}",
         "sha1": sha1.hexdigest().upper(),
         "sha256": sha256.hexdigest().upper(),
     }
+
+
+def digest_file(path: pathlib.Path) -> dict[str, str | int]:
+    with path.open("rb") as stream:
+        return digest_stream(stream)
+
+
+def _find_mu10_member_info(archive: zipfile.ZipFile) -> zipfile.ZipInfo:
+    """Find and validate the unique Wave ROM 1 entry in a MAME MU10 archive."""
+    expected_name = MU10_REFERENCE["filename"]
+    matches = [
+        info for info in archive.infolist()
+        if pathlib.PurePosixPath(info.filename).name == expected_name
+    ]
+    if not matches:
+        raise ValueError(
+            f"MAME MU10 archive does not contain {expected_name}"
+        )
+    if len(matches) != 1:
+        raise ValueError(
+            f"MAME MU10 archive contains multiple {expected_name} entries"
+        )
+    member = matches[0]
+    if member.file_size != WAVE1_SIZE:
+        raise ValueError(
+            f"MAME MU10 archive member {expected_name} must be exactly "
+            f"0x{WAVE1_SIZE:X} bytes; got {member.file_size} bytes"
+        )
+    return member
+
+
+@contextmanager
+def open_mu10_reference(path: pathlib.Path) -> Iterator[BinaryIO]:
+    """Open the raw MU10 Wave ROM image or its exact member inside mu10.zip.
+
+    ZIP content is streamed directly; no archive member is extracted to disk.
+    The member is selected by its basename because some MAME archives nest ROM
+    entries in a directory. Ambiguous duplicate basenames are rejected.
+    """
+    if not path.is_file():
+        raise FileNotFoundError(f"MAME MU10 reference image/archive not found: {path}")
+
+    if not zipfile.is_zipfile(path):
+        with path.open("rb") as stream:
+            yield stream
+        return
+
+    with zipfile.ZipFile(path, "r") as archive:
+        member = _find_mu10_member_info(archive)
+        with archive.open(member, "r") as stream:
+            yield stream
 
 
 def compare_streams(
@@ -175,24 +227,10 @@ def audit_wave1(path: pathlib.Path, reference_path: pathlib.Path | None = None) 
     }
 
     if reference_path is not None:
-        if not reference_path.is_file():
-            raise FileNotFoundError(f"Reference image not found: {reference_path}")
-        reference_digest = digest_file(reference_path)
-        if reference_digest["size_bytes"] != WAVE1_SIZE:
-            raise ValueError(
-                f"MU10 reference must be exactly 0x{WAVE1_SIZE:X} bytes; "
-                f"got {reference_digest['size_bytes']} bytes"
-            )
-        with path.open("rb") as left, reference_path.open("rb") as right:
+        reference_info = audit_reference_file(reference_path)
+        with path.open("rb") as left, open_mu10_reference(reference_path) as right:
             comparison = compare_streams(left, right)
-        result["provided_reference"] = {
-            "file": str(reference_path),
-            "digest": reference_digest,
-            "matches_known_mu10_reference_hashes": (
-                reference_digest["crc32"] == MU10_REFERENCE["crc32"]
-                and reference_digest["sha1"] == MU10_REFERENCE["sha1"]
-            ),
-        }
+        result["provided_reference"] = reference_info
         result["byte_comparison"] = comparison
     return result
 
@@ -213,9 +251,8 @@ def find_exact_subimage_offsets(needle: bytes, haystack: bytes) -> list[int]:
 
 
 def audit_reference_file(path: pathlib.Path) -> dict[str, object]:
-    if not path.is_file():
-        raise FileNotFoundError(f"MAME MU10 reference image not found: {path}")
-    digest = digest_file(path)
+    with open_mu10_reference(path) as stream:
+        digest = digest_stream(stream)
     if digest["size_bytes"] != WAVE1_SIZE:
         raise ValueError(
             f"MAME MU10 reference must be exactly 0x{WAVE1_SIZE:X} bytes; "
@@ -225,8 +262,13 @@ def audit_reference_file(path: pathlib.Path) -> dict[str, object]:
         digest["crc32"] == MU10_REFERENCE["crc32"]
         and digest["sha1"] == MU10_REFERENCE["sha1"]
     )
+    archive_member = None
+    if zipfile.is_zipfile(path):
+        with zipfile.ZipFile(path, "r") as archive:
+            archive_member = _find_mu10_member_info(archive).filename
     return {
         "file": str(path),
+        "archive_member": archive_member,
         "digest": digest,
         "matches_known_mu10_reference_hashes": matches,
     }
@@ -257,7 +299,13 @@ def audit_wave2(path: pathlib.Path, reference_path: pathlib.Path | None = None) 
         # Wave ROM 2 is small enough that a bounded in-memory subimage search
         # is cheap (512 KiB needle in a 4 MiB reference image).
         needle = path.read_bytes()
-        haystack = reference_path.read_bytes()
+        with open_mu10_reference(reference_path) as stream:
+            haystack = stream.read(WAVE1_SIZE + 1)
+        if len(haystack) != WAVE1_SIZE:
+            raise ValueError(
+                f"MAME MU10 reference must be exactly 0x{WAVE1_SIZE:X} bytes; "
+                f"got {len(haystack)} bytes"
+            )
         offsets = find_exact_subimage_offsets(needle, haystack)
         result["mu10_reference_search"] = {
             "reference": reference_info,
@@ -281,7 +329,7 @@ def main() -> int:
     parser.add_argument("--wave1", type=pathlib.Path,
                         help="local 4 MiB CS1x Wave ROM 1 dump (XR709A00)")
     parser.add_argument("--reference", type=pathlib.Path,
-                        help="optional local 4 MiB MAME MU10 reference (Wave ROM 1 compare / Wave ROM 2 subimage scan)")
+                        help="optional local 4 MiB MAME MU10 raw image or mu10.zip archive (member xr709a0.ic11)")
     parser.add_argument("--wave2", type=pathlib.Path,
                         help="optional local 512 KiB CS1x Wave ROM 2 dump (XS291A00)")
     parser.add_argument("--json", type=pathlib.Path,

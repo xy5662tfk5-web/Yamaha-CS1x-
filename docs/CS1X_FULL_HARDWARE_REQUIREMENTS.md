@@ -1,6 +1,6 @@
 # CS1x full hardware requirements and implementation inventory
 
-Last research pass: 2026-12-01. Primary hardware source: the June 1996 Yamaha CS1x Service Manual, especially the block diagram (printed pp. 8–9), LSI pin descriptions (pp. 16–18), board diagrams, circuit sheets and parts list (pp. 60–63).
+Last research pass: 2026-12-04. Primary hardware source: the June 1996 Yamaha CS1x Service Manual, especially the block diagram (printed pp. 8–9), LSI pin descriptions (pp. 16–18), board diagrams, circuit sheets and parts list (pp. 60–63).
 
 ## Executive conclusion
 
@@ -18,13 +18,13 @@ The main CPU ROM, keyboard MCU's internal program and both physical Wave ROMs ar
 | Function | Service-manual identity / reference | Role in the instrument | Emulation consequence |
 |---|---|---|---|
 | Main host CPU | IC11, HD6413002FP16, Yamaha XQ375A00; H8/3002 | Performance/Multi control, MIDI, panel, memory and SWP00 host interface | H8/3002 core needed only to boot original code; MAME already has this CPU core |
-| Main program ROM | IC15, 272AV***, 8 Mbit = 1 MiB | Main H8 program/firmware | No verified dump in this repository |
+| Main program ROM | IC15, XR725C00 / 272AV***, 8 Mbit = 1 MiB | Main H8 program/firmware | No verified dump in this repository |
 | Main SRAM | IC16 and IC17; block diagram labels two 256K SRAMs; parts list identifies M5M5256CFP-70LL | Battery-backed working/user data memory | Model as two RAM regions; persistent user state is optional for audio playback |
 | Keyboard-scan MCU | MKS2 board, IC1, HD63B05V0D73P, Yamaha XR951A00 | Separate keyboard-side controller; likely scans the key-contact boards and serializes keyboard data to the H8 | Full machine boot needs its internal 4 KiB mask-ROM contents; a host-MIDI plugin can bypass it |
 | Keyboard MCU memory | Integrated in HD63B05V0 family | Hitachi handbook: V0 family has 4 KiB ROM, 192-byte RAM, 31 I/O terminals and a synchronous serial interface; B-speed V0 family is specified up to 2 MHz | This is internal MCU ROM, not a separate socketed ROM chip; no CS1x-specific dump is present |
 | Tone generator | IC18, TC170C120SF-003, Yamaha XQ036A00, SWP00 | AWM tone generator / Standard Wave Processor; 32-note sound engine | Existing project SWP00 port is the reusable core |
 | Wave ROM 1 | IC20, XR709A00 / MX23C3210MC-12, 32 Mbit = 4 MiB | Main AWM2 waveform store | MAME MU10 xr709a0.ic11 is an exact part-number reference candidate; physical CS1x dump/hash comparison still required |
-| Wave ROM 2 | IC21, XS291A00 / MSM534021B, 4 Mbit = 512 KiB | Additional CS1x waveform content | No verified image/dump found in the repository |
+| Wave ROM 2 | IC21, XS291A00 / MSM534021B, 4 Mbit = 512 KiB | Additional CS1x waveform content | DM diagram labels IC21 as Wave ROM 2; strong content lead: the BLUE BOOK describes an extra 0.5 MiB of six PRE12 drum kits (Programs 1–6, MSB 63/LSB 12). IC21-to-PRE12 binding remains a hypothesis; no verified image/dump |
 | SWP00 working DRAM | IC28 in block diagram: DRAM 1M; parts list gives MB81C4256A-70PS and LH64256BZ-70 as 1-Mbit DRAM part options | SWP00 working memory | Runtime RAM, not a firmware/waveform dump; the fitted variant should be read from the board |
 | Audio DAC | UPD63200GS-E1, shown as D/A in the output path | Converts SWP00 digital audio to analog outputs | Not required for a plugin's digital float output; optional for hardware-output modelling |
 | LCD subsystem | LC board XR661B0; LC7985ND controller; custom LCD5853H and LED backlight | Display rendering and backlight | Needed only for a full panel/UI emulation |
@@ -48,13 +48,15 @@ The service manual's parts table identifies the HD63B05V0D73P as a CPU on the MK
 | Image / firmware target | Exact identity | Expected raw size | Current status | Priority |
 |---|---|---:|---|---|
 | Wave ROM 1 | XR709A00 / MX23C3210MC-12 | 4,194,304 bytes | Best lead: MU10 image xr709a0.ic11, CRC32 4261c0bc, SHA-1 5286b933976f9e3a9ca82523b8d591b616cf9479; same Yamaha part number, but a genuine CS1x dump is still needed to confirm byte identity | Critical |
-| Wave ROM 2 | XS291A00 / MSM534021B | 524,288 bytes | No verified dump located; keep it separate from Wave ROM 1 | Critical |
+| Wave ROM 2 | XS291A00 / MSM534021B | 524,288 bytes | No verified dump. High-priority content hypothesis: the matching 0.5 MiB additional PRE12 six-kit drum material; physical IC21 mapping and raw bytes still unverified | Critical |
 | Main H8 ROM | IC15 / 272AV***, 8-Mbit MAIN ROM | 1,048,576 bytes | No verified dump located | Required only for original firmware boot |
 | Keyboard MKS2 MCU program | HD63B05V0D73P / XR951A00, integrated mask ROM | 4,096 bytes (V0-family capacity) | No CS1x-specific dump located; must be read from the MCU or recovered from a legitimate board-level dump | Required only for original keyboard-scanner boot |
 | MU50 sample ROMs | MAME xq057c0.ic18 + xq058c0.ic19 | 2 × 2 MiB | Secondary comparison only; not a CS1x ROM set | Research/reference |
 | MU10 Wave ROM 1 image | MAME xr709a0.ic11 | 4 MiB | Direct same-part-number reference candidate for CS1x Wave ROM 1; not a verified physical CS1x read | High-value lead |
 
 The Wave ROM capacities total 36 Mbit = 4.5 MiB, exactly matching the service-manual CS1x specification. The Main ROM is separate and must not be counted as waveform memory.
+
+**Reference-designator and decoder correction (2026-12-03):** the DM circuit diagram (ManualsLib page 52/61) labels Wave ROM 1 as IC20, Wave ROM 2 as IC21 and the nearby decoder as IC9. The DM component list (ManualsLib page 53/61, printed page 63) explicitly identifies IC9 as TC74HC139AF-TP1 / Yamaha XE462A00 (dual 2-to-4 demultiplexer), and IC12 as SN74HC138NSR / Yamaha XD835A00 (3-to-8 demultiplexer). This corrects the earlier draft that left IC9 as an unresolved choice between the two decoder families. The component identity is now established; the specific enable/input nets, used decoder section/output, ROM chip-select conditions and SWP00 bus base still require schematic-net tracing. The same DM component list identifies IC22 as NJM78L05UA / XJ598A00 regulator; IC22 is not a Wave ROM. Sources: https://www.manualslib.com/manual/4081037/Yamaha-Cs1x.html?page=52 and https://www.manualslib.com/manual/4081037/Yamaha-Cs1x.html?page=53.
 
 Do not use the AN1x pks image or MU50 Main ROM as CS1x firmware. MAME's AN1x skeleton is a useful architectural analogue: it configures an H8/3002 at 16 MHz and a separate HD6305V0 keyboard/panel-side CPU, but marks that model's 4 KiB pks ROM NO_DUMP. The AN1x MCU suffix and program are not proof of CS1x firmware identity.
 
@@ -85,7 +87,7 @@ The hardware contains a UPD63200GS-E1 D/A converter and analog output filtering/
 
 ## 4. What is needed for each implementation target
 
-### Target A — Native AU/VST3/Standalone instrument (recommended first)
+### Target A — Native macOS instrument (AUv2 + Standalone first; VST3 later)
 
 Required:
 1. Verified CS1x Wave ROM 1 and Wave ROM 2 images plus correct SWP00 bus map.
@@ -93,7 +95,7 @@ Required:
 3. CS1x Performance/Multi parameter decoding and exact SWP00 register conversion.
 4. SWP00 audio core and full MIDI event processing.
 5. Effect routing/parameters and sustain/arpeggiator behavior.
-6. Real-time-safe bounded event/voice data structures, deterministic audio callback and plugin wrappers.
+6. Real-time-safe bounded event/voice data structures and deterministic audio callback; AUv2 and Standalone hosts are integrated, while VST3 remains a separate future wrapper target.
 
 Not required initially:
 - H8/3002 CPU emulation.
@@ -129,7 +131,7 @@ This is a significantly larger target; the MKS2 microcontroller firmware is a se
 | MIDI timing | Fixed-capacity 256-event queue and sample-frame block splitting | Prove callback allocation freedom and host integration |
 | H8/3002 host CPU | No CS1x host CPU machine core/ROM map in the project | Only needed for Target B |
 | HD63B05 MKS2 MCU | No model or ROM in the project | Only needed for Target B |
-| AU/VST3 wrappers | Not yet present in the current CMake targets | Required for deliverable plugin builds |
+| Host wrappers | Intel macOS AUv2 and Standalone are integrated with `Cs1xRuntimeSession`; CI builds both, verifies x86_64/minimum macOS metadata, and smoke-launches Standalone | VST3 wrapper/build and host validation remain unimplemented; live Logic insertion/playing still requires user-side verification |
 
 ## 6. Physical donor/reference material found
 

@@ -85,6 +85,17 @@ SysExMessage xgPart(std::uint8_t part, std::uint8_t offset,
     return message;
 }
 
+ 
+void clearElementReserves(MultiModeState& multi) {
+    for (std::uint8_t part = 0; part < MultiModeState::partCount; ++part) {
+        const auto* state = multi.findPart(part);
+        assert(state != nullptr);
+        if (state->elementReserve() == 0)
+            continue;
+        assert(multi.applyXgParameterChange(xgPart(part, 0x00, {0x00})).applied());
+    }
+}
+
 void addSample(Awm2SampleMap& samples, Swp00WaveBusMap& bus) {
     std::string error;
     assert(bus.addWindow({
@@ -226,6 +237,26 @@ void assertPreparedMultiBlockHasNoHeapAllocations() {
     Awm2VoiceMap blockVoices;
     addZone(blockVoices, 1);
     addZone(blockVoices, 2);
+
+    // Exercise the complete sample-frame/SPSC callback with a four-element
+    // XG voice. Each synthetic element maps to its own SWP00 channel.
+    for (const std::uint8_t program : {std::uint8_t{1}, std::uint8_t{2}}) {
+        const auto baseIt = std::find_if(
+            blockVoices.zones().begin(), blockVoices.zones().end(),
+            [program](const Awm2VoiceZone& zone) {
+                return zone.programNumber == program && zone.elementIndex == 0;
+            });
+        assert(baseIt != blockVoices.zones().end());
+        const Awm2VoiceZone baseZone = *baseIt;
+        for (std::uint8_t elementIndex = 1; elementIndex < 4; ++elementIndex) {
+            Awm2VoiceZone zone = baseZone;
+            zone.id = baseZone.id + "-element-" + std::to_string(elementIndex);
+            zone.elementIndex = elementIndex;
+            zone.sourceNote =
+                "synthetic four-element callback fixture; not Yamaha factory data";
+            assert(blockVoices.addZone(zone) == Awm2VoiceMapStatus::Prepared);
+        }
+    }
 
     std::vector<std::uint8_t> rom(256, 0xff);
     for (std::size_t i = 0; i < 128; ++i) {
@@ -544,6 +575,119 @@ void assertPreparedSpscMultiBlockHasNoHeapAllocations() {
     assert(audioTimeline.empty());
     assert(dispatcher.heldNoteCount() == 0);
     assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
+}
+
+void assertPreparedFourElementSpscMultiBlockHasNoHeapAllocations() {
+    Awm2SampleMap samples;
+    Swp00WaveBusMap bus;
+    addSample(samples, bus);
+    Awm2VoiceMap voices;
+    addZone(voices, 1);
+    Awm2VoiceZone baseZone = voices.zones().front();
+    baseZone.id = "midi-block-xg-bank0-program1-element-0";
+    baseZone.bankMsb = 0;
+    baseZone.bankLsb = 0;
+    baseZone.elementIndex = 0;
+    // XG Multi stores Program Number zero-based; the voice resolver uses 1-based IDs.
+    baseZone.programNumber = 2;
+
+    Awm2VoiceMap fourElementVoices;
+    assert(fourElementVoices.addZone(baseZone) ==
+           Awm2VoiceMapStatus::Prepared);
+    for (std::uint8_t elementIndex = 1; elementIndex < 4; ++elementIndex) {
+        Awm2VoiceZone zone = baseZone;
+        zone.id = baseZone.id + "-element-" + std::to_string(elementIndex);
+        zone.elementIndex = elementIndex;
+        zone.sourceNote =
+            "synthetic four-element XG callback fixture; not Yamaha factory data";
+        assert(fourElementVoices.addZone(zone) == Awm2VoiceMapStatus::Prepared);
+    }
+
+    std::vector<std::uint8_t> rom(256, 0xff);
+    for (std::size_t i = 0; i < 128; ++i) {
+        const std::int16_t sample = (i & 8U) ? 12000 : -12000;
+        const auto address = i * 2;
+        rom[address] = static_cast<std::uint8_t>(sample & 0xff);
+        rom[address + 1] = static_cast<std::uint8_t>(
+            (static_cast<std::uint16_t>(sample) >> 8) & 0xff);
+    }
+
+    auto swpStorage = std::make_unique<Swp00>();
+    Swp00& swp = *swpStorage;
+    swp.set_wave_rom(std::move(rom));
+    swp.write_register(0x200 + 0xbe * 2, 0x00);
+    swp.write_register(0x200 + 0xbe * 2 + 1, 0x80);
+    swp.write_register(0x200 + 0x01 * 2, 0x00);
+    swp.write_register(0x200 + 0x01 * 2 + 1, 0x80);
+
+    Swp00VoiceDispatcher dispatcher(swp, fourElementVoices, samples, bus);
+    MultiModeState multi;
+    clearElementReserves(multi);
+    assert(multi.applyXgParameterChange(xgPart(0, 0x01, {0})).applied());
+    assert(multi.applyXgParameterChange(xgPart(0, 0x03, {1})).applied());
+    assert(dispatcher.prepareRealtimeCapacity(1, 4));
+
+    Swp00MidiEventSpscQueue ingress;
+    Swp00MidiEventQueue audioTimeline;
+    std::array<std::uint8_t, 16> release{};
+    release[0] = 0x35;
+
+    Swp00ScheduledMidiEvent on{};
+    on.type = Swp00MidiEventType::NoteOn;
+    on.absoluteFrame = 4;
+    on.midiChannel = 0;
+    on.note = 60;
+    on.value = 100;
+    on.releaseSpeedByPart = release;
+    assert(ingress.enqueue(on));
+
+    Swp00ScheduledMidiEvent sustainDown{};
+    sustainDown.type = Swp00MidiEventType::SustainPedal;
+    sustainDown.absoluteFrame = 8;
+    sustainDown.midiChannel = 0;
+    sustainDown.value = 127;
+    sustainDown.releaseSpeedByPart = release;
+    assert(ingress.enqueue(sustainDown));
+
+    Swp00ScheduledMidiEvent off{};
+    off.type = Swp00MidiEventType::NoteOff;
+    off.absoluteFrame = 12;
+    off.midiChannel = 0;
+    off.note = 60;
+    off.releaseSpeedByPart = release;
+    assert(ingress.enqueue(off));
+
+    Swp00ScheduledMidiEvent sustainUp{};
+    sustainUp.type = Swp00MidiEventType::SustainPedal;
+    sustainUp.absoluteFrame = 20;
+    sustainUp.midiChannel = 0;
+    sustainUp.value = 0;
+    sustainUp.releaseSpeedByPart = release;
+    assert(ingress.enqueue(sustainUp));
+
+    std::array<float, 32> left{};
+    std::array<float, 32> right{};
+    trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
+    const auto rendered = renderSwp00RealtimeMultiPartMidiBlock(
+        swp, dispatcher, ingress, audioTimeline, multi, 0,
+        left.data(), right.data(), left.size(), true);
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+
+    assert(rendered.status == Swp00MidiBlockStatus::Rendered);
+    assert(rendered.eventsProcessed == 4);
+    assert(rendered.ingressEventsTransferred == 4);
+    assert(!rendered.ingressBackpressured);
+    assert(rendered.rejectedEvents == 0);
+    assert(ingress.emptyApprox());
+    assert(audioTimeline.empty());
+    assert(dispatcher.heldNoteCount() == 0);
+    assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
+
+    float peak = 0.0f;
+    for (const auto sample : left)
+        peak = std::max(peak, std::abs(sample));
+    assert(peak > 0.001f);
 }
 
 void assertPanelModeSwitchRoutesWithinOneAudioBlock() {
@@ -2422,6 +2566,7 @@ int main() {
     assertPreparedMultiBlockHasNoHeapAllocations();
     assertPreparedSpscPerformanceBlockHasNoHeapAllocations();
     assertPreparedSpscMultiBlockHasNoHeapAllocations();
+    assertPreparedFourElementSpscMultiBlockHasNoHeapAllocations();
     assertPanelModeSwitchRoutesWithinOneAudioBlock();
     assertCrossModeNoteOffUsesGlobalFifo();
     assertUnifiedResetAllControllersClearsBothEngines();

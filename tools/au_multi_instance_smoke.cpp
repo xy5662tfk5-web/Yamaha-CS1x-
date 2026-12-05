@@ -1,0 +1,515 @@
+#include <AudioToolbox/AudioToolbox.h>
+#include <AudioUnit/AudioUnit.h>
+#include <CoreFoundation/CoreFoundation.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <thread>
+#include <sys/stat.h>
+#include <vector>
+
+namespace {
+
+int fail(const char* message, OSStatus status = noErr) {
+    if (status == noErr)
+        std::fprintf(stderr, "AU multi-instance smoke: %s\n", message);
+    else
+        std::fprintf(stderr, "AU multi-instance smoke: %s (OSStatus %d / 0x%08x)\n",
+                     message, static_cast<int>(status),
+                     static_cast<unsigned>(status));
+    return 1;
+}
+
+bool getOutputFormat(AudioUnit unit, AudioStreamBasicDescription& format) {
+    UInt32 size = sizeof(format);
+    const OSStatus status = AudioUnitGetProperty(
+        unit, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Output, 0,
+        &format, &size);
+    if (status != noErr) {
+        fail("AudioUnitGetProperty(StreamFormat) failed", status);
+        return false;
+    }
+    if ((format.mFormatFlags & kAudioFormatFlagIsFloat) == 0 ||
+        format.mBitsPerChannel != 32 ||
+        format.mChannelsPerFrame == 0 ||
+        format.mChannelsPerFrame > 2 ||
+        format.mSampleRate < 1.0) {
+        std::fprintf(stderr,
+            "AU multi-instance smoke: unsupported output format "
+            "(rate=%.1f, channels=%u, bits=%u, flags=0x%08x)\n",
+            format.mSampleRate, format.mChannelsPerFrame,
+            format.mBitsPerChannel, static_cast<unsigned>(format.mFormatFlags));
+        return false;
+    }
+    return true;
+}
+
+bool render(AudioUnit unit, const AudioStreamBasicDescription& format,
+            Float64 sampleTime, std::vector<float>& renderedSamples,
+            bool& nonZero) {
+    constexpr UInt32 frames = 512;
+    const UInt32 channels = format.mChannelsPerFrame;
+    const bool nonInterleaved =
+        (format.mFormatFlags & kAudioFormatFlagIsNonInterleaved) != 0;
+    std::vector<float> interleaved;
+    std::vector<float> left;
+    std::vector<float> right;
+    struct TwoBufferList {
+        UInt32 count;
+        AudioBuffer buffers[2];
+    } bufferList{};
+
+    if (nonInterleaved) {
+        left.assign(frames, 0.0f);
+        if (channels > 1) right.assign(frames, 0.0f);
+        bufferList.count = channels;
+        bufferList.buffers[0].mNumberChannels = 1;
+        bufferList.buffers[0].mDataByteSize = frames * sizeof(float);
+        bufferList.buffers[0].mData = left.data();
+        if (channels > 1) {
+            bufferList.buffers[1].mNumberChannels = 1;
+            bufferList.buffers[1].mDataByteSize = frames * sizeof(float);
+            bufferList.buffers[1].mData = right.data();
+        }
+    } else {
+        interleaved.assign(static_cast<std::size_t>(frames) * channels, 0.0f);
+        bufferList.count = 1;
+        bufferList.buffers[0].mNumberChannels = channels;
+        bufferList.buffers[0].mDataByteSize =
+            static_cast<UInt32>(interleaved.size() * sizeof(float));
+        bufferList.buffers[0].mData = interleaved.data();
+    }
+
+    AudioTimeStamp timestamp{};
+    timestamp.mFlags = kAudioTimeStampSampleTimeValid;
+    timestamp.mSampleTime = sampleTime;
+    AudioUnitRenderActionFlags flags = 0;
+    const OSStatus status = AudioUnitRender(
+        unit, &flags, &timestamp, 0, frames,
+        reinterpret_cast<AudioBufferList*>(&bufferList));
+    if (status != noErr) {
+        fail("AudioUnitRender failed", status);
+        return false;
+    }
+
+    renderedSamples.assign(static_cast<std::size_t>(frames) * channels, 0.0f);
+    if (nonInterleaved) {
+        for (UInt32 frame = 0; frame < frames; ++frame) {
+            renderedSamples[static_cast<std::size_t>(frame) * channels] = left[frame];
+            if (channels > 1)
+                renderedSamples[static_cast<std::size_t>(frame) * channels + 1] = right[frame];
+        }
+    } else {
+        renderedSamples = interleaved;
+    }
+
+    nonZero = false;
+    const auto audible = [](float value) {
+        return value > 1.0e-7f || value < -1.0e-7f;
+    };
+    if (nonInterleaved) {
+        nonZero = std::any_of(left.begin(), left.end(), audible) ||
+                  std::any_of(right.begin(), right.end(), audible);
+    } else {
+        nonZero = std::any_of(interleaved.begin(), interleaved.end(), audible);
+    }
+    return true;
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    if (argc != 2)
+        return fail("usage: cs1x_au_multi_instance_smoke /path/to/CS1x.component");
+
+    const std::string bundlePath(argv[1]);
+    CFURLRef url = CFURLCreateFromFileSystemRepresentation(
+        kCFAllocatorDefault,
+        reinterpret_cast<const UInt8*>(bundlePath.c_str()),
+        static_cast<CFIndex>(bundlePath.size()), true);
+    if (url == nullptr)
+        return fail("could not create AU bundle URL");
+
+    CFBundleRef bundle = CFBundleCreate(kCFAllocatorDefault, url);
+    CFRelease(url);
+    if (bundle == nullptr || !CFBundleLoadExecutable(bundle)) {
+        if (bundle != nullptr) CFRelease(bundle);
+        return fail("could not load AU bundle executable");
+    }
+
+    const auto factory = reinterpret_cast<AudioComponentFactoryFunction>(
+        CFBundleGetFunctionPointerForName(bundle, CFSTR("CS1xAudioUnitFactory")));
+    if (factory == nullptr) {
+        CFBundleUnloadExecutable(bundle);
+        CFRelease(bundle);
+        return fail("CS1xAudioUnitFactory export is missing");
+    }
+
+    AudioComponentDescription description{};
+    description.componentType = kAudioUnitType_MusicDevice;
+    description.componentSubType = 'CS1X';
+    description.componentManufacturer = 'XYTF';
+    description.componentFlags = 0;
+    description.componentFlagsMask = 0;
+
+    AudioComponent component = AudioComponentRegister(
+        &description, CFSTR("CS1x Multi-Instance Smoke Test"), 1, factory);
+    if (component == nullptr) {
+        CFBundleUnloadExecutable(bundle);
+        CFRelease(bundle);
+        return fail("AudioComponentRegister failed");
+    }
+
+    AudioUnit first = nullptr;
+    AudioUnit second = nullptr;
+    OSStatus status = AudioComponentInstanceNew(component, &first);
+    if (status != noErr || first == nullptr) {
+        CFRelease(bundle);
+        return fail("could not instantiate first AU", status);
+    }
+
+    status = AudioComponentInstanceNew(component, &second);
+    if (status != noErr || second == nullptr) {
+        AudioComponentInstanceDispose(first);
+        CFRelease(bundle);
+        return fail("could not instantiate second AU while first is alive", status);
+    }
+    if (first == second) {
+        AudioComponentInstanceDispose(second);
+        AudioComponentInstanceDispose(first);
+        CFRelease(bundle);
+        return fail("factory returned the same instance pointer twice");
+    }
+
+    status = AudioUnitInitialize(first);
+    if (status == noErr) status = AudioUnitInitialize(second);
+    if (status != noErr) {
+        AudioUnitUninitialize(first);
+        AudioUnitUninitialize(second);
+        AudioComponentInstanceDispose(second);
+        AudioComponentInstanceDispose(first);
+        CFRelease(bundle);
+        return fail("both AU instances could not initialize together", status);
+    }
+
+    AudioStreamBasicDescription firstFormat{};
+    AudioStreamBasicDescription secondFormat{};
+    if (!getOutputFormat(first, firstFormat) ||
+        !getOutputFormat(second, secondFormat) ||
+        firstFormat.mChannelsPerFrame != secondFormat.mChannelsPerFrame ||
+        firstFormat.mFormatFlags != secondFormat.mFormatFlags ||
+        firstFormat.mSampleRate != secondFormat.mSampleRate) {
+        AudioUnitUninitialize(first);
+        AudioUnitUninitialize(second);
+        AudioComponentInstanceDispose(second);
+        AudioComponentInstanceDispose(first);
+        CFRelease(bundle);
+        return fail("simultaneous AU instances did not expose a consistent supported output format");
+    }
+
+    // Factory Presets must enumerate the compatible bank/slot pairs for
+    // each AU instance independently. Bank 1 slot 6 and bank 0 slot 3 are
+    // selected on different instances to prove preset state is not shared.
+    CFArrayRef firstFactoryPresets = nullptr;
+    CFArrayRef secondFactoryPresets = nullptr;
+    UInt32 presetListSize = sizeof(CFArrayRef);
+    status = AudioUnitGetProperty(
+        first, kAudioUnitProperty_FactoryPresets, kAudioUnitScope_Global, 0,
+        &firstFactoryPresets, &presetListSize);
+    if (status == noErr) {
+        presetListSize = sizeof(CFArrayRef);
+        status = AudioUnitGetProperty(
+            second, kAudioUnitProperty_FactoryPresets, kAudioUnitScope_Global, 0,
+            &secondFactoryPresets, &presetListSize);
+    }
+    const char* runtimeBundlePath = std::getenv("CS1X_RUNTIME_BUNDLE");
+    struct stat runtimeBundleStat {};
+    const bool expectFactoryPresets =
+        runtimeBundlePath != nullptr &&
+        ::stat(runtimeBundlePath, &runtimeBundleStat) == 0 &&
+        S_ISDIR(runtimeBundleStat.st_mode);
+    const char* userPerformancePath =
+        std::getenv("CS1X_USER_PERFORMANCE_LIBRARY");
+    struct stat userPerformanceStat {};
+    const bool expectUserPerformance =
+        userPerformancePath != nullptr &&
+        ::stat(userPerformancePath, &userPerformanceStat) == 0 &&
+        S_ISDIR(userPerformanceStat.st_mode);
+    const CFIndex expectedPresetCount = expectFactoryPresets
+        ? (expectUserPerformance ? 258 : 257) : 0;
+    const CFIndex firstPresetCount = firstFactoryPresets != nullptr
+        ? CFArrayGetCount(firstFactoryPresets) : -1;
+    const CFIndex secondPresetCount = secondFactoryPresets != nullptr
+        ? CFArrayGetCount(secondFactoryPresets) : -1;
+    const bool correctPresetCount =
+        firstPresetCount == expectedPresetCount &&
+        secondPresetCount == expectedPresetCount;
+    if (status != noErr || firstFactoryPresets == nullptr ||
+        secondFactoryPresets == nullptr ||
+        firstPresetCount != secondPresetCount || !correctPresetCount) {
+        if (firstFactoryPresets != nullptr) CFRelease(firstFactoryPresets);
+        if (secondFactoryPresets != nullptr) CFRelease(secondFactoryPresets);
+        AudioUnitUninitialize(first);
+        AudioUnitUninitialize(second);
+        AudioComponentInstanceDispose(second);
+        AudioComponentInstanceDispose(first);
+        CFRelease(bundle);
+        return fail(expectFactoryPresets
+                        ? "both AU instances must expose 256 bank slots plus the imported single Performance"
+                        : "fallback AU instances must expose an empty Factory Preset list",
+                    status);
+    }
+
+    if (expectFactoryPresets) {
+    const CFIndex finalPresetIndex = expectUserPerformance ? 257 : 256;
+    const auto* firstSelection =
+        static_cast<const AUPreset*>(CFArrayGetValueAtIndex(
+            firstFactoryPresets, finalPresetIndex));
+    const auto* secondSelection =
+        static_cast<const AUPreset*>(CFArrayGetValueAtIndex(secondFactoryPresets, 2));
+    const SInt32 expectedFinalPresetNumber = expectUserPerformance ? 427 : 299;
+    bool importedMegaHookNameMatches = !expectUserPerformance;
+    if (expectUserPerformance && firstSelection != nullptr &&
+        firstSelection->presetName != nullptr) {
+        char importedName[512] = {};
+        importedMegaHookNameMatches = CFStringGetCString(
+            firstSelection->presetName, importedName, sizeof(importedName),
+            kCFStringEncodingUTF8) &&
+            std::strstr(importedName, "MegaHook") != nullptr &&
+            std::strstr(importedName, "AWM2 MAP MISSING") != nullptr;
+    }
+    if (firstSelection == nullptr || secondSelection == nullptr ||
+        firstSelection->presetNumber != expectedFinalPresetNumber ||
+        secondSelection->presetNumber != 2 ||
+        !importedMegaHookNameMatches) {
+        CFRelease(firstFactoryPresets);
+        CFRelease(secondFactoryPresets);
+        AudioUnitUninitialize(first);
+        AudioUnitUninitialize(second);
+        AudioComponentInstanceDispose(second);
+        AudioComponentInstanceDispose(first);
+        CFRelease(bundle);
+        return fail("Factory Preset list order must encode bank*128+slot");
+    }
+
+    status = AudioUnitSetProperty(
+        first, kAudioUnitProperty_PresentPreset, kAudioUnitScope_Global, 0,
+        firstSelection, sizeof(AUPreset));
+    if (status == noErr) {
+        status = AudioUnitSetProperty(
+            second, kAudioUnitProperty_PresentPreset, kAudioUnitScope_Global, 0,
+            secondSelection, sizeof(AUPreset));
+    }
+    if (status != noErr) {
+        CFRelease(firstFactoryPresets);
+        CFRelease(secondFactoryPresets);
+        AudioUnitUninitialize(first);
+        AudioUnitUninitialize(second);
+        AudioComponentInstanceDispose(second);
+        AudioComponentInstanceDispose(first);
+        CFRelease(bundle);
+        return fail("host could not select independent Factory Presets", status);
+    }
+
+    AUPreset firstCurrentPreset{};
+    AUPreset secondCurrentPreset{};
+    UInt32 currentPresetSize = sizeof(AUPreset);
+    status = AudioUnitGetProperty(
+        first, kAudioUnitProperty_PresentPreset, kAudioUnitScope_Global, 0,
+        &firstCurrentPreset, &currentPresetSize);
+    if (status == noErr) {
+        currentPresetSize = sizeof(AUPreset);
+        status = AudioUnitGetProperty(
+            second, kAudioUnitProperty_PresentPreset, kAudioUnitScope_Global, 0,
+            &secondCurrentPreset, &currentPresetSize);
+    }
+    const bool independentPresetState =
+        status == noErr &&
+        firstCurrentPreset.presetNumber == expectedFinalPresetNumber &&
+        secondCurrentPreset.presetNumber == 2;
+    if (firstCurrentPreset.presetName != nullptr)
+        CFRelease(firstCurrentPreset.presetName);
+    if (secondCurrentPreset.presetName != nullptr)
+        CFRelease(secondCurrentPreset.presetName);
+    if (!independentPresetState) {
+        AudioUnitUninitialize(first);
+        AudioUnitUninitialize(second);
+        AudioComponentInstanceDispose(second);
+        AudioComponentInstanceDispose(first);
+        CFRelease(bundle);
+        return fail("Factory Preset selection must remain isolated per AU instance",
+                    status);
+    }
+
+    // The imported MegaHook selection above verifies that the actual P044
+    // SysEx is enumerable and selectable in AU. Its voice selectors are not
+    // mapped in the current reference Runtime, so restore a mapped fixture
+    // Performance before the audio-isolation assertions below.
+    if (expectUserPerformance) {
+        const auto* mappedFirstSelection =
+            static_cast<const AUPreset*>(
+                CFArrayGetValueAtIndex(firstFactoryPresets, 2));
+        if (mappedFirstSelection == nullptr) {
+            AudioUnitUninitialize(first);
+            AudioUnitUninitialize(second);
+            AudioComponentInstanceDispose(second);
+            AudioComponentInstanceDispose(first);
+            CFRelease(bundle);
+            return fail("mapped fixture Performance is missing from AU preset list");
+        }
+        status = AudioUnitSetProperty(
+            first, kAudioUnitProperty_PresentPreset, kAudioUnitScope_Global, 0,
+            mappedFirstSelection, sizeof(AUPreset));
+        if (status != noErr) {
+            AudioUnitUninitialize(first);
+            AudioUnitUninitialize(second);
+            AudioComponentInstanceDispose(second);
+            AudioComponentInstanceDispose(first);
+            CFRelease(bundle);
+            return fail("could not restore mapped fixture Performance for audio smoke", status);
+        }
+    }
+    } // expectFactoryPresets
+    CFRelease(firstFactoryPresets);
+    CFRelease(secondFactoryPresets);
+
+    // Both independent tracks receive different notes before their first
+    // render callback, matching Logic's normal multitrack scheduling path.
+    status = MusicDeviceMIDIEvent(first, 0x90, 60, 110, 0);
+    if (status != noErr) {
+        AudioUnitUninitialize(first);
+        AudioUnitUninitialize(second);
+        AudioComponentInstanceDispose(second);
+        AudioComponentInstanceDispose(first);
+        CFRelease(bundle);
+        return fail("could not send MIDI note to first AU", status);
+    }
+    status = MusicDeviceMIDIEvent(second, 0x90, 67, 110, 0);
+    if (status != noErr) {
+        AudioUnitUninitialize(first);
+        AudioUnitUninitialize(second);
+        AudioComponentInstanceDispose(second);
+        AudioComponentInstanceDispose(first);
+        CFRelease(bundle);
+        return fail("could not send MIDI note to second AU", status);
+    }
+
+    // Logic can deliver bursts of controller automation around region/track
+    // changes. Deliberately exceed the fixed MIDI ingress capacity on BOTH
+    // instances. A full/busy per-instance queue must be accounted for locally
+    // and must never be surfaced as an Audio Unit error to the host.
+    for (UInt32 event = 0; event < 600; ++event) {
+        const UInt8 value = static_cast<UInt8>(event & 0x7fU);
+        status = MusicDeviceMIDIEvent(first, 0xb0, 1, value, 0);
+        if (status != noErr) {
+            AudioUnitUninitialize(first);
+            AudioUnitUninitialize(second);
+            AudioComponentInstanceDispose(second);
+            AudioComponentInstanceDispose(first);
+            CFRelease(bundle);
+            return fail("first AU rejected a dense MIDI controller burst", status);
+        }
+        status = MusicDeviceMIDIEvent(second, 0xb0, 1, value, 0);
+        if (status != noErr) {
+            AudioUnitUninitialize(first);
+            AudioUnitUninitialize(second);
+            AudioComponentInstanceDispose(second);
+            AudioComponentInstanceDispose(first);
+            CFRelease(bundle);
+            return fail("second AU rejected a dense MIDI controller burst", status);
+        }
+    }
+
+    std::vector<float> firstSamples;
+    std::vector<float> secondSamples;
+    bool firstAudible = false;
+    bool secondAudible = false;
+    const bool firstRendered =
+        render(first, firstFormat, 0.0, firstSamples, firstAudible);
+    const bool secondRendered =
+        render(second, secondFormat, 0.0, secondSamples, secondAudible);
+    if (!firstRendered || !secondRendered || !firstAudible || !secondAudible ||
+        firstSamples.size() != secondSamples.size()) {
+        AudioUnitUninitialize(first);
+        AudioUnitUninitialize(second);
+        AudioComponentInstanceDispose(second);
+        AudioComponentInstanceDispose(first);
+        CFRelease(bundle);
+        return fail("both simultaneous AU instances must produce audible output");
+    }
+
+    double outputDifference = 0.0;
+    for (std::size_t i = 0; i < firstSamples.size(); ++i)
+        outputDifference += std::abs(
+            static_cast<double>(firstSamples[i]) -
+            static_cast<double>(secondSamples[i]));
+    if (outputDifference < 0.01) {
+        AudioUnitUninitialize(first);
+        AudioUnitUninitialize(second);
+        AudioComponentInstanceDispose(second);
+        AudioComponentInstanceDispose(first);
+        CFRelease(bundle);
+        return fail("two AU instances rendered identical audio despite different MIDI notes");
+    }
+
+    // Exercise the actual callback concurrency that occurs when Logic's
+    // MIDI scheduler feeds a track while its audio render thread is active.
+    // Both AU instances receive note-on/off bursts from a producer thread as
+    // the main thread continues rendering each track.
+    std::atomic<bool> producerFailed{false};
+    std::thread midiProducer([&]() {
+        for (UInt32 event = 0; event < 800; ++event) {
+            const UInt8 noteA = static_cast<UInt8>(48 + (event % 24));
+            const UInt8 noteB = static_cast<UInt8>(60 + (event % 24));
+            const UInt32 statusA = (event & 1U) ? 0x80U : 0x90U;
+            const UInt32 statusB = (event & 1U) ? 0x80U : 0x90U;
+            if (MusicDeviceMIDIEvent(first, statusA, noteA,
+                                     (event & 1U) ? 0U : 90U, 0) != noErr)
+                producerFailed.store(true, std::memory_order_relaxed);
+            if (MusicDeviceMIDIEvent(second, statusB, noteB,
+                                     (event & 1U) ? 0U : 100U, 0) != noErr)
+                producerFailed.store(true, std::memory_order_relaxed);
+        }
+    });
+
+    bool concurrentRenderFailed = false;
+    for (UInt32 block = 1; block <= 32; ++block) {
+        bool ignoredAudibleA = false;
+        bool ignoredAudibleB = false;
+        std::vector<float> concurrentA;
+        std::vector<float> concurrentB;
+        if (!render(first, firstFormat, 512.0 * block,
+                    concurrentA, ignoredAudibleA) ||
+            !render(second, secondFormat, 512.0 * block,
+                    concurrentB, ignoredAudibleB)) {
+            concurrentRenderFailed = true;
+            break;
+        }
+    }
+    midiProducer.join();
+    if (producerFailed.load(std::memory_order_relaxed) || concurrentRenderFailed) {
+        AudioUnitUninitialize(first);
+        AudioUnitUninitialize(second);
+        AudioComponentInstanceDispose(second);
+        AudioComponentInstanceDispose(first);
+        CFRelease(bundle);
+        return fail("concurrent MIDI scheduling and AU rendering failed");
+    }
+
+    AudioUnitUninitialize(second);
+    AudioUnitUninitialize(first);
+    AudioComponentInstanceDispose(second);
+    AudioComponentInstanceDispose(first);
+    CFBundleUnloadExecutable(bundle);
+    CFRelease(bundle);
+
+    std::puts("PASS: two independent CS1x AU instances initialized simultaneously; "
+              "MIDI/render state is isolated per track.");
+    return 0;
+}
