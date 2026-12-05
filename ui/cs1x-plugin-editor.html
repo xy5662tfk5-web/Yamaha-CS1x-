@@ -222,6 +222,8 @@ body.settings-open #host-settings-panel{display:flex}
   let suppressPresetEvents = false;
   let lastConfirmedBank = null;
   let lastConfirmedSlot = null;
+  let requestedPerformanceBank = null;
+  let requestedPerformanceSlot = null;
 
   function fillPerformanceSlots(bankIndex, selectedSlot) {
     const bank = presetCatalog.banks.find(item => item.index === bankIndex);
@@ -303,6 +305,8 @@ body.settings-open #host-settings-panel{display:flex}
       presetStatus.textContent = 'This preset needs an AWM2 voice/sample map and cannot be played yet';
       return;
     }
+    requestedPerformanceBank = bank;
+    requestedPerformanceSlot = slot;
     presetStatus.textContent = 'Switching Performance…';
     post({kind:'performancePreset', bank, slot});
   }
@@ -327,6 +331,8 @@ body.settings-open #host-settings-panel{display:flex}
     if (accepted) {
       presetStatus.textContent = 'Selection queued — waiting for the next audio block…';
     } else {
+      requestedPerformanceBank = null;
+      requestedPerformanceSlot = null;
       presetStatus.textContent = 'Preset unavailable in the loaded AWM2 voice map';
     }
   };
@@ -338,9 +344,13 @@ body.settings-open #host-settings-panel{display:flex}
     }
     if (bank < 0 || slot < 0) return;
     const changed = bank !== lastConfirmedBank || slot !== lastConfirmedSlot;
-    if (!changed) return;
+    const confirmsRequest =
+      bank === requestedPerformanceBank && slot === requestedPerformanceSlot;
+    if (!changed && !confirmsRequest) return;
     lastConfirmedBank = bank;
     lastConfirmedSlot = slot;
+    requestedPerformanceBank = null;
+    requestedPerformanceSlot = null;
     const bankEntry = presetCatalog.banks.find(item => item.index === bank);
     if (!bankEntry) return;
     suppressPresetEvents = true;
