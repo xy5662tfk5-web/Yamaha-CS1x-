@@ -774,7 +774,8 @@ Swp00HostInputStatus Cs1xRuntimeSession::enqueuePanelControlAtFrameOffsetNonBloc
 
 bool Cs1xRuntimeSession::requestPerformanceProgramChange(
     std::uint8_t program) noexcept {
-    if (!ready_ || !performanceBankLoaded_ ||
+    if (!ready_ || !performanceBankLoaded_ || program >= 128 ||
+        panel_.audioMode() != Cs1xPanelMode::Performance ||
         !performanceSlotAvailable_[program])
         return false;
     pendingPerformanceSlot_.store(static_cast<std::int32_t>(program),
@@ -787,6 +788,7 @@ void Cs1xRuntimeSession::applyPendingPerformanceSelection() noexcept {
         pendingPerformanceSlot_.exchange(-1, std::memory_order_acq_rel);
     if (requested < 0 || requested >= 128 ||
         !performanceBankLoaded_ ||
+        panel_.audioMode() != Cs1xPanelMode::Performance ||
         !performanceSlotAvailable_[static_cast<std::size_t>(requested)] ||
         requested == currentPerformanceSlot_.load(std::memory_order_relaxed))
         return;
