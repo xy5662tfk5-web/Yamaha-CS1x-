@@ -508,6 +508,19 @@ std::string defaultCs1xRuntimeBundleDirectory() {
     return {};
 }
 
+std::string defaultCs1xPerformanceLibraryDirectory() {
+    if (const char* overridePath = std::getenv("CS1X_USER_PERFORMANCE_LIBRARY")) {
+        if (*overridePath != '\0') return overridePath;
+    }
+    if (const char* home = std::getenv("HOME")) {
+        if (*home != '\0') {
+            return (fs::path(home) / "Library" / "Application Support" /
+                    "Yamaha CS1x" / "Performances").string();
+        }
+    }
+    return {};
+}
+
 Cs1xRuntimeSession::Cs1xRuntimeSession()
     : panel_(performance_, multi_),
       dispatcher_(swp_, voices_, samples_, busMap_) {
@@ -866,6 +879,83 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
     return true;
 }
 
+bool Cs1xRuntimeSession::loadPerformanceLibraryDirectory(
+    const std::string& directory, std::string* error) {
+    if (error) error->clear();
+    if (!ready_ || !host_)
+        return fail(error, "Load the Runtime Bundle before importing User Performances");
+    if (directory.empty()) return true;
+
+    std::error_code ec;
+    if (!fs::exists(directory, ec)) return !ec;
+    const auto root = fs::canonical(fs::path(directory), ec);
+    if (ec || !fs::is_directory(root))
+        return fail(error, "User Performance library is not a directory");
+
+    std::vector<fs::path> files;
+    for (fs::directory_iterator it(root, fs::directory_options::skip_permission_denied, ec),
+                                end;
+         !ec && it != end; it.increment(ec)) {
+        if (!it->is_regular_file()) continue;
+        auto extension = it->path().extension().string();
+        std::transform(extension.begin(), extension.end(), extension.begin(),
+                       [](unsigned char ch) {
+                           return static_cast<char>(std::tolower(ch));
+                       });
+        if (extension == ".syx" || extension == ".sx")
+            files.push_back(it->path());
+    }
+    if (ec)
+        return fail(error, "Could not enumerate User Performance library: " +
+                           ec.message());
+    std::sort(files.begin(), files.end());
+
+    for (const auto& path : files) {
+        const auto bankName = path.stem().string();
+        const auto duplicate = std::find_if(
+            performanceBanks_.begin(), performanceBanks_.end(),
+            [&bankName](const RuntimePerformanceBank& bank) {
+                return bank.name == bankName;
+            });
+        if (duplicate != performanceBanks_.end()) continue;
+        if (performanceBanks_.size() >= 256)
+            return fail(error, "User Performance library exceeds the 256-bank AU limit");
+
+        std::vector<std::uint8_t> bytes;
+        try {
+            bytes = RomImage::load(path.string()).bytes();
+        } catch (const std::exception& exception) {
+            return fail(error, "Could not read User Performance " + path.filename().string() +
+                               ": " + exception.what());
+        }
+
+        const auto messages = splitSysEx(bytes);
+        Performance source;
+        if (!parsePerformance(messages, source, true) || source.addressPage != 0x70)
+            return fail(error, "User Performance " + path.filename().string() +
+                               " is not one checksum-valid seven-packet CS1x User Performance");
+
+        DecodedPerformance decoded;
+        std::string detail;
+        if (!decodePerformance(source, decoded, true, &detail))
+            return fail(error, "User Performance " + path.filename().string() +
+                               " decode failed: " + detail);
+
+        RuntimePerformanceBank bank;
+        bank.name = bankName;
+        bank.slotPresent[source.slot] = true;
+        bank.performances[source.slot] = std::move(decoded);
+        std::string mapError;
+        bank.slotAvailable[source.slot] =
+            performanceHasVoiceZones(bank.performances[source.slot], voices_, &mapError);
+        if (bank.slotAvailable[source.slot])
+            bank.firstPlayableSlot = static_cast<std::int16_t>(source.slot);
+
+        performanceBanks_.push_back(std::move(bank));
+    }
+    return true;
+}
+
 Swp00HostInputStatus Cs1xRuntimeSession::enqueueMidi(
     std::uint8_t status, std::uint8_t data1, std::uint8_t data2) noexcept {
     if (!ready_ || !host_) return Swp00HostInputStatus::InvalidMessage;
@@ -1030,7 +1120,7 @@ bool Cs1xRuntimeSession::requestPerformancePreset(
     std::size_t bankIndex, std::size_t slot) noexcept {
     if (!ready_ || panel_.audioMode() != Cs1xPanelMode::Performance ||
         bankIndex >= performanceBanks_.size() || bankIndex > 255 ||
-        slot >= 128 || !performanceBanks_[bankIndex].slotAvailable[slot])
+        slot >= 128 || !performanceBanks_[bankIndex].slotPresent[slot])
         return false;
 
     pendingPerformanceSelection_.store(
@@ -1051,7 +1141,7 @@ void Cs1xRuntimeSession::applyPendingPerformanceSelection() noexcept {
         return;
 
     const auto& bank = performanceBanks_[targetBank];
-    if (!bank.slotAvailable[targetSlot])
+    if (!bank.slotPresent[targetSlot])
         return;
 
     const auto currentBank =
