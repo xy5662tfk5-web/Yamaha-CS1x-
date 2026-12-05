@@ -788,8 +788,7 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
                                        std::memory_order_release);
     currentPerformanceSlot_.store(nextCurrentPerformanceSlot,
                                   std::memory_order_release);
-    pendingPerformanceBankIndex_.store(-1, std::memory_order_release);
-    pendingPerformanceSlot_.store(-1, std::memory_order_release);
+    pendingPerformanceSelection_.store(-1, std::memory_order_release);
     releaseByLayer_ = nextReleaseByLayer;
     releaseByPart_ = nextReleaseByPart;
     swp_.set_wave_rom(std::move(logicalWaveAddressSpace));
@@ -928,11 +927,25 @@ std::string Cs1xRuntimeSession::performancePresetName(
 bool Cs1xRuntimeSession::requestPerformanceBankSelect(
     std::uint8_t bankIndex) noexcept {
     if (!ready_ || panel_.audioMode() != Cs1xPanelMode::Performance ||
-        static_cast<std::size_t>(bankIndex) >= performanceBanks_.size() ||
-        performanceBanks_[bankIndex].firstPlayableSlot < 0)
+        static_cast<std::size_t>(bankIndex) >= performanceBanks_.size())
         return false;
-    pendingPerformanceBankIndex_.store(
-        static_cast<std::int32_t>(bankIndex), std::memory_order_release);
+
+    const auto& bank = performanceBanks_[bankIndex];
+    if (bank.firstPlayableSlot < 0) return false;
+
+    const auto pending = pendingPerformanceSelection_.load(
+        std::memory_order_acquire);
+    auto slot = pending >= 0
+        ? static_cast<std::size_t>(pending % 128)
+        : static_cast<std::size_t>(std::max<std::int16_t>(
+              0, currentPerformanceSlot_.load(std::memory_order_acquire)));
+    if (slot >= 128 || !bank.slotAvailable[slot])
+        slot = static_cast<std::size_t>(bank.firstPlayableSlot);
+
+    pendingPerformanceSelection_.store(
+        static_cast<std::int32_t>(static_cast<std::size_t>(bankIndex) * 128U +
+                                  slot),
+        std::memory_order_release);
     return true;
 }
 
@@ -942,48 +955,56 @@ bool Cs1xRuntimeSession::requestPerformanceProgramChange(
         panel_.audioMode() != Cs1xPanelMode::Performance)
         return false;
 
-    const auto pendingBank =
-        pendingPerformanceBankIndex_.load(std::memory_order_acquire);
-    const auto bankIndex = pendingBank >= 0
-        ? pendingBank
-        : currentPerformanceBankIndex_.load(std::memory_order_acquire);
-    if (bankIndex < 0 ||
-        static_cast<std::size_t>(bankIndex) >= performanceBanks_.size() ||
-        !performanceBanks_[static_cast<std::size_t>(bankIndex)]
-             .slotAvailable[program])
+    const auto pending = pendingPerformanceSelection_.load(
+        std::memory_order_acquire);
+    const auto bankIndex = pending >= 0
+        ? static_cast<std::size_t>(pending / 128)
+        : static_cast<std::size_t>(std::max<std::int16_t>(
+              0, currentPerformanceBankIndex_.load(std::memory_order_acquire)));
+    if (bankIndex >= performanceBanks_.size() ||
+        !performanceBanks_[bankIndex].slotAvailable[program])
         return false;
 
-    pendingPerformanceSlot_.store(static_cast<std::int32_t>(program),
-                                  std::memory_order_release);
+    pendingPerformanceSelection_.store(
+        static_cast<std::int32_t>(bankIndex * 128U + program),
+        std::memory_order_release);
+    return true;
+}
+
+bool Cs1xRuntimeSession::requestPerformancePreset(
+    std::size_t bankIndex, std::size_t slot) noexcept {
+    if (!ready_ || panel_.audioMode() != Cs1xPanelMode::Performance ||
+        bankIndex >= performanceBanks_.size() || bankIndex > 255 ||
+        slot >= 128 || !performanceBanks_[bankIndex].slotAvailable[slot])
+        return false;
+
+    pendingPerformanceSelection_.store(
+        static_cast<std::int32_t>(bankIndex * 128U + slot),
+        std::memory_order_release);
     return true;
 }
 
 void Cs1xRuntimeSession::applyPendingPerformanceSelection() noexcept {
-    const auto requestedBank =
-        pendingPerformanceBankIndex_.exchange(-1, std::memory_order_acq_rel);
-    const auto requestedSlot =
-        pendingPerformanceSlot_.exchange(-1, std::memory_order_acq_rel);
+    const auto requested =
+        pendingPerformanceSelection_.exchange(-1, std::memory_order_acq_rel);
+    if (requested < 0 || panel_.audioMode() != Cs1xPanelMode::Performance)
+        return;
+
+    const auto targetBank = static_cast<std::size_t>(requested / 128);
+    const auto targetSlot = static_cast<std::size_t>(requested % 128);
+    if (targetBank >= performanceBanks_.size() || targetSlot >= 128)
+        return;
+
+    const auto& bank = performanceBanks_[targetBank];
+    if (!bank.slotAvailable[targetSlot])
+        return;
+
     const auto currentBank =
         currentPerformanceBankIndex_.load(std::memory_order_relaxed);
-    const auto targetBank = requestedBank >= 0 ? requestedBank : currentBank;
-    if (targetBank < 0 ||
-        static_cast<std::size_t>(targetBank) >= performanceBanks_.size() ||
-        panel_.audioMode() != Cs1xPanelMode::Performance)
-        return;
-
-    const auto& bank = performanceBanks_[static_cast<std::size_t>(targetBank)];
-    auto targetSlot = requestedSlot >= 0
-        ? requestedSlot
-        : currentPerformanceSlot_.load(std::memory_order_relaxed);
-    if (targetSlot < 0 || targetSlot >= 128 ||
-        !bank.slotAvailable[static_cast<std::size_t>(targetSlot)])
-        targetSlot = bank.firstPlayableSlot;
-    if (targetSlot < 0 || targetSlot >= 128)
-        return;
-
     const auto currentSlot =
         currentPerformanceSlot_.load(std::memory_order_relaxed);
-    if (targetBank == currentBank && targetSlot == currentSlot)
+    if (static_cast<std::int16_t>(targetBank) == currentBank &&
+        static_cast<std::int16_t>(targetSlot) == currentSlot)
         return;
 
     // Release every Performance-mode MIDI channel using the caller-supplied
@@ -993,15 +1014,13 @@ void Cs1xRuntimeSession::applyPendingPerformanceSelection() noexcept {
         const auto released =
             dispatcher_.allNotesOffRealtime(channel, releaseByLayer_);
         if (released.status != Swp00AllNotesOffStatus::Completed) {
-            pendingPerformanceBankIndex_.store(
-                targetBank, std::memory_order_release);
-            pendingPerformanceSlot_.store(
-                targetSlot, std::memory_order_release);
+            pendingPerformanceSelection_.store(
+                requested, std::memory_order_release);
             return;
         }
     }
 
-    performance_ = bank.performances[static_cast<std::size_t>(targetSlot)];
+    performance_ = bank.performances[targetSlot];
     panel_.refreshPerformanceBase();
     currentPerformanceBankIndex_.store(
         static_cast<std::int16_t>(targetBank), std::memory_order_release);
