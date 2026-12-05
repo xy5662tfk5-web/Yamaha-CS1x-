@@ -896,8 +896,10 @@ std::string Cs1xRuntimeSession::performanceBankName(
 
 std::string Cs1xRuntimeSession::performancePresetName(
     std::size_t bankIndex, std::size_t slot) const {
-    if (!isPerformanceSlotAvailable(bankIndex, slot)) return {};
+    if (bankIndex >= performanceBanks_.size() || slot >= 128) return {};
 
+    // Preserve names for unavailable slots so the Standalone browser can show
+    // the full archive while disabling entries missing AWM2 voice/sample maps.
     const auto& common =
         performanceBanks_[bankIndex].performances[slot].common;
     std::string performanceName;
