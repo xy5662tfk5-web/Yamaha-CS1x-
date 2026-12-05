@@ -366,7 +366,7 @@ int main() {
     // or any ROM/sample files to be rewritten.
     const auto userPerformanceLibrary = root / "UserPerformances";
     fs::create_directories(userPerformanceLibrary);
-    writeBytes(userPerformanceLibrary / "044_LD_MegaHook.SYX",
+    writeBytes(userPerformanceLibrary / "04_LD_MegaHook.SYX",
         makePerformanceSysEx(0x3f, 4, 43, 0x70, 43, "MegaHook"));
     assert(testSession.loadPerformanceLibraryDirectory(
         userPerformanceLibrary.string(), &error));
