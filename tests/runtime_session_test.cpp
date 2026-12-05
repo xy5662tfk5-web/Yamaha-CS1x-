@@ -324,8 +324,8 @@ int main() {
     assert(testSession.performanceBankCount() == 4);
     assert(testSession.performanceBankName(0) == "AnalogPower");
     assert(testSession.performanceBankName(1) == "LondonCD");
-    assert(testSession.performanceBankName(2) == "03_SingleMapped");
-    assert(testSession.performanceBankName(3) == "04_044_LD_MegaHook");
+    assert(testSession.performanceBankName(2) == "SingleMapped");
+    assert(testSession.performanceBankName(3) == "044_LD_MegaHook");
     assert(testSession.isPerformanceSlotPresent(2, 7));
     assert(testSession.isPerformanceSlotAvailable(2, 7));
     assert(testSession.performancePresetName(2, 7) ==
