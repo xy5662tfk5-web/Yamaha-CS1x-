@@ -116,6 +116,22 @@ bool Swp00VoiceDispatcher::prepareRealtimeCapacity(
     return freeHeldNoteSlots_.size() + heldNotes_.size() == preparedHeldNoteGroups_ + 1U;
 }
 
+void Swp00VoiceDispatcher::resetForRuntimeReplacement() noexcept {
+    // The caller has stopped all producers and the audio callback. Return
+    // active HeldNote storage to its prepared pool before clearing the
+    // hardware/software ownership tables.
+    for (auto& held : heldNotes_)
+        recycleUnusedHeldNote(std::move(held));
+    heldNotes_.clear();
+
+    voiceOwners_.fill(VoiceOwner{});
+    envelopeBaselines_.fill(EnvelopeBaseline{});
+    sustainPedalDown_.fill(false);
+    performancePitchBend_.fill(8192);
+    nextReleaseOrder_ = 1;
+    stolenReleaseTailCount_.store(0, std::memory_order_relaxed);
+}
+
 bool Swp00VoiceDispatcher::canAddHeldNoteGroup(
     std::size_t voiceCount) const noexcept {
     if (!hasPreparedRealtimeCapacity())
