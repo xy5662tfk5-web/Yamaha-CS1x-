@@ -349,6 +349,7 @@ private:
     NSMutableArray *banks = [NSMutableArray array];
     const auto bankCount = _engine->performanceBankCount();
     for (std::size_t bank = 0; bank < bankCount; ++bank) {
+        if (_engine->performancePresetCount(bank) == 0) continue;
         NSMutableArray *slots = [NSMutableArray array];
         for (std::size_t slot = 0; slot < 128; ++slot) {
             if (!_engine->isPerformanceSlotAvailable(bank, slot)) continue;
