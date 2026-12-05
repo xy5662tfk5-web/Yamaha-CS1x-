@@ -707,8 +707,8 @@ private:
     NSWindow *_window;
     WKWebView *_webView;
     std::string _selectedAudioDeviceUID;
-    UInt32 _selectedAudioBufferFrames{};
-    SInt32 _selectedMidiInputUniqueID{};
+    UInt32 _selectedAudioBufferFrames;
+    SInt32 _selectedMidiInputUniqueID;
 }
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
     (void)notification;
