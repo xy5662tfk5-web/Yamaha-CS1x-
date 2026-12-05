@@ -302,9 +302,11 @@ body.settings-open #host-settings-panel{display:flex}
       empty.textContent = '—';
       slotSelect.appendChild(empty);
       slotSelect.disabled = true;
-      presetStatus.textContent = presetCatalog.runtimeReady
-        ? 'Runtime active, but performance=banks is not configured'
-        : 'File → Load Verified Runtime Bundle…';
+      presetStatus.textContent = presetCatalog.audioUnitHost
+        ? 'No compatible Factory Presets are exposed by this AU Runtime'
+        : (presetCatalog.runtimeReady
+          ? 'Runtime active, but performance=banks is not configured'
+          : 'File → Load Verified Runtime Bundle…');
     }
     suppressPresetEvents = false;
   };
@@ -388,6 +390,14 @@ body.settings-open #host-settings-panel{display:flex}
   const engineRate = document.getElementById('engine-rate');
   const hostDiagnostics = document.getElementById('host-diagnostics');
   const hostSettingsStatus = document.getElementById('host-settings-status');
+  window.cs1xSetAudioUnitMode = enabled => {
+    if (!enabled) return;
+    // Logic owns audio-device, buffer and MIDI-input routing for an AU.
+    // These controls exist only in the Standalone host.
+    settingsToggle.hidden = true;
+    settingsPanel.style.display = 'none';
+    document.body.classList.remove('settings-open');
+  };
   let hostSettings = null;
   let updatingHostControls = false;
 
