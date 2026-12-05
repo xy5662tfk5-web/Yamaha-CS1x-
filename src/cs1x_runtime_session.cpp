@@ -541,7 +541,7 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
     fs::path wave1Path, wave2Path, performancePath;
     if (!resolveBundleFile(root, getPath("wave_rom_1"), wave1Path, error) ||
         !resolveBundleFile(root, getPath("wave_rom_2"), wave2Path, error) ||
-        !resolveBundleFile(root, getPath("performance"), performancePath, error))
+        !resolveBundlePath(root, getPath("performance"), performancePath, error))
         return false;
 
     // Check ROM file sizes before allocating their complete contents. This
@@ -602,43 +602,78 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
                            std::to_string(expectedWave2Crc) + ", loaded " +
                            std::to_string(romAudit[1].crc32));
 
-    std::vector<std::uint8_t> performanceBytes;
-    try {
-        performanceBytes = RomImage::load(performancePath.string()).bytes();
-    } catch (const std::exception& exception) {
-        return fail(error, std::string("Could not read Performance SysEx: ") +
-                           exception.what());
-    }
-    const auto messages = splitSysEx(performanceBytes);
     Performance parsedPerformance;
     DecodedPerformance nextPerformance;
-    std::array<DecodedPerformance, 128> nextBankPerformances{};
-    std::array<bool, 128> nextBankSlotAvailable{};
-    bool nextPerformanceBankLoaded = false;
-    std::int16_t nextCurrentPerformanceSlot = -1;
+    std::vector<PerformanceBank> parsedPerformanceBanks;
+    std::vector<std::string> parsedPerformanceBankNames;
     std::string detail;
 
-    // Accept either one seven-packet edit-buffer Performance or a complete
-    // checksum-valid 128-slot bank. The bank is decoded up front; no SysEx
-    // parsing, file I/O or dynamic allocation is performed by the audio thread.
-    auto parsedBank = parsePerformanceBank(messages, true);
-    if (parsedBank.complete) {
-        if (parsedBank.performances.size() != nextBankPerformances.size())
-            return fail(error, "Performance bank must contain exactly 128 slots");
-        for (std::size_t slot = 0; slot < parsedBank.performances.size(); ++slot) {
-            if (!decodePerformance(parsedBank.performances[slot],
-                                   nextBankPerformances[slot], true, &detail)) {
-                return fail(error, "Performance bank slot " +
-                                   std::to_string(slot + 1) +
-                                   " decode failed: " + detail);
-            }
+    const auto parseBankFile = [&](const fs::path& bankPath) -> bool {
+        std::vector<std::uint8_t> bytes;
+        try {
+            bytes = RomImage::load(bankPath.string()).bytes();
+        } catch (const std::exception& exception) {
+            return fail(error, "Could not read Performance bank " +
+                               bankPath.filename().string() + ": " +
+                               exception.what());
         }
-        nextPerformanceBankLoaded = true;
+        auto bank = parsePerformanceBank(splitSysEx(bytes), true);
+        if (!bank.complete || bank.performances.size() != 128) {
+            return fail(error, "Performance bank " +
+                               bankPath.filename().string() +
+                               " is not a complete checksum-valid 128-slot bank");
+        }
+        parsedPerformanceBanks.push_back(std::move(bank));
+        parsedPerformanceBankNames.push_back(bankPath.stem().string());
+        return true;
+    };
+
+    if (fs::is_directory(performancePath)) {
+        // Directory mode accepts a library folder containing complete banks.
+        // Paths are sorted for stable CC0 bank numbering across launches.
+        std::vector<fs::path> bankFiles;
+        std::error_code iteratorError;
+        for (fs::recursive_directory_iterator it(
+                 performancePath, fs::directory_options::skip_permission_denied,
+                 iteratorError), end;
+             !iteratorError && it != end; it.increment(iteratorError)) {
+            if (!it->is_regular_file()) continue;
+            auto extension = it->path().extension().string();
+            std::transform(extension.begin(), extension.end(), extension.begin(),
+                           [](unsigned char ch) {
+                               return static_cast<char>(std::tolower(ch));
+                           });
+            if (extension == ".bank" || extension == ".syx" ||
+                extension == ".sx")
+                bankFiles.push_back(it->path());
+        }
+        if (iteratorError)
+            return fail(error, "Could not enumerate Performance library directory: " +
+                               iteratorError.message());
+        std::sort(bankFiles.begin(), bankFiles.end());
+        for (const auto& bankFile : bankFiles)
+            if (!parseBankFile(bankFile)) return false;
+        if (parsedPerformanceBanks.empty())
+            return fail(error, "Performance library directory contains no complete .bank/.syx/.sx 128-slot banks");
     } else {
-        if (!parsePerformance(messages, parsedPerformance, true))
-            return fail(error, "Performance SysEx must contain one complete checksum-valid Performance or a complete 128-slot bank");
-        if (!decodePerformance(parsedPerformance, nextPerformance, true, &detail))
-            return fail(error, "Performance SysEx decode failed: " + detail);
+        std::vector<std::uint8_t> performanceBytes;
+        try {
+            performanceBytes = RomImage::load(performancePath.string()).bytes();
+        } catch (const std::exception& exception) {
+            return fail(error, std::string("Could not read Performance SysEx: ") +
+                               exception.what());
+        }
+        const auto messages = splitSysEx(performanceBytes);
+        auto parsedBank = parsePerformanceBank(messages, true);
+        if (parsedBank.complete) {
+            parsedPerformanceBanks.push_back(std::move(parsedBank));
+            parsedPerformanceBankNames.push_back(performancePath.stem().string());
+        } else {
+            if (!parsePerformance(messages, parsedPerformance, true))
+                return fail(error, "Performance SysEx must contain one complete checksum-valid Performance or a complete 128-slot bank");
+            if (!decodePerformance(parsedPerformance, nextPerformance, true, &detail))
+                return fail(error, "Performance SysEx decode failed: " + detail);
+        }
     }
 
     Swp00WaveBusMap nextBus;
@@ -656,24 +691,57 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
                          nextSamples, allowHypothesis,
                          bundleHasElementIndex, error))
         return false;
-    if (nextPerformanceBankLoaded) {
-        // Each bank slot is independently screened against the loaded AWM2
-        // voice/sample/control catalogue. Incompatible slots remain disabled.
-        std::int16_t firstPlayableSlot = -1;
-        for (std::size_t slot = 0; slot < nextBankPerformances.size(); ++slot) {
-            std::string slotError;
-            nextBankSlotAvailable[slot] =
-                performanceHasVoiceZones(nextBankPerformances[slot],
-                                          nextVoices, &slotError);
-            if (nextBankSlotAvailable[slot] && firstPlayableSlot < 0)
-                firstPlayableSlot = static_cast<std::int16_t>(slot);
+    std::vector<RuntimePerformanceBank> nextPerformanceBanks;
+    std::int16_t nextCurrentPerformanceBankIndex = -1;
+    std::int16_t nextCurrentPerformanceSlot = -1;
+    if (!parsedPerformanceBanks.empty()) {
+        nextPerformanceBanks.reserve(parsedPerformanceBanks.size());
+        for (std::size_t bankIndex = 0;
+             bankIndex < parsedPerformanceBanks.size(); ++bankIndex) {
+            auto& parsedBank = parsedPerformanceBanks[bankIndex];
+            RuntimePerformanceBank runtimeBank;
+            runtimeBank.name = parsedPerformanceBankNames[bankIndex];
+            for (std::size_t slot = 0; slot < runtimeBank.performances.size(); ++slot) {
+                if (!decodePerformance(parsedBank.performances[slot],
+                                       runtimeBank.performances[slot],
+                                       true, &detail)) {
+                    return fail(error, "Performance bank " +
+                                       runtimeBank.name + " slot " +
+                                       std::to_string(slot + 1) +
+                                       " decode failed: " + detail);
+                }
+                std::string slotError;
+                runtimeBank.slotAvailable[slot] =
+                    performanceHasVoiceZones(runtimeBank.performances[slot],
+                                              nextVoices, &slotError);
+                if (runtimeBank.slotAvailable[slot] &&
+                    runtimeBank.firstPlayableSlot < 0)
+                    runtimeBank.firstPlayableSlot =
+                        static_cast<std::int16_t>(slot);
+            }
+            nextPerformanceBanks.push_back(std::move(runtimeBank));
         }
-        if (firstPlayableSlot < 0)
-            return fail(error, "Performance bank contains no slots compatible with the loaded AWM2 voice map");
-        nextCurrentPerformanceSlot =
-            nextBankSlotAvailable[0] ? 0 : firstPlayableSlot;
-        nextPerformance =
-            nextBankPerformances[static_cast<std::size_t>(nextCurrentPerformanceSlot)];
+
+        // Use the first bank with at least one compatible slot. Retain all
+        // other banks, including banks whose current voice map is incomplete,
+        // so the availability query is truthful and deterministic.
+        for (std::size_t bankIndex = 0;
+             bankIndex < nextPerformanceBanks.size(); ++bankIndex) {
+            if (nextPerformanceBanks[bankIndex].firstPlayableSlot >= 0) {
+                nextCurrentPerformanceBankIndex =
+                    static_cast<std::int16_t>(bankIndex);
+                nextCurrentPerformanceSlot =
+                    nextPerformanceBanks[bankIndex].slotAvailable[0]
+                        ? 0 : nextPerformanceBanks[bankIndex].firstPlayableSlot;
+                break;
+            }
+        }
+        if (nextCurrentPerformanceBankIndex < 0)
+            return fail(error, "Performance library contains no slots compatible with the loaded AWM2 voice map");
+        const auto& selectedBank = nextPerformanceBanks[
+            static_cast<std::size_t>(nextCurrentPerformanceBankIndex)];
+        nextPerformance = selectedBank.performances[
+            static_cast<std::size_t>(nextCurrentPerformanceSlot)];
     } else if (!performanceHasVoiceZones(nextPerformance, nextVoices, error)) {
         return false;
     }
@@ -703,11 +771,12 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
     samples_ = std::move(nextSamples);
     voices_ = std::move(nextVoices);
     performance_ = std::move(nextPerformance);
-    bankPerformances_ = std::move(nextBankPerformances);
-    performanceSlotAvailable_ = nextBankSlotAvailable;
-    performanceBankLoaded_ = nextPerformanceBankLoaded;
+    performanceBanks_ = std::move(nextPerformanceBanks);
+    currentPerformanceBankIndex_.store(nextCurrentPerformanceBankIndex,
+                                       std::memory_order_release);
     currentPerformanceSlot_.store(nextCurrentPerformanceSlot,
                                   std::memory_order_release);
+    pendingPerformanceBankIndex_.store(-1, std::memory_order_release);
     pendingPerformanceSlot_.store(-1, std::memory_order_release);
     releaseByLayer_ = nextReleaseByLayer;
     releaseByPart_ = nextReleaseByPart;
