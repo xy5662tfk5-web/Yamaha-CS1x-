@@ -53,7 +53,7 @@ std::string cfStringToUtf8(CFStringRef value) {
         CFStringGetMaximumSizeForEncoding(CFStringGetLength(value),
                                           kCFStringEncodingUTF8) + 1;
     if (capacity <= 1) return {};
-    std::vector<char> buffer(static_cast<std::size_t>(capacity), '\\0');
+    std::vector<char> buffer(static_cast<std::size_t>(capacity), '\0');
     if (!CFStringGetCString(value, buffer.data(), capacity,
                             kCFStringEncodingUTF8))
         return {};
