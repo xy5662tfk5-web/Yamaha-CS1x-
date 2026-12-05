@@ -124,6 +124,20 @@ jobs:
           cd build
           /usr/bin/ditto -c -k --keepParent CS1x.component CS1x-AU-macos-intel.zip
           /usr/bin/ditto -c -k --keepParent "Yamaha CS1x Standalone.app" CS1x-Standalone-macos-intel.zip
+          mkdir -p CS1x-AU-LD-MegaHook-Installer
+          /usr/bin/ditto CS1x.component CS1x-AU-LD-MegaHook-Installer/CS1x.component
+          cp ../resources/user-performances/044_LD_MegaHook.SYX CS1x-AU-LD-MegaHook-Installer/LD_MegaHook.SYX
+          cp ../resources/user-performances/Install-CS1x-AU-LD_MegaHook.command CS1x-AU-LD-MegaHook-Installer/
+          cp ../resources/user-performances/README-LD_MegaHook.txt CS1x-AU-LD-MegaHook-Installer/
+          chmod +x CS1x-AU-LD-MegaHook-Installer/Install-CS1x-AU-LD_MegaHook.command
+          /usr/bin/ditto -c -k --keepParent CS1x-AU-LD-MegaHook-Installer CS1x-AU-LD-MegaHook-Intel-Installer.zip
+      - name: Upload Intel Audio Unit + LD_MegaHook installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: CS1x-AU-LD-MegaHook-Intel-Installer
+          path: build/CS1x-AU-LD-MegaHook-Intel-Installer.zip
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload Intel Audio Unit bundle
         uses: actions/upload-artifact@v4
         with:
