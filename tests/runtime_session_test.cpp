@@ -348,8 +348,41 @@ int main() {
     assert(singlePresetRender.status == Swp00MidiBlockStatus::Rendered);
     assert(testSession.currentPerformanceBankIndex() == 2);
     assert(testSession.currentPerformanceSlot() == 7);
-    assert(!testSession.requestPerformancePreset(3, 43));
+    // An imported Performance with a missing AWM2 selector map remains
+    // selectable so its CS1x Common/Effect/Control/Layer state can be loaded.
+    // It is explicitly not reported as playable and must not be mistaken for
+    // an audible, mapped preset.
+    assert(testSession.requestPerformancePreset(3, 43));
+    const auto unmappedPresetRender =
+        testSession.renderInterleaved(selectionOutput.data(), 64);
+    assert(unmappedPresetRender.status == Swp00MidiBlockStatus::Rendered);
+    assert(testSession.currentPerformanceBankIndex() == 3);
+    assert(testSession.currentPerformanceSlot() == 43);
+    assert(!testSession.isPerformanceSlotAvailable(3, 43));
     assert(!testSession.isPerformanceSlotAvailable(12));
+
+    // AU and Standalone also discover .SYX files dropped into the per-user
+    // Performances directory, without requiring the RuntimeBundle manifest
+    // or any ROM/sample files to be rewritten.
+    const auto userPerformanceLibrary = root / "UserPerformances";
+    fs::create_directories(userPerformanceLibrary);
+    writeBytes(userPerformanceLibrary / "044_LD_MegaHook.SYX",
+        makePerformanceSysEx(0x3f, 4, 43, 0x70, 43, "MegaHook"));
+    assert(testSession.loadPerformanceLibraryDirectory(
+        userPerformanceLibrary.string(), &error));
+    assert(testSession.performanceBankCount() == 5);
+    assert(testSession.performanceBankName(4) == "LD_MegaHook");
+    assert(testSession.isPerformanceSlotPresent(4, 43));
+    assert(!testSession.isPerformanceSlotAvailable(4, 43));
+    assert(testSession.performancePresetName(4, 43) ==
+           "LD_MegaHook / MegaHook (P044)");
+    assert(testSession.requestPerformancePreset(4, 43));
+    const auto importedPresetRender =
+        testSession.renderInterleaved(selectionOutput.data(), 64);
+    assert(importedPresetRender.status == Swp00MidiBlockStatus::Rendered);
+    assert(testSession.currentPerformanceBankIndex() == 4);
+    assert(testSession.currentPerformanceSlot() == 43);
+
     assert(testSession.requestPerformancePreset(0, 45));
     const auto atomicPresetRender =
         testSession.renderInterleaved(selectionOutput.data(), 64);
