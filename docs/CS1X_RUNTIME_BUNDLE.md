@@ -113,3 +113,12 @@ Copy the verified files into that directory (or point CS1X_RUNTIME_BUNDLE at ano
 The Standalone application also provides **File → Load Verified Runtime Bundle…** (Shift-Command-O). Select the bundle directory directly; do not select individual files. Before replacing a running session it stops CoreAudio and disconnects CoreMIDI, validates the selected directory using the same production policy, and then installs the new session. A rejected bundle leaves the previous session active. The window title distinguishes “Verified Runtime” from “Audition Tone”. The AU continues to use the environment variable or standard Application Support directory because loading is configured when the Audio Unit instance is created.
 
 The current SWP00 renderer is fixed at its native 44.1 kHz sample rate. The AU runtime path currently requires a float32 44.1 kHz stream format; a 48 kHz project requires a future verified rate-conversion stage before runtime activation can be considered production-ready.
+
+
+## Loading a complete 128-slot Performance bank
+
+The required `performance=` entry may point either to one seven-packet Current/User Performance SysEx file or to a complete checksum-valid 128-slot Performance bank (page `0x70`). When a complete bank is supplied, the runtime decodes all 128 entries during setup and checks each entry against the loaded AWM2 voice catalogue. A slot is selectable only when every unmuted layer has all documented voice elements represented by the runtime's sample/voice maps.
+
+For a bank-enabled Runtime Bundle, MIDI Program Change values 0–127 request bank slots 1–128 respectively. Selection is applied at the next render-block boundary: held notes are released with the configured Performance release speeds, the decoded Performance state and panel baseline are switched, and the same SWP00 ROM/DSP session continues. No file reads or SysEx decoding happen in the audio callback. Program Change is ignored when the active panel audio engine is Multi mode. CC Bank Select remains unsupported until a multi-bank resolver is installed; to use another bank, select its file in `performance=` and restart the AU instance.
+
+Slots whose voice selectors are not present in the loaded runtime bundle remain unavailable. This prevents the Performance selector from pretending that a named preset is playable when its AWM2 sample or control data is missing. The selected slot is the first compatible entry in the bank, preferring slot 1 when it is compatible.
