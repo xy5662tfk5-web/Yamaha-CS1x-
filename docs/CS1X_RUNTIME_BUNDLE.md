@@ -122,3 +122,21 @@ The required `performance=` entry may point either to one seven-packet Current/U
 For a bank-enabled Runtime Bundle, MIDI Program Change values 0–127 request bank slots 1–128 respectively. Selection is applied at the next render-block boundary: held notes are released with the configured Performance release speeds, the decoded Performance state and panel baseline are switched, and the same SWP00 ROM/DSP session continues. No file reads or SysEx decoding happen in the audio callback. Program Change is ignored when the active panel audio engine is Multi mode. CC Bank Select remains unsupported until a multi-bank resolver is installed; to use another bank, select its file in `performance=` and restart the AU instance.
 
 Slots whose voice selectors are not present in the loaded runtime bundle remain unavailable. This prevents the Performance selector from pretending that a named preset is playable when its AWM2 sample or control data is missing. The selected slot is the first compatible entry in the bank, preferring slot 1 when it is compatible.
+
+
+## Loading the complete Performance library directory
+
+The `performance=` entry may also point to a directory inside RuntimeBundle. Put complete checksum-valid 128-slot bank files (`.bank`, `.syx` or `.sx`) in that directory or its subdirectories. The runtime enumerates the files recursively and sorts their relative paths lexicographically; this creates stable zero-based bank indexes for the lifetime of the session. A directory containing no complete bank files is rejected. Individual seven-packet Performance files are not accepted in directory mode.
+
+To use the library archive produced by `tools/export_cs1x_performance_library.py`:
+
+1. Extract `CS1x-Performance-Library-Verified.zip`.
+2. Copy its `banks/` folder into `~/Library/Application Support/Yamaha CS1x/RuntimeBundle/`.
+3. In `runtime.ini`, set `performance=banks` instead of `performance=performance.syx`.
+4. Restart the AU instance so the bank folder is validated and indexed.
+
+The supplied archive has 12 complete banks; with the current exporter file names they sort as bank indexes 0 through 11. In Performance mode, this AU-specific archive navigation extension uses MIDI CC 0 (Bank Select MSB) with value 0..11 to request a bank index. Follow it with MIDI Program Change 0..127 to request slot 1..128. CC 0 values are archive indexes in this directory mode, not a claim about the CS1x factory MIDI Bank Select mapping. If the requested program is not compatible with the loaded AWM2 voice map, that program request is rejected and the currently selected Performance remains active. A bank with no compatible slot cannot be selected.
+
+Both the bank and Program Change requests are applied at the next render-block boundary. The audio thread does not enumerate directories, read SysEx files or allocate memory when changing programs. Existing held notes are released using the configured Performance release speeds before the new layer routing is installed. Bank and slot state belongs to each AU instance independently.
+
+If `performance=` points to one complete bank file rather than a directory, Program Change selects its 128 slots and CC 0 archive navigation is not available. If it points to a single seven-packet Performance file, the session behaves as before and MIDI Program Change does not change the active edit-buffer Performance.
