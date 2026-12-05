@@ -292,9 +292,10 @@ private:
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
     (void)notification;_engine=std::make_unique<StandaloneEngine>();_audio=std::make_unique<StandaloneAudioHost>(*_engine);
     const OSStatus audioStatus=_audio->start();const OSStatus midiStatus=_audio->startMIDI();
-    const NSRect frame=NSMakeRect(0,0,1440,499);
+    // Keep the original 2048:710 panel aspect ratio below the 48 px preset toolbar.
+    const NSRect frame=NSMakeRect(0,0,1440,547);
     _window=[[NSWindow alloc]initWithContentRect:frame styleMask:(NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskMiniaturizable|NSWindowStyleMaskResizable) backing:NSBackingStoreBuffered defer:NO];
-    [_window setMinSize:NSMakeSize(1024,355)];[_window center];
+    [_window setMinSize:NSMakeSize(1024,403)];[_window center];
     [self updateRuntimeWindowTitle];
 
     NSMenu *mainMenu = [[NSMenu alloc] initWithTitle:@"Main Menu"];
