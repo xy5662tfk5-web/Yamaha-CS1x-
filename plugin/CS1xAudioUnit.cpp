@@ -133,7 +133,7 @@ public:
                     if (!runtimeSession_->loadPerformanceLibraryDirectory(
                             userPerformanceDirectory, &importError)) {
                         std::fprintf(stderr,
-                            "CS1x AU: User Performance library import failed: %s\\n",
+                            "CS1x AU: User Performance library import failed: %s\n",
                             importError.c_str());
                     }
                 } else {
