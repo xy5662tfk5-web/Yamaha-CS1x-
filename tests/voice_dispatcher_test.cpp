@@ -950,6 +950,48 @@ int main() {
     assert(newOff.releasedVoiceCount == 3);
     assertMode(swp, 0, 2);
 
+    // A new Performance note may reclaim the oldest already-released
+    // envelope tails when the 32-channel pool is otherwise occupied. Held
+    // keys remain protected and only channels after successful Note-Off are
+    // eligible for this policy.
+    auto tailStealSwpStorage = std::make_unique<Swp00>();
+    Swp00& tailStealSwp = *tailStealSwpStorage;
+    Swp00VoiceDispatcher tailStealDispatcher(
+        tailStealSwp, voices, samples, bus);
+    const auto tailStealFirst = tailStealDispatcher.noteOn(
+        performance, 5, 60, 100, true);
+    assert(tailStealFirst.status == Swp00NoteOnStatus::Started);
+    assert(tailStealFirst.startedVoiceCount == 3);
+    const std::array<std::uint8_t, 4> tailStealRelease{{0x11, 0x22, 0x33, 0}};
+    const auto tailStealOff = tailStealDispatcher.noteOff(
+        5, 60, tailStealRelease);
+    assert(tailStealOff.status == Swp00NoteOffStatus::Released);
+    assert(tailStealOff.releasedVoiceCount == 3);
+    assertMode(tailStealSwp, 0, 2);
+    assertMode(tailStealSwp, 1, 2);
+    assertMode(tailStealSwp, 2, 2);
+    assert(tailStealDispatcher.stolenReleaseTailCount() == 0);
+
+    const auto tailStealSecond = tailStealDispatcher.noteOn(
+        performance, 5, 64, 100, true);
+    assert(tailStealSecond.status == Swp00NoteOnStatus::Started);
+    assert(tailStealSecond.startedVoiceCount == 3);
+    assert(tailStealSecond.layers[0].channel == 0);
+    assert(tailStealSecond.layers[1].channel == 1);
+    assert(tailStealSecond.layers[2].channel == 2);
+    assert(tailStealDispatcher.stolenReleaseTailCount() == 3);
+    assertMode(tailStealSwp, 0, 0);
+    assertMode(tailStealSwp, 1, 0);
+    assertMode(tailStealSwp, 2, 0);
+    // The released first key group was already consumed at Note-Off; stealing
+    // its tail cannot make a later stale Note-Off release the replacement.
+    const auto tailStealStaleOff = tailStealDispatcher.noteOff(
+        5, 60, tailStealRelease);
+    assert(tailStealStaleOff.status == Swp00NoteOffStatus::NoMatchingHeldNote);
+    assertMode(tailStealSwp, 0, 0);
+    assert(tailStealDispatcher.noteOff(
+        5, 64, tailStealRelease).releasedVoiceCount == 3);
+
     // Exhaust all channels. No active channel may be stolen.
     swp.reset();
     for (std::uint8_t channel = 0; channel < 32; ++channel)
