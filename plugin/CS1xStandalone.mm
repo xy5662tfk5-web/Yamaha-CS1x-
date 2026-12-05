@@ -766,22 +766,35 @@ private:
     NSMutableArray *banks = [NSMutableArray array];
     const auto bankCount = _engine->performanceBankCount();
     for (std::size_t bank = 0; bank < bankCount; ++bank) {
-        if (_engine->performancePresetCount(bank) == 0) continue;
         NSMutableArray *slots = [NSMutableArray array];
+        const auto availableCount = _engine->performancePresetCount(bank);
         for (std::size_t slot = 0; slot < 128; ++slot) {
-            if (!_engine->isPerformanceSlotAvailable(bank, slot)) continue;
+            const bool available =
+                _engine->isPerformanceSlotAvailable(bank, slot);
             const auto name = _engine->performancePresetName(bank, slot);
             NSString *displayName = [NSString stringWithUTF8String:name.c_str()];
             if (displayName == nil) displayName = [NSString stringWithFormat:@"Performance %03lu",
                                                     static_cast<unsigned long>(slot + 1)];
-            [slots addObject:@{@"slot": @(slot), @"name": displayName}];
+            NSString *menuName = available
+                ? displayName
+                : [displayName stringByAppendingString:@" — AWM2 map required"];
+            [slots addObject:@{
+                @"slot": @(slot),
+                @"name": menuName,
+                @"available": @(available)
+            }];
         }
 
         const auto name = _engine->performanceBankName(bank);
         NSString *displayName = [NSString stringWithUTF8String:name.c_str()];
         if (displayName == nil) displayName = [NSString stringWithFormat:@"Bank %lu",
                                                 static_cast<unsigned long>(bank + 1)];
-        [banks addObject:@{@"index": @(bank), @"name": displayName, @"slots": slots}];
+        [banks addObject:@{
+            @"index": @(bank),
+            @"name": displayName,
+            @"slots": slots,
+            @"availableCount": @(availableCount)
+        }];
     }
 
     const auto currentBank = _engine->currentPerformanceBankIndex();
