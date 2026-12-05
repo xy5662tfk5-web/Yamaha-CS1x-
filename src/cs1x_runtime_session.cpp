@@ -606,6 +606,7 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
     DecodedPerformance nextPerformance;
     std::vector<PerformanceBank> parsedPerformanceBanks;
     std::vector<std::string> parsedPerformanceBankNames;
+    std::vector<std::array<bool, 128>> parsedPerformanceSlotPresence;
     std::string detail;
 
     const auto parseBankFile = [&](const fs::path& bankPath) -> bool {
@@ -617,14 +618,33 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
                                bankPath.filename().string() + ": " +
                                exception.what());
         }
-        auto bank = parsePerformanceBank(splitSysEx(bytes), true);
-        if (!bank.complete || bank.performances.size() != 128) {
-            return fail(error, "Performance bank " +
-                               bankPath.filename().string() +
-                               " is not a complete checksum-valid 128-slot bank");
+        const auto messages = splitSysEx(bytes);
+        auto bank = parsePerformanceBank(messages, true);
+        std::array<bool, 128> slotPresence{};
+        if (bank.complete && bank.performances.size() == 128) {
+            slotPresence.fill(true);
+        } else {
+            // Individual factory/user Performance dumps are seven-packet
+            // checksum-valid SysEx records addressed by page 0x70 and slot
+            // 0..127. Keep the original slot number; do not invent the other
+            // 127 records or pretend this file is a complete bank.
+            Performance single;
+            if (!parsePerformance(messages, single, true) ||
+                single.addressPage != 0x70) {
+                return fail(error, "Performance file " +
+                                   bankPath.filename().string() +
+                                   " is neither a complete checksum-valid 128-slot bank "
+                                   "nor one complete checksum-valid User Performance dump");
+            }
+            const auto slot = static_cast<std::size_t>(single.slot);
+            bank.performances.clear();
+            bank.performances.resize(128);
+            bank.performances[slot] = std::move(single);
+            slotPresence[slot] = true;
         }
         parsedPerformanceBanks.push_back(std::move(bank));
         parsedPerformanceBankNames.push_back(bankPath.stem().string());
+        parsedPerformanceSlotPresence.push_back(slotPresence);
         return true;
     };
 
@@ -677,14 +697,31 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
         }
         const auto messages = splitSysEx(performanceBytes);
         auto parsedBank = parsePerformanceBank(messages, true);
-        if (parsedBank.complete) {
+        std::array<bool, 128> slotPresence{};
+        if (parsedBank.complete && parsedBank.performances.size() == 128) {
+            slotPresence.fill(true);
             parsedPerformanceBanks.push_back(std::move(parsedBank));
             parsedPerformanceBankNames.push_back(performancePath.stem().string());
+            parsedPerformanceSlotPresence.push_back(slotPresence);
         } else {
             if (!parsePerformance(messages, parsedPerformance, true))
-                return fail(error, "Performance SysEx must contain one complete checksum-valid Performance or a complete 128-slot bank");
-            if (!decodePerformance(parsedPerformance, nextPerformance, true, &detail))
-                return fail(error, "Performance SysEx decode failed: " + detail);
+                return fail(error, "Performance SysEx must contain one complete checksum-valid User Performance or a complete 128-slot bank");
+            if (parsedPerformance.addressPage == 0x70) {
+                const auto slot = static_cast<std::size_t>(parsedPerformance.slot);
+                parsedBank.performances.clear();
+                parsedBank.performances.resize(128);
+                parsedBank.performances[slot] = parsedPerformance;
+                slotPresence[slot] = true;
+                parsedPerformanceBanks.push_back(std::move(parsedBank));
+                parsedPerformanceBankNames.push_back(performancePath.stem().string());
+                parsedPerformanceSlotPresence.push_back(slotPresence);
+            } else {
+                // Preserve support for a 0x60 current-edit-buffer SysEx file;
+                // it is a live performance but has no factory/user slot ID.
+                if (!decodePerformance(parsedPerformance, nextPerformance,
+                                       true, &detail))
+                    return fail(error, "Performance SysEx decode failed: " + detail);
+            }
         }
     }
 
@@ -713,11 +750,13 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
             auto& parsedBank = parsedPerformanceBanks[bankIndex];
             RuntimePerformanceBank runtimeBank;
             runtimeBank.name = parsedPerformanceBankNames[bankIndex];
+            runtimeBank.slotPresent = parsedPerformanceSlotPresence[bankIndex];
             for (std::size_t slot = 0; slot < runtimeBank.performances.size(); ++slot) {
+                if (!runtimeBank.slotPresent[slot]) continue;
                 if (!decodePerformance(parsedBank.performances[slot],
                                        runtimeBank.performances[slot],
                                        true, &detail)) {
-                    return fail(error, "Performance bank " +
+                    return fail(error, "Performance source " +
                                        runtimeBank.name + " slot " +
                                        std::to_string(slot + 1) +
                                        " decode failed: " + detail);
@@ -882,6 +921,12 @@ bool Cs1xRuntimeSession::isPerformanceSlotAvailable(
         .slotAvailable[slot];
 }
 
+bool Cs1xRuntimeSession::isPerformanceSlotPresent(
+    std::size_t bankIndex, std::size_t slot) const noexcept {
+    return bankIndex < performanceBanks_.size() && slot < 128 &&
+           performanceBanks_[bankIndex].slotPresent[slot];
+}
+
 bool Cs1xRuntimeSession::isPerformanceSlotAvailable(
     std::size_t bankIndex, std::size_t slot) const noexcept {
     return bankIndex < performanceBanks_.size() && slot < 128 &&
@@ -902,10 +947,12 @@ std::string Cs1xRuntimeSession::performanceBankName(
 
 std::string Cs1xRuntimeSession::performancePresetName(
     std::size_t bankIndex, std::size_t slot) const {
-    if (bankIndex >= performanceBanks_.size() || slot >= 128) return {};
+    if (bankIndex >= performanceBanks_.size() || slot >= 128 ||
+        !performanceBanks_[bankIndex].slotPresent[slot])
+        return {};
 
-    // Preserve names for unavailable slots so the Standalone browser can show
-    // the full archive while disabling entries missing AWM2 voice/sample maps.
+    // Present but unmapped records keep their authentic SysEx names; absent
+    // slots in sparse single-Performance sources return an empty name.
     const auto& common =
         performanceBanks_[bankIndex].performances[slot].common;
     std::string performanceName;
