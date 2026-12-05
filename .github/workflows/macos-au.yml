@@ -72,6 +72,7 @@ jobs:
           test -f "$RUNTIME_DIR/wave1.bin"
           test -f "$RUNTIME_DIR/banks/01_AUFactoryBankA.syx"
           test -f "$RUNTIME_DIR/banks/02_AUFactoryBankB.bank"
+          test -f "$RUNTIME_DIR/banks/03_SinglePerformance.syx"
       - name: Verify two simultaneous AU instances without RuntimeBundle (fallback path)
         env:
           CS1X_RUNTIME_BUNDLE: ${{ runner.temp }}/cs1x-no-runtime-bundle
