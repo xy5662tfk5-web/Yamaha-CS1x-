@@ -482,9 +482,7 @@ public:
     ~StandaloneAudioHost(){stop();}
 
     OSStatus start() {
-        const OSStatus audioStatus = startAudio({}, 0);
-        if (audioStatus != noErr) return audioStatus;
-        return startMIDI(0);
+        return startAudio({}, 0);
     }
 
     OSStatus startAudio(const std::string& requestedUID,
@@ -707,10 +705,19 @@ private:
     std::unique_ptr<StandaloneAudioHost> _audio;
     NSWindow *_window;
     WKWebView *_webView;
+    std::string _selectedAudioDeviceUID;
+    UInt32 _selectedAudioBufferFrames{};
+    SInt32 _selectedMidiInputUniqueID{};
 }
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
-    (void)notification;_engine=std::make_unique<StandaloneEngine>();_audio=std::make_unique<StandaloneAudioHost>(*_engine);
-    const OSStatus audioStatus=_audio->start();const OSStatus midiStatus=_audio->startMIDI();
+    (void)notification;
+    _engine=std::make_unique<StandaloneEngine>();
+    _audio=std::make_unique<StandaloneAudioHost>(*_engine);
+    const OSStatus audioStatus=_audio->startAudio({}, 0);
+    const OSStatus midiStatus=_audio->startMIDI(0);
+    _selectedAudioDeviceUID = _audio->audioDeviceUID();
+    _selectedAudioBufferFrames = _audio->bufferFrames();
+    _selectedMidiInputUniqueID = _audio->selectedMidiUniqueID();
     // Keep the original 2048:710 panel aspect ratio below the 48 px preset toolbar.
     const NSRect frame=NSMakeRect(0,0,1440,547);
     _window=[[NSWindow alloc]initWithContentRect:frame styleMask:(NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskMiniaturizable|NSWindowStyleMaskResizable) backing:NSBackingStoreBuffered defer:NO];
@@ -801,6 +808,144 @@ private:
     [_webView evaluateJavaScript:script completionHandler:nil];
 }
 
+- (void)sendPerformanceStatus {
+    if (_webView == nil || _engine == nullptr) return;
+    const auto bank = _engine->currentPerformanceBankIndex();
+    const auto slot = _engine->currentPerformanceSlot();
+    NSString *script = [NSString stringWithFormat:
+        @"window.cs1xPerformanceStatus(%ld,%ld,%@);",
+        static_cast<long>(bank), static_cast<long>(slot),
+        _engine->performanceSelectionPending() ? @"true" : @"false"];
+    [_webView evaluateJavaScript:script completionHandler:nil];
+}
+
+- (void)sendHostSettings {
+    if (_webView == nil || _audio == nullptr) return;
+
+    NSMutableArray *audioDevices = [NSMutableArray array];
+    for (const auto& device : enumerateAudioOutputDevices()) {
+        NSString *uid = [NSString stringWithUTF8String:device.uid.c_str()];
+        NSString *name = [NSString stringWithUTF8String:device.name.c_str()];
+        if (uid == nil || name == nil) continue;
+        [audioDevices addObject:@{
+            @"uid": uid,
+            @"name": name,
+            @"bufferFrames": @(device.bufferFrames),
+            @"bufferMinimum": @(device.bufferMinimum),
+            @"bufferMaximum": @(device.bufferMaximum),
+            @"bufferSettable": @(device.canSetBufferSize),
+            @"sampleRate": @(device.nominalSampleRate)
+        }];
+    }
+
+    NSMutableArray *midiInputs = [NSMutableArray array];
+    [midiInputs addObject:@{
+        @"uniqueID": @(-1),
+        @"name": @"All MIDI Inputs"
+    }];
+    for (const auto& input : enumerateMidiInputs()) {
+        NSString *name = [NSString stringWithUTF8String:input.name.c_str()];
+        if (name == nil) continue;
+        [midiInputs addObject:@{
+            @"uniqueID": @(input.uniqueID),
+            @"name": name
+        }];
+    }
+
+    NSString *selectedUID =
+        [NSString stringWithUTF8String:_audio->audioDeviceUID().c_str()];
+    if (selectedUID == nil) selectedUID = @"";
+    NSDictionary *settings = @{
+        @"audioDevices": audioDevices,
+        @"selectedAudioUID": selectedUID,
+        @"bufferFrames": @(_audio->bufferFrames()),
+        @"deviceSampleRate": @(_audio->nominalSampleRate()),
+        @"engineSampleRate": @(44100),
+        @"midiInputs": midiInputs,
+        @"selectedMidiID": @(_audio->selectedMidiUniqueID()),
+        @"droppedMidiEvents": @(_engine->droppedMidiEvents()),
+        @"rejectedMidiEvents": @(_engine->rejectedMidiEvents())
+    };
+    NSError *error = nil;
+    NSData *data = [NSJSONSerialization dataWithJSONObject:settings
+                                                   options:0 error:&error];
+    if (data == nil) {
+        NSLog(@"CS1x Standalone: could not serialize host settings: %@", error);
+        return;
+    }
+    NSString *json = [[NSString alloc] initWithData:data
+                                           encoding:NSUTF8StringEncoding];
+    if (json == nil) return;
+    NSString *script = [NSString stringWithFormat:
+        @"window.cs1xUpdateHostSettings(%@);", json];
+    [_webView evaluateJavaScript:script completionHandler:nil];
+}
+
+- (void)sendHostSettingsResult:(BOOL)success message:(NSString *)message {
+    if (_webView == nil) return;
+    NSDictionary *result = @{
+        @"success": @(success),
+        @"message": message ?: @""
+    };
+    NSData *data = [NSJSONSerialization dataWithJSONObject:result
+                                                   options:0 error:nil];
+    if (data == nil) return;
+    NSString *json = [[NSString alloc] initWithData:data
+                                           encoding:NSUTF8StringEncoding];
+    if (json == nil) return;
+    NSString *script = [NSString stringWithFormat:
+        @"window.cs1xHostSettingsApplied(%@);", json];
+    [_webView evaluateJavaScript:script completionHandler:nil];
+}
+
+- (void)applyAudioSettings:(NSDictionary *)payload {
+    if (_audio == nullptr) return;
+    NSString *uidValue = [payload[@"deviceUID"] isKindOfClass:[NSString class]]
+        ? payload[@"deviceUID"] : @"";
+    const std::string requestedUID = uidValue.UTF8String
+        ? std::string(uidValue.UTF8String) : std::string{};
+    const UInt32 requestedFrames =
+        static_cast<UInt32>([payload[@"bufferFrames"] unsignedIntValue]);
+
+    const std::string previousUID = _audio->audioDeviceUID();
+    const UInt32 previousFrames = _audio->bufferFrames();
+    const OSStatus status = _audio->startAudio(requestedUID, requestedFrames);
+    if (status == noErr) {
+        _selectedAudioDeviceUID = _audio->audioDeviceUID();
+        _selectedAudioBufferFrames = _audio->bufferFrames();
+        [self sendHostSettingsResult:YES
+                             message:@"Audio output and buffer updated"];
+    } else {
+        (void)_audio->startAudio(previousUID, previousFrames);
+        _selectedAudioDeviceUID = _audio->audioDeviceUID();
+        _selectedAudioBufferFrames = _audio->bufferFrames();
+        NSString *message = [NSString stringWithFormat:
+            @"Could not apply audio settings (CoreAudio error %d). Previous device settings were restored.",
+            static_cast<int>(status)];
+        [self sendHostSettingsResult:NO message:message];
+    }
+    [self sendHostSettings];
+}
+
+- (void)applyMidiInput:(SInt32)uniqueID {
+    if (_audio == nullptr) return;
+    const SInt32 previousID = _audio->selectedMidiUniqueID();
+    _audio->stopMIDI();
+    const OSStatus status = _audio->startMIDI(uniqueID);
+    if (status == noErr) {
+        _selectedMidiInputUniqueID = _audio->selectedMidiUniqueID();
+        [self sendHostSettingsResult:YES message:@"MIDI input selection updated"];
+    } else {
+        (void)_audio->startMIDI(previousID);
+        _selectedMidiInputUniqueID = _audio->selectedMidiUniqueID();
+        NSString *message = [NSString stringWithFormat:
+            @"Could not connect the selected MIDI input (CoreMIDI error %d). Previous input was restored.",
+            static_cast<int>(status)];
+        [self sendHostSettingsResult:NO message:message];
+    }
+    [self sendHostSettings];
+}
+
 - (void)updateRuntimeWindowTitle {
     if (_window == nil || _engine == nullptr) return;
     if (!_engine->runtimeReady()) {
@@ -836,10 +981,20 @@ private:
     const bool loaded = _engine &&
         _engine->loadRuntimeBundle(directoryPath, allowHypothesis == YES, &loadError);
 
-    const OSStatus audioStatus = _audio ? _audio->start() : kAudio_ParamError;
-    const OSStatus midiStatus = _audio ? _audio->startMIDI() : kAudio_ParamError;
+    const OSStatus audioStatus = _audio
+        ? _audio->startAudio(_selectedAudioDeviceUID,
+                             _selectedAudioBufferFrames)
+        : kAudio_ParamError;
+    const OSStatus midiStatus = _audio
+        ? _audio->startMIDI(_selectedMidiInputUniqueID)
+        : kAudio_ParamError;
+    _selectedAudioDeviceUID = _audio ? _audio->audioDeviceUID() : std::string{};
+    _selectedAudioBufferFrames = _audio ? _audio->bufferFrames() : 0;
+    _selectedMidiInputUniqueID = _audio ? _audio->selectedMidiUniqueID() : 0;
     [self updateRuntimeWindowTitle];
     [self sendPerformanceCatalog];
+    [self sendPerformanceStatus];
+    [self sendHostSettings];
 
     if (audioStatus != noErr || midiStatus != noErr || !loaded) {
         NSAlert *alert = [[NSAlert alloc] init];
@@ -891,6 +1046,16 @@ private:
     NSDictionary *payload=(NSDictionary *)message.body;NSString *kind=payload[@"kind"];
     if ([kind isEqualToString:@"ready"]) {
         [self sendPerformanceCatalog];
+        [self sendPerformanceStatus];
+        [self sendHostSettings];
+    } else if ([kind isEqualToString:@"performanceStatus"]) {
+        [self sendPerformanceStatus];
+    } else if ([kind isEqualToString:@"refreshHostSettings"]) {
+        [self sendHostSettings];
+    } else if ([kind isEqualToString:@"audioSettings"]) {
+        [self applyAudioSettings:payload];
+    } else if ([kind isEqualToString:@"midiInput"]) {
+        [self applyMidiInput:static_cast<SInt32>([payload[@"uniqueID"] intValue])];
     } else if ([kind isEqualToString:@"performancePreset"]) {
         const auto bank = [payload[@"bank"] unsignedIntegerValue];
         const auto slot = [payload[@"slot"] unsignedIntegerValue];
