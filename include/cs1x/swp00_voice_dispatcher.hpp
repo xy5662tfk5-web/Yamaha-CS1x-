@@ -11,6 +11,7 @@
 #include "cs1x/swp00_multi_part_control_calibration.hpp"
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -435,6 +436,9 @@ public:
         std::uint8_t midiChannel, std::uint8_t value);
 
     std::size_t heldNoteCount() const noexcept { return heldNotes_.size(); }
+    std::uint64_t stolenReleaseTailCount() const noexcept {
+        return stolenReleaseTailCount_.load(std::memory_order_relaxed);
+    }
 
     // Call on the control/setup thread before starting the audio callback.
     // This reserves the active-group vector and prepares reusable HeldNote
@@ -468,6 +472,8 @@ private:
         VoiceOwnerKind kind{VoiceOwnerKind::None};
         std::uint8_t partIndex{0xff};
         std::uint8_t midiChannel{0xff};
+        std::uint64_t releaseOrder{};
+        bool releaseTail{};
     };
 
     struct PortamentoRamp {
@@ -543,6 +549,8 @@ private:
     // Ownership remains until the SWP00 envelope becomes inactive, including
     // after MIDI Note Off, so Element Reserve counts voices in release tails.
     std::array<VoiceOwner, 32> voiceOwners_{};
+    std::uint64_t nextReleaseOrder_{1};
+    std::atomic<std::uint64_t> stolenReleaseTailCount_{0};
     std::array<bool, 16> sustainPedalDown_{};
     // MIDI Pitch Bend is shared per input channel in Performance mode.
     std::array<std::uint16_t, 16> performancePitchBend_{};
