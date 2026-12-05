@@ -2,6 +2,7 @@
 #import <WebKit/WebKit.h>
 #import <AudioToolbox/AudioToolbox.h>
 #import <CoreMIDI/CoreMIDI.h>
+#import <CoreAudio/CoreAudio.h>
 
 #include "cs1x/cs1x_runtime_session.hpp"
 #include "cs1x/midi1_byte_stream_parser.hpp"
