@@ -663,7 +663,10 @@ public:
                 ++connectedSources;
             }
         }
-        if (!sources.empty() && connectedSources == 0) {
+        if (connectedSources == 0 &&
+            (requestedUniqueID > 0 || !sources.empty())) {
+            // A positive unique ID is an explicit saved/selected endpoint.
+            // Do not report success when that endpoint is no longer present.
             stopMIDI();
             selectedMidiUniqueID_ = requestedUniqueID;
             return kAudio_ParamError;
