@@ -304,6 +304,12 @@ public:
         return count;
     }
 
+    bool isPerformanceSlotPresent(std::size_t bank,
+                                  std::size_t slot) const noexcept {
+        return runtimeReady() &&
+               runtime_->isPerformanceSlotPresent(bank, slot);
+    }
+
     bool isPerformanceSlotAvailable(std::size_t bank,
                                     std::size_t slot) const noexcept {
         return runtimeReady() &&
