@@ -30,6 +30,221 @@ struct Voice {
     UInt64 age{};
 };
 
+struct AudioDeviceDescriptor {
+    AudioDeviceID deviceID{};
+    std::string uid;
+    std::string name;
+    UInt32 bufferFrames{};
+    UInt32 bufferMinimum{};
+    UInt32 bufferMaximum{};
+    Float64 nominalSampleRate{};
+    bool canSetBufferSize{};
+};
+
+struct MidiInputDescriptor {
+    MIDIEndpointRef endpoint{};
+    SInt32 uniqueID{};
+    std::string name;
+};
+
+std::string cfStringToUtf8(CFStringRef value) {
+    if (value == nullptr) return {};
+    const CFIndex capacity =
+        CFStringGetMaximumSizeForEncoding(CFStringGetLength(value),
+                                          kCFStringEncodingUTF8) + 1;
+    if (capacity <= 1) return {};
+    std::vector<char> buffer(static_cast<std::size_t>(capacity), '\\0');
+    if (!CFStringGetCString(value, buffer.data(), capacity,
+                            kCFStringEncodingUTF8))
+        return {};
+    return std::string(buffer.data());
+}
+
+std::string audioDeviceStringProperty(
+    AudioDeviceID deviceID, AudioObjectPropertySelector selector) {
+    AudioObjectPropertyAddress address{
+        selector, kAudioObjectPropertyScopeGlobal,
+        kAudioObjectPropertyElementMain
+    };
+    CFStringRef value = nullptr;
+    UInt32 size = sizeof(value);
+    if (AudioObjectGetPropertyData(deviceID, &address, 0, nullptr,
+                                   &size, &value) != noErr ||
+        value == nullptr)
+        return {};
+    const auto text = cfStringToUtf8(value);
+    CFRelease(value);
+    return text;
+}
+
+bool audioDeviceHasOutput(AudioDeviceID deviceID) {
+    AudioObjectPropertyAddress address{
+        kAudioDevicePropertyStreamConfiguration,
+        kAudioDevicePropertyScopeOutput,
+        kAudioObjectPropertyElementMain
+    };
+    UInt32 size = 0;
+    if (AudioObjectGetPropertyDataSize(deviceID, &address, 0, nullptr,
+                                       &size) != noErr ||
+        size < sizeof(AudioBufferList))
+        return false;
+
+    std::vector<std::uint8_t> storage(size);
+    auto* list = reinterpret_cast<AudioBufferList*>(storage.data());
+    if (AudioObjectGetPropertyData(deviceID, &address, 0, nullptr,
+                                   &size, list) != noErr)
+        return false;
+    for (UInt32 i = 0; i < list->mNumberBuffers; ++i)
+        if (list->mBuffers[i].mNumberChannels > 0)
+            return true;
+    return false;
+}
+
+UInt32 audioDeviceBufferFrames(AudioDeviceID deviceID) {
+    AudioObjectPropertyAddress address{
+        kAudioDevicePropertyBufferFrameSize,
+        kAudioObjectPropertyScopeGlobal,
+        kAudioObjectPropertyElementMain
+    };
+    UInt32 value = 0;
+    UInt32 size = sizeof(value);
+    if (AudioObjectGetPropertyData(deviceID, &address, 0, nullptr,
+                                   &size, &value) != noErr)
+        return 0;
+    return value;
+}
+
+bool audioDeviceBufferRange(
+    AudioDeviceID deviceID, UInt32& minimum, UInt32& maximum,
+    bool& settable) {
+    AudioObjectPropertyAddress address{
+        kAudioDevicePropertyBufferFrameSize,
+        kAudioObjectPropertyScopeGlobal,
+        kAudioObjectPropertyElementMain
+    };
+    Boolean writable = false;
+    if (AudioObjectIsPropertySettable(deviceID, &address,
+                                      &writable) != noErr)
+        writable = false;
+    settable = writable == true;
+
+    AudioObjectPropertyAddress rangeAddress{
+        kAudioDevicePropertyBufferFrameSizeRange,
+        kAudioObjectPropertyScopeGlobal,
+        kAudioObjectPropertyElementMain
+    };
+    AudioValueRange range{};
+    UInt32 size = sizeof(range);
+    if (AudioObjectGetPropertyData(deviceID, &rangeAddress, 0, nullptr,
+                                   &size, &range) != noErr)
+        return false;
+    minimum = static_cast<UInt32>(std::max<Float64>(1.0, range.mMinimum));
+    maximum = static_cast<UInt32>(std::max<Float64>(range.mMinimum,
+                                                    range.mMaximum));
+    return maximum >= minimum;
+}
+
+Float64 audioDeviceNominalRate(AudioDeviceID deviceID) {
+    AudioObjectPropertyAddress address{
+        kAudioDevicePropertyNominalSampleRate,
+        kAudioObjectPropertyScopeGlobal,
+        kAudioObjectPropertyElementMain
+    };
+    Float64 value = 0.0;
+    UInt32 size = sizeof(value);
+    if (AudioObjectGetPropertyData(deviceID, &address, 0, nullptr,
+                                   &size, &value) != noErr)
+        return 0.0;
+    return value;
+}
+
+std::vector<AudioDeviceDescriptor> enumerateAudioOutputDevices() {
+    std::vector<AudioDeviceDescriptor> result;
+    AudioObjectPropertyAddress address{
+        kAudioHardwarePropertyDevices,
+        kAudioObjectPropertyScopeGlobal,
+        kAudioObjectPropertyElementMain
+    };
+    UInt32 size = 0;
+    if (AudioObjectGetPropertyDataSize(kAudioObjectSystemObject, &address,
+                                       0, nullptr, &size) != noErr ||
+        size < sizeof(AudioDeviceID))
+        return result;
+
+    std::vector<AudioDeviceID> ids(size / sizeof(AudioDeviceID));
+    if (AudioObjectGetPropertyData(kAudioObjectSystemObject, &address,
+                                   0, nullptr, &size, ids.data()) != noErr)
+        return result;
+
+    for (const auto deviceID : ids) {
+        if (deviceID == kAudioObjectUnknown ||
+            !audioDeviceHasOutput(deviceID))
+            continue;
+        AudioDeviceDescriptor item;
+        item.deviceID = deviceID;
+        item.uid = audioDeviceStringProperty(deviceID,
+                                             kAudioDevicePropertyDeviceUID);
+        item.name = audioDeviceStringProperty(deviceID,
+                                              kAudioObjectPropertyName);
+        if (item.uid.empty()) continue;
+        if (item.name.empty())
+            item.name = "Audio Device " + std::to_string(deviceID);
+        item.bufferFrames = audioDeviceBufferFrames(deviceID);
+        (void)audioDeviceBufferRange(deviceID, item.bufferMinimum,
+                                     item.bufferMaximum,
+                                     item.canSetBufferSize);
+        item.nominalSampleRate = audioDeviceNominalRate(deviceID);
+        result.push_back(std::move(item));
+    }
+    return result;
+}
+
+std::vector<MidiInputDescriptor> enumerateMidiInputs() {
+    std::vector<MidiInputDescriptor> result;
+    const ItemCount count = MIDIGetNumberOfSources();
+    result.reserve(static_cast<std::size_t>(count));
+    for (ItemCount index = 0; index < count; ++index) {
+        const MIDIEndpointRef endpoint = MIDIGetSource(index);
+        if (endpoint == 0) continue;
+        SInt32 uniqueID = 0;
+        if (MIDIObjectGetIntegerProperty(endpoint, kMIDIPropertyUniqueID,
+                                         &uniqueID) != noErr)
+            continue;
+        CFStringRef displayName = nullptr;
+        if (MIDIObjectGetStringProperty(endpoint, kMIDIPropertyDisplayName,
+                                        &displayName) != noErr ||
+            displayName == nullptr) {
+            if (displayName != nullptr) CFRelease(displayName);
+            displayName = nullptr;
+            (void)MIDIObjectGetStringProperty(endpoint, kMIDIPropertyName,
+                                              &displayName);
+        }
+        MidiInputDescriptor item;
+        item.endpoint = endpoint;
+        item.uniqueID = uniqueID;
+        item.name = cfStringToUtf8(displayName);
+        if (displayName != nullptr) CFRelease(displayName);
+        if (item.name.empty())
+            item.name = "MIDI Input " + std::to_string(uniqueID);
+        result.push_back(std::move(item));
+    }
+    return result;
+}
+
+AudioDeviceID defaultAudioOutputDevice() {
+    AudioObjectPropertyAddress address{
+        kAudioHardwarePropertyDefaultOutputDevice,
+        kAudioObjectPropertyScopeGlobal,
+        kAudioObjectPropertyElementMain
+    };
+    AudioDeviceID deviceID = kAudioObjectUnknown;
+    UInt32 size = sizeof(deviceID);
+    if (AudioObjectGetPropertyData(kAudioObjectSystemObject, &address,
+                                   0, nullptr, &size, &deviceID) != noErr)
+        return kAudioObjectUnknown;
+    return deviceID;
+}
+
 class StandaloneEngine {
 public:
     StandaloneEngine() {
@@ -108,6 +323,18 @@ public:
         return runtimeReady() ? runtime_->currentPerformanceSlot() : -1;
     }
 
+    bool performanceSelectionPending() const noexcept {
+        return runtimeReady() && runtime_->hasPendingPerformanceSelection();
+    }
+
+    std::uint64_t droppedMidiEvents() const noexcept {
+        return droppedMidiEvents_.load(std::memory_order_acquire);
+    }
+
+    std::uint64_t rejectedMidiEvents() const noexcept {
+        return rejectedMidiEvents_.load(std::memory_order_acquire);
+    }
+
     bool selectPerformancePreset(std::size_t bank,
                                  std::size_t slot) noexcept {
         return runtimeReady() &&
@@ -143,12 +370,18 @@ public:
             if (command == 0xC0U &&
                 runtime_->requestPerformanceProgramChange(d1))
                 return;
-            (void)runtime_->enqueueMidi(status, d1, d2);
+            const auto queued = runtime_->enqueueMidi(status, d1, d2);
+            if (queued != cs1x::Swp00HostInputStatus::Accepted)
+                droppedMidiEvents_.fetch_add(1, std::memory_order_relaxed);
             return;
         }
         while(queueProducerLock_.test_and_set(std::memory_order_acquire)) {}
         const auto write=writeIndex_.load(std::memory_order_relaxed),next=(write+1)%kQueueSize;
-        if(next==readIndex_.load(std::memory_order_acquire)) { queueProducerLock_.clear(std::memory_order_release); return; }
+        if(next==readIndex_.load(std::memory_order_acquire)) {
+            droppedMidiEvents_.fetch_add(1, std::memory_order_relaxed);
+            queueProducerLock_.clear(std::memory_order_release);
+            return;
+        }
         queue_[write]={status,d1,d2};writeIndex_.store(next,std::memory_order_release);
         queueProducerLock_.clear(std::memory_order_release);
     }
@@ -157,8 +390,12 @@ public:
         auto* samples=static_cast<float*>(output->mBuffers[0].mData);
         if (runtime_ && runtime_->ready()) {
             const auto result = runtime_->renderInterleaved(samples, frames);
-            return result.status == cs1x::Swp00MidiBlockStatus::Rendered
-                ? noErr : kAudio_ParamError;
+            if (result.rejectedEvents != 0)
+                rejectedMidiEvents_.fetch_add(result.rejectedEvents,
+                                              std::memory_order_relaxed);
+            if (result.status != cs1x::Swp00MidiBlockStatus::Rendered)
+                return kAudio_ParamError;
+            return noErr;
         }
         const double rate=44100.0;
         const float master=parameters_[0].load(std::memory_order_relaxed)/127.0f;
@@ -208,6 +445,8 @@ private:
     std::unique_ptr<cs1x::Cs1xRuntimeSession> runtime_;
     bool referenceRuntimeMode_{};
     std::array<std::atomic<float>,9> parameters_{};
+    std::atomic<std::uint64_t> droppedMidiEvents_{0};
+    std::atomic<std::uint64_t> rejectedMidiEvents_{0};
     std::array<MidiEvent,kQueueSize> queue_{};
     std::atomic_flag queueProducerLock_ = ATOMIC_FLAG_INIT;
     std::atomic<std::size_t> writeIndex_{0},readIndex_{0};
@@ -241,52 +480,222 @@ class StandaloneAudioHost {
 public:
     explicit StandaloneAudioHost(StandaloneEngine& engine):engine_(engine){}
     ~StandaloneAudioHost(){stop();}
-    OSStatus start(){
-        AudioComponentDescription desc{};desc.componentType=kAudioUnitType_Output;desc.componentSubType=kAudioUnitSubType_DefaultOutput;desc.componentManufacturer=kAudioUnitManufacturer_Apple;
-        AudioComponent component=AudioComponentFindNext(nullptr,&desc);if(!component)return kAudio_ParamError;
-        OSStatus status=AudioComponentInstanceNew(component,&unit_);if(status!=noErr)return status;
-        AudioStreamBasicDescription fmt{};fmt.mSampleRate=44100;fmt.mFormatID=kAudioFormatLinearPCM;fmt.mFormatFlags=kAudioFormatFlagsNativeFloatPacked;
-        fmt.mBytesPerPacket=sizeof(float)*2;fmt.mFramesPerPacket=1;fmt.mBytesPerFrame=sizeof(float)*2;fmt.mChannelsPerFrame=2;fmt.mBitsPerChannel=32;
-        status=AudioUnitSetProperty(unit_,kAudioUnitProperty_StreamFormat,kAudioUnitScope_Input,0,&fmt,sizeof(fmt));if(status!=noErr){stop();return status;}
-        AURenderCallbackStruct callback{};callback.inputProc=outputRender;callback.inputProcRefCon=&engine_;
-        status=AudioUnitSetProperty(unit_,kAudioUnitProperty_SetRenderCallback,kAudioUnitScope_Input,0,&callback,sizeof(callback));if(status!=noErr){stop();return status;}
-        status=AudioUnitInitialize(unit_);if(status!=noErr){stop();return status;}initialized_=true;
-        status=AudioOutputUnitStart(unit_);if(status!=noErr){stop();return status;}started_=true;return noErr;
+
+    OSStatus start() {
+        const OSStatus audioStatus = startAudio({}, 0);
+        if (audioStatus != noErr) return audioStatus;
+        return startMIDI(0);
     }
-    OSStatus startMIDI(){
-        OSStatus status=MIDIClientCreate(CFSTR("Yamaha CS1x Standalone"),nullptr,nullptr,&client_);if(status!=noErr)return status;
-        status=MIDIInputPortCreate(client_, CFSTR("MIDI Input"), midiRead, nullptr, &input_);
+
+    OSStatus startAudio(const std::string& requestedUID,
+                        UInt32 requestedBufferFrames) {
+        stopAudio();
+
+        const auto devices = enumerateAudioOutputDevices();
+        const AudioDeviceID requestedDefault = requestedUID.empty()
+            ? defaultAudioOutputDevice() : kAudioObjectUnknown;
+        auto selected = devices.end();
+        if (requestedUID.empty()) {
+            selected = std::find_if(devices.begin(), devices.end(),
+                [requestedDefault](const AudioDeviceDescriptor& item) {
+                    return item.deviceID == requestedDefault;
+                });
+        } else {
+            selected = std::find_if(devices.begin(), devices.end(),
+                [&requestedUID](const AudioDeviceDescriptor& item) {
+                    return item.uid == requestedUID;
+                });
+        }
+        if (selected == devices.end())
+            return kAudio_ParamError;
+
+        if (requestedBufferFrames != 0 &&
+            requestedBufferFrames != selected->bufferFrames) {
+            if (!selected->canSetBufferSize)
+                return kAudio_ParamError;
+            AudioObjectPropertyAddress bufferAddress{
+                kAudioDevicePropertyBufferFrameSize,
+                kAudioObjectPropertyScopeGlobal,
+                kAudioObjectPropertyElementMain
+            };
+            UInt32 requested = requestedBufferFrames;
+            const OSStatus bufferStatus = AudioObjectSetPropertyData(
+                selected->deviceID, &bufferAddress, 0, nullptr,
+                sizeof(requested), &requested);
+            if (bufferStatus != noErr)
+                return bufferStatus;
+        }
+
+        AudioComponentDescription desc{};
+        desc.componentType = kAudioUnitType_Output;
+        desc.componentSubType = kAudioUnitSubType_HALOutput;
+        desc.componentManufacturer = kAudioUnitManufacturer_Apple;
+        AudioComponent component = AudioComponentFindNext(nullptr, &desc);
+        if (!component) return kAudio_ParamError;
+
+        OSStatus status = AudioComponentInstanceNew(component, &unit_);
+        if (status != noErr) {
+            stopAudio();
+            return status;
+        }
+
+        UInt32 enableOutput = 1;
+        status = AudioUnitSetProperty(
+            unit_, kAudioOutputUnitProperty_EnableIO,
+            kAudioUnitScope_Output, 0,
+            &enableOutput, sizeof(enableOutput));
+        if (status != noErr) {
+            stopAudio();
+            return status;
+        }
+
+        UInt32 disableInput = 0;
+        status = AudioUnitSetProperty(
+            unit_, kAudioOutputUnitProperty_EnableIO,
+            kAudioUnitScope_Input, 1,
+            &disableInput, sizeof(disableInput));
+        if (status != noErr) {
+            stopAudio();
+            return status;
+        }
+
+        AudioDeviceID deviceID = selected->deviceID;
+        status = AudioUnitSetProperty(
+            unit_, kAudioOutputUnitProperty_CurrentDevice,
+            kAudioUnitScope_Global, 0,
+            &deviceID, sizeof(deviceID));
+        if (status != noErr) {
+            stopAudio();
+            return status;
+        }
+
+        // The SWP00 renderer runs at 44.1 kHz. HALOutput performs the
+        // device-side conversion where the selected output device requires it.
+        AudioStreamBasicDescription fmt{};
+        fmt.mSampleRate = 44100.0;
+        fmt.mFormatID = kAudioFormatLinearPCM;
+        fmt.mFormatFlags = kAudioFormatFlagsNativeFloatPacked;
+        fmt.mBytesPerPacket = sizeof(float) * 2;
+        fmt.mFramesPerPacket = 1;
+        fmt.mBytesPerFrame = sizeof(float) * 2;
+        fmt.mChannelsPerFrame = 2;
+        fmt.mBitsPerChannel = 32;
+        status = AudioUnitSetProperty(
+            unit_, kAudioUnitProperty_StreamFormat,
+            kAudioUnitScope_Input, 0, &fmt, sizeof(fmt));
+        if (status != noErr) {
+            stopAudio();
+            return status;
+        }
+
+        AURenderCallbackStruct callback{};
+        callback.inputProc = outputRender;
+        callback.inputProcRefCon = &engine_;
+        status = AudioUnitSetProperty(
+            unit_, kAudioUnitProperty_SetRenderCallback,
+            kAudioUnitScope_Input, 0, &callback, sizeof(callback));
+        if (status != noErr) {
+            stopAudio();
+            return status;
+        }
+
+        status = AudioUnitInitialize(unit_);
+        if (status != noErr) {
+            stopAudio();
+            return status;
+        }
+        initialized_ = true;
+        status = AudioOutputUnitStart(unit_);
+        if (status != noErr) {
+            stopAudio();
+            return status;
+        }
+        started_ = true;
+
+        audioDeviceUID_ = selected->uid;
+        bufferFrames_ = audioDeviceBufferFrames(deviceID);
+        if (bufferFrames_ == 0) bufferFrames_ = requestedBufferFrames;
+        nominalSampleRate_ = audioDeviceNominalRate(deviceID);
+        return noErr;
+    }
+
+    void stopAudio() {
+        if (started_) AudioOutputUnitStop(unit_);
+        if (initialized_) AudioUnitUninitialize(unit_);
+        if (unit_) AudioComponentInstanceDispose(unit_);
+        unit_ = nullptr;
+        started_ = initialized_ = false;
+    }
+
+    OSStatus startMIDI(SInt32 requestedUniqueID) {
+        stopMIDI();
+        OSStatus status = MIDIClientCreate(
+            CFSTR("Yamaha CS1x Standalone"), nullptr, nullptr, &client_);
         if (status != noErr) return status;
-        for (ItemCount i = 0; i < MIDIGetNumberOfSources(); ++i) {
+        status = MIDIInputPortCreate(
+            client_, CFSTR("MIDI Input"), midiRead, nullptr, &input_);
+        if (status != noErr) {
+            stopMIDI();
+            return status;
+        }
+
+        const auto sources = enumerateMidiInputs();
+        if (requestedUniqueID == 0 && !sources.empty())
+            requestedUniqueID = sources.front().uniqueID;
+        selectedMidiUniqueID_ = requestedUniqueID;
+
+        for (const auto& sourceInfo : sources) {
+            if (requestedUniqueID != -1 &&
+                sourceInfo.uniqueID != requestedUniqueID)
+                continue;
             auto source = std::make_unique<MidiSourceContext>();
             source->engine = &engine_;
             auto* sourceContext = source.get();
             sourceContexts_.push_back(std::move(source));
-            const OSStatus connectStatus =
-                MIDIPortConnectSource(input_, MIDIGetSource(i), sourceContext);
+            const OSStatus connectStatus = MIDIPortConnectSource(
+                input_, sourceInfo.endpoint, sourceContext);
             if (connectStatus != noErr) {
                 sourceContexts_.pop_back();
-                NSLog(@"CS1x Standalone: could not connect MIDI source %lu (%d)",
-                      static_cast<unsigned long>(i), static_cast<int>(connectStatus));
+                NSLog(@"CS1x Standalone: could not connect MIDI source %@ (%d)",
+                      [NSString stringWithUTF8String:sourceInfo.name.c_str()],
+                      static_cast<int>(connectStatus));
             }
         }
         return noErr;
     }
-    void stop(){
-        if(started_)AudioOutputUnitStop(unit_);if(initialized_)AudioUnitUninitialize(unit_);
-        if(unit_)AudioComponentInstanceDispose(unit_);unit_=nullptr;started_=initialized_=false;
+
+    void stopMIDI() {
         if (input_) MIDIPortDispose(input_);
         input_ = 0;
         sourceContexts_.clear();
         if (client_) MIDIClientDispose(client_);
         client_ = 0;
     }
+
+    void stop() {
+        stopAudio();
+        stopMIDI();
+    }
+
+    const std::string& audioDeviceUID() const noexcept {
+        return audioDeviceUID_;
+    }
+    UInt32 bufferFrames() const noexcept { return bufferFrames_; }
+    Float64 nominalSampleRate() const noexcept { return nominalSampleRate_; }
+    SInt32 selectedMidiUniqueID() const noexcept {
+        return selectedMidiUniqueID_;
+    }
+
 private:
     StandaloneEngine& engine_;
     AudioUnit unit_{};
     MIDIClientRef client_{};
     MIDIPortRef input_{};
     std::vector<std::unique_ptr<MidiSourceContext>> sourceContexts_;
+    std::string audioDeviceUID_;
+    UInt32 bufferFrames_{};
+    Float64 nominalSampleRate_{};
+    SInt32 selectedMidiUniqueID_{};
     bool initialized_{}, started_{};
 };
 }
