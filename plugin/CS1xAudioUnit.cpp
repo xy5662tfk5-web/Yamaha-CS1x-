@@ -301,10 +301,12 @@ public:
 
     OSStatus HandleProgramChange(UInt8 channel, UInt8 program)
         AUSDK_RTSAFE override {
-        if (runtimeSession_ && runtimeSession_->ready()) {
-            return enqueueRuntimeMidi(
-                static_cast<std::uint8_t>(0xc0U | channel), program, 0, 0);
-        }
+        (void)channel;
+        // In Performance mode MIDI Program Change selects a slot in the
+        // complete 128-slot bank supplied as runtime.ini's performance= file.
+        // The runtime applies the request at the next render-block boundary.
+        if (runtimeSession_ && runtimeSession_->ready())
+            (void)runtimeSession_->requestPerformanceProgramChange(program);
         return noErr;
     }
 
