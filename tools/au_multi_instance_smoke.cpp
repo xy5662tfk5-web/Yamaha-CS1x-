@@ -11,6 +11,7 @@
 #include <cstring>
 #include <string>
 #include <thread>
+#include <sys/stat.h>
 #include <vector>
 
 namespace {
