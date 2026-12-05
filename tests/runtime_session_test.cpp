@@ -37,12 +37,22 @@ std::vector<std::uint8_t> makePacket(
 
 std::vector<std::uint8_t> makePerformanceSysEx(
     std::uint8_t bankMsb = 0x3f, std::uint8_t bankLsb = 0,
-    std::uint8_t programRaw = 0) {
-    constexpr std::uint8_t page = 0x60;
-    constexpr std::uint8_t middle = 0x00;
+    std::uint8_t programRaw = 0, std::uint8_t page = 0x60,
+    std::uint8_t slot = 0) {
+    const std::uint8_t commonMiddle = page == 0x70 ? slot : 0x00;
     std::vector<std::uint8_t> common(0x2e, 0x40);
-    const std::array<std::uint8_t, 8> name{{'R','U','N','T','I','M','E','1'}};
-    std::copy(name.begin(), name.end(), common.begin());
+    const std::array<std::uint8_t, 8> currentName{{'R','U','N','T','I','M','E','1'}};
+    std::copy(currentName.begin(), currentName.end(), common.begin());
+    if (page == 0x70) {
+        const std::array<std::uint8_t, 8> bankName{{
+            'S','L','O','T',
+            static_cast<std::uint8_t>('0' + (slot / 1000) % 10),
+            static_cast<std::uint8_t>('0' + (slot / 100) % 10),
+            static_cast<std::uint8_t>('0' + (slot / 10) % 10),
+            static_cast<std::uint8_t>('0' + slot % 10)
+        }};
+        std::copy(bankName.begin(), bankName.end(), common.begin());
+    }
     common[8] = 0x12;
     common[9] = 0x64;
     common[41] = 0x00;
@@ -75,9 +85,9 @@ std::vector<std::uint8_t> makePerformanceSysEx(
     const auto append = [&bytes](const std::vector<std::uint8_t>& packet) {
         bytes.insert(bytes.end(), packet.begin(), packet.end());
     };
-    append(makePacket(0x2e, page, middle, 0x00, common));
-    append(makePacket(0x17, page, middle, 0x30, effects));
-    append(makePacket(0x09, page, middle, 0x50, controls));
+    append(makePacket(0x2e, page, commonMiddle, 0x00, common));
+    append(makePacket(0x17, page, commonMiddle, 0x30, effects));
+    append(makePacket(0x09, page, commonMiddle, 0x50, controls));
 
     for (std::uint8_t layer = 0; layer < 4; ++layer) {
         std::vector<std::uint8_t> data(0x29, 0x40);
@@ -111,10 +121,28 @@ std::vector<std::uint8_t> makePerformanceSysEx(
         data[31] = 0x03;
         data[35] = 0x40;
         data[40] = 0x40;
-        append(makePacket(0x29, page, static_cast<std::uint8_t>(layer + 1),
-                          0x00, data));
+        if (page == 0x70) {
+            append(makePacket(0x29, static_cast<std::uint8_t>(0x71 + layer),
+                              slot, 0x00, data));
+        } else {
+            append(makePacket(0x29, page,
+                              static_cast<std::uint8_t>(layer + 1), 0x00, data));
+        }
     }
     return bytes;
+}
+
+std::vector<std::uint8_t> makePerformanceBank() {
+    std::vector<std::uint8_t> bank;
+    for (std::uint16_t slot = 0; slot < 128; ++slot) {
+        // Slot 12 deliberately references a selector absent from the fixture
+        // voice map, proving unsupported programs are rejected before switching.
+        const auto bankMsb = slot == 12 ? 0x00 : 0x3f;
+        const auto performance = makePerformanceSysEx(
+            bankMsb, 0, 0, 0x70, static_cast<std::uint8_t>(slot));
+        bank.insert(bank.end(), performance.begin(), performance.end());
+    }
+    return bank;
 }
 
 void writeBytes(const fs::path& path, const std::vector<std::uint8_t>& bytes) {
@@ -236,11 +264,27 @@ int main() {
     assert(!productionSession.ready());
     assert(error.find("hypothesis-only") != std::string::npos);
 
+    // A complete bank can live in runtime.ini's existing performance= file.
+    // Keep the original single-Performance production rejection above, then
+    // replace the fixture with 128 checksum-valid edit-buffer records.
+    writeBytes(root / "performance.syx", makePerformanceBank());
+
     // Test-only override proves the full physical-ROM -> bus -> sample/voice
     // map -> Performance dispatcher -> SWP00 host rendering path.
     Cs1xRuntimeSession testSession;
     assert(testSession.loadBundleDirectory(root.string(), true, &error));
     assert(testSession.ready());
+    assert(testSession.hasPerformanceBank());
+    assert(testSession.currentPerformanceSlot() == 0);
+    assert(testSession.isPerformanceSlotAvailable(37));
+    assert(!testSession.isPerformanceSlotAvailable(12));
+    assert(testSession.requestPerformanceProgramChange(37));
+    assert(!testSession.requestPerformanceProgramChange(12));
+    std::array<float, 64 * 2> selectionOutput{};
+    const auto selectedSlotRender =
+        testSession.renderInterleaved(selectionOutput.data(), 64);
+    assert(selectedSlotRender.status == Swp00MidiBlockStatus::Rendered);
+    assert(testSession.currentPerformanceSlot() == 37);
 
     // Two simultaneously active runtime sessions may read the same immutable
     // bundle directory, but each must keep independent SWP00 voices, MIDI
@@ -250,6 +294,14 @@ int main() {
     Cs1xRuntimeSession parallelSessionB;
     assert(parallelSessionB.loadBundleDirectory(root.string(), true, &error));
     assert(testSession.ready() && parallelSessionB.ready());
+    assert(parallelSessionB.hasPerformanceBank());
+    assert(parallelSessionB.currentPerformanceSlot() == 0);
+    assert(parallelSessionB.requestPerformanceProgramChange(67));
+    const auto parallelSlotRender =
+        parallelSessionB.renderInterleaved(selectionOutput.data(), 64);
+    assert(parallelSlotRender.status == Swp00MidiBlockStatus::Rendered);
+    assert(parallelSessionB.currentPerformanceSlot() == 67);
+    assert(testSession.currentPerformanceSlot() == 37);
     std::array<float, 64 * 2> parallelOutputA{};
     std::array<float, 64 * 2> parallelOutputB{};
     assert(testSession.enqueueMidiAtFrameOffset(0x90, 60, 100, 8) ==
