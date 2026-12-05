@@ -329,11 +329,11 @@ int main() {
     assert(testSession.isPerformanceSlotPresent(2, 7));
     assert(testSession.isPerformanceSlotAvailable(2, 7));
     assert(testSession.performancePresetName(2, 7) ==
-           "03_SingleMapped / Single01");
+           "SingleMapped / Single01 (P008)");
     assert(testSession.isPerformanceSlotPresent(3, 43));
     assert(!testSession.isPerformanceSlotAvailable(3, 43));
     assert(testSession.performancePresetName(3, 43) ==
-           "04_044_LD_MegaHook / MegaHook");
+           "044_LD_MegaHook / MegaHook (P044)");
     assert(!testSession.isPerformanceSlotPresent(3, 42));
     assert(testSession.performancePresetName(0, 37) ==
            "AnalogPower / SLOT0037 (P038)");
