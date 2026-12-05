@@ -226,7 +226,7 @@ body.settings-open #host-settings-panel{display:flex}
     slotSelect.replaceChildren();
     if (!bank || !bank.slots.length) {
       const option = document.createElement('option');
-      option.textContent = 'No compatible presets';
+      option.textContent = 'No Performance bank';
       slotSelect.appendChild(option);
       slotSelect.disabled = true;
       return;
@@ -235,11 +235,14 @@ body.settings-open #host-settings-panel{display:flex}
       const option = document.createElement('option');
       option.value = String(preset.slot);
       option.textContent = preset.name;
+      option.disabled = !preset.available;
       slotSelect.appendChild(option);
     }
-    slotSelect.disabled = false;
-    const selected = bank.slots.some(item => item.slot === selectedSlot)
-      ? selectedSlot : bank.slots[0].slot;
+    const playable = bank.slots.filter(item => item.available);
+    slotSelect.disabled = playable.length === 0;
+    const selected = playable.some(item => item.slot === selectedSlot)
+      ? selectedSlot
+      : (playable[0]?.slot ?? bank.slots[0].slot);
     slotSelect.value = String(selected);
   }
 
@@ -263,9 +266,10 @@ body.settings-open #host-settings-panel{display:flex}
       bankSelect.value = String(current);
       fillPerformanceSlots(current, Number(presetCatalog.currentSlot));
       const selectedBank = presetCatalog.banks.find(item => item.index === current);
-      presetStatus.textContent = selectedBank && selectedBank.slots.length === 1
-        ? '1 compatible preset in this bank; other sounds need AWM2 voice maps'
-        : 'Select a bank and Performance — applied at the next audio block';
+      const playableCount = Number(selectedBank?.availableCount || 0);
+      presetStatus.textContent = selectedBank
+        ? playableCount + ' of 128 slots playable; disabled entries need AWM2 voice/sample maps'
+        : 'Select a bank and Performance';
     } else {
       const option = document.createElement('option');
       option.textContent = presetCatalog.runtimeReady
@@ -288,6 +292,12 @@ body.settings-open #host-settings-panel{display:flex}
     const bank = Number(bankSelect.value);
     const slot = Number(slotSelect.value);
     if (!Number.isInteger(bank) || !Number.isInteger(slot)) return;
+    const entry = presetCatalog.banks.find(item => item.index === bank)
+      ?.slots.find(item => item.slot === slot);
+    if (!entry || !entry.available) {
+      presetStatus.textContent = 'This preset needs an AWM2 voice/sample map and cannot be played yet';
+      return;
+    }
     presetStatus.textContent = 'Switching Performance…';
     post({kind:'performancePreset', bank, slot});
   }
@@ -296,7 +306,14 @@ body.settings-open #host-settings-panel{display:flex}
     const bank = Number(bankSelect.value);
     const entry = presetCatalog.banks.find(item => item.index === bank);
     if (!entry || !entry.slots.length) return;
-    fillPerformanceSlots(bank, entry.slots[0].slot);
+    const firstPlayable = entry.slots.find(item => item.available);
+    fillPerformanceSlots(bank, firstPlayable?.slot ?? entry.slots[0].slot);
+    if (!firstPlayable) {
+      presetStatus.textContent = '0 of 128 slots playable in this bank; AWM2 voice/sample maps are missing';
+      return;
+    }
+    presetStatus.textContent = entry.availableCount +
+      ' of 128 slots playable; selecting a mapped Performance…';
     requestPerformanceSelection();
   });
   slotSelect.addEventListener('change', requestPerformanceSelection);
@@ -322,8 +339,10 @@ body.settings-open #host-settings-panel{display:flex}
     fillPerformanceSlots(bank, slot);
     suppressPresetEvents = false;
     const preset = bankEntry.slots.find(item => item.slot === slot);
+    const compatibleCount = Number(bankEntry.availableCount || 0);
     presetStatus.textContent = 'Active: ' + bankEntry.name + ' / ' +
-      (preset?.name || ('Performance ' + (slot + 1)));
+      (preset?.name || ('Performance ' + (slot + 1))) +
+      ' · ' + compatibleCount + '/128 playable in this bank';
   };
 
   // Settings are supplied by the native CoreAudio/CoreMIDI host.
