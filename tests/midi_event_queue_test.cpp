@@ -270,19 +270,22 @@ int main() {
         assert(event.note == i % 128);
     }
     for (std::size_t i = 0; i < 128; ++i) {
-        ingressEvent.absoluteFrame = 1000 + i;
+        ingressEvent.absoluteFrame =
+            500 + Swp00MidiEventSpscQueue::kCapacity + i;
         ingressEvent.note = static_cast<std::uint8_t>((i + 17) % 128);
         assert(ingress.enqueue(ingressEvent));
     }
     assert(ingress.sizeApprox() == Swp00MidiEventSpscQueue::kCapacity);
-    for (std::size_t i = 128; i < 256; ++i) {
+    for (std::size_t i = 128;
+         i < Swp00MidiEventSpscQueue::kCapacity; ++i) {
         assert(ingress.dequeue(event));
         assert(event.absoluteFrame == 500 + i);
         assert(event.note == i % 128);
     }
     for (std::size_t i = 0; i < 128; ++i) {
         assert(ingress.dequeue(event));
-        assert(event.absoluteFrame == 1000 + i);
+        assert(event.absoluteFrame ==
+               500 + Swp00MidiEventSpscQueue::kCapacity + i);
         assert(event.note == (i + 17) % 128);
     }
     assert(ingress.emptyApprox());
