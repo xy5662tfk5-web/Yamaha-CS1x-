@@ -599,12 +599,35 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
     }
     const auto messages = splitSysEx(performanceBytes);
     Performance parsedPerformance;
-    if (!parsePerformance(messages, parsedPerformance, true))
-        return fail(error, "Performance SysEx must contain one complete checksum-valid CS1x Performance");
     DecodedPerformance nextPerformance;
+    std::array<DecodedPerformance, 128> nextBankPerformances{};
+    std::array<bool, 128> nextBankSlotAvailable{};
+    bool nextPerformanceBankLoaded = false;
+    std::int16_t nextCurrentPerformanceSlot = -1;
     std::string detail;
-    if (!decodePerformance(parsedPerformance, nextPerformance, true, &detail))
-        return fail(error, "Performance SysEx decode failed: " + detail);
+
+    // Accept either one seven-packet edit-buffer Performance or a complete
+    // checksum-valid 128-slot bank. The bank is decoded up front; no SysEx
+    // parsing, file I/O or dynamic allocation is performed by the audio thread.
+    auto parsedBank = parsePerformanceBank(messages, true);
+    if (parsedBank.complete) {
+        if (parsedBank.performances.size() != nextBankPerformances.size())
+            return fail(error, "Performance bank must contain exactly 128 slots");
+        for (std::size_t slot = 0; slot < parsedBank.performances.size(); ++slot) {
+            if (!decodePerformance(parsedBank.performances[slot],
+                                   nextBankPerformances[slot], true, &detail)) {
+                return fail(error, "Performance bank slot " +
+                                   std::to_string(slot + 1) +
+                                   " decode failed: " + detail);
+            }
+        }
+        nextPerformanceBankLoaded = true;
+    } else {
+        if (!parsePerformance(messages, parsedPerformance, true))
+            return fail(error, "Performance SysEx must contain one complete checksum-valid Performance or a complete 128-slot bank");
+        if (!decodePerformance(parsedPerformance, nextPerformance, true, &detail))
+            return fail(error, "Performance SysEx decode failed: " + detail);
+    }
 
     Swp00WaveBusMap nextBus;
     if (!parseWaveWindows(root, getPath("wave_windows"), nextBus,
@@ -621,8 +644,27 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
                          nextSamples, allowHypothesis,
                          bundleHasElementIndex, error))
         return false;
-    if (!performanceHasVoiceZones(nextPerformance, nextVoices, error))
+    if (nextPerformanceBankLoaded) {
+        // Each bank slot is independently screened against the loaded AWM2
+        // voice/sample/control catalogue. Incompatible slots remain disabled.
+        std::int16_t firstPlayableSlot = -1;
+        for (std::size_t slot = 0; slot < nextBankPerformances.size(); ++slot) {
+            std::string slotError;
+            nextBankSlotAvailable[slot] =
+                performanceHasVoiceZones(nextBankPerformances[slot],
+                                          nextVoices, &slotError);
+            if (nextBankSlotAvailable[slot] && firstPlayableSlot < 0)
+                firstPlayableSlot = static_cast<std::int16_t>(slot);
+        }
+        if (firstPlayableSlot < 0)
+            return fail(error, "Performance bank contains no slots compatible with the loaded AWM2 voice map");
+        nextCurrentPerformanceSlot =
+            nextBankSlotAvailable[0] ? 0 : firstPlayableSlot;
+        nextPerformance =
+            nextBankPerformances[static_cast<std::size_t>(nextCurrentPerformanceSlot)];
+    } else if (!performanceHasVoiceZones(nextPerformance, nextVoices, error)) {
         return false;
+    }
 
     std::array<std::uint8_t, 4> nextReleaseByLayer{};
     std::array<std::uint8_t, 16> nextReleaseByPart{};
@@ -649,6 +691,12 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
     samples_ = std::move(nextSamples);
     voices_ = std::move(nextVoices);
     performance_ = std::move(nextPerformance);
+    bankPerformances_ = std::move(nextBankPerformances);
+    performanceSlotAvailable_ = nextBankSlotAvailable;
+    performanceBankLoaded_ = nextPerformanceBankLoaded;
+    currentPerformanceSlot_.store(nextCurrentPerformanceSlot,
+                                  std::memory_order_release);
+    pendingPerformanceSlot_.store(-1, std::memory_order_release);
     releaseByLayer_ = nextReleaseByLayer;
     releaseByPart_ = nextReleaseByPart;
     swp_.set_wave_rom(std::move(logicalWaveAddressSpace));
@@ -724,10 +772,49 @@ Swp00HostInputStatus Cs1xRuntimeSession::enqueuePanelControlAtFrameOffsetNonBloc
         control, value, frameOffset);
 }
 
+bool Cs1xRuntimeSession::requestPerformanceProgramChange(
+    std::uint8_t program) noexcept {
+    if (!ready_ || !performanceBankLoaded_ ||
+        !performanceSlotAvailable_[program])
+        return false;
+    pendingPerformanceSlot_.store(static_cast<std::int32_t>(program),
+                                  std::memory_order_release);
+    return true;
+}
+
+void Cs1xRuntimeSession::applyPendingPerformanceSelection() noexcept {
+    const auto requested =
+        pendingPerformanceSlot_.exchange(-1, std::memory_order_acq_rel);
+    if (requested < 0 || requested >= 128 ||
+        !performanceBankLoaded_ ||
+        !performanceSlotAvailable_[static_cast<std::size_t>(requested)] ||
+        requested == currentPerformanceSlot_.load(std::memory_order_relaxed))
+        return;
+
+    // Release every Performance-mode MIDI channel using the caller-supplied
+    // release speeds before changing layer routing. No filesystem access or
+    // allocation is performed on this audio-thread path.
+    for (std::uint8_t channel = 0; channel < 16; ++channel) {
+        const auto released =
+            dispatcher_.allNotesOffRealtime(channel, releaseByLayer_);
+        if (released.status != Swp00AllNotesOffStatus::Completed) {
+            pendingPerformanceSlot_.store(requested, std::memory_order_release);
+            return;
+        }
+    }
+
+    performance_ = bankPerformances_[static_cast<std::size_t>(requested)];
+    panel_.refreshPerformanceBase();
+    currentPerformanceSlot_.store(static_cast<std::int16_t>(requested),
+                                  std::memory_order_release);
+}
+
 Swp00MidiBlockResult Cs1xRuntimeSession::renderInterleaved(
     float* output, std::size_t frameCount) noexcept {
-    if (host_ && ready_)
+    if (host_ && ready_) {
+        applyPendingPerformanceSelection();
         return host_->renderInterleaved(output, frameCount);
+    }
     if (output != nullptr) std::fill_n(output, frameCount * 2, 0.0f);
     Swp00MidiBlockResult result;
     result.status = Swp00MidiBlockStatus::InvalidBuffer;
