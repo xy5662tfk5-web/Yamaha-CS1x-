@@ -23,17 +23,23 @@ def packet(count: int, high: int, middle: int, low: int, data: bytes) -> bytes:
     return bytes(body)
 
 
-def performance_sysex() -> bytes:
-    page = 0x60
+def performance_sysex(page: int = 0x60, slot: int = 0) -> bytes:
+    common_middle = slot if page == 0x70 else 0
     common = bytearray([0x40] * 0x2E)
-    common[:8] = b"AU-TEST1"
+    if page == 0x70:
+        common[:8] = f"AU{slot + 1:06d}".encode("ascii")
+    else:
+        common[:8] = b"AU-TEST1"
     common[8] = 0x12
     common[9] = 0x64
     common[41:46] = bytes((0x00, 0x65, 0x09, 0x07, 0x01))
 
-    effects = bytearray(0x17)
+    effects_size = 0x15 if page == 0x70 else 0x17
+    effects = bytearray(effects_size)
     effects[:6] = bytes((0x01, 0x00, 0x41, 0x00, 0x05, 0x00))
-    effects[19:23] = bytes((0x40, 0x30, 0x28, 0x20))
+    effects[19:21] = bytes((0x40, 0x30))
+    if effects_size > 0x15:
+        effects[21:23] = bytes((0x28, 0x20))
 
     controls = bytearray([0x40] * 9)
     controls[0:4] = bytes((0x40, 0x0A, 0x00, 0x42))
@@ -41,9 +47,9 @@ def performance_sysex() -> bytes:
     controls[8] = 0x32
 
     messages = [
-        packet(0x2E, page, 0x00, 0x00, bytes(common)),
-        packet(0x17, page, 0x00, 0x30, bytes(effects)),
-        packet(0x09, page, 0x00, 0x50, bytes(controls)),
+        packet(0x2E, page, common_middle, 0x00, bytes(common)),
+        packet(effects_size, page, common_middle, 0x30, bytes(effects)),
+        packet(0x09, page, common_middle, 0x50, bytes(controls)),
     ]
     for layer in range(4):
         data = bytearray([0x40] * 0x29)
@@ -70,8 +76,18 @@ def performance_sysex() -> bytes:
         data[31] = 0x03
         data[35] = 0x40
         data[40] = 0x40
-        messages.append(packet(0x29, page, layer + 1, 0x00, bytes(data)))
+        if page == 0x70:
+            messages.append(packet(0x29, 0x71 + layer, slot, 0x00, bytes(data)))
+        else:
+            messages.append(packet(0x29, page, layer + 1, 0x00, bytes(data)))
     return b"".join(messages)
+
+
+def performance_bank_sysex(bank_number: int) -> bytes:
+    return b"".join(
+        performance_sysex(page=0x70, slot=slot)
+        for slot in range(128)
+    )
 
 
 def voice_record(element_index: int) -> str:
@@ -98,7 +114,14 @@ def create_bundle(root: Path) -> None:
 
     (root / "wave1.bin").write_bytes(wave1)
     (root / "wave2.bin").write_bytes(wave2)
-    (root / "performance.syx").write_bytes(performance_sysex())
+    bank_directory = root / "banks"
+    bank_directory.mkdir(parents=True, exist_ok=True)
+    (bank_directory / "01_AUFactoryBankA.syx").write_bytes(
+        performance_bank_sysex(0)
+    )
+    (bank_directory / "02_AUFactoryBankB.bank").write_bytes(
+        performance_bank_sysex(1)
+    )
 
     crc1 = zlib.crc32(wave1) & 0xFFFFFFFF
     crc2 = zlib.crc32(wave2) & 0xFFFFFFFF
@@ -108,7 +131,7 @@ def create_bundle(root: Path) -> None:
         f"wave_rom_1_crc32={crc1}\n"
         "wave_rom_2=wave2.bin\n"
         f"wave_rom_2_crc32={crc2}\n"
-        "performance=performance.syx\n"
+        "performance=banks\n"
         "wave_windows=wave_windows.psv\n"
         "samples=samples.psv\n"
         "voices=voices.psv\n"
@@ -141,7 +164,8 @@ def main() -> int:
     if args.directory.exists():
         shutil.rmtree(args.directory)
     create_bundle(args.directory)
-    required = ("runtime.ini", "wave1.bin", "wave2.bin", "performance.syx",
+    required = ("runtime.ini", "wave1.bin", "wave2.bin",
+                "banks/01_AUFactoryBankA.syx", "banks/02_AUFactoryBankB.bank",
                 "wave_windows.psv", "samples.psv", "voices.psv")
     for name in required:
         path = args.directory / name
