@@ -50,6 +50,11 @@ public:
     bool hasPerformanceBank() const noexcept { return !performanceBanks_.empty(); }
     std::size_t performanceBankCount() const noexcept { return performanceBanks_.size(); }
     bool isPerformanceSlotAvailable(std::uint8_t slot) const noexcept;
+    bool isPerformanceSlotAvailable(std::size_t bankIndex,
+                                    std::size_t slot) const noexcept;
+    std::string performancePresetName(std::size_t bankIndex,
+                                      std::size_t slot) const;
+    std::string performanceBankName(std::size_t bankIndex) const;
     std::int16_t currentPerformanceBankIndex() const noexcept {
         return currentPerformanceBankIndex_.load(std::memory_order_acquire);
     }
