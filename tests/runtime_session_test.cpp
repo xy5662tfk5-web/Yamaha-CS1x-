@@ -341,6 +341,7 @@ int main() {
     assert(testSession.currentPerformanceBankIndex() == 0);
     assert(testSession.currentPerformanceSlot() == 0);
     assert(testSession.isPerformanceSlotAvailable(37));
+    std::array<float, 64 * 2> selectionOutput{};
     assert(testSession.requestPerformancePreset(2, 7));
     const auto singlePresetRender =
         testSession.renderInterleaved(selectionOutput.data(), 64);
@@ -349,7 +350,6 @@ int main() {
     assert(testSession.currentPerformanceSlot() == 7);
     assert(!testSession.requestPerformancePreset(3, 43));
     assert(!testSession.isPerformanceSlotAvailable(12));
-    std::array<float, 64 * 2> selectionOutput{};
     assert(testSession.requestPerformancePreset(0, 45));
     const auto atomicPresetRender =
         testSession.renderInterleaved(selectionOutput.data(), 64);
