@@ -997,8 +997,11 @@ int main() {
     assert(tailStealDispatcher.noteOff(
         5, 64, tailStealRelease).releasedVoiceCount == 3);
 
-    // Exhaust all channels. No active channel may be stolen.
+    // Exhaust all channels. No active channel may be stolen. The dispatcher
+    // must be reset together with SWP00 so stale release-tail ownership from
+    // the previous runtime cannot make newly triggered voices stealable.
     swp.reset();
+    dispatcher.resetForRuntimeReplacement();
     for (std::uint8_t channel = 0; channel < 32; ++channel)
         assert(triggerSwp00VoiceKeyOn(swp, channel));
     const auto exhausted = dispatcher.noteOn(performance, 2, 64, 100, true);
