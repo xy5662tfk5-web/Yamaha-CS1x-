@@ -75,8 +75,8 @@ class ExportPerformanceLibraryTests(unittest.TestCase):
             self.assertEqual(manifest["metrics"]["bank_slot_occurrences"], 256)
             self.assertEqual(manifest["metrics"]["unique_single_performances"], 2)
             with zipfile.ZipFile(output) as archive:
-                self.assertEqual(archive.read("banks/performances_zip/01_Fixture.syx"), bank_bytes)
-                self.assertEqual(archive.read("banks/cs1x_editor/02_Preset.bank"), editor_bank_bytes)
+                self.assertEqual(archive.read("banks/01_Fixture.syx"), bank_bytes)
+                self.assertEqual(archive.read("banks/02_Preset.bank"), editor_bank_bytes)
                 single_targets = [item["file"] for item in manifest["single_performances"]]
                 self.assertEqual({archive.read(name) for name in single_targets}, {single_bytes, editor_bytes})
 
