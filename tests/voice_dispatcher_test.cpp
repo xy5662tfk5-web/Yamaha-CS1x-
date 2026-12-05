@@ -971,6 +971,11 @@ int main() {
     assertMode(tailStealSwp, 1, 2);
     assertMode(tailStealSwp, 2, 2);
     assert(tailStealDispatcher.stolenReleaseTailCount() == 0);
+    // Occupy every other hardware channel with external active voices, so the
+    // next three-element Performance note can start only by reclaiming tails
+    // that the dispatcher itself knows have already received Note-Off.
+    for (std::uint8_t channel = 3; channel < 32; ++channel)
+        assert(triggerSwp00VoiceKeyOn(tailStealSwp, channel));
 
     const auto tailStealSecond = tailStealDispatcher.noteOn(
         performance, 5, 64, 100, true);
