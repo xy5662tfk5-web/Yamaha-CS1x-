@@ -172,6 +172,7 @@ def main() -> int:
     create_bundle(args.directory)
     required = ("runtime.ini", "wave1.bin", "wave2.bin",
                 "banks/01_AUFactoryBankA.syx", "banks/02_AUFactoryBankB.bank",
+                "banks/03_SinglePerformance.syx",
                 "wave_windows.psv", "samples.psv", "voices.psv")
     for name in required:
         path = args.directory / name
