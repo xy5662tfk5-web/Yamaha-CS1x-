@@ -147,6 +147,8 @@
             if (selectedPresetNumber == currentKey.intValue) break;
         }
     }
+    if (currentPreset.presetName != nullptr)
+        CFRelease(currentPreset.presetName);
 
     if (selectedPresetNumber >= 0) {
         self.selectedBank = selectedPresetNumber / 128;
