@@ -11,6 +11,7 @@
 #include "cs1x/swp00_wave_bus_map.hpp"
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -41,6 +42,18 @@ public:
                              std::string* error = nullptr);
 
     bool ready() const noexcept { return ready_; }
+
+    // A complete 128-slot Performance bank may be supplied as performance=
+    // in runtime.ini. MIDI Program Change selects a compatible slot. The
+    // request is atomic and is applied at the next audio-block boundary.
+    bool hasPerformanceBank() const noexcept { return performanceBankLoaded_; }
+    bool isPerformanceSlotAvailable(std::uint8_t slot) const noexcept {
+        return performanceBankLoaded_ && performanceSlotAvailable_[slot];
+    }
+    std::int16_t currentPerformanceSlot() const noexcept {
+        return currentPerformanceSlot_.load(std::memory_order_acquire);
+    }
+    bool requestPerformanceProgramChange(std::uint8_t program) noexcept;
 
     Swp00HostInputStatus enqueueMidi(
         std::uint8_t status,
@@ -85,8 +98,15 @@ private:
     Swp00VoiceDispatcher dispatcher_;
     std::array<std::uint8_t, 4> releaseByLayer_{};
     std::array<std::uint8_t, 16> releaseByPart_{};
+    std::array<DecodedPerformance, 128> bankPerformances_{};
+    std::array<bool, 128> performanceSlotAvailable_{};
+    std::atomic<std::int32_t> pendingPerformanceSlot_{-1};
+    std::atomic<std::int16_t> currentPerformanceSlot_{-1};
     std::unique_ptr<Cs1xSwp00AudioHost> host_;
+    bool performanceBankLoaded_{};
     bool ready_{};
+
+    void applyPendingPerformanceSelection() noexcept;
 };
 
 } // namespace cs1x
