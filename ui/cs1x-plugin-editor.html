@@ -220,6 +220,8 @@ body.settings-open #host-settings-panel{display:flex}
   const presetStatus = document.getElementById('preset-status');
   let presetCatalog = {banks:[], currentBank:0, currentSlot:0};
   let suppressPresetEvents = false;
+  let lastConfirmedBank = null;
+  let lastConfirmedSlot = null;
 
   function fillPerformanceSlots(bankIndex, selectedSlot) {
     const bank = presetCatalog.banks.find(item => item.index === bankIndex);
@@ -263,8 +265,11 @@ body.settings-open #host-settings-panel{display:flex}
       const current = presetCatalog.banks.some(
         item => item.index === Number(presetCatalog.currentBank))
         ? Number(presetCatalog.currentBank) : presetCatalog.banks[0].index;
+      const currentSlot = Number(presetCatalog.currentSlot);
+      lastConfirmedBank = current;
+      lastConfirmedSlot = currentSlot;
       bankSelect.value = String(current);
-      fillPerformanceSlots(current, Number(presetCatalog.currentSlot));
+      fillPerformanceSlots(current, currentSlot);
       const selectedBank = presetCatalog.banks.find(item => item.index === current);
       const playableCount = Number(selectedBank?.availableCount || 0);
       presetStatus.textContent = selectedBank
@@ -328,10 +333,14 @@ body.settings-open #host-settings-panel{display:flex}
 
   window.cs1xPerformanceStatus = (bank, slot, pending) => {
     if (pending) {
-      presetStatus.textContent = 'Switch pending — release held notes if it does not complete';
+      presetStatus.textContent = 'Switch pending — waiting for the audio block boundary';
       return;
     }
     if (bank < 0 || slot < 0) return;
+    const changed = bank !== lastConfirmedBank || slot !== lastConfirmedSlot;
+    if (!changed) return;
+    lastConfirmedBank = bank;
+    lastConfirmedSlot = slot;
     const bankEntry = presetCatalog.banks.find(item => item.index === bank);
     if (!bankEntry) return;
     suppressPresetEvents = true;
