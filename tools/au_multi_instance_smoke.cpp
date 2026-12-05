@@ -282,8 +282,6 @@ int main(int argc, char** argv) {
             second, kAudioUnitProperty_PresentPreset, kAudioUnitScope_Global, 0,
             secondSelection, sizeof(AUPreset));
     }
-    CFRelease(firstFactoryPresets);
-    CFRelease(secondFactoryPresets);
     if (status != noErr) {
         AudioUnitUninitialize(first);
         AudioUnitUninitialize(second);
