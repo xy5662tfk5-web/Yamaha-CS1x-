@@ -58,7 +58,7 @@ struct Swp00ScheduledMidiEvent {
 // synchronized: the producer and consumer must be serialized by the host.
 class Swp00MidiEventQueue {
 public:
-    static constexpr std::size_t kCapacity = 256;
+    static constexpr std::size_t kCapacity = 1024;
 
     bool enqueue(const Swp00ScheduledMidiEvent& event) noexcept;
 
@@ -92,7 +92,9 @@ private:
 // sample-sorted timeline, and only then discard the ingress slot.
 class Swp00MidiEventSpscQueue {
 public:
-    static constexpr std::uint32_t kCapacity = 256;
+    // Keep short MIDI bursts (chords, dense arpeggios and controller runs)
+    // queued across host callback boundaries rather than silently losing notes.
+    static constexpr std::uint32_t kCapacity = 1024;
     static constexpr std::uint32_t kMask = kCapacity - 1;
 
     Swp00MidiEventSpscQueue() noexcept = default;
