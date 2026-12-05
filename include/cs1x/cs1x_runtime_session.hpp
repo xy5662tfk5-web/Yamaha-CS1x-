@@ -61,6 +61,9 @@ public:
     std::int16_t currentPerformanceSlot() const noexcept {
         return currentPerformanceSlot_.load(std::memory_order_acquire);
     }
+    bool hasPendingPerformanceSelection() const noexcept {
+        return pendingPerformanceSelection_.load(std::memory_order_acquire) >= 0;
+    }
     // Bank selection is an AU library extension: MIDI CC 0 value N selects
     // the Nth sorted bank in a Performance directory, then Program Change
     // selects slot 1..128 within that bank.
