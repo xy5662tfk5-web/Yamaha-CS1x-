@@ -308,6 +308,11 @@ int main() {
     assert(testSession.ready());
     assert(testSession.hasPerformanceBank());
     assert(testSession.performanceBankCount() == 2);
+    assert(testSession.performanceBankName(0) == "AnalogPower");
+    assert(testSession.performanceBankName(1) == "LondonCD");
+    assert(testSession.performancePresetName(0, 37) ==
+           "AnalogPower / SLOT0037 (P038)");
+    assert(testSession.isPerformanceSlotAvailable(1, 37));
     assert(testSession.currentPerformanceBankIndex() == 0);
     assert(testSession.currentPerformanceSlot() == 0);
     assert(testSession.isPerformanceSlotAvailable(37));
