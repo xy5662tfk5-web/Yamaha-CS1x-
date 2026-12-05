@@ -133,6 +133,16 @@ public:
     }
     void enqueueMIDI(UInt8 status,UInt8 d1,UInt8 d2) noexcept {
         if (runtime_ && runtime_->ready()) {
+            const UInt8 command = status & 0xF0U;
+            // Match the AU's bank-library extension in Performance mode.
+            // In Multi mode the runtime rejects these requests here, so the
+            // original XG CC0/Program Change event continues to Multi routing.
+            if (command == 0xB0U && d1 == 0U &&
+                runtime_->requestPerformanceBankSelect(d2))
+                return;
+            if (command == 0xC0U &&
+                runtime_->requestPerformanceProgramChange(d1))
+                return;
             (void)runtime_->enqueueMidi(status, d1, d2);
             return;
         }
