@@ -642,6 +642,7 @@ public:
         if (requestedUniqueID == 0 && !sources.empty())
             requestedUniqueID = sources.front().uniqueID;
         selectedMidiUniqueID_ = requestedUniqueID;
+        std::size_t connectedSources = 0;
 
         for (const auto& sourceInfo : sources) {
             if (requestedUniqueID != -1 &&
@@ -658,7 +659,14 @@ public:
                 NSLog(@"CS1x Standalone: could not connect MIDI source %@ (%d)",
                       [NSString stringWithUTF8String:sourceInfo.name.c_str()],
                       static_cast<int>(connectStatus));
+            } else {
+                ++connectedSources;
             }
+        }
+        if (!sources.empty() && connectedSources == 0) {
+            stopMIDI();
+            selectedMidiUniqueID_ = requestedUniqueID;
+            return kAudio_ParamError;
         }
         return noErr;
     }
@@ -714,11 +722,48 @@ private:
     (void)notification;
     _engine=std::make_unique<StandaloneEngine>();
     _audio=std::make_unique<StandaloneAudioHost>(*_engine);
-    const OSStatus audioStatus=_audio->startAudio({}, 0);
-    const OSStatus midiStatus=_audio->startMIDI(0);
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    NSString *savedAudioUID = [defaults stringForKey:@"CS1xStandaloneAudioDeviceUID"];
+    _selectedAudioDeviceUID = savedAudioUID.UTF8String
+        ? std::string(savedAudioUID.UTF8String) : std::string{};
+    _selectedAudioBufferFrames =
+        static_cast<UInt32>([defaults integerForKey:@"CS1xStandaloneAudioBufferFrames"]);
+    _selectedMidiInputUniqueID =
+        static_cast<SInt32>([defaults integerForKey:@"CS1xStandaloneMIDIInputID"]);
+
+    OSStatus audioStatus = _audio->startAudio(
+        _selectedAudioDeviceUID, _selectedAudioBufferFrames);
+    if (audioStatus != noErr &&
+        (!_selectedAudioDeviceUID.empty() || _selectedAudioBufferFrames != 0)) {
+        // A saved interface may have been unplugged since the previous launch.
+        // Fall back to the current system output and forget the stale choice.
+        audioStatus = _audio->startAudio({}, 0);
+        _selectedAudioDeviceUID = _audio->audioDeviceUID();
+        _selectedAudioBufferFrames = _audio->bufferFrames();
+        [defaults removeObjectForKey:@"CS1xStandaloneAudioDeviceUID"];
+        [defaults removeObjectForKey:@"CS1xStandaloneAudioBufferFrames"];
+    }
+    const OSStatus midiStatus = _audio->startMIDI(_selectedMidiInputUniqueID);
+    if (midiStatus != noErr) {
+        // A previously selected MIDI endpoint may have been disconnected.
+        (void)_audio->startMIDI(0);
+        _selectedMidiInputUniqueID = _audio->selectedMidiUniqueID();
+        [defaults setInteger:_selectedMidiInputUniqueID
+                      forKey:@"CS1xStandaloneMIDIInputID"];
+    }
     _selectedAudioDeviceUID = _audio->audioDeviceUID();
     _selectedAudioBufferFrames = _audio->bufferFrames();
     _selectedMidiInputUniqueID = _audio->selectedMidiUniqueID();
+    if (!_selectedAudioDeviceUID.empty()) {
+        NSString *activeUID = [NSString stringWithUTF8String:
+            _selectedAudioDeviceUID.c_str()];
+        if (activeUID != nil)
+            [defaults setObject:activeUID forKey:@"CS1xStandaloneAudioDeviceUID"];
+    }
+    [defaults setInteger:_selectedAudioBufferFrames
+                  forKey:@"CS1xStandaloneAudioBufferFrames"];
+    [defaults setInteger:_selectedMidiInputUniqueID
+                  forKey:@"CS1xStandaloneMIDIInputID"];
     // Keep the original 2048:710 panel aspect ratio below the 48 px preset toolbar.
     const NSRect frame=NSMakeRect(0,0,1440,547);
     _window=[[NSWindow alloc]initWithContentRect:frame styleMask:(NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskMiniaturizable|NSWindowStyleMaskResizable) backing:NSBackingStoreBuffered defer:NO];
@@ -927,6 +972,14 @@ private:
     if (status == noErr) {
         _selectedAudioDeviceUID = _audio->audioDeviceUID();
         _selectedAudioBufferFrames = _audio->bufferFrames();
+        NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+        NSString *activeUID = [NSString stringWithUTF8String:
+            _selectedAudioDeviceUID.c_str()];
+        if (activeUID != nil)
+            [defaults setObject:activeUID
+                         forKey:@"CS1xStandaloneAudioDeviceUID"];
+        [defaults setInteger:_selectedAudioBufferFrames
+                      forKey:@"CS1xStandaloneAudioBufferFrames"];
         [self sendHostSettingsResult:YES
                              message:@"Audio output and buffer updated"];
     } else {
@@ -948,6 +1001,9 @@ private:
     const OSStatus status = _audio->startMIDI(uniqueID);
     if (status == noErr) {
         _selectedMidiInputUniqueID = _audio->selectedMidiUniqueID();
+        [[NSUserDefaults standardUserDefaults]
+            setInteger:_selectedMidiInputUniqueID
+                forKey:@"CS1xStandaloneMIDIInputID"];
         [self sendHostSettingsResult:YES message:@"MIDI input selection updated"];
     } else {
         (void)_audio->startMIDI(previousID);
