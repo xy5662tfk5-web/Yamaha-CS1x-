@@ -82,7 +82,7 @@ void Cs1xPanelBinding::setMode(Cs1xPanelMode mode) noexcept {
     mode_ = mode;
     if (mode == Cs1xPanelMode::Performance ||
         mode == Cs1xPanelMode::Multi)
-        audioMode_ = mode;
+        audioMode_.store(mode, std::memory_order_release);
 }
 
 std::uint8_t Cs1xPanelBinding::clamp7(int value) noexcept {
@@ -602,7 +602,7 @@ void Cs1xPanelBinding::refreshPerformanceBase() noexcept {
 Cs1xPanelSnapshot Cs1xPanelBinding::snapshot() const {
     Cs1xPanelSnapshot result{};
     result.mode = mode_;
-    result.audioMode = audioMode_;
+    result.audioMode = audioMode_.load(std::memory_order_acquire);
     result.midiChannel = midiChannel_;
     result.selectedLayer = selectedLayer_;
     result.selectedPart = selectedPart_;
