@@ -63,7 +63,7 @@ body.settings-open #host-settings-panel{display:flex}
     <select id="midi-input" disabled><option>Detecting MIDI inputs…</option></select>
   </label>
   <button id="refresh-host-settings" type="button">REFRESH</button>
-  <span id="host-diagnostics">MIDI drops: 0 · rejected: 0 · SWP00 max: 32 voices</span>
+  <span id="host-diagnostics">MIDI drops: 0 · rejected: 0 · tail steals: 0 · SWP00 max: 32 voices</span>
   <span id="host-settings-status" role="status">64/128 frames lower latency; raise the buffer if audio crackles</span>
 </section>
 <main id="stage" aria-label="Yamaha CS1x front panel">
@@ -447,7 +447,8 @@ body.settings-open #host-settings-panel{display:flex}
       ' kHz' + (deviceRate ? ' · Device ' + (deviceRate / 1000).toFixed(1) + ' kHz' : '');
     hostDiagnostics.textContent = 'MIDI drops: ' +
       Number(hostSettings.droppedMidiEvents || 0) + ' · rejected: ' +
-      Number(hostSettings.rejectedMidiEvents || 0) + ' · SWP00 max: 32 voices';
+      Number(hostSettings.rejectedMidiEvents || 0) + ' · tail steals: ' +
+      Number(hostSettings.stolenReleaseTailVoices || 0) + ' · SWP00 max: 32 voices';
     updatingHostControls = false;
   };
 
