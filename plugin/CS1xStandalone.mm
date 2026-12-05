@@ -336,6 +336,10 @@ public:
         return rejectedMidiEvents_.load(std::memory_order_acquire);
     }
 
+    std::uint64_t stolenReleaseTailCount() const noexcept {
+        return runtimeReady() ? runtime_->stolenReleaseTailCount() : 0U;
+    }
+
     bool selectPerformancePreset(std::size_t bank,
                                  std::size_t slot) noexcept {
         return runtimeReady() &&
@@ -926,7 +930,8 @@ private:
         @"midiInputs": midiInputs,
         @"selectedMidiID": @(_audio->selectedMidiUniqueID()),
         @"droppedMidiEvents": @(_engine->droppedMidiEvents()),
-        @"rejectedMidiEvents": @(_engine->rejectedMidiEvents())
+        @"rejectedMidiEvents": @(_engine->rejectedMidiEvents()),
+        @"stolenReleaseTailVoices": @(_engine->stolenReleaseTailCount())
     };
     NSError *error = nil;
     NSData *data = [NSJSONSerialization dataWithJSONObject:settings
