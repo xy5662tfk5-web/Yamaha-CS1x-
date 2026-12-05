@@ -64,6 +64,9 @@ public:
     bool hasPendingPerformanceSelection() const noexcept {
         return pendingPerformanceSelection_.load(std::memory_order_acquire) >= 0;
     }
+    std::uint64_t stolenReleaseTailCount() const noexcept {
+        return dispatcher_.stolenReleaseTailCount();
+    }
     // Bank selection is an AU library extension: MIDI CC 0 value N selects
     // the Nth sorted bank in a Performance directory, then Program Change
     // selects slot 1..128 within that bank.
