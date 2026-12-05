@@ -122,6 +122,12 @@ def create_bundle(root: Path) -> None:
     (bank_directory / "02_AUFactoryBankB.bank").write_bytes(
         performance_bank_sysex(1)
     )
+    # One individual 7-packet Performance is a sparse virtual library entry.
+    # The program is compatible with the fixture's synthetic voice map so the
+    # AU Factory Preset browser must expose it and be able to select it.
+    (bank_directory / "03_SinglePerformance.syx").write_bytes(
+        performance_sysex(page=0x70, slot=43)
+    )
 
     crc1 = zlib.crc32(wave1) & 0xFFFFFFFF
     crc2 = zlib.crc32(wave2) & 0xFFFFFFFF
