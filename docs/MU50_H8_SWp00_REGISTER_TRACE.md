@@ -76,3 +76,41 @@ The MU50 host is H8/3003; the CS1x service manual identifies an H8/3002. These a
 - MAME SWP00 register decoder: https://github.com/mamedev/mame/blob/master/src/devices/sound/swp00.cpp
 - MAME Yamaha MU50 host/ROM declaration: https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymmu50.cpp
 - H8 decoder used by the tool: https://github.com/MattJackson/h8-asm
+
+
+## Helper-level trace refinement — 2026-12-07
+
+The following details were checked against the normalized v1.05 H8 disassembly, not inferred from SWP00 register names alone.
+
+### LPF/cutoff path: 0x04B78A and 0x04B898
+
+- The helper at 0x04B78A reads voice-record fields at offsets 25, 33 and 74 and consults the current part/performance context through pointers at 0x20B49C / 0x20B4A8. Field 74 selects a separate mode path.
+- The signed key-scaling helper at 0x04B898 re-centers voice byte +79 around 0x40, multiplies its signed magnitude by 0x24 (36) and by the complementary amount 0x80 minus voice byte +73, then divides the signed intermediate by 0x0200. The caller uses the result as a note-dependent correction.
+- The caller clamps a derived cutoff amount at zero, applies a 0..0x1f range, shifts it left three places and masks it with 0xF8. It merges those high five bits into RAM word 0x20B4CE while retaining the low three pre-existing control bits.
+- Register-commit routine 0x04CE92 later writes this RAM word to SWP00 channel offsets 0x400/0x401 (register pair 0x20/0x21).
+
+This proves a five-bit cutoff field with preserved low control bits in the MU50 path. It does not yet provide the CS1x Data List-to-register curve, and the +73/+79 offsets are MU50 internal voice-record fields, not direct Yamaha CS1x SysEx byte offsets.
+
+### Pitch path: 0x04CDEA and 0x04CE1C
+
+- 0x04CDEA builds a signed pitch-related word from 16-bit fields at offsets 252 and 200 of one input structure, plus a 16-bit field at offset 20 of another. It also reads a control byte at offset 146 and calls 0x04CE1C.
+- 0x04CE1C uses the constant 0x04B0 (1200 decimal) as its octave/cents normalization divisor. It divides the signed input into an octave quotient and remainder, looks up a 16-bit value in the ROM table beginning at 0x00010100 (two-byte stride), applies signed-range handling, then combines the high-nibble exponent component with the lookup result.
+- 0x04CDEA stores the returned pitch word at 0x20B4E4. Commit routine 0x04CE92 sends it to SWP00 offsets 0x680/0x681 (register pair 0x34/0x35).
+
+This is strong evidence that the host builds the SWP00 exponent/mantissa pitch word through a ROM lookup, rather than simply writing MIDI note numbers. The full table contents and exact semantic interpretation of the input structure fields have not yet been exported or reconciled with CS1x layer parameters.
+
+### LFO path: 0x04C3D2
+
+- The function checks voice-record byte +74. When it equals 1, the path zeros 0x20B4D1 and 0x20B4D2 and disables the associated modulation amount.
+- Otherwise it calls 0x04C296 and 0x04C304 to prepare part/voice modulation context. It combines voice byte +109 and another control byte (offset +21) through the lookup table at 0x000227F4; a second table at 0x0002289A contributes a packed modulation field staged into 0x20B4D3.
+- Its D4 path reads voice/part fields at offsets +72/+73/+74/+79/+82 and consults tables beginning at 0x00022674, 0x000226F4 and 0x00022774. The result is clamped and staged into 0x20B4D4.
+- The commit routine writes D1/D2-derived bytes to SWP00 LFO amplitude modulation at 0x441, and D3/D4 to LFO speed/frequency modulation at 0x480/0x481.
+
+This is a table-driven LFO conversion, with separate voice-mode branches and part-specific context. The table values and complete field semantics are not yet decoded, so the routine is recorded as a trace target rather than a ready conversion formula.
+
+### What remains for these helpers
+
+1. Export and label the ROM lookup tables at 0x10100, 0x22674, 0x226F4, 0x22774, 0x227F4, 0x2289A and the referenced pitch/level tables.
+2. Trace the callers that populate the two input structures passed to 0x04B78A, 0x04C3D2 and 0x04CDEA.
+3. Map those MU50 internal fields back to MU50 MIDI/XG/voice-program structures.
+4. Repeat the trace against CS1x H8/3002 firmware or a real-device register capture before applying any of these transformations to CS1x Performance parameters.
