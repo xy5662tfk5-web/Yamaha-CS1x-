@@ -33,9 +33,6 @@ jobs:
       - name: Test MU50 v1.05 voice and sample table extractor
         run: python3 -m unittest discover -s tools -p 'test_extract_mu50_tables.py' -v
 
-      - name: Test MU50 v1.05 voice and sample table extractor
-        run: python3 -m unittest discover -s tools -p 'test_extract_mu50_tables.py' -v
-
   build-and-test-macos-intel:
     runs-on: macos-15-intel
     timeout-minutes: 30
@@ -57,3 +54,6 @@ jobs:
       
       - name: Test C++ Wave ROM audit CLI end-to-end
         run: python3 tools/test_cs1x_wave_rom_audit.py --exe build/cs1x_wave_rom_audit
+
+      - name: Test MU50 v1.05 voice and sample table extractor
+        run: python3 -m unittest discover -s tools -p 'test_extract_mu50_tables.py' -v
