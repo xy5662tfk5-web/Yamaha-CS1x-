@@ -3,7 +3,7 @@ Yamaha CS1x AU + LD_MegaHook P044 update
 
 Install
 -------
-1. Keep CS1x.component, LD_MegaHook.SYX, 044_LD_MegaHook.voice-reference.csv and this installer in the same folder.
+1. Keep CS1x.component, CS1x_Factory_Preset_Bank.bank, CS1x_Factory_Preset_Bank.reference.csv, LD_MegaHook.SYX, 044_LD_MegaHook.voice-reference.csv and this installer in the same folder.
 2. Double-click Install-CS1x-AU-LD_MegaHook.command.
 3. Restart Logic Pro.
 4. In Logic Pro > Settings > Plug-in Manager, select "XYTF: Yamaha CS1x AU Lab",
@@ -17,10 +17,13 @@ Installed locations
 AU:
   ~/Library/Audio/Plug-Ins/Components/CS1x.component
 
+Factory Preset Bank:
+  ~/Library/Application Support/Yamaha CS1x/Performances/00_CS1x_Factory_Preset_Bank.bank
 User Performance:
   ~/Library/Application Support/Yamaha CS1x/Performances/04_LD_MegaHook.SYX
 
-The AU scans the User Performance directory when each instance initializes.
+The AU scans the User Performance directory when each instance initializes. The factory bank contains 128 verified slots; all 896 packets pass checksum validation and all 128 names/active-layer counts match Yamaha's official CS1x Data List. The raw `.bank` file is loaded directly by the runtime without conversion.
+
 The uploaded SysEx is preserved as a checksum-valid seven-packet CS1x P044
 Performance and appears as "LD_MegaHook / MegaHook (P044)" in the AU preset
 browser. It can be selected and its Common, Effect, Control and four Layer
@@ -53,3 +56,19 @@ voice banks as MegaHk A, MegaHk B, MegaHk C and MegaHk D:
 The accompanying 044_LD_MegaHook.voice-reference.csv preserves this vendor
 voice-name/selector reference. It is metadata, not a substitute for the
 missing AWM2 sample/voice map or main IC15 ROM.
+
+
+Factory Preset bank verification
+---------------------------------
+The bundled factory bank contains 128 Performances (40,576 bytes when expanded).
+All 896 SysEx packets have valid Yamaha checksums; all 128 Performance names
+and active-layer counts match the Yamaha CS1x Data List Preset Performance List.
+Uncompressed SHA-256:
+ebbe08e7ad5efac5bead4e9179e033cfd3df7502eecb352c031c8f00b0b96600.
+
+The bank is selectable, but factory AWM2 sample zones and SWP00 control profiles
+are not yet complete. Unmapped entries are marked AWM2 MAP MISSING and cannot
+produce authentic audio until the correct voice/sample maps are recovered.
+The bank payload is recovered from the CS1x Editor 1.2 Preset.bank source and
+verified against Yamaha's official Preset list. The separately named
+CSPreset.MID Tool Disk file itself has not yet been recovered.

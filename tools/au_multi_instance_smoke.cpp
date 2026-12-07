@@ -241,8 +241,18 @@ int main(int argc, char** argv) {
         userPerformancePath != nullptr &&
         ::stat(userPerformancePath, &userPerformanceStat) == 0 &&
         S_ISDIR(userPerformanceStat.st_mode);
+    const std::string factoryPresetBankPath =
+        userPerformancePath != nullptr
+            ? std::string(userPerformancePath) + "/00_CS1x_Factory_Preset_Bank.bank"
+            : std::string();
+    struct stat factoryPresetBankStat {};
+    const bool expectFactoryPresetBank =
+        !factoryPresetBankPath.empty() &&
+        ::stat(factoryPresetBankPath.c_str(), &factoryPresetBankStat) == 0 &&
+        S_ISREG(factoryPresetBankStat.st_mode);
     const CFIndex expectedPresetCount = expectFactoryPresets
-        ? (expectUserPerformance ? 258 : 257) : 0;
+        ? (257 + (expectUserPerformance ? 1 : 0) +
+           (expectFactoryPresetBank ? 128 : 0)) : 0;
     const CFIndex firstPresetCount = firstFactoryPresets != nullptr
         ? CFArrayGetCount(firstFactoryPresets) : -1;
     const CFIndex secondPresetCount = secondFactoryPresets != nullptr
@@ -267,14 +277,43 @@ int main(int argc, char** argv) {
     }
 
     if (expectFactoryPresets) {
-    const CFIndex finalPresetIndex = expectUserPerformance ? 257 : 256;
+    const CFIndex finalPresetIndex = expectedPresetCount - 1;
     const auto* firstSelection =
         static_cast<const AUPreset*>(CFArrayGetValueAtIndex(
             firstFactoryPresets, finalPresetIndex));
     const auto* secondSelection =
         static_cast<const AUPreset*>(CFArrayGetValueAtIndex(secondFactoryPresets, 2));
-    const SInt32 expectedFinalPresetNumber = expectUserPerformance ? 427 : 299;
+    const SInt32 expectedFinalPresetNumber =
+        expectUserPerformance
+            ? (expectFactoryPresetBank ? 555 : 427)
+            : (expectFactoryPresetBank ? 511 : 299);
     bool importedMegaHookNameMatches = !expectUserPerformance;
+    bool factoryBankNamesMatch = !expectFactoryPresetBank;
+    if (expectFactoryPresetBank) {
+        const auto findPreset = [](CFArrayRef presets, SInt32 number) -> const AUPreset* {
+            if (presets == nullptr) return nullptr;
+            for (CFIndex index = 0; index < CFArrayGetCount(presets); ++index) {
+                const auto* candidate = static_cast<const AUPreset*>(
+                    CFArrayGetValueAtIndex(presets, index));
+                if (candidate != nullptr && candidate->presetNumber == number)
+                    return candidate;
+            }
+            return nullptr;
+        };
+        const auto* firstFactory = findPreset(firstFactoryPresets, 384);
+        const auto* lastFactory = findPreset(firstFactoryPresets, 511);
+        char firstFactoryName[512] = {};
+        char lastFactoryName[512] = {};
+        factoryBankNamesMatch =
+            firstFactory != nullptr && lastFactory != nullptr &&
+            firstFactory->presetName != nullptr && lastFactory->presetName != nullptr &&
+            CFStringGetCString(firstFactory->presetName, firstFactoryName,
+                               sizeof(firstFactoryName), kCFStringEncodingUTF8) &&
+            CFStringGetCString(lastFactory->presetName, lastFactoryName,
+                               sizeof(lastFactoryName), kCFStringEncodingUTF8) &&
+            std::strstr(firstFactoryName, "um Trax1") != nullptr &&
+            std::strstr(lastFactoryName, "Electric") != nullptr;
+    }
     if (expectUserPerformance && firstSelection != nullptr &&
         firstSelection->presetName != nullptr) {
         char importedName[512] = {};
@@ -287,7 +326,7 @@ int main(int argc, char** argv) {
     if (firstSelection == nullptr || secondSelection == nullptr ||
         firstSelection->presetNumber != expectedFinalPresetNumber ||
         secondSelection->presetNumber != 2 ||
-        !importedMegaHookNameMatches) {
+        !importedMegaHookNameMatches || !factoryBankNamesMatch) {
         CFRelease(firstFactoryPresets);
         CFRelease(secondFactoryPresets);
         AudioUnitUninitialize(first);
@@ -295,7 +334,7 @@ int main(int argc, char** argv) {
         AudioComponentInstanceDispose(second);
         AudioComponentInstanceDispose(first);
         CFRelease(bundle);
-        return fail("Factory Preset list order must encode bank*128+slot");
+        return fail("Factory Preset list must expose bank*128+slot, Preset bank endpoints, and P044");
     }
 
     status = AudioUnitSetProperty(
