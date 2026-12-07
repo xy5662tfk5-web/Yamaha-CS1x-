@@ -22,3 +22,6 @@ roms/*
 # Local-only extracted metadata (not ROM binaries)
 mu50-v105-tables.json
 *.mu50-tables.json
+
+# Rust tools
+**/target/

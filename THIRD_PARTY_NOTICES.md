@@ -23,3 +23,15 @@ The metadata-only extractor in tools/extract_mu50_tables.py uses the publicly do
 - Upstream license: Do What The Fuck You Want To Public License, Version 2
 
 The extractor in this repository is a separate Python implementation. It does not copy or distribute the upstream C++ source, the Yamaha ROM, waveform bytes or extracted voice/sample data. A copy of the upstream license is preserved at third_party/licenses/WTFPL-v2-MUTable.txt.
+
+## H8 instruction decoder/disassembler
+
+The research-only command-line program under tools/cs1x-h8-disasm uses the external Rust crate:
+
+- Project: h8-asm
+- Author: Matthew Jackson
+- Source: https://github.com/MattJackson/h8-asm
+- Version pinned in Cargo.toml: 0.5.0
+- License: MIT
+
+The project is used as a dependency; its source is not copied into this repository. The MIT license notice is preserved at third_party/licenses/MIT-h8-asm.txt.
