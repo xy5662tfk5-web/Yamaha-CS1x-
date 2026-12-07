@@ -141,6 +141,27 @@ def table_summary(image: bytes, spec: TableSpec) -> dict:
     }
 
 
+
+def swp00_pitch_step(value: int) -> int:
+    """Mirror MAME SWP00 streaming_block::step pitch increment arithmetic."""
+    if not 0 <= value <= 0xFFFF:
+        raise AuditError("pitch word must fit uint16")
+    exponent = (value >> 12) & 0x0F
+    if exponent & 0x08:
+        exponent -= 0x10
+    return ((value & 0x0FFF) << (8 + exponent)) >> 4
+
+
+def filter_key_scale_correction(field79: int, field73: int) -> int:
+    """Mirror the non-negative correction returned by MU50 helper 0x04B898."""
+    if not 0 <= field79 <= 0xFF or not 0 <= field73 <= 0xFF:
+        raise AuditError("voice filter fields must be bytes")
+    signed79 = field79 - 256 if field79 & 0x80 else field79
+    delta = signed79 - 0x40
+    scale = (0x80 - field73) if delta >= 0 else field73
+    return (abs(delta) * 0x24 * scale) // 0x200
+
+
 def pitch_word(input_units: int, type_flags: int,
                pitch_table: Sequence[int]) -> dict:
     """Mirror the integer normalization in MU50 H8 helper 0x04CE1C.
@@ -189,6 +210,7 @@ def pitch_word(input_units: int, type_flags: int,
         "octave_exponent": exponent,
         "mantissa_q11": mantissa,
         "pitch_word": f"0x{value:04X}",
+        "swp00_pitch_increment": swp00_pitch_step(value),
     }
 
 

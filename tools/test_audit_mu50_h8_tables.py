@@ -39,6 +39,15 @@ class Mu50H8TableAuditTests(unittest.TestCase):
         self.assertEqual(normalized["octave_exponent"], -8)
         self.assertEqual(normalized["mantissa_q11"], 0x0400)
 
+    def test_pitch_word_matches_swp00_streaming_increment(self):
+        self.assertEqual(audit.swp00_pitch_step(0x1400), 32768)
+        self.assertEqual(audit.swp00_pitch_step(0x2400), 65536)
+        self.assertEqual(audit.swp00_pitch_step(0xF800), 16384)
+
+    def test_filter_key_scale_uses_complementary_branch_and_returns_magnitude(self):
+        self.assertEqual(audit.filter_key_scale_correction(0x50, 0x20), 108)
+        self.assertEqual(audit.filter_key_scale_correction(0x30, 0x20), 36)
+
     def test_invalid_firmware_fingerprint_is_rejected(self):
         with self.assertRaises(audit.AuditError):
             audit.validate_firmware(bytes(audit.ROM_SIZE))

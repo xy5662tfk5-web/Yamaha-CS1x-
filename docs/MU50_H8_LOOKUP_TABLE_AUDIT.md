@@ -29,7 +29,7 @@ The host-side normalization recovered from 0x04CE1C is:
 6. Cap positive exponent at +3 when (type_flags & 0xC0) equals 0xC0; otherwise cap it at +7.
 7. Pack the low four bits of the exponent into the high nibble and OR in the table word.
 
-Examples generated from the verified MU50 ROM table:
+The SWP00 renderer independently computes its pitch increment as ((word & 0x0FFF) << (8 + signed_high_nibble)) >> 4. Applying that to the same words gives 32768 at the neutral 0-unit word (0x1400), 65536 at +1200 (0x2400), 16384 at -1200 (0xF800), 34720 at +100 (0x143D), and 30928 at -100 (0x078D). This cross-check ties the host-generated exponent/mantissa word to the SWP00 pitch accumulator rather than relying on table shape alone.\n\nExamples generated from the verified MU50 ROM table:
 
 | Input units | Type flags | Table index | Exponent | Resulting pitch word |
 |---:|---:|---:|---:|---:|
@@ -70,7 +70,7 @@ The table values are metadata-only in the repository. The script can write CSV v
 
 Helper 0x04B898 sign-extends voice byte +79, subtracts 0x40, and scales the resulting signed delta by 0x24. For non-negative delta it multiplies by (0x80 - voice byte +73); for negative delta it multiplies by voice byte +73 and restores the negative sign. The signed product is divided by 0x0200 and returned as an 8-bit correction.
 
-Function 0x04B78A uses that correction in its note/key-dependent filter path. It limits the computed amount to a five-bit range, shifts it into bits 7..3, and merges it into RAM word 0x20B4CE while preserving the previous low three bits. The commit routine writes that word to SWP00 LPF registers 0x20/0x21.
+Function 0x04B78A subtracts that correction from a key-dependent filter amount. It limits the computed amount to a five-bit range, shifts it into bits 7..3, and merges it into RAM word 0x20B4CE while preserving the previous low three bits. The commit routine writes that word to SWP00 LPF registers 0x20/0x21.
 
 This is a recovered MU50 host path, not a direct mapping from CS1x Performance SysEx offsets to LPF register bytes.
 

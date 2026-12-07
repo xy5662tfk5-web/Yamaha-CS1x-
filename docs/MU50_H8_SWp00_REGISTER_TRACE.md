@@ -85,7 +85,7 @@ The following details were checked against the normalized v1.05 H8 disassembly, 
 ### LPF/cutoff path: 0x04B78A and 0x04B898
 
 - The helper at 0x04B78A reads voice-record fields at offsets 25, 33 and 74 and consults the current part/performance context through pointers at 0x20B49C / 0x20B4A8. Field 74 selects a separate mode path.
-- The signed key-scaling helper at 0x04B898 re-centers voice byte +79 around 0x40, multiplies its signed magnitude by 0x24 (36) and by the complementary amount 0x80 minus voice byte +73, then divides the signed intermediate by 0x0200. The caller uses the result as a note-dependent correction.
+- The helper at 0x04B898 sign-extends voice byte +79, subtracts 0x40, takes the magnitude of that delta, multiplies by 0x24 (36), and chooses a complementary scale: (0x80 - voice byte +73) for non-negative delta, or voice byte +73 for negative delta. It divides by 0x0200 and returns a non-negative correction magnitude. The caller subtracts that magnitude from its note-dependent filter amount.
 - The caller clamps a derived cutoff amount at zero, applies a 0..0x1f range, shifts it left three places and masks it with 0xF8. It merges those high five bits into RAM word 0x20B4CE while retaining the low three pre-existing control bits.
 - Register-commit routine 0x04CE92 later writes this RAM word to SWP00 channel offsets 0x400/0x401 (register pair 0x20/0x21).
 
