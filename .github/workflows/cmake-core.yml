@@ -92,3 +92,36 @@ jobs:
           path: build/CS1x-H8-Disassembler-Intel-macOS.tar.gz
           if-no-files-found: error
           retention-days: 30
+
+  h8-firmware-disassembler-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          toolchain: stable
+
+      - name: Run H8/3003 disassembler tests
+        run: cargo test --manifest-path tools/cs1x-h8-disasm/Cargo.toml
+
+      - name: Build Linux command-line tool
+        run: cargo build --release --manifest-path tools/cs1x-h8-disasm/Cargo.toml
+
+      - name: Package disassembler and README
+        run: |
+          mkdir -p build/CS1x-H8-Disassembler
+          cp tools/cs1x-h8-disasm/target/release/cs1x-h8-firmware-disasm build/CS1x-H8-Disassembler/
+          cp tools/cs1x-h8-disasm/README.md build/CS1x-H8-Disassembler/
+          tar -czf build/CS1x-H8-Disassembler-Linux-x86_64.tar.gz -C build/CS1x-H8-Disassembler .
+
+      - name: Upload Linux H8 firmware disassembler
+        uses: actions/upload-artifact@v4
+        with:
+          name: CS1x-H8-Disassembler-Linux-x86_64
+          path: build/CS1x-H8-Disassembler-Linux-x86_64.tar.gz
+          if-no-files-found: error
+          retention-days: 30
