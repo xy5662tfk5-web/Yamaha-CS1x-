@@ -39,6 +39,13 @@ fi
 /usr/bin/ditto "$PERFORMANCE_SOURCE" "$PERFORMANCE_DEST"
 /usr/bin/ditto "$VOICE_REFERENCE_SOURCE" "$PERFORMANCE_DIR/044_LD_MegaHook.voice-reference.csv"
 
+RUNTIME_MANIFEST="$HOME/Library/Application Support/Yamaha CS1x/RuntimeBundle/runtime.ini"
+if [[ ! -s "$RUNTIME_MANIFEST" ]]; then
+  echo "WARNING: no RuntimeBundle found at:"
+  echo "  $RUNTIME_MANIFEST"
+  echo "Install a valid RuntimeBundle before expecting the AU Performance engine to activate."
+fi
+
 echo
 echo "Installed CS1x Audio Unit:"
 echo "  $COMPONENT_DEST"

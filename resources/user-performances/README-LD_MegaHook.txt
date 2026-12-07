@@ -3,7 +3,7 @@ Yamaha CS1x AU + LD_MegaHook P044 update
 
 Install
 -------
-1. Keep CS1x.component, LD_MegaHook.SYX and this installer in the same folder.
+1. Keep CS1x.component, LD_MegaHook.SYX, 044_LD_MegaHook.voice-reference.csv and this installer in the same folder.
 2. Double-click Install-CS1x-AU-LD_MegaHook.command.
 3. Restart Logic Pro.
 4. In Logic Pro > Settings > Plug-in Manager, select "XYTF: Yamaha CS1x AU Lab",
@@ -30,14 +30,14 @@ Important sound limitation
 --------------------------
 The four active layers in this SysEx reference voice selectors 63:4, 63:5,
 63:6 and 63:7, all at program 44 (one-based CS1x program numbering).
-The currently installed MU50 Wave1 reference Runtime does not contain
+The current MU50 Wave1 reference Runtime does not contain
 matching AWM2 voice/sample zones for these selectors. The AU therefore marks
 this entry "AWM2 MAP MISSING". Selecting it changes the active Performance
 parameters, but it will remain silent until verified sample addresses,
 voice zones and SWP00 channel control maps for those voices are added.
 No samples or mappings are fabricated by this update.
 
-This package does not replace or modify your RuntimeBundle or Wave ROM files.
+This package does not replace or modify your RuntimeBundle or Wave ROM files. The AU also expects a valid RuntimeBundle at:\n\n  ~/Library/Application Support/Yamaha CS1x/RuntimeBundle/runtime.ini\n\nThe installer leaves any existing RuntimeBundle untouched. If that folder is absent, the AU cannot activate its Performance engine until a RuntimeBundle is installed.
 
 
 Verified voice identities
