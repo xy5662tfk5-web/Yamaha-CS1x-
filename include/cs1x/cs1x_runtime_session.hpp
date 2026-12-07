@@ -51,6 +51,23 @@ public:
 
     bool ready() const noexcept { return ready_; }
 
+    // True when any loaded physical bus window, sample, voice zone or control
+    // profile relies on unverified/hypothesis-only evidence. Hosts should
+    // surface this prominently rather than presenting it as a verified CS1x.
+    bool hasHypothesisOnlyData() const noexcept {
+        for (const auto& window : busMap_.windows())
+            if (window.evidence == WaveMapEvidence::Hypothesis) return true;
+        for (const auto& sample : samples_.records())
+            if (sample.evidence == WaveMapEvidence::Hypothesis) return true;
+        for (const auto& zone : voices_.zones()) {
+            if (zone.evidence == WaveMapEvidence::Hypothesis) return true;
+            if (zone.swp00Controls &&
+                zone.swp00Controls->evidence == WaveMapEvidence::Hypothesis)
+                return true;
+        }
+        return false;
+    }
+
     // A complete 128-slot Performance bank may be supplied as performance=
     // in runtime.ini. MIDI Program Change selects a compatible slot. The
     // request is atomic and is applied at the next audio-block boundary.

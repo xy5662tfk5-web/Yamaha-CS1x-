@@ -571,7 +571,10 @@ private:
                         runtimeSession_->performanceBankName(bank);
                     const auto presetName =
                         runtimeSession_->performancePresetName(bank, slot);
-                    const auto displayName = bankName + " / " + presetName +
+                    const auto evidenceLabel =
+                        runtimeSession_->hasHypothesisOnlyData()
+                            ? std::string(" [HYPOTHESIS / CROSS-MODEL]") : std::string{};
+                    const auto displayName = bankName + evidenceLabel + " / " + presetName +
                         (runtimeSession_->isPerformanceSlotAvailable(bank, slot)
                             ? std::string{} : std::string(" [AWM2 MAP MISSING]"));
                     CFStringRef name = CFStringCreateWithCString(

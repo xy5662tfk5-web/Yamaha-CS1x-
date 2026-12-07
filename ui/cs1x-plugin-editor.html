@@ -218,7 +218,13 @@ body.settings-open #host-settings-panel{display:flex}
   const bankSelect = document.getElementById('performance-bank');
   const slotSelect = document.getElementById('performance-slot');
   const presetStatus = document.getElementById('preset-status');
-  let presetCatalog = {banks:[], currentBank:0, currentSlot:0};
+  let presetCatalog = {banks:[], currentBank:0, currentSlot:0, experimentalReference:false};
+  function setPresetStatus(message) {
+    const prefix = presetCatalog.experimentalReference
+      ? 'EXPERIMENTAL REFERENCE — hypothesis/cross-model data; not verified CS1x. '
+      : '';
+    presetStatus.textContent = prefix + message;
+  }
   let suppressPresetEvents = false;
   let lastConfirmedBank = null;
   let lastConfirmedSlot = null;

@@ -52,6 +52,7 @@
     SInt32 firstPresetNumber = -1;
     NSMutableDictionary<NSNumber *, NSNumber *> *playableCounts =
         [NSMutableDictionary dictionary];
+    BOOL experimentalReference = NO;
 
     if (presets != nullptr) {
         const CFIndex count = CFArrayGetCount(presets);
@@ -87,6 +88,10 @@
                 ? [fullName substringToIndex:separator.location]
                 : [NSString stringWithFormat:@"Bank %d",
                    static_cast<int>(bankIndex + 1)];
+            if ([bankName containsString:@"[HYPOTHESIS / CROSS-MODEL]"])
+                experimentalReference = YES;
+            bankName = [bankName stringByReplacingOccurrencesOfString:
+                @" [HYPOTHESIS / CROSS-MODEL]" withString:@""];
             const BOOL playable =
                 [fullName rangeOfString:@" [AWM2 MAP MISSING]"].location == NSNotFound;
             NSString *cleanName = [fullName stringByReplacingOccurrencesOfString:
@@ -172,6 +177,7 @@
     NSDictionary *catalog = @{
         @"runtimeReady": @(banks.count > 0),
         @"audioUnitHost": @YES,
+        @"experimentalReference": @(experimentalReference),
         @"banks": banks,
         @"currentBank": @(self.selectedBank < 0 ? 0 : self.selectedBank),
         @"currentSlot": @(self.selectedSlot < 0 ? 0 : self.selectedSlot)

@@ -320,6 +320,7 @@ int main() {
     if (!testSession.loadBundleDirectory(root.string(), true, &error))
         std::cerr << "Performance bank runtime load failed: " << error << std::endl;
     assert(testSession.ready());
+    assert(testSession.hasHypothesisOnlyData());
     assert(testSession.hasPerformanceBank());
     assert(testSession.performanceBankCount() == 4);
     assert(testSession.performanceBankName(0) == "AnalogPower");
