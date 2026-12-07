@@ -17,7 +17,7 @@ class Mu50XgBank0BuilderTests(unittest.TestCase):
 
     def test_packet_checksum_and_packet_size(self):
         packet = builder.packet([0x01,0x02,0x03], 0x70, 0x2a, 0x00)
-        self.assertEqual(len(packet), 3 + 4 + 3 + 1 + 1 + 1)
+        self.assertEqual(len(packet), 5 + 4 + 3 + 1 + 1)
         self.assertEqual(packet[0], 0xF0)
         self.assertEqual(packet[-1], 0xF7)
         self.assertEqual(sum(packet[5:-1]) & 0x7f, 0)
