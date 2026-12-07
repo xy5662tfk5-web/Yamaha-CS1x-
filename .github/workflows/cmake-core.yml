@@ -32,6 +32,8 @@ jobs:
 
       - name: Test MU50 v1.05 voice and sample table extractor
         run: python3 -m unittest discover -s tools -p 'test_extract_mu50_tables.py' -v
+      - name: Test MU50 XG Bank 0 reference bundle builder
+        run: python3 -m unittest discover -s tools -p 'test_build_mu50_xg_bank0_reference_bundle.py' -v
 
   build-and-test-macos-intel:
     runs-on: macos-15-intel
