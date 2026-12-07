@@ -116,3 +116,16 @@ This is a table-driven LFO conversion, with separate voice-mode branches and par
 2. Trace the callers that populate the two input structures passed to 0x04B78A, 0x04C3D2 and 0x04CDEA.
 3. Map those MU50 internal fields back to MU50 MIDI/XG/voice-program structures.
 4. Repeat the trace against CS1x H8/3002 firmware or a real-device register capture before applying any of these transformations to CS1x Performance parameters.
+
+
+## Global level and effect-send lookup follow-up — 2026-12-07
+
+The lookup-table audit now includes 0x0C67, 0x0CE8, 0x0D68 and the first 32 active bytes at 0x0E68. Helper-level evidence:
+
+- 0x04B264 accepts voice-record byte +80 in R0, byte +81 in E0, a part/context pointer in ER1 and an additional voice/performance structure. It first normalizes R0 × (context[+2] + 1) / 0x80, floors a zero result to one, and then follows mode/voice/part branches. The ordinary path can apply a key-dependent correction via ER5 + 0x7B + key-index, adds voice word +254, clamps to 0..0x80 and uses the nonzero 0x0C67 lookup; index zero is handled as 0x7F. Voice byte +100, the saved +81 value and mode-3 +8 are added, clamped to 0..0x7F, then doubled into 0x20B4DD.
+- 0x04B264 mode 4 is a separate branch using voice bytes +11 and +122 plus controller state; do not reuse the ordinary velocity/key path for it.
+- 0x04C896 first stages voice byte +129 directly as pan at 0x20B4DE. It chooses the 0x0E68 coarse conversion branch when the global mode byte at 0x207DF3 equals 4. Other modes use 0x0CE8/0x0D68 lookups and additional part/voice/controller branches for dry/reverb/chorus/variation.
+- The 0x0CE8..0x0D67 and 0x0D68..0x0DE7 sequences are distinct addresses but byte-identical 128-byte data sequences in the normalized firmware. The full 0x0D68..0x0E67 region is 256 bytes and its upper half is a distinct rising/saturated section.
+
+These are MU50 internal field transformations and table extents. They do not establish a direct mapping from CS1x Performance SysEx bytes or their control knobs to the SWP00 registers.
+

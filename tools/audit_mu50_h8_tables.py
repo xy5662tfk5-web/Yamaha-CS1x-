@@ -41,6 +41,26 @@ TABLES = (
         "The 0x04B0 divisor yields a remainder/index from 0 through 1200."
     ),
     TableSpec(
+        "global_level_curve_0c67", 0x00C67, 129, 1, "u8",
+        "0x04B264 global-level path: R0 is bounded to 0..0x80; index zero bypasses the table",
+        "Exact 129-entry extent follows from the final clamp to 0x80 and the direct byte lookup."
+    ),
+    TableSpec(
+        "control_curve_0ce8", 0x00CE8, 128, 1, "u8",
+        "0x04C896 and part/control setup helpers use parameter bytes as table indexes",
+        "128-byte interval to the next fixed lookup base 0x0D68; some caller-domain maxima are not independently proven."
+    ),
+    TableSpec(
+        "effect_curve_0d68", 0x00D68, 256, 1, "u8",
+        "0x04C896 looks up multiple per-voice effect parameters using byte indexes",
+        "256-byte interval to the next fixed lookup base 0x0E68; the direct indexes are 8-bit."
+    ),
+    TableSpec(
+        "effect_curve_active_0e68", 0x00E68, 32, 1, "u8",
+        "0x04C896 coarse effect path: (voice byte +19) >> 3, and a thresholded (voice byte +18) value",
+        "Exact active range 0..31: the first index is an unsigned byte shifted right three, the second path only reaches 0 or 8."
+    ),
+    TableSpec(
         "lfo_curve_22674", 0x22674, 128, 1, "u8",
         "0x04C3D2 byte lookup selected in one LFO-control branch",
         "128-byte interval to next fixed lookup base 0x226F4; full caller index range not independently proven."

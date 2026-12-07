@@ -66,9 +66,37 @@ Call-site evidence:
 
 The table values are metadata-only in the repository. The script can write CSV values locally for a developer with the matching firmware image; those files are not checked in.
 
+## Global-level and effect-send lookup regions
+
+The same v1.05 image contains four further byte-table regions used by the global-level/effect path:
+
+| Region | Length audited | Min–max | Unique values | Shape | SHA-256 |
+|---|---:|---:|---:|---|---|
+| 0x0C67 | 129 bytes | 0–112 | 62 | special zero sentinel, then descending curve | 0d1d53c2adcf8daac89be9e55ee58bffcbab2f9c57d5b2bdb8209d9a30cb103b |
+| 0x0CE8 | 128 bytes | 0–255 | 64 | non-increasing | 1689dafb35f0463c297e360c3191030222c1999bdee149ed203344d59faf181c |
+| 0x0D68 | 256 bytes | 0–255 | 77 | two-segment / non-monotonic | 62974a9e28f5527c6ca0bf84c349e16f022625d123297e88304fcd9861f9a66a |
+| 0x0E68 | 32 active bytes | 0–255 | 27 | coarse nonlinear section followed by 0..15 linear section | 96b639ec27479d06eebd72837964def820c539a9f2456b748699a6b6d3b48ea8 |
+
+The ranges are grounded in the call sites and neighboring fixed lookup bases:
+
+- **0x0C67 (129 entries):** 0x04B264 derives an index clamped to 0..0x80. If the index is exactly zero, the function uses 0x7F directly; nonzero inputs are looked up in the table. The first table byte is also zero, but the host bypasses it for the zero-input case.
+- **0x0CE8 (128 bytes):** used by 0x04C896 for a voice parameter mapped into the dry-level staging byte 0x20B4DA, and by several other part/control setup routines. Its audited physical region ends at the next fixed lookup base, 0x0D68. The lookup instruction itself has no local clamp, so the maximum dynamic index depends on the source field's valid domain.
+- **0x0D68 (256 bytes):** used by 0x04C896 for reverb, chorus and variation staging. The host supplies byte-valued indexes, so the 256-byte range is reachable by the addressing form. Its first 128 bytes are byte-identical to the entire 0x0CE8 curve (same data, SHA-256 when taken alone); its second 128 bytes form a different rising/plateau section. This duplication is a property of the actual firmware image, not an inferred curve equivalence.
+- **0x0E68 (32 active bytes):** used in the mode-specific coarse effect branch. One source is an unsigned voice byte shifted right three (maximum index 31). The other is reduced to either index 0 or index 8 by the preceding threshold branch. The audit reports only the 32 bytes reachable through these two paths; it does not claim the entire following ROM region is one table.
+
+### Global level staging: 0x04B264
+
+The function receives R0 from voice-record byte +80, E0 from byte +81, a part/context pointer, and a voice/performance structure. In its ordinary non-mode-4 path, the first normalization multiplies R0 by (part/context byte +2) + 1, then divides by 0x80; a zero result is raised to one before the subsequent voice/part branch logic. Further branches apply voice/part scaling and key-dependent correction; the key path can read a per-key byte through ER5 + 0x7B + key-index and call 0x04B65A. A further voice-record word at +254 is added, the value is clamped to 0..0x80, and the global-level curve at 0x0C67 is used for nonzero indexes (zero is handled as 0x7F). The result is combined with voice-record byte +100, the saved +81 contribution and a mode-3 +8 adjustment, clamped to 0..0x7F, then doubled into 0x20B4DD.
+
+Mode 4 takes a distinct branch using voice-record offsets +11 and +122 and additional controller state. It must not be collapsed into the ordinary linear/velocity path. The commit helper 0x04CE92 writes 0x20B4DD to SWP00 global-level register 0x2E (channel-relative offset 0x5C0).
+
+### Effect-send staging: 0x04C896
+
+The helper always first copies voice-record byte +129 to pan staging 0x20B4DE. Other outputs depend on the global mode and part/voice flags. In the mode-4 branch, it clears dry-level staging, uses the 0x0E68 coarse table for the reverb and chorus fields, and writes 0xFF to variation staging. In the other branches it combines the 0x0CE8/0x0D68 lookups with voice, part and controller state, with additional mode-dependent saturation paths. The exact semantic origin of every internal voice byte is not yet mapped back to Yamaha CS1x Performance SysEx fields, so the lookup curves are documented as MU50 internal transformations only.
+
 ## Filter key-scaling helper
 
-Helper 0x04B898 sign-extends voice byte +79, subtracts 0x40, and scales the resulting signed delta by 0x24. For non-negative delta it multiplies by (0x80 - voice byte +73); for negative delta it multiplies by voice byte +73 and restores the negative sign. The signed product is divided by 0x0200 and returned as an 8-bit correction.
+Helper 0x04B898 sign-extends voice byte +79 and subtracts 0x40. It multiplies that signed delta by 0x24, then uses the complementary scale (0x80 - voice byte +73) for a non-negative delta, or voice byte +73 for a negative delta. In the negative branch the host negates the low-word product before the second multiply; the returned correction is therefore a non-negative magnitude in both branches. The product is divided by 0x0200.
 
 Function 0x04B78A subtracts that correction from a key-dependent filter amount. It limits the computed amount to a five-bit range, shifts it into bits 7..3, and merges it into RAM word 0x20B4CE while preserving the previous low three bits. The commit routine writes that word to SWP00 LPF registers 0x20/0x21.
 

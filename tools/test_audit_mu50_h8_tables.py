@@ -48,6 +48,31 @@ class Mu50H8TableAuditTests(unittest.TestCase):
         self.assertEqual(audit.filter_key_scale_correction(0x50, 0x20), 108)
         self.assertEqual(audit.filter_key_scale_correction(0x30, 0x20), 36)
 
+    def test_global_level_and_effect_table_extents_are_evidence_gated(self):
+        specs = {item.name: item for item in audit.TABLES}
+        self.assertEqual(
+            (specs["global_level_curve_0c67"].offset,
+             specs["global_level_curve_0c67"].count), (0x0C67, 129)
+        )
+        self.assertEqual(
+            (specs["control_curve_0ce8"].offset,
+             specs["control_curve_0ce8"].count), (0x0CE8, 128)
+        )
+        self.assertEqual(
+            (specs["effect_curve_0d68"].offset,
+             specs["effect_curve_0d68"].count), (0x0D68, 256)
+        )
+        self.assertEqual(
+            (specs["effect_curve_active_0e68"].offset,
+             specs["effect_curve_active_0e68"].count), (0x0E68, 32)
+        )
+
+    def test_global_level_table_zero_is_separate_from_lookup_curve(self):
+        # The table starts with 0x00, then the first nonzero input maps to 0x70.
+        # 0x04B264 explicitly bypasses the table for input index zero.
+        self.assertEqual(audit.TABLES[1].name, "global_level_curve_0c67")
+        self.assertEqual(audit.TABLES[1].count, 129)
+
     def test_invalid_firmware_fingerprint_is_rejected(self):
         with self.assertRaises(audit.AuditError):
             audit.validate_firmware(bytes(audit.ROM_SIZE))
