@@ -94,10 +94,12 @@ This proves a five-bit cutoff field with preserved low control bits in the MU50 
 ### Pitch path: 0x04CDEA and 0x04CE1C
 
 - 0x04CDEA builds a signed pitch-related word from 16-bit fields at offsets 252 and 200 of one input structure, plus a 16-bit field at offset 20 of another. It also reads a control byte at offset 146 and calls 0x04CE1C.
-- 0x04CE1C uses the constant 0x04B0 (1200 decimal) as its octave/cents normalization divisor. It divides the signed input into an octave quotient and remainder, looks up a 16-bit value in the ROM table beginning at 0x00010100 (two-byte stride), applies signed-range handling, then combines the high-nibble exponent component with the lookup result.
+- 0x04CE1C uses the constant 0x04B0 (1200 decimal) as its octave/cents normalization divisor. The positive-input branch divides by 1200, increments the octave quotient, and forms a lookup index of 1200 minus the remainder. The negative-input branch divides the absolute value, negates the quotient, and uses the remainder directly as the lookup index.
+- The word lookup instruction is indexed addressing, not an absolute 0x10100 address: it reads from **0x00000100 + 2 × index**. The table contains 1,201 big-endian 16-bit words in the interval [0x00000100, 0x00000A62). An audit of the exact v1.05 ROM finds values descending monotonically from 0x0800 (index 0) to 0x0400 (index 1200), with 999 distinct values. The extracted table byte range has SHA-256 827a7952c5ae7f22cdcd0c6e2c8ee6be13ad1ca68014796f257d8d1a4a60cac8. The table itself remains local analysis data and is not copied into the repository.
+- After the lookup, the helper normalizes negative octave values down to the -8 boundary, limits the positive exponent range to +7 (or +3 for the register-format class selected by the input type bits), rotates the quotient into the high nibble, masks with 0xF000, and ORs in the lookup word.
 - 0x04CDEA stores the returned pitch word at 0x20B4E4. Commit routine 0x04CE92 sends it to SWP00 offsets 0x680/0x681 (register pair 0x34/0x35).
 
-This is strong evidence that the host builds the SWP00 exponent/mantissa pitch word through a ROM lookup, rather than simply writing MIDI note numbers. The full table contents and exact semantic interpretation of the input structure fields have not yet been exported or reconciled with CS1x layer parameters.
+This is strong evidence that the host builds the SWP00 exponent/mantissa pitch word through a ROM lookup, rather than simply writing MIDI note numbers. The table's numeric shape and address range are now verified for MU50 v1.05; the exact semantic interpretation of the input structure fields has not yet been exported or reconciled with CS1x layer parameters.
 
 ### LFO path: 0x04C3D2
 
@@ -110,7 +112,7 @@ This is a table-driven LFO conversion, with separate voice-mode branches and par
 
 ### What remains for these helpers
 
-1. Export and label the ROM lookup tables at 0x10100, 0x22674, 0x226F4, 0x22774, 0x227F4, 0x2289A and the referenced pitch/level tables.
+1. Export and label the ROM lookup tables at 0x00100, 0x22674, 0x226F4, 0x22774, 0x227F4, 0x2289A and the referenced pitch/level tables.
 2. Trace the callers that populate the two input structures passed to 0x04B78A, 0x04C3D2 and 0x04CDEA.
 3. Map those MU50 internal fields back to MU50 MIDI/XG/voice-program structures.
 4. Repeat the trace against CS1x H8/3002 firmware or a real-device register capture before applying any of these transformations to CS1x Performance parameters.
