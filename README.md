@@ -262,7 +262,7 @@ XG Multi Part Same Note Key On Assign (Data List offset 06) now affects real all
 
 ## MU50 H8 host firmware / SWP00 cross-model trace
 
-The verified MU50 v1.05 ROM can be inspected with the H8/3003 disassembler and the direct-call graph helper. A static cross-model trace now identifies the per-channel register commit routine at address 0x04CE92 and its RAM staging region 0x20B4CC..0x20B4E7. It maps to the SWP00 channel register pairs from phase/start through pitch/loop. These are MU50-only observations, not a CS1x factory conversion profile. See [MU50 H8 to SWP00 Register Trace](docs/MU50_H8_SWp00_REGISTER_TRACE.md).
+The verified MU50 v1.05 ROM can be inspected with the H8/3003 disassembler and the direct-call graph helper. A static cross-model trace now identifies the per-channel register commit routine at address 0x04CE92 and its RAM staging region 0x20B4CC..0x20B4E7. It maps to the SWP00 channel register pairs from phase/start through pitch/loop. These are MU50-only observations, not a CS1x factory conversion profile. See [MU50 H8 to SWP00 Register Trace](docs/MU50_H8_SWp00_REGISTER_TRACE.md). Lookup-table ranges and the recovered pitch normalization routine are audited in [MU50 H8 Lookup Table Audit](docs/MU50_H8_LOOKUP_TABLE_AUDIT.md).
 
 
 ## MU50 XG Bank 0 reference audition
