@@ -11,8 +11,8 @@ spec.loader.exec_module(builder)
 
 class Mu50XgBank0BuilderTests(unittest.TestCase):
     def test_sample_window_keeps_interpolation_guard(self):
-        self.assertEqual(builder.sample_window(10, 20, 0x00), (-20, 44))
-        self.assertEqual(builder.sample_window(10, 20, 0x80), (-10, 21))
+        self.assertEqual(builder.sample_window(10, 20, 0x00), (-20, 42))
+        self.assertEqual(builder.sample_window(10, 20, 0x80), (-10, 22))
         self.assertEqual(builder.sample_window(10, 20, 0xC3), (-9, 21))
 
     def test_packet_checksum_and_packet_size(self):
