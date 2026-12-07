@@ -13,7 +13,7 @@ body{-webkit-user-select:none;user-select:none}
 #preset-toolbar label{display:flex;align-items:center;gap:7px;white-space:nowrap}
 #preset-toolbar select{height:29px;min-width:210px;max-width:360px;padding:0 28px 0 9px;border:1px solid #647077;border-radius:4px;background:#e6e4dd;color:#20272b;font:500 12px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:0}
 #preset-toolbar select:disabled{opacity:.45}
-#preset-status{margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#b7c0c3;font:400 11px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:0}
+#runtime-evidence-warning{padding:5px 8px;border:1px solid #a87931;border-radius:3px;background:#4a3520;color:#ffd28a;font:700 9px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.04em;white-space:nowrap}#runtime-evidence-warning[hidden]{display:none}\n#preset-status{margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#b7c0c3;font:400 11px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:0}
 #settings-toggle{height:29px;padding:0 10px;border:1px solid #637178;border-radius:4px;background:linear-gradient(#56646a,#343f44);color:#edf2f1;font:600 10px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.08em;white-space:nowrap;cursor:pointer}
 #settings-toggle[aria-expanded="true"]{background:#86c9d5;color:#172328}
 #host-settings-panel{display:none;position:absolute;z-index:30;top:48px;left:0;right:0;min-height:56px;align-items:center;gap:14px;padding:10px 18px;background:linear-gradient(180deg,rgba(36,45,50,.98),rgba(22,29,33,.98));border-bottom:1px solid #10191d;box-shadow:0 8px 18px rgba(0,0,0,.34);color:#e8e5dd;font:600 10px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.07em}
@@ -49,6 +49,7 @@ body.settings-open #host-settings-panel{display:flex}
     <option>—</option>
   </select>
   <button id="settings-toggle" type="button" aria-expanded="false">AUDIO / MIDI ⚙</button>
+  <span id="runtime-evidence-warning" hidden role="alert">EXPERIMENTAL REFERENCE — NOT VERIFIED CS1x</span>
   <span id="preset-status" role="status">Load a Runtime Bundle to browse Performance banks</span>
 </header>
 <section id="host-settings-panel" aria-label="Audio and MIDI settings">
@@ -219,12 +220,6 @@ body.settings-open #host-settings-panel{display:flex}
   const slotSelect = document.getElementById('performance-slot');
   const presetStatus = document.getElementById('preset-status');
   let presetCatalog = {banks:[], currentBank:0, currentSlot:0, experimentalReference:false};
-  function setPresetStatus(message) {
-    const prefix = presetCatalog.experimentalReference
-      ? 'EXPERIMENTAL REFERENCE — hypothesis/cross-model data; not verified CS1x. '
-      : '';
-    presetStatus.textContent = prefix + message;
-  }
   let suppressPresetEvents = false;
   let lastConfirmedBank = null;
   let lastConfirmedSlot = null;
@@ -261,6 +256,9 @@ body.settings-open #host-settings-panel{display:flex}
   window.cs1xUpdatePerformanceCatalog = catalog => {
     suppressPresetEvents = true;
     presetCatalog = catalog || {banks:[]};
+    const evidenceWarning = document.getElementById('runtime-evidence-warning');
+    if (evidenceWarning)
+      evidenceWarning.hidden = !presetCatalog.experimentalReference;
     bankSelect.replaceChildren();
     for (const bank of (presetCatalog.banks || [])) {
       const option = document.createElement('option');
