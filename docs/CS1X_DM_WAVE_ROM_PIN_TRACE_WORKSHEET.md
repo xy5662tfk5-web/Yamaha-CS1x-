@@ -134,6 +134,26 @@ Do not copy the MSM534001E pin 22 / pin 24 CE/OE assignment into this table. Tha
 
 On the service manual's full DM sheet (printed p.62 / PDF page index 51), IC9 is drawn in the upper shift-register/control-decoder region and IC12 in the central H8/SRAM address-logic region. The SWP00 and IC20/IC21 Wave ROM blocks are drawn in the lower sound-memory region. This makes the decoder package locations easier to find, but neither IC9 nor IC12 is yet confirmed as the actual IC20/IC21 CE/OE source. The worksheet records both package pinouts so their nets can be investigated; do not assume either one is part of the Wave ROM select path until the physical CE/OE trace proves it.
 
+## Higher-resolution WAVE ROW schematic check — 2026-12-07
+
+A clearer full-page scan of the original DM sheet is now available:
+
+https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=52
+
+The lower sound-memory region visibly groups IC20 and IC21 under the WAVE ROW label and places IC22 (SC7SU04F / X1348A00 inverter) immediately beside that group. The bus labels in this region include WA0–WA22 and WD0–WD15. These names and widths are not automatically equivalent to the SWP00 package-level MA0–MA23 / MD0–MD7 table.
+
+IC9 is located in the upper control/shift-register decoder area; IC12 is in the central CPU/control decoder area. The higher-resolution sheet does not establish either decoder as the actual IC20/IC21 CE/OE source. IC22 is a better local trace target, but its exact pin-to-net connections have not yet been followed.
+
+| Device / bus | Visible schematic fact | Net-to-pin trace still required |
+|---|---|---|
+| IC20 | 32-Mbit WAVE ROM 1 in WAVE ROW region | All WA lines, WD data lane(s), CE and OE |
+| IC21 | 4-Mbit WAVE ROM 2 in WAVE ROW region | All WA lines, WD data lane(s), CE and OE |
+| IC22 | SC7SU04F inverter adjacent to WAVE ROW | Exact package pinout, which input/output pairs are used, and destination nets |
+| WA0–WA22 | Labels on the local waveform-memory bus | Relation to SWP00 MA pins and ROM address pins |
+| WD0–WD15 | Labels on the local waveform-memory data bus | Which ROM data outputs feed each line and how the 16 labelled lines connect to the SWP00 MD interface |
+
+Do not assume a direct 1:1 mapping from MA0–MA23 to WA0–WA22 or from WD0–WD15 to MD0–MD7. Record intermediate lane/buffer logic and any address transforms before editing the logical bus map.
+
 ## Decoder package endpoints
 
 The standard device pin functions and active-low truth tables are represented in `include/cs1x/cs1x_board_decoder.hpp`. The used section/output and DM net names remain unknown until traced.
@@ -177,7 +197,7 @@ Do not fill a base address from ROM size alone. Record the actual Boolean decode
 2. Confirm package type before counting pins. Do not assume a top-view pin diagram applies to a TSOP/DIP/SOP variant with a different lead layout.
 3. With power removed, use continuity measurements to trace ASIC/decoder/ROM endpoints. Record meter mode, probe points and observed resistance; do not infer a net from line crossings on the schematic.
 4. With the board powered only in a controlled bench setup, measure IC20 BYTE and ROM CE/OE logic levels using a high-impedance probe. Confirm BYTE=LOW for Byte Mode and record the actual IC20 CE/OE control waveforms.
-5. Capture SWP00 MA/MD and the decoder enable/output state during actual note playback. Use an appropriately rated high-impedance logic probe and verify signal voltage before selecting a logic-analyser threshold.
+5. Capture SWP00 MA/MD, IC22 inverter inputs/outputs, WA0–WA22, WD0–WD15 and the actual ROM CE/OE states during note playback. Use an appropriately rated high-impedance logic probe and verify signal voltage before selecting a logic-analyser threshold.
 6. Repeat any address-line relationship at several sample reads; record stable mappings and potential aliases.
 7. Only promote a pin-to-net row to verified when it is tied to the same identified DM revision and backed by a readable schematic or repeatable continuity/logic capture.
 8. Independently hash raw IC20 and IC21 reads. The physical images, pin map and bus windows must agree before the runtime map is tagged `dump_verified` or `schematic_verified`.

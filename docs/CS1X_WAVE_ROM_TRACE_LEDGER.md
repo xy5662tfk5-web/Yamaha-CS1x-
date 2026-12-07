@@ -1,6 +1,6 @@
 # CS1x Wave ROM board-trace ledger
 
-Last updated: 2026-12-04
+Last updated: 2026-12-07
 
 ## Purpose and evidence policy
 
@@ -174,3 +174,41 @@ Likewise, the 24-bit MA bus being wider than IC20's 22 logical Byte-Mode address
 - OKI Datasheet CD-ROM, version 1.23 (July 1999), pp. 66–67, 4-Mbit OTP and Mask ROM tables: https://en.wikichip.org/w/images/3/3e/OKI_Datasheet_%28July%2C_1999%29.pdf#page=66. The 32-pin entries for MSM534001E/MSM534031E are comparison-family evidence only; MSM534021B is not listed.
 - Macronix MX23C3210 datasheet: exact IC20 44-pin SOP pinout and Byte Mode description: https://www.mxic.com.tw/Lists/Datasheet/Attachments/8195/MX23C3210%2C%205V%2C%2032Mb%2C%20v3.5.pdf
 - Repository evidence headers: `include/cs1x/swp00_wave_memory_bus_pinout.hpp`, `include/cs1x/cs1x_wave_rom_pinout.hpp`, `include/cs1x/cs1x_ic21_pinout_candidate.hpp`, `include/cs1x/cs1x_board_decoder.hpp`.
+
+
+## Higher-resolution DM schematic review — 2026-12-07
+
+A clearer scan of the Yamaha CS1x Service Manual is available at:
+
+- https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf
+- Circuit diagram 1/2 (DM), printed page 62, PDF page 52.
+- The page was visually rechecked at full-page resolution on 2026-12-07; the extracted text is cross-checked against the same page's OCR content.
+
+This scan sharpens the component-location evidence in the lower sound-memory area:
+
+- The two waveform devices are grouped in the WAVE ROW region: IC20 (32-Mbit Wave ROM 1) and IC21 (4-Mbit Wave ROM 2).
+- IC22 is explicitly drawn in the adjacent Inverter block and the DM parts list identifies it as SC7SU04F / Yamaha X1348A00. This is the local logic device to trace next for any inverted waveform-memory address/control signals.
+- The drawing labels the local waveform-memory buses WA0–WA22 and WD0–WD15.
+- The SWP00 LSI table separately identifies the ASIC's external waveform interface as MA0–MA23 outputs and MD0–MD7 inputs.
+
+The different signal names and widths are an important constraint. This evidence does not justify treating WA0–WA22 as a direct one-to-one alias for MA0–MA22, or WD0–WD15 as a direct alias for MD0–MD7. The schematic region must be traced end-to-end, including any resistor arrays, bus-lane wiring, chip organization and IC22 inversion, before the software address model is changed. In particular, the 16 labelled WD lines must not be silently collapsed into an 8-bit data bus.
+
+The same clearer drawing also helps separate the nearby logic blocks:
+
+- IC9 is in the upper control/shift-register decoder region.
+- IC12 is in the central CPU/control decoder region.
+- Neither decoder is drawn in the local WAVE ROW block; their participation in IC20/IC21 CE/OE selection remains unproven.
+- IC22 is physically adjacent to the Wave ROM block, but the exact IC22 input/output pin-to-net functions and destinations are still not transcribed.
+
+### Revised trace priority
+
+1. Trace IC22 input/output pins to the labelled WA/WD nets and identify which, if any, signals are inverted.
+2. Follow every WA bus segment from the Wave ROM pins toward the SWP00/board interface, recording the actual labels and any address permutation.
+3. Follow WD0–WD15 independently; identify which ROM data pins drive each lane and how those lanes reach the sound ASIC.
+4. Trace IC20 and IC21 CE/OE from the physical ROM pins backward; only then determine whether IC9, IC12, IC22 or another gate participates.
+5. Reconcile the physical circuit with the SWP00 package table (MA0–MA23 / MD0–MD7) and MAME's SWP00 access model. Do not adjust the software WaveBus map until the lane and address relationships are supported.
+
+Evidence effect: this is a higher-quality view of the original schematic and it narrows the local logic candidate from generic decoder guesses to the actual IC22 inverter plus explicit WA/WD bus labels. It does not yet provide a complete, unambiguous pin-to-net trace, so no production Wave ROM window, address permutation or chip-select equation is added.
+
+Source:
+- Yamaha CS1x Service Manual, Circuit Diagram 1/2 (DM), printed p.62 / PDF p.52: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=52
