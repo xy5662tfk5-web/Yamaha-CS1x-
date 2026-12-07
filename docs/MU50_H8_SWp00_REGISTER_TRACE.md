@@ -1,0 +1,78 @@
+# MU50 v1.05 H8 to SWP00 register trace (cross-model reference)
+
+**Scope:** static disassembly of the user-supplied Yamaha MU50 v1.05 xr174c0.ic7 (512 KiB, CRC32 902520A4, SHA-1 9ca892920598f9fdf08544dac4c0e54e7d46ee3c). This is not CS1x firmware and is not a verified CS1x conversion profile.
+
+## Result
+
+The MU50 firmware contains a directly traceable register-commit routine at **0x04CE92**. It accepts a voice/channel number in R0, forms the channel's SWP00 register window at 0x400000 + 2 × channel, and writes prepared parameter bytes held in RAM around 0x20B4CC..0x20B4E7. Four voice setup paths call this routine: 0x023066, 0x02319C, 0x023BDE, and 0x023CFC. The last path invokes it for two channel/element entries and subsequently writes Key On masks at 0x400008..0x40000B.
+
+A separate voice-preparation function, **0x04A0A6**, calls helpers that derive filter, LFO, gain, pitch and effects fields before copying those values to the SWP00 register window. A static direct-call walk from reset entry 0x008C7A reached 629 distinct function entries; 628 decoded successfully, while one entry (0x03BECA) stopped at an unresolved branch and remains unresolved.
+
+## Channel register map observed in the host firmware
+
+The MAME SWP00 register decoder uses a two-byte per-channel stride. The H8 code accesses the same offsets as 0x400000 + offset + 2 × channel.
+
+| SWP00 relative offset | Register pair | Meaning in SWP00 model | MU50 host-side source used by 0x04CE92 |
+|---:|---|---|---|
+| 0x100–0x101 | 0x08/0x09 | Phase | Explicit reset values 0x80, 0x00 |
+| 0x140–0x141 | 0x0A/0x0B | Sample start | RAM 0x20B4CC, 0x20B4CD |
+| 0x400–0x401 | 0x20/0x21 | LPF information | Word at 0x20B4CE, with a bounds clamp |
+| 0x440–0x441 | 0x22/0x23 | LPF speed / LFO amplitude modulation | 0x20B4D0; 0x20B4D1 plus masked high bits from 0x20B4D2 |
+| 0x480–0x481 | 0x24/0x25 | LFO speed / LFO frequency modulation | 0x20B4D3, 0x20B4D4 |
+| 0x4C0–0x4C1 | 0x26/0x27 | Attack speed / attack level | 0x20B4D5 plus sign/trigger handling; second byte set to 0x00 or 0xFF |
+| 0x500–0x501 | 0x28/0x29 | Decay speed / decay level | 0x20B4D7, 0x20B4D8 |
+| 0x540–0x541 | 0x2A/0x2B | Reverb send / dry level | 0x20B4D9, 0x20B4DA |
+| 0x580–0x581 | 0x2C/0x2D | Chorus send / variation send | 0x20B4DB, 0x20B4DC |
+| 0x5C0–0x5C1 | 0x2E/0x2F | Global level / pan | 0x20B4DD, 0x20B4DE |
+| 0x600–0x601 | 0x30/0x31 | Sample format / sample address high | 0x20B4DF, 0x20B4E0 |
+| 0x640–0x641 | 0x32/0x33 | Sample address middle / low | 0x20B4E1, 0x20B4E2 |
+| 0x680–0x681 | 0x34/0x35 | Pitch high / low | 0x20B4E4, 0x20B4E5 |
+| 0x6C0–0x6C1 | 0x36/0x37 | Loop high / low | 0x20B4E6, 0x20B4E7 |
+
+This combines the H8 writes with the SWP00 register switch in the MAME-derived src/swp00.cpp. It records the MU50 v1.05 host's RAM-to-register staging relationship. 0x20B4D6 and 0x20B4E3 are not written by this particular commit routine and remain unmapped here.
+
+## Important routines
+
+| H8 address | Static evidence | Current interpretation / boundary |
+|---:|---|---|
+| 0x049D72 | Sets SWP00 global control offset 0x00; loops over 32 channels, clears decay registers 0x500/0x501 and 0x5C0 | Channel-state initialization helper; exact high-level mode name not established |
+| 0x03A6AE | Calls 0x049D72, writes defaults across the 32-channel register space including phase/start, filter, LFO, envelope, sends, sample/pitch/loop groups | Broad SWP00 channel initialization path |
+| 0x049DCE | Cycles a 0..31 channel index, calls 0x04A0A6, accesses SWP00 state at 0x400001, and manages per-channel state bytes | Channel service/dispatch candidate; no exact scheduler contract is claimed |
+| 0x04A0A6 | Calls 0x04B264, 0x04B78A, 0x04C3D2, 0x04C896, 0x04CDEA; prepares values such as pitch, filter, LFO, level, pan and sends | Main per-voice preparation/transfer path |
+| 0x04CE92 | Copies the 0x20B4CC..0x20B4E7 staging fields into the per-channel SWP00 register window | Best current anchor for the MU50 channel register layout |
+| 0x04349E | Generic helper stores a byte to 0x400000 + R0 using the value in R1L | Generic SWP00 byte-write helper; caller context required to assign semantics |
+| 0x023CFC | Calls 0x04CE92 for two channel values and writes Key On bytes from 0x20B4C8..0x20B4CB to 0x400008..0x40000B | Paired-channel/element start path candidate |
+| 0x024820, 0x024892, 0x024906 | Writes 0xFE/0xFF to Decay Speed/Level (0x500/0x501) and changes voice-state fields | Note-release/voice-stop helpers; full state machine needs more caller tracing |
+
+## Conversion helpers reached from 0x04A0A6
+
+- 0x04B264 writes 0x20B4DD, later committed to Global Level (0x5C0). It combines voice data and runtime fields; exact scaling inputs need more tracing before its curve can be reused.
+- 0x04B78A modifies the filter-related word at 0x20B4CE, committed to LPF information (0x400/0x401). It preserves low control bits and clamps the calculated value.
+- 0x04C3D2 writes 0x20B4D1..D3, later committed to the LFO modulation/speed pair (0x441, 0x480).
+- 0x04C896 derives pan and effect-send staging values (0x20B4DA..DE), later committed to Reverb/Dry/Chorus/Variation/Global Level/Pan. It has mode- and part-dependent branches; no single universal curve is inferred.
+- 0x04CDEA computes the pitch word staged at 0x20B4E4, later committed to SWP00 pitch (0x680/0x681).
+
+These are ROM address and data-flow observations, not a finished formula catalogue. Each branch, voice-record offset, table and mode flag must be traced before transferring numerical conversions into the CS1x engine.
+
+## Reproducible tooling
+
+The repository includes tools/h8_callgraph.py, which repeatedly invokes the verified H8 disassembler, expands only direct in-ROM calls, and writes a local assembly listing plus a JSON summary:
+
+    python3 tools/h8_callgraph.py \
+      --disassembler ./tools/cs1x-h8-disasm/target/release/cs1x-h8-firmware-disasm \
+      --firmware /path/to/xr174c0.ic7 \
+      --entry 0x8C7A \
+      --assembly mu50-v105-callgraph.asm \
+      --summary mu50-v105-callgraph.json
+
+The firmware is not copied to Git or included in the generated summary. The H8 disassembler checks the input fingerprint before decoding. Five Python tests cover call-target filtering, SWP literal detection, summary output and decoder failures.
+
+## Fidelity boundary
+
+The MU50 host is H8/3003; the CS1x service manual identifies an H8/3002. These are related H8/300H-family processors, but that does not establish identical firmware, register staging, voice structures or mode behavior. Use these findings as a cross-model reverse-engineering lead, not to enable DumpVerified CS1x voice profiles. A CS1x firmware dump or controlled hardware capture is still needed to promote a mapping to CS1x-specific evidence.
+
+## Sources
+
+- MAME SWP00 register decoder: https://github.com/mamedev/mame/blob/master/src/devices/sound/swp00.cpp
+- MAME Yamaha MU50 host/ROM declaration: https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymmu50.cpp
+- H8 decoder used by the tool: https://github.com/MattJackson/h8-asm

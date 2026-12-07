@@ -258,3 +258,8 @@ The XG Multi SWP00 allocator now honors the Part Mono/Poly parameter (offset 05)
 
 
 XG Multi Part Same Note Key On Assign (Data List offset 06) now affects real allocation. In Poly mode, Single assignment (00) reuses one SWP00 channel for repeated Note Ons of the same Part/key while leaving other pitches polyphonic; Multi assignment (01) allocates independent channels for duplicate keys. Held key groups retain priority playback snapshots so repeated Note Offs consume the correct key-down count without cutting off the current Single-assigned voice. Mono remains a separate all-pitches single-channel/last-note-priority mode. CC120 All Sound Off also invalidates suspended priority snapshots for the affected MIDI channel, preventing a lower held Mono key from restarting after immediate silence; the MIDI key groups remain until their matching Note Offs.
+
+
+## MU50 H8 host firmware / SWP00 cross-model trace
+
+The verified MU50 v1.05 ROM can be inspected with the H8/3003 disassembler and the direct-call graph helper. A static cross-model trace now identifies the per-channel register commit routine at address 0x04CE92 and its RAM staging region 0x20B4CC..0x20B4E7. It maps to the SWP00 channel register pairs from phase/start through pitch/loop. These are MU50-only observations, not a CS1x factory conversion profile. See [MU50 H8 to SWP00 Register Trace](docs/MU50_H8_SWp00_REGISTER_TRACE.md).

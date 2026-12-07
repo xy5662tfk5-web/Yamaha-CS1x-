@@ -75,6 +75,9 @@ jobs:
       - name: Run H8/3003 disassembler tests
         run: cargo test --manifest-path tools/cs1x-h8-disasm/Cargo.toml
 
+      - name: Test H8 direct-call graph helper
+        run: python3 -m unittest discover -s tools -p 'test_h8_callgraph.py' -v
+
       - name: Build Intel macOS command-line tool
         run: cargo build --release --manifest-path tools/cs1x-h8-disasm/Cargo.toml
 

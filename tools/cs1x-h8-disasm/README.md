@@ -69,3 +69,16 @@ Performance parameter into a DumpVerified SWP00 profile.
 The MU50 and CS1x use different host CPU models/program ROMs. Any register
 conversion found here is a comparison lead only until confirmed against CS1x
 firmware or a controlled real-device capture.
+
+## Expand the direct-call graph
+
+To create a local static call graph and search for subroutines that reference the SWP00 memory window:
+
+    python3 tools/h8_callgraph.py \
+      --disassembler tools/cs1x-h8-disasm/target/release/cs1x-h8-firmware-disasm \
+      --firmware /path/to/xr174c0.ic7 \
+      --entry 0x8C7A \
+      --assembly mu50-v105-callgraph.asm \
+      --summary mu50-v105-callgraph.json
+
+The script follows only direct in-ROM calls reported by the decoder. Computed calls, unresolved branches and runtime register values remain unresolved. Large assembly and JSON outputs are local analysis files and must not be committed with ROM contents.
