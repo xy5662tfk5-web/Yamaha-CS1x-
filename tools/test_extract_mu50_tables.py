@@ -1,0 +1,101 @@
+import pathlib
+import tempfile
+import unittest
+
+from extract_mu50_tables import (
+    ROM_SIZE, O, N, ExtractionError, audit_wave1, parse_decoded,
+    parse_sample_sets, read_rom, swap_words,
+)
+
+
+def fixture():
+    b = bytearray(ROM_SIZE)
+    voice_offsets = []
+    p = O["voices"]
+    for i in range(N["voices"]):
+        voice_offsets.append(p - O["voices"])
+        b[p] = 70
+        b[p + 1] = 1
+        b[p + 2:p + 10] = ("V%07d" % i).encode("ascii")
+        e = p + 10
+        b[e + 1] = 37
+        b[e + 2:e + 6] = bytes((0, 127, 1, 127))
+        p += 90
+    for bank in range(N["program_banks"]):
+        base = O["program_banks"] + bank * 256
+        for pc in range(128):
+            rel = voice_offsets[(bank + pc) % len(voice_offsets)]
+            b[base + pc * 2:base + pc * 2 + 2] = (rel // 2).to_bytes(2, "big")
+    xg = O["bank_lists"] + 128
+    b[xg:xg + 128] = bytes([255] * 128)
+    b[xg] = 0
+    b[xg + 1] = 1
+    for wave in range(N["sample_sets"]):
+        p = O["sample_sets"] + wave * 2
+        b[p:p + 2] = (32).to_bytes(2, "big")
+    b[O["sample_sets"]:O["sample_sets"] + 2] = (0).to_bytes(2, "big")
+    p = O["sample_sets"] + 37 * 2
+    b[p:p + 2] = (16).to_bytes(2, "big")
+    for i in range(N["samples"]):
+        p = O["samples"] + i * 16
+        b[p + 1] = 60
+        b[p + 4:p + 6] = (10).to_bytes(2, "big")
+        b[p + 7:p + 9] = (20).to_bytes(2, "big")
+        b[p + 9:p + 12] = (1000 + i * 100).to_bytes(3, "big")
+        b[p + 12] = 0xC0
+        b[p + 14:p + 16] = bytes((0, 127))
+    return bytes(b)
+
+
+class Mu50TableExtractorTests(unittest.TestCase):
+    def test_word_order_pair_swap(self):
+        self.assertEqual(swap_words(bytes.fromhex("12345678")), bytes.fromhex("34127856"))
+
+    def test_full_table_counts_and_cross_references(self):
+        r = parse_decoded(fixture())
+        s = r["summary"]
+        self.assertEqual(s["normal_voice_records"], 743)
+        self.assertEqual(s["normal_voice_elements"], 743)
+        self.assertEqual(s["program_banks"], 71)
+        self.assertEqual(s["sample_descriptors"], 1141)
+        self.assertEqual(r["normal_voices"][0]["name"], "V0000000")
+        self.assertEqual(r["normal_voices"][0]["elements"][0]["wave_id"], 37)
+        self.assertEqual(r["sample_sets"][37]["descriptor_indices"], [1])
+        self.assertEqual(r["program_maps"]["xg_bank_selectors"][1]["program_bank_index"], 1)
+        self.assertIsNone(r["program_maps"]["xg_bank_selectors"][2]["program_bank_index"])
+        self.assertEqual(r["program_maps"]["program_banks"][0]["programs"][0]["voice_index"], 0)
+        self.assertEqual(r["program_maps"]["program_banks"][1]["programs"][0]["voice_index"], 1)
+
+    def test_unaligned_sample_pointer_is_rejected(self):
+        b = bytearray(fixture())
+        p = O["sample_sets"] + 37 * 2
+        b[p:p + 2] = (17).to_bytes(2, "big")
+        with self.assertRaises(ExtractionError):
+            parse_sample_sets(bytes(b))
+
+    def test_unsupported_voice_element_flag_is_rejected(self):
+        b = bytearray(fixture())
+        b[O["voices"] + 1] = 2
+        with self.assertRaises(ExtractionError):
+            parse_decoded(bytes(b))
+
+    def test_wave_rom_range_audit(self):
+        r = parse_decoded(fixture())
+        with tempfile.TemporaryDirectory() as d:
+            path = pathlib.Path(d) / "wave1.bin"
+            path.write_bytes(bytes(0x400000))
+            self.assertTrue(audit_wave1(r, path)["all_ranges_in_bounds"])
+            path.write_bytes(bytes(32))
+            with self.assertRaises(ExtractionError):
+                audit_wave1(r, path)
+
+    def test_unrecognised_rom_fingerprint_is_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = pathlib.Path(d) / "wrong.bin"
+            path.write_bytes(bytes(ROM_SIZE))
+            with self.assertRaises(ExtractionError):
+                read_rom(path)
+
+
+if __name__ == "__main__":
+    unittest.main()
