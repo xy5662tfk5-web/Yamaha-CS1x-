@@ -1,0 +1,5 @@
+layer,bank_msb,bank_lsb,performance_voice_bank,program_change_zero_based,program_number_1_based,voice_name,category,source
+1,63,4,Pre04,43,44,MegaHk A,Ld,Yamaha CS1x Data List page 12 - Voices for Performances PRE 0-11
+2,63,5,Pre05,43,44,MegaHk B,Ld,Yamaha CS1x Data List page 12 - Voices for Performances PRE 0-11
+3,63,6,Pre06,43,44,MegaHk C,Ld,Yamaha CS1x Data List page 12 - Voices for Performances PRE 0-11
+4,63,7,Pre07,43,44,MegaHk D,Ld,Yamaha CS1x Data List page 12 - Voices for Performances PRE 0-11

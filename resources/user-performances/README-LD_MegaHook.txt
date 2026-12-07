@@ -38,3 +38,18 @@ voice zones and SWP00 channel control maps for those voices are added.
 No samples or mappings are fabricated by this update.
 
 This package does not replace or modify your RuntimeBundle or Wave ROM files.
+
+
+Verified voice identities
+-------------------------
+Yamaha CS1x Data List page 12 identifies PGM 44 across the four User Performance
+voice banks as MegaHk A, MegaHk B, MegaHk C and MegaHk D:
+
+  Layer 1  Bank 63:4  Program 44  MegaHk A
+  Layer 2  Bank 63:5  Program 44  MegaHk B
+  Layer 3  Bank 63:6  Program 44  MegaHk C
+  Layer 4  Bank 63:7  Program 44  MegaHk D
+
+The accompanying 044_LD_MegaHook.voice-reference.csv preserves this vendor
+voice-name/selector reference. It is metadata, not a substitute for the
+missing AWM2 sample/voice map or main IC15 ROM.

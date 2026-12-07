@@ -127,6 +127,7 @@ jobs:
           mkdir -p CS1x-AU-LD-MegaHook-Installer
           /usr/bin/ditto CS1x.component CS1x-AU-LD-MegaHook-Installer/CS1x.component
           cp ../resources/user-performances/044_LD_MegaHook.SYX CS1x-AU-LD-MegaHook-Installer/LD_MegaHook.SYX
+          cp ../resources/user-performances/044_LD_MegaHook.voice-reference.csv CS1x-AU-LD-MegaHook-Installer/
           cp ../resources/user-performances/Install-CS1x-AU-LD_MegaHook.command CS1x-AU-LD-MegaHook-Installer/
           cp ../resources/user-performances/README-LD_MegaHook.txt CS1x-AU-LD-MegaHook-Installer/
           chmod +x CS1x-AU-LD-MegaHook-Installer/Install-CS1x-AU-LD_MegaHook.command
