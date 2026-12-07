@@ -11,3 +11,15 @@ The SWP00 voice engine, interpolation, envelope, filter, LFO, mixer and MEG DSP 
 - License declared upstream: BSD-3-Clause
 
 The MAME device framework integration has been removed and replaced with a portable ROM accessor, register dispatcher and float audio renderer. The DSP/voice algorithms remain derived from the upstream source. See third_party/licenses/BSD-3-Clause-MAME.txt for the applicable license text.
+
+## MU50 firmware table-layout reference
+
+The metadata-only extractor in tools/extract_mu50_tables.py uses the publicly documented Yamaha MU50 v1.05 table layout and field descriptions in:
+
+- Project: MUTable
+- Upstream source: https://github.com/TaleTN/MUTable/blob/main/mu50.cpp
+- Upstream documentation: https://github.com/TaleTN/MUTable
+- Copyright: 2019-2025 Theo Niessink
+- Upstream license: Do What The Fuck You Want To Public License, Version 2
+
+The extractor in this repository is a separate Python implementation. It does not copy or distribute the upstream C++ source, the Yamaha ROM, waveform bytes or extracted voice/sample data. A copy of the upstream license is preserved at third_party/licenses/WTFPL-v2-MUTable.txt.

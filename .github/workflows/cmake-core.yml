@@ -26,3 +26,6 @@ jobs:
 
       - name: Run CTest suite
         run: ctest --test-dir build --output-on-failure
+
+      - name: Test MU50 v1.05 metadata extractor
+        run: python3 -m unittest discover -s tools -p 'test_extract_mu50_tables.py' -v

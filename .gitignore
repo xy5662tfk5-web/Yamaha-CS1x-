@@ -12,6 +12,8 @@ roms/*
 *.rom
 *.dump
 *.hex
+mu50-v105-tables.json
+*.mu50-tables.json
 
 # IDE / OS
 .DS_Store
