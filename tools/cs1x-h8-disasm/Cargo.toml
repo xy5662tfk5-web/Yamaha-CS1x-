@@ -3,7 +3,7 @@ name = "cs1x-h8-firmware-disasm"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-description = "Evidence-gated H8/3003 static disassembler for the verified Yamaha MU50 v1.05 ROM"
+description = "Evidence-gated H8/300H disassembler for MU50 v1.05 and generic CS1x IC15 analysis"
 
 [[bin]]
 name = "cs1x-h8-firmware-disasm"

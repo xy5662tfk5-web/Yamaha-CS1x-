@@ -82,3 +82,19 @@ To create a local static call graph and search for subroutines that reference th
       --summary mu50-v105-callgraph.json
 
 The script follows only direct in-ROM calls reported by the decoder. Computed calls, unresolved branches and runtime register values remain unresolved. Large assembly and JSON outputs are local analysis files and must not be committed with ROM contents.
+
+
+## CS1x IC15 H8/3002 main ROM (generic profile)
+
+The Yamaha CS1x service manual identifies IC15 as the 8-Mbit (1-MiB) main program ROM and the host CPU as H8/3002. The repository does not currently contain a verified IC15 firmware dump. When a dump from the user's own instrument is available, the generic H8/300H profile can inspect it without pretending it is MU50 firmware:
+
+    tools/cs1x-h8-disasm/target/release/cs1x-h8-firmware-disasm \
+      --firmware /path/to/CS1x_IC15.bin \
+      --generic-h8-300h \
+      --expected-size 0x100000 \
+      --word-order swap \
+      --output cs1x-ic15-main.asm
+
+The generic profile checks the image length, even word alignment and 24-bit H8 address-space limit, and records its actual CRC32/SHA-1 in the disassembly header. It intentionally does not enforce a ROM fingerprint that has not yet been established. If the reset vector looks invalid, try `--word-order raw`; an explicit `--entry ADDRESS` or `--range START:END` can also be used for controlled experiments. Both word-order variants should be kept and compared before interpreting code.
+
+This is a decoder preparation step only: it has not been run against a physical CS1x IC15 image yet, and H8/300H advanced-mode decoding must still be confirmed against that dump.

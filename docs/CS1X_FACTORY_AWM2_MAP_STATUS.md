@@ -180,3 +180,15 @@ https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf#page=12
 
 
 PRE01 Program 93 is also normalized to category Pd (it had previously been labelled Or); PRE02 Program 93 is the distinct AnglSt C variant. Both labels now match the official table.
+
+
+## IC15 main ROM requirement for the missing PRE AWM2 map
+
+The Yamaha CS1x service manual identifies the host CPU as H8/3002 (IC11, HD6413002FP16) and the main program ROM as IC15, marked 272AV*** / XR725C00, 8 Mbit (1 MiB). This is separate from IC20 (32-Mbit Wave ROM 1, XR709A00) and IC21 (4-Mbit Wave ROM 2, XS291A00). The factory Performance bank and Wave ROMs therefore cannot, by themselves, reveal the host-side PRE00–PRE03 voice-to-element/Wave-ID directory.
+
+A public search on 2026-12-11 did not locate a verified XR725C00/CS1x IC15 binary. A forum thread specifically requesting a CS1x H8/3002 firmware dump was found but had no replies at the time of review. This is not proof that no dump exists; it means we should not invent the missing PRE map from MU50's XG Bank 0.
+
+The H8 disassembler now includes a generic 1-MiB H8/300H Advanced-mode input profile for a future user-supplied IC15 dump. It records the actual file hash and accepts either raw or 16-bit word-swapped byte order; it does not claim that the image identity or byte order is already verified.
+
+Source: Yamaha CS1x Service Manual, circuit/parts diagrams (IC11, IC15, IC20 and IC21):
+https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=52
