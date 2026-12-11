@@ -168,14 +168,18 @@ def parse_library_banks(zip_path: pathlib.Path, factory_bank_sha: str):
 
 def add_current_catalog(rows, catalog_path: pathlib.Path | None) -> dict[str, Any]:
     if catalog_path is None:
-        return {"strict_snapshots": 0, "unique_source_hashes": 0, "current_msb_0x3f_selectors": 0}
+        return {
+            "strict_snapshots":0, "unique_source_hashes":0,
+            "current_msb_0x3f_selectors":0,
+            "current_msb_0x3f_active_layer_rows":0,
+        }
     catalog_bytes = catalog_path.read_bytes()
     catalog = json.loads(catalog_bytes)
     if catalog.get("format") != "CS1X_CURRENT_PERFORMANCE_COLLECTION_V1":
         raise AuditError("Current Performance catalog format mismatch")
     snapshots = catalog.get("strict_valid_performances", [])
     seen: set[str] = set()
-    unique = layer_rows = 0
+    unique = layer_rows = enabled_layer_rows = active_pre_rows = 0
     for snapshot in snapshots:
         source = snapshot.get("source") or {}
         digest = source.get("sha256")
@@ -185,6 +189,7 @@ def add_current_catalog(rows, catalog_path: pathlib.Path | None) -> dict[str, An
             int(digest, 16)
         except ValueError as exc:
             raise AuditError("Current Performance source SHA-256 is not hexadecimal") from exc
+        digest = digest.lower()
         if digest in seen:
             continue
         seen.add(digest)
@@ -208,26 +213,31 @@ def add_current_catalog(rows, catalog_path: pathlib.Path | None) -> dict[str, An
             )
             if key != declared:
                 raise AuditError(f"{filename}: parsed selector disagrees with raw payload")
-            if bool(layer.get("enabled", False)) != (payload[22] != 0):
+            enabled = bool(layer.get("enabled", False))
+            if enabled != (payload[22] != 0):
                 raise AuditError(f"{filename}: enabled flag disagrees with raw layer payload")
-            if key[0] != 0x3F:
+            enabled_layer_rows += int(enabled)
+            if not enabled or key[0] != 0x3F:
                 continue
+            active_pre_rows += 1
             rows[key].append({
-                "source_kind": "current_capture", "source_sha256": digest,
-                "source_file": filename, "performance_name": name,
-                "slot": None, "layer": int(layer.get("layer", 0)), "payload": payload,
+                "source_kind":"current_capture", "source_sha256":digest,
+                "source_file":filename, "performance_name":name,
+                "slot":None, "layer":int(layer.get("layer", 0)), "payload":payload,
             })
     current_keys = {
         key for key, values in rows.items()
         if any(value["source_kind"] == "current_capture" for value in values)
     }
     return {
-        "strict_snapshots": len(snapshots),
-        "unique_source_hashes": unique,
-        "duplicate_snapshot_occurrences_removed": len(snapshots) - unique,
-        "unique_snapshot_layer_rows": layer_rows,
-        "current_msb_0x3f_selectors": len(current_keys),
-        "catalog_sha256": hashlib.sha256(catalog_bytes).hexdigest(),
+        "strict_snapshots":len(snapshots),
+        "unique_source_hashes":unique,
+        "duplicate_snapshot_occurrences_removed":len(snapshots)-unique,
+        "unique_snapshot_layer_rows":layer_rows,
+        "unique_snapshot_enabled_layer_rows":enabled_layer_rows,
+        "current_msb_0x3f_active_layer_rows":active_pre_rows,
+        "current_msb_0x3f_selectors":len(current_keys),
+        "catalog_sha256":hashlib.sha256(catalog_bytes).hexdigest(),
     }
 
 

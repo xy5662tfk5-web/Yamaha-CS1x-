@@ -76,3 +76,8 @@ Source: official Yamaha CS1x Data List, printed pp. 12–14: https://data.yamaha
 ## Same-selector layer parameter variation
 
 The archive-derived report now compares full 41-byte layer payloads across repeated uses of the same PRE00–PRE03 bank/program selector. Current result: 831 active layer rows, 783 unique payloads, 136 of 226 represented factory selectors show multiple variants. Most commonly varying fields are Reverb Send, Chorus Send, Volume, Filter Cutoff and Resonance. This confirms that Performance layer settings often override the same selected voice; it does not reveal AWM2 Wave IDs. See [CS1x factory PRE layer parameter variation](CS1X_PRE_LAYER_PARAMETER_VARIATION.md).
+
+
+## Active Current snapshot evidence filter — 2026-12-11
+
+The combined selector coverage counts only enabled/Receive Note layers in individual Current Performance snapshots. Of 181 strict snapshots (87 unique source hashes), 180 active MSB 0x3F layer rows are present. Fifty-two Current-only active selectors intersect the factory PRE00–PRE03 set; 17 add selectors beyond the full-bank archive's 209, keeping combined coverage at 226/314 (71.97%). Muted/unused layer records remain in the source catalog but are not counted as active selector evidence.

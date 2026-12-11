@@ -113,10 +113,12 @@ def analyze(catalog: dict[str, Any],
             if enabled != (payload[22] != 0):
                 raise AuditError(f"{filename}: enabled flag disagrees with raw layer byte 0x16")
             enabled_rows += int(enabled)
+            if not enabled:
+                continue
             if key[0] != BANK_MSB:
                 continue
             pre_rows += 1
-            enabled_pre_rows += int(enabled)
+            enabled_pre_rows += 1
             archive[key].append({
                 "source_sha256": digest,
                 "source_file": filename,

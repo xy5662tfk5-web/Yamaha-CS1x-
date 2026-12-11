@@ -212,3 +212,8 @@ The full archive audit exposed 62 selectors that were not classified by the earl
 ## PRE layer-parameter variation — 2026-12-11
 
 Across 831 archived active layer rows for the 226 factory PRE selectors represented in the archive, there are 783 unique 41-byte payloads; 136 selectors have multiple payload variants. Reverb Send, Chorus Send, Volume, Filter Cutoff and Resonance are the five most commonly varying fields within the same PRE selector. This confirms Performance-layer overrides, not changes to the voice's AWM2 sample map. See [CS1x PRE layer parameter variation](CS1X_PRE_LAYER_PARAMETER_VARIATION.md).
+
+
+## Active-layer evidence correction — 2026-12-11
+
+The individual Current Performance snapshot audit now filters out layers with Receive Note/Mute byte 0x16 disabled. Its active-only intersection with the 314 factory selectors is 52/314 (16.56%), with 156 active layer rows and seven exact factory payload matches across six selectors. The full-bank archive covers 209 selectors; 17 additional selectors from active Current captures bring the combined coverage to 226/314 (71.97%). This correction changes the Current-only statistic, not the combined factory coverage.

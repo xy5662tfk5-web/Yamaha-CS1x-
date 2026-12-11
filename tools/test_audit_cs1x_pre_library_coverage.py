@@ -7,7 +7,7 @@ import zipfile
 
 try:
     from tools.audit_cs1x_pre_library_coverage import (
-        AuditError, analyze, normalize_bank_blob, parse_library_banks, summarize_voice_catalog,
+        AuditError, add_current_catalog, analyze, normalize_bank_blob, parse_library_banks, summarize_voice_catalog,
     )
 except ModuleNotFoundError:
     from audit_cs1x_pre_library_coverage import (
@@ -120,6 +120,43 @@ class PreLibraryCoverageTests(unittest.TestCase):
         self.assertEqual(summary["archive_selectors_missing_from_voice_map"], 0)
         self.assertEqual(summary["archive_selectors_outside_documented_pre_lsb_0_to_12"], {127:1})
         self.assertEqual(summary["archive_selector_accounting_percent"], 100.0)
+
+    def test_current_catalog_adds_only_enabled_pre_layers(self):
+        def layer(msb, lsb, program, enabled):
+            raw=bytearray(41)
+            raw[:3]=bytes((msb,lsb,program-1))
+            raw[22]=1 if enabled else 0
+            return {
+                "raw_payload_hex":raw.hex(),
+                "voice_bank_msb":msb,
+                "voice_bank_lsb":lsb,
+                "program_number_data_list_1_based":program,
+                "enabled":enabled,
+                "layer":1,
+            }
+        catalog={
+            "format":"CS1X_CURRENT_PERFORMANCE_COLLECTION_V1",
+            "strict_valid_performances":[{
+                "source":{"sha256":"a"*64,"file":"capture.syx"},
+                "capture":{"decoded_name":"Test"},
+                "layers":[
+                    layer(0x3F,0,1,True),
+                    layer(0x3F,1,2,False),
+                    layer(0x3F,2,3,True),
+                    layer(0x3F,3,4,False),
+                ],
+            }],
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            path=pathlib.Path(temp)/"catalog.json"
+            path.write_text(json.dumps(catalog),encoding="utf-8")
+            rows={}
+            summary=add_current_catalog(rows,path)
+        self.assertEqual(set(rows),{(0x3F,0,1),(0x3F,2,3)})
+        self.assertEqual(summary["unique_snapshot_layer_rows"],4)
+        self.assertEqual(summary["unique_snapshot_enabled_layer_rows"],2)
+        self.assertEqual(summary["current_msb_0x3f_active_layer_rows"],2)
+        self.assertEqual(summary["current_msb_0x3f_selectors"],2)
 
     def test_bad_easysounds_stream_is_rejected(self):
         with self.assertRaises(AuditError):

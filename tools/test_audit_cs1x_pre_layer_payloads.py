@@ -98,6 +98,19 @@ class PreLayerPayloadAuditTests(unittest.TestCase):
         self.assertEqual(report["comparison_summary"]["factory_selectors_without_archive_examples"], 1)
         self.assertFalse(report["selectors"][0]["observed"])
 
+    def test_disabled_performance_layers_are_not_archive_voice_evidence(self):
+        active=payload(0x3F,0,1,enabled=True)
+        disabled=payload(0x3F,1,2,enabled=False)
+        catalog=catalog_for([("f"*64,"Mixed",[(active,True),(disabled,False)])])
+        factory={
+            (0x3F,0,1):factory_row(active,slot=1),
+            (0x3F,1,2):factory_row(payload(0x3F,1,2,enabled=True),slot=2),
+        }
+        report=analyze(catalog,factory)
+        self.assertEqual(report["archive_summary"]["unique_snapshot_pre_layer_rows"],1)
+        self.assertEqual(report["archive_summary"]["unique_snapshot_enabled_pre_layer_rows"],1)
+        self.assertEqual(report["comparison_summary"]["factory_selectors_with_archive_examples"],1)
+
     def test_selector_rejects_wrong_payload_length(self):
         with self.assertRaises(AuditError):
             selector(b"\x00\x01")

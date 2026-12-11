@@ -59,3 +59,8 @@ This audit improves our ability to validate layer parsing and collect representa
 ## Scope note — broader full-bank coverage
 
 The 17.2% figure in this document is intentionally limited to the 181 strict individual Current Performance snapshots. It is not the total coverage of the supplied archive. The eight full EASYSOUNDS banks and Editor banks add many more active selectors; combined full-bank and Current snapshot coverage is **226 of 314 factory selectors (71.97%)**. See [the full PRE library coverage audit](CS1X_PRE_LIBRARY_COVERAGE.md).
+
+
+## Active-layer filter correction — 2026-12-11
+
+Current/edit-buffer snapshots contain all four layer records, including muted/unused layers. This audit now counts only layers whose raw Receive Note/Mute byte at offset 0x16 is enabled. After that correction, the Current snapshot collection contributes **52 active factory selectors** (16.56% of 314), **156 active layer rows** for those selectors, and **7 byte-identical layer payload rows across 6 selectors**. The earlier figure of 54 included two selectors referenced only in disabled layers. The combined full-bank + Current snapshot coverage remains **226/314 (71.97%)** because the full-bank archive already contains those selector references. Disabled layer records remain in the original capture catalog; they simply do not count as active voice usage.
