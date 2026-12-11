@@ -116,3 +116,12 @@ The immediate actionable path remains:
 6. Validate the resulting runtime map against real CS1x audio captures, not just synthetic fixtures or MU50-derived reference sounds.
 
 The missing IC15 image and physical CS1x Wave ROM reads remain external evidence requirements. This methodology makes the next steps testable; it does not manufacture the absent data.
+
+
+## Practical tool: controlled Performance SysEx byte diff
+
+The repository includes `tools/compare_cs1x_performance_dumps.py`. It compares two 317-byte bank-page records or 319-byte edit-buffer snapshots, validates every Yamaha checksum, reports exact changed payload offsets, and separately decodes only the directly verified layer selector fields (MSB, LSB, Program Change and Receive Note enable). For a full 128-slot bank, pass the one-based `--slot` number.
+
+It deliberately leaves every undocumented byte as an anonymous offset/value pair. A result such as layer-1 payload byte +0x1F changing from 0x00 to 0x55 is evidence of a change, but not proof that the byte is Attack, Cutoff or LFO depth.
+
+See [CS1x capture and diff workflow](CS1X_CAPTURE_DIFF_WORKFLOW.md).

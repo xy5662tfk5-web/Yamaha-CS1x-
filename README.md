@@ -268,3 +268,8 @@ The verified MU50 v1.05 ROM can be inspected with the H8/3003 disassembler and t
 ## MU50 XG Bank 0 reference audition
 
 A local-only generator now builds a 128-program MU50 XG Normal Bank 0 audition bundle from a user-supplied `mu50.zip`. The current source archive produces 972 note/velocity zones and 598 referenced descriptors. It reuses the XR709A00 4-MiB reference candidate and retains explicit hypothesis labels for the logical bus, root-pitch baseline and provisional dry control profile. This is not a verified CS1x factory bank; see [MU50 XG Bank 0 audition bundle](docs/MU50_XG_BANK0_AUDITION_BUNDLE.md).
+
+
+## Controlled CS1x Performance captures
+
+To research undocumented Performance parameters without guessing field names, compare two seven-packet SysEx snapshots with `tools/compare_cs1x_performance_dumps.py`. It validates packet framing/checksums and emits an exact byte-level JSON diff; only the known name and layer selector fields are interpreted. See [CS1x capture and diff workflow](docs/CS1X_CAPTURE_DIFF_WORKFLOW.md).
