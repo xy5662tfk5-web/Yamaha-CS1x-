@@ -362,26 +362,42 @@ int main() {
     assert(!testSession.isPerformanceSlotAvailable(3, 43));
     assert(!testSession.isPerformanceSlotAvailable(12));
 
-    // AU and Standalone also discover .SYX files dropped into the per-user
-    // Performances directory, without requiring the RuntimeBundle manifest
-    // or any ROM/sample files to be rewritten.
+    // AU and Standalone discover both complete .bank libraries and individual
+    // .SYX/.SX records in the per-user Performances directory. The full bank
+    // is imported first by its stable 00_ filename; P044 remains a separate
+    // sparse User Performance bank after it.
     const auto userPerformanceLibrary = root / "UserPerformances";
     fs::create_directories(userPerformanceLibrary);
+    writeBytes(userPerformanceLibrary / "00_CS1x_Factory_Preset_Bank.bank",
+               makePerformanceBank());
     writeBytes(userPerformanceLibrary / "04_LD_MegaHook.SYX",
         makePerformanceSysEx(0x3f, 4, 43, 0x70, 43, "MegaHook"));
     assert(testSession.loadPerformanceLibraryDirectory(
         userPerformanceLibrary.string(), &error));
-    assert(testSession.performanceBankCount() == 5);
-    assert(testSession.performanceBankName(4) == "LD_MegaHook");
-    assert(testSession.isPerformanceSlotPresent(4, 43));
-    assert(!testSession.isPerformanceSlotAvailable(4, 43));
-    assert(testSession.performancePresetName(4, 43) ==
+    assert(testSession.performanceBankCount() == 6);
+    assert(testSession.performanceBankName(4) == "CS1x_Factory_Preset_Bank");
+    assert(testSession.isPerformanceSlotPresent(4, 0));
+    assert(testSession.isPerformanceSlotPresent(4, 127));
+    assert(testSession.performancePresetName(4, 0).find("SLOT0000") !=
+           std::string::npos);
+    assert(testSession.performancePresetName(4, 127).find("SLOT0127") !=
+           std::string::npos);
+    assert(testSession.performanceBankName(5) == "LD_MegaHook");
+    assert(testSession.isPerformanceSlotPresent(5, 43));
+    assert(!testSession.isPerformanceSlotAvailable(5, 43));
+    assert(testSession.performancePresetName(5, 43) ==
            "LD_MegaHook / MegaHook (P044)");
-    assert(testSession.requestPerformancePreset(4, 43));
+    assert(testSession.requestPerformancePreset(4, 127));
+    const auto factoryPresetRender =
+        testSession.renderInterleaved(selectionOutput.data(), 64);
+    assert(factoryPresetRender.status == Swp00MidiBlockStatus::Rendered);
+    assert(testSession.currentPerformanceBankIndex() == 4);
+    assert(testSession.currentPerformanceSlot() == 127);
+    assert(testSession.requestPerformancePreset(5, 43));
     const auto importedPresetRender =
         testSession.renderInterleaved(selectionOutput.data(), 64);
     assert(importedPresetRender.status == Swp00MidiBlockStatus::Rendered);
-    assert(testSession.currentPerformanceBankIndex() == 4);
+    assert(testSession.currentPerformanceBankIndex() == 5);
     assert(testSession.currentPerformanceSlot() == 43);
 
     assert(testSession.requestPerformancePreset(0, 45));

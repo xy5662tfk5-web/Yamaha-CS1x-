@@ -270,8 +270,17 @@ int main(int argc, char** argv) {
         AudioComponentInstanceDispose(second);
         AudioComponentInstanceDispose(first);
         CFRelease(bundle);
+        std::fprintf(stderr,
+            "AU multi-instance smoke: first preset count=%ld, second=%ld, expected=%ld, "
+            "runtime=%d, user-library=%d, factory-bank=%d\\n",
+            static_cast<long>(firstPresetCount),
+            static_cast<long>(secondPresetCount),
+            static_cast<long>(expectedPresetCount),
+            expectFactoryPresets ? 1 : 0,
+            expectUserPerformance ? 1 : 0,
+            expectFactoryPresetBank ? 1 : 0);
         return fail(expectFactoryPresets
-                        ? "both AU instances must expose 256 bank slots plus the imported single Performance"
+                        ? "both AU instances must expose every RuntimeBundle and imported bank slot"
                         : "fallback AU instances must expose an empty Factory Preset list",
                     status);
     }

@@ -902,7 +902,8 @@ bool Cs1xRuntimeSession::loadPerformanceLibraryDirectory(
                        [](unsigned char ch) {
                            return static_cast<char>(std::tolower(ch));
                        });
-        if (extension == ".syx" || extension == ".sx")
+        if (extension == ".syx" || extension == ".sx" ||
+            extension == ".bank")
             files.push_back(it->path());
     }
     if (ec)
@@ -931,6 +932,47 @@ bool Cs1xRuntimeSession::loadPerformanceLibraryDirectory(
         }
 
         const auto messages = splitSysEx(bytes);
+        const auto parsedBank = parsePerformanceBank(messages, true);
+        if (parsedBank.complete && parsedBank.performances.size() == 128) {
+            RuntimePerformanceBank bank;
+            bank.name = bankName;
+            bank.slotPresent.fill(true);
+            std::string detail;
+            for (std::size_t slot = 0; slot < 128; ++slot) {
+                if (!decodePerformance(parsedBank.performances[slot],
+                                       bank.performances[slot], true, &detail)) {
+                    return fail(error, "Performance bank " +
+                                       path.filename().string() + " slot " +
+                                       std::to_string(slot + 1) +
+                                       " decode failed: " + detail);
+                }
+                std::string mapError;
+                bank.slotAvailable[slot] =
+                    performanceHasVoiceZones(bank.performances[slot],
+                                              voices_, &mapError);
+                if (bank.slotAvailable[slot] && bank.firstPlayableSlot < 0)
+                    bank.firstPlayableSlot = static_cast<std::int16_t>(slot);
+            }
+
+            const auto importedBankIndex = performanceBanks_.size();
+            performanceBanks_.push_back(std::move(bank));
+            if (firstImportedSelection < 0) {
+                firstImportedSelection = static_cast<std::int32_t>(
+                    importedBankIndex * 128U);
+            }
+            continue;
+        }
+
+        auto extension = path.extension().string();
+        std::transform(extension.begin(), extension.end(), extension.begin(),
+                       [](unsigned char ch) {
+                           return static_cast<char>(std::tolower(ch));
+                       });
+        if (extension == ".bank") {
+            return fail(error, "Performance bank " + path.filename().string() +
+                               " is not a complete checksum-valid 128-slot CS1x bank");
+        }
+
         Performance source;
         if (!parsePerformance(messages, source, true) || source.addressPage != 0x70)
             return fail(error, "User Performance " + path.filename().string() +
@@ -952,10 +994,11 @@ bool Cs1xRuntimeSession::loadPerformanceLibraryDirectory(
         if (bank.slotAvailable[source.slot])
             bank.firstPlayableSlot = static_cast<std::int16_t>(source.slot);
 
+        const auto importedBankIndex = performanceBanks_.size();
         performanceBanks_.push_back(std::move(bank));
         if (firstImportedSelection < 0) {
             firstImportedSelection = static_cast<std::int32_t>(
-                (performanceBanks_.size() - 1U) * 128U + source.slot);
+                importedBankIndex * 128U + source.slot);
         }
     }
 
