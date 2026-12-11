@@ -30,6 +30,31 @@ int main() {
     assert(pre01.categoryCode == "Sc");
     assert(pre01.voiceName == "Rezlne B");
 
+    // Factory Preset bank voice selectors omitted from the earlier transcription.
+    // These entries are listed in Yamaha CS1x Data List pp.12-13 and are used
+    // by active layers in the recovered 128-slot Preset Performance bank.
+    struct PreFactoryLayerVoice {
+        std::uint8_t bankLsb;
+        std::uint8_t program;
+        std::string_view category;
+        std::string_view name;
+    };
+    constexpr std::array<PreFactoryLayerVoice, 7> preFactoryLayerVoices{{
+        {1, 24, "Sc", "Minora B"},
+        {2, 24, "Sc", "Minora C"},
+        {1, 27, "Sc", "Quadra B"},
+        {1, 28, "Sc", "DstArp B"},
+        {1, 68, "Ld", "OldMni B"},
+        {1, 85, "Pf", "Hard B"},
+        {2, 93, "Pd", "AnglSt B"},
+    }};
+    for (const auto& expected : preFactoryLayerVoices) {
+        const auto voice = cs1x::resolveVoice(63, expected.bankLsb, expected.program);
+        assert(voice.status == cs1x::VoiceResolveStatus::ResolvedWithName);
+        assert(voice.categoryCode == expected.category);
+        assert(voice.voiceName == expected.name);
+    }
+
     auto pre04 = cs1x::resolveVoice(63, 4, 65);
     assert(pre04.status == cs1x::VoiceResolveStatus::ResolvedWithName);
     assert(pre04.bankLabel == "PRE04");

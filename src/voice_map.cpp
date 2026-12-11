@@ -278,6 +278,8 @@ constexpr std::string_view kPreBankVoiceRows = R"PREBANK(4|1|Dr|umTrx2 A
 5|23|Sq|Syndim B
 6|23|Sq|Syndim C
 8|23|Ba|Outlnd A
+1|24|Sc|Minora B
+2|24|Sc|Minora C
 4|24|Sq|TranCS A
 5|24|Sq|TranCS B
 6|24|Sq|TranCS C
@@ -300,11 +302,13 @@ constexpr std::string_view kPreBankVoiceRows = R"PREBANK(4|1|Dr|umTrx2 A
 7|26|Sq|ary D
 8|26|St|Phaser A
 9|26|St|Phaser B
+1|27|Sc|Quadra B
 4|27|Sq|EurRal A
 5|27|Sq|EurRal B
 8|27|St|Dark A
 9|27|St|Dark B
 10|27|St|Dark C
+1|28|Sc|DstArp B
 4|28|Sq|OwaOwa A
 5|28|Sq|OwaOwa B
 8|28|St|UFour A
@@ -547,6 +551,7 @@ constexpr std::string_view kPreBankVoiceRows = R"PREBANK(4|1|Dr|umTrx2 A
 6|67|Pf|DynasRseC
 8|67|Fx|Chilin A
 9|67|Fx|Chilin B
+1|68|Ld|OldMni B
 4|68|Pf|Major7 A
 5|68|Pf|Major7 B
 6|68|Pf|Major7 C
@@ -649,6 +654,7 @@ constexpr std::string_view kPreBankVoiceRows = R"PREBANK(4|1|Dr|umTrx2 A
 8|84|Et|Shaku A
 9|84|Et|Shaku B
 10|84|Et|Shaku C
+1|85|Pf|Hard B
 4|85|St|Vintge A
 8|85|Et|Koto A
 9|85|Et|Koto B
@@ -696,6 +702,7 @@ constexpr std::string_view kPreBankVoiceRows = R"PREBANK(4|1|Dr|umTrx2 A
 8|92|Se|Inosns A
 9|92|Se|Inosns B
 1|93|Or|AnglSt B
+2|93|Pd|AnglSt B
 4|93|Pd|Spooks A
 5|93|Pd|Spooks B
 8|93|Se|Monaco A

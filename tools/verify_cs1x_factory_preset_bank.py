@@ -39,6 +39,69 @@ def split_record(record: bytes, slot: int) -> list[bytes]:
         raise BankError(f"slot {slot+1}: packet boundaries did not consume record")
     return packets
 
+def parse_layer_voice_selectors(packets: list[bytes]) -> list[dict]:
+    if len(packets) != 7:
+        raise BankError(f"expected seven packets, received {len(packets)}")
+    selectors = []
+    for layer_index, packet in enumerate(packets[3:]):
+        payload = packet[9:-2]
+        if len(payload) != 41:
+            raise BankError(f"layer {layer_index+1}: expected 41 payload bytes")
+        selectors.append({
+            "layer_index":layer_index,
+            "enabled":payload[22] != 0,
+            "bank_msb":payload[0],
+            "bank_lsb":payload[1],
+            "program_change":payload[2],
+            "program_number":payload[2] + 1,
+        })
+    return selectors
+
+def layer_voice_map_summary(entries: list[dict]) -> dict:
+    active = [
+        (entry, selector)
+        for entry in entries
+        for selector in entry["layer_voice_selectors"]
+        if selector["enabled"]
+    ]
+    bank_counts = {}
+    for _, selector in active:
+        key=str(selector["bank_lsb"])
+        bank_counts[key]=bank_counts.get(key,0)+1
+    program_mismatches = [
+        {"slot":entry["slot"],"layer_index":selector["layer_index"],
+         "program_change":selector["program_change"]}
+        for entry,selector in active
+        if selector["program_change"] != entry["slot"] - 1
+    ]
+    bank_mismatches = [
+        {"slot":entry["slot"],"layer_index":selector["layer_index"],
+         "bank_lsb":selector["bank_lsb"]}
+        for entry,selector in active
+        if selector["bank_lsb"] != selector["layer_index"]
+    ]
+    prefix_mismatches = []
+    for entry in entries:
+        enabled = [s["enabled"] for s in entry["layer_voice_selectors"]]
+        expected = [index < entry["active_layers"] for index in range(4)]
+        if enabled != expected:
+            prefix_mismatches.append(entry["slot"])
+    return {
+        "active_layer_references":len(active),
+        "active_bank_msb_values":sorted({s["bank_msb"] for _,s in active}),
+        "active_preset_bank_lsb_counts":bank_counts,
+        "active_preset_bank_labels":{
+            "0":"PRE00","1":"PRE01","2":"PRE02","3":"PRE03"
+        },
+        "all_active_layers_use_msb_0x3f":all(s["bank_msb"] == 0x3F for _,s in active),
+        "all_active_lsb_matches_layer_index":not bank_mismatches,
+        "all_active_program_change_matches_zero_based_slot":not program_mismatches,
+        "active_layers_form_prefix_per_performance":not prefix_mismatches,
+        "bank_lsb_mismatches":bank_mismatches,
+        "program_change_mismatches":program_mismatches,
+        "layer_prefix_mismatches":prefix_mismatches,
+    }
+
 def parse_bank(data: bytes) -> list[dict]:
     if len(data) != BANK_SIZE:
         raise BankError(f"expected {BANK_SIZE} bytes, received {len(data)}")
@@ -55,10 +118,14 @@ def parse_bank(data: bytes) -> list[dict]:
             raise BankError(f"slot {slot+1}: invalid ASCII name") from exc
         if not name:
             raise BankError(f"slot {slot+1}: empty Performance name")
-        active_layers = sum(1 for packet in packets[3:] if packet[9+22] != 0)
+        selectors = parse_layer_voice_selectors(packets)
+        active_layers = sum(1 for selector in selectors if selector["enabled"])
         if not 1 <= active_layers <= 4:
             raise BankError(f"slot {slot+1}: invalid active layer count {active_layers}")
-        results.append({"slot":slot+1,"performance_name":name,"active_layers":active_layers})
+        results.append({
+            "slot":slot+1,"performance_name":name,"active_layers":active_layers,
+            "layer_voice_selectors":selectors
+        })
     return results
 
 def verify_reference(entries: list[dict], reference_path: pathlib.Path) -> None:
@@ -73,8 +140,14 @@ def verify_reference(entries: list[dict], reference_path: pathlib.Path) -> None:
          "active_layers":int(row["active_layers"])}
         for row in reference
     ]
-    if len(expected) != 128 or entries != expected:
-        for i,(actual,wanted) in enumerate(zip(entries,expected)):
+    comparable = [
+        {"slot":entry["slot"],
+         "performance_name":entry["performance_name"],
+         "active_layers":entry["active_layers"]}
+        for entry in entries
+    ]
+    if len(expected) != 128 or comparable != expected:
+        for i,(actual,wanted) in enumerate(zip(comparable,expected)):
             if actual != wanted:
                 raise BankError(f"Data List reference mismatch at slot {i+1}: {actual} != {wanted}")
         raise BankError(f"reference must contain 128 rows, received {len(expected)}")
@@ -97,6 +170,7 @@ def main() -> int:
             "packets":len(entries)*7,
             "checksums_valid":True,
             "names_and_active_layers_match_reference":True,
+            "layer_voice_map_audit":layer_voice_map_summary(entries),
             "first":entries[0],
             "last":entries[-1]
         }

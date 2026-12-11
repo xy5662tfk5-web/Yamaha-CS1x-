@@ -132,3 +132,49 @@ Until those inputs exist, the runtime must continue to display/use the clearly l
 The runtime bundle loader now consults the CS1x selector catalogue for any documented Yamaha Data List EL count. For each active Performance layer with a known count, it requires at least one runtime voice zone for every zero-based element index from 0 through EL - 1. A bank/program match with only element 0 is no longer accepted as a complete voice when the Data List says the voice has two elements. PRE Performance selectors remain presence-checked only because the Data List does not publish their per-selector AWM2 element count.
 
 This is a metadata completeness gate, not a claim that a bundle's sample IDs, root pitch words or SWP00 register profiles are factory-authentic. Those fields still require independent schematic_verified or dump_verified evidence. The runtime-session tests now exercise XG Bank 0 Program 3 (EL=2), verify that the complete two-element bundle loads, and verify that removing element 1 causes the loader to reject the bundle before live state is committed.
+
+
+## Factory Preset bank layer selectors (verified against the 128-slot SysEx bank, 2026-12-11)
+
+The 128 factory Performances were re-read at the actual seven-packet layer level, not just from their names and layer-count summary. Every active layer selector is a CS1x PRE bank selector:
+
+- Bank MSB is always 63 (0x3F).
+- Bank LSB equals the zero-based layer index: layer 0 uses PRE00/LSB 0, layer 1 uses PRE01/LSB 1, layer 2 uses PRE02/LSB 2, layer 3 uses PRE03/LSB 3.
+- Program Change equals the zero-based Performance slot. In the one-based Yamaha Data List convention, each active layer therefore selects Program Number = Performance slot + 1.
+- Active layers are always a contiguous prefix beginning at layer 0; there are no gaps such as layer 0 disabled while layer 2 is enabled.
+
+| PRE bank | LSB | Active layer references | Programs |
+|---|---:|---:|---|
+| PRE00 | 0 | 128 | 1–128 |
+| PRE01 | 1 | 111 | subset of 1–128 |
+| PRE02 | 2 | 51 | subset of 1–128 |
+| PRE03 | 3 | 24 | subset of 1–128 |
+| **Total** | | **314** | |
+
+The 128 Performance layer-count distribution is 17 one-layer, 60 two-layer, 27 three-layer and 24 four-layer Performances. The 314 active layer references have zero bank/program/layer-index mismatches.
+
+### Seven missing PRE catalogue entries corrected
+
+A cross-check between those 314 active selectors, the existing C++ PRE catalogue and Yamaha's Data List pages 12–13 found seven voice-name rows that the previous transcription had omitted. They have now been added to src/voice_map.cpp and are covered by voice-map tests:
+
+| PRE bank | Program | Category | Data List voice name |
+|---|---:|---|---|
+| PRE01 | 24 | Sc | Minora B |
+| PRE02 | 24 | Sc | Minora C |
+| PRE01 | 27 | Sc | Quadra B |
+| PRE01 | 28 | Sc | DstArp B |
+| PRE01 | 68 | Ld | OldMni B |
+| PRE01 | 85 | Pf | Hard B |
+| PRE02 | 93 | Pd | AnglSt B |
+
+After these additions, the catalogue covers every active PRE00–PRE03 selector used by the verified factory Performance bank. Extra catalogued PRE01/PRE02 cells remain valid even when no factory Preset Performance references them.
+
+### What this establishes — and what it does not
+
+The MU50 XG Normal Bank 0 program map is **not** the bank map used by the factory CS1x Performance layers. The factory bank selects MSB 0x3F / LSB 0–3 (PRE00–PRE03); the MU50 XG voice selectors are MSB 0x00 and XG LSB values. SXG-Create-NF's MU50 decoder is therefore valuable for common SWP00/Wave ROM/sample descriptors, but it must not be used to replace the CS1x PRE bank voice definitions.
+
+The PRE voice names and bank/program selectors are now resolved, but Yamaha's Data List does not publish each PRE voice's AWM2 element count, Wave IDs, sample offsets, key/velocity zones or SWP00 register profile. Those remain the main missing audio map and require CS1x IC15 firmware analysis or a controlled register capture. IC20 Wave ROM identity/candidate data alone does not provide the missing host-side PRE voice-to-Wave-ID directory.
+
+Source: Yamaha CS1x Data List, “Voices for Performances (Bank PRE 0–11),” pp. 12–13:
+https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf#page=12
+
