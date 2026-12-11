@@ -55,6 +55,11 @@ int main() {
         assert(voice.voiceName == expected.name);
     }
 
+    const auto pre01Angel = cs1x::resolveVoice(63, 1, 93);
+    assert(pre01Angel.status == cs1x::VoiceResolveStatus::ResolvedWithName);
+    assert(pre01Angel.categoryCode == "Pd");
+    assert(pre01Angel.voiceName == "AnglSt B");
+
     auto pre04 = cs1x::resolveVoice(63, 4, 65);
     assert(pre04.status == cs1x::VoiceResolveStatus::ResolvedWithName);
     assert(pre04.bankLabel == "PRE04");
