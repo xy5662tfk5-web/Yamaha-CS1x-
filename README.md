@@ -279,3 +279,6 @@ For a byte-level comparison between the factory PRE layer records and archived C
 
 
 The full-bank PRE selector audit now cross-checks all verified EASYSOUNDS/Editor Performance banks and Current Performance snapshots against the factory Preset bank: [CS1x PRE library coverage](docs/CS1X_PRE_LIBRARY_COVERAGE.md). It currently covers 226/314 active factory PRE selectors without claiming to recover AWM2 Wave IDs.
+
+
+The archive-derived [PRE layer parameter variation report](docs/CS1X_PRE_LAYER_PARAMETER_VARIATION.md) shows which Performance-layer controls vary while the same voice selector is retained, helping separate Performance overrides from the underlying AWM2 voice map.

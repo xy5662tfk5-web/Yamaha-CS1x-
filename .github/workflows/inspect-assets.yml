@@ -30,6 +30,8 @@ on:
       - "tools/test_audit_cs1x_pre_layer_payloads.py"
       - "tools/audit_cs1x_pre_library_coverage.py"
       - "tools/test_audit_cs1x_pre_library_coverage.py"
+      - "tools/audit_cs1x_pre_layer_parameter_variation.py"
+      - "tools/test_audit_cs1x_pre_layer_parameter_variation.py"
       - "tools/test_build_cs1x_current_performance_catalog.py"
       - "tools/test_inspect_performance_collection.py"
       - "tools/export_cs1x_performance_library.py"
@@ -85,6 +87,8 @@ jobs:
         run: python3 -m unittest tools/test_audit_cs1x_pre_layer_payloads.py -v
       - name: Test archived PRE bank coverage audit
         run: python3 -m unittest tools/test_audit_cs1x_pre_library_coverage.py -v
+      - name: Test same-selector PRE layer parameter variation audit
+        run: python3 -m unittest tools/test_audit_cs1x_pre_layer_parameter_variation.py -v
       - name: Test exact-reference CR-to-LF Performance recovery
         run: python3 -m unittest tools/test_recover_cs1x_crlf_duplicates.py -v
       - name: Inspect uploaded archives and SysEx
@@ -126,6 +130,14 @@ jobs:
             --current-catalog build/td01-review/current-performance-catalog/catalog.json \
             --json-report build/td01-review/pre-library-coverage/report.json \
             --markdown build/td01-review/pre-library-coverage/report.md
+      - name: Audit layer-parameter variation while keeping the same PRE selector
+        run: |
+          python3 tools/audit_cs1x_pre_layer_parameter_variation.py \
+            --library-zip build/td01-review/CS1x-Performance-Library-Verified.zip \
+            --factory-bank build/asset-review/cs1x_editor_lha/CS1xEditor/Banks/Preset.bank \
+            --current-catalog build/td01-review/current-performance-catalog/catalog.json \
+            --json-report build/td01-review/pre-layer-parameter-variation/report.json \
+            --markdown build/td01-review/pre-layer-parameter-variation/report.md
       - name: Recover CRLF-derived candidates against checksum-valid same-name references
         run: python3 tools/recover_cs1x_crlf_duplicates.py --candidates build/td01-review/performance-collection/crlf_recovery_candidates --references build/asset-review/performances_zip/Performances --out build/td01-review/performance-collection/crlf_recovered_checksum_valid --json build/td01-review/crlf_recovery_report.json --markdown build/td01-review/crlf_recovery_report.md
       - name: Inspect TD01 tutorial disk MIDI and extract Performance fixtures

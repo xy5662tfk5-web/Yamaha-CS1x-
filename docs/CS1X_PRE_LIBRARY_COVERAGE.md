@@ -71,3 +71,8 @@ The latest runner report originally found 62 archived selectors that had neither
 Expected accounting after this change: 903 selectors in documented PRE00–PRE12; 843 resolve to named voices; 60 are explicitly No Sound; none remain unresolved. The 71.97% factory selector archive-coverage metric is separate: it measures how many of the 314 factory PRE00–PRE03 selectors appear in the available Performance library.
 
 Source: official Yamaha CS1x Data List, printed pp. 12–14: https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf.
+
+
+## Same-selector layer parameter variation
+
+The archive-derived report now compares full 41-byte layer payloads across repeated uses of the same PRE00–PRE03 bank/program selector. Current result: 831 active layer rows, 783 unique payloads, 136 of 226 represented factory selectors show multiple variants. Most commonly varying fields are Reverb Send, Chorus Send, Volume, Filter Cutoff and Resonance. This confirms that Performance layer settings often override the same selected voice; it does not reveal AWM2 Wave IDs. See [CS1x factory PRE layer parameter variation](CS1X_PRE_LAYER_PARAMETER_VARIATION.md).

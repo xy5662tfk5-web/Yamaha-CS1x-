@@ -7,6 +7,7 @@ Current Performance captures. It does not infer sample-map or SWP00 conversions.
 from __future__ import annotations
 
 import argparse
+import zipfile
 import hashlib
 import json
 import pathlib

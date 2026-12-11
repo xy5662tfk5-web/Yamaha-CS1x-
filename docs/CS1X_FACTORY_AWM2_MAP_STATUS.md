@@ -207,3 +207,8 @@ The full Performance Library archive was added to the factory-layer comparison. 
 ## PRE voice-map reconciliation — 2026-12-11
 
 The full archive audit exposed 62 selectors that were not classified by the earlier PRE map. The official Data List identifies two as omitted named voices (PRE04/21 `SwepnRn A`, PRE05/21 `SwepnRn B`) and the other 60 as cells marked No Sound. The resolver now has an explicit `NoSound` status for these archived cells. PRE12 (LSB 12) is recognized as the documented six-kit drum bank; two LSB 127 archive selectors remain outside the documented PRE range. This closes the metadata accounting for all 903 observed PRE00–PRE12 selectors, but it does not supply their AWM2 Wave IDs or sample addresses.
+
+
+## PRE layer-parameter variation — 2026-12-11
+
+Across 831 archived active layer rows for the 226 factory PRE selectors represented in the archive, there are 783 unique 41-byte payloads; 136 selectors have multiple payload variants. Reverb Send, Chorus Send, Volume, Filter Cutoff and Resonance are the five most commonly varying fields within the same PRE selector. This confirms Performance-layer overrides, not changes to the voice's AWM2 sample map. See [CS1x PRE layer parameter variation](CS1X_PRE_LAYER_PARAMETER_VARIATION.md).
