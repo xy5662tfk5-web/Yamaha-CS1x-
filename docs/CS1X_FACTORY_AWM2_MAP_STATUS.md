@@ -196,7 +196,7 @@ https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=52
 
 ## Archive payload cross-check update — 2026-12-11
 
-The strict Current Performance collection was compared with the recovered factory Preset bank. 54 of 314 active factory PRE selectors have at least one archive example (17.2%); seven 41-byte layer records across six selectors are byte-identical. This validates only the layer payloads. It does not infer Wave IDs or AWM2 elements. See [CS1x PRE layer payload cross-check](CS1X_PRE_LAYER_PAYLOAD_CROSSCHECK.md); the `inspect-assets.yml` workflow now regenerates the report on every relevant asset or tool change.
+The strict Current Performance collection was compared with the recovered factory Preset bank. 52 of 314 factory PRE selectors have an active Current-snapshot archive example (16.56%); seven active 41-byte layer records across six selectors are byte-identical. This validates only the layer payloads. It does not infer Wave IDs or AWM2 elements. See [CS1x PRE layer payload cross-check](CS1X_PRE_LAYER_PAYLOAD_CROSSCHECK.md); the `inspect-assets.yml` workflow now regenerates the report on every relevant asset or tool change.
 
 
 ## Expanded factory PRE selector coverage — 2026-12-11
@@ -217,3 +217,6 @@ Across 831 archived active layer rows for the 226 factory PRE selectors represen
 ## Active-layer evidence correction — 2026-12-11
 
 The individual Current Performance snapshot audit now filters out layers with Receive Note/Mute byte 0x16 disabled. Its active-only intersection with the 314 factory selectors is 52/314 (16.56%), with 156 active layer rows and seven exact factory payload matches across six selectors. The full-bank archive covers 209 selectors; 17 additional selectors from active Current captures bring the combined coverage to 226/314 (71.97%). This correction changes the Current-only statistic, not the combined factory coverage.
+
+
+Current snapshot audits now exclude disabled layer records from voice-usage evidence. This leaves 52 active Current-snapshot/factory overlaps (156 active layer rows); full-bank archives cover 209 factory selectors and the combined active-source coverage remains 226/314 (71.97%).

@@ -12,26 +12,26 @@ A byte-level comparison was performed between the verified 128-slot factory `Pre
 | Unique source SHA-256 snapshots | 87 |
 | Duplicate snapshot occurrences removed | 94 |
 | Layer rows after source deduplication | 348 |
-| MSB 0x3F layer rows in deduplicated archive | 284 |
-| Enabled MSB 0x3F layer rows | 180 |
+| MSB 0x3F layer rows in deduplicated archive (enabled only) | 180 |
+| All enabled layer rows across four-bank snapshots | 226 |
 | Active factory layer references | 314 |
-| Factory PRE selectors with archive examples | 54 (17.2%) |
-| Factory PRE selectors without archive examples | 260 |
-| Archive rows for overlapping factory selectors | 87 |
+| Factory PRE selectors with active archive examples | 52 (16.56%) |
+| Factory PRE selectors without active archive examples | 262 |
+| Active archive rows for overlapping factory selectors | 156 |
 | Byte-identical 41-byte factory payload matches | 7 across 6 selectors |
 
 ### Coverage by factory bank
 
 | Bank | Factory selectors | Archive examples | Exact payload matches |
 |---|---:|---:|---:|
-| PRE00 | 128 | 32 | 1 |
+| PRE00 | 128 | 30 | 1 |
 | PRE01 | 111 | 13 | 4 |
 | PRE02 | 51 | 6 | 1 |
 | PRE03 | 24 | 3 | 1 |
 
 The six selectors with at least one complete byte-identical layer payload are PRE00/program 121, PRE01/programs 38, 63 and 121, PRE02/program 121, and PRE03/program 121. PRE01/program 38 has two exact occurrences; the other five selectors have one each.
 
-The Current Performance archive also contains two selectors with Bank MSB 0x3F and Bank LSB 0x0C. They are preserved as raw selectors and are **not** called PRE12: the known CS1x voice catalogue currently documents PRE00–PRE11.
+The Current Performance archive also contains Bank MSB 0x3F / LSB 0x0C entries. LSB 12 is the documented PRE12 drum-kit bank (six kits), not an unknown PRE extension.
 
 ## How to reproduce
 
@@ -58,9 +58,12 @@ This audit improves our ability to validate layer parsing and collect representa
 
 ## Scope note — broader full-bank coverage
 
-The 17.2% figure in this document is intentionally limited to the 181 strict individual Current Performance snapshots. It is not the total coverage of the supplied archive. The eight full EASYSOUNDS banks and Editor banks add many more active selectors; combined full-bank and Current snapshot coverage is **226 of 314 factory selectors (71.97%)**. See [the full PRE library coverage audit](CS1X_PRE_LIBRARY_COVERAGE.md).
+The 16.56% figure in this document is intentionally limited to active layer records in the 181 strict individual Current Performance snapshots. It is not the total coverage of the supplied archive. The eight full EASYSOUNDS banks and Editor banks add many more active selectors; combined full-bank and active Current snapshot coverage is **226 of 314 factory selectors (71.97%)**. See [the full PRE library coverage audit](CS1X_PRE_LIBRARY_COVERAGE.md).
 
 
 ## Active-layer filter correction — 2026-12-11
 
 Current/edit-buffer snapshots contain all four layer records, including muted/unused layers. This audit now counts only layers whose raw Receive Note/Mute byte at offset 0x16 is enabled. After that correction, the Current snapshot collection contributes **52 active factory selectors** (16.56% of 314), **156 active layer rows** for those selectors, and **7 byte-identical layer payload rows across 6 selectors**. The earlier figure of 54 included two selectors referenced only in disabled layers. The combined full-bank + Current snapshot coverage remains **226/314 (71.97%)** because the full-bank archive already contains those selector references. Disabled layer records remain in the original capture catalog; they simply do not count as active voice usage.
+
+
+The current snapshot scan deduplicates 181 strict captures to 87 unique source hashes. It checks all 348 layer records for framing/selector consistency, but only the 226 enabled layers count as active. Of those, 180 use Bank MSB 0x3F. Disabled layer records remain useful as raw data for editing/structure work, but are excluded from voice-usage coverage and parameter-variation evidence.
