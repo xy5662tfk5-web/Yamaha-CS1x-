@@ -80,6 +80,21 @@ class Mu50TableExtractorTests(unittest.TestCase):
         self.assertEqual(sample["attack_samples"], 0x0203)
         self.assertEqual(sample["loop_samples"], 0x0506)
 
+    def test_referenced_sample_format_counts_follow_voice_wave_ids(self):
+        b = bytearray(fixture())
+        # Wave ID 37 is the only sample set referenced by the voice fixture;
+        # it resolves to descriptor index 1. Mark that descriptor as PCM8.
+        p = O["samples"] + 16
+        b[p + 12] = 0x80
+        report = parse_decoded(bytes(b))
+        summary = report["summary"]
+        self.assertEqual(summary["sample_descriptors_referenced_by_voices"], 1)
+        self.assertEqual(summary["referenced_sample_format_counts"], {
+            "pcm12": 0, "pcm8": 1, "dpcm8": 0, "reserved": 0
+        })
+        self.assertEqual(summary["sample_format_counts"]["pcm8"], 1)
+        self.assertEqual(summary["sample_format_counts"]["dpcm8"], 1140)
+
     def test_unaligned_sample_pointer_is_rejected(self):
         b = bytearray(fixture())
         p = O["sample_sets"] + 37 * 2

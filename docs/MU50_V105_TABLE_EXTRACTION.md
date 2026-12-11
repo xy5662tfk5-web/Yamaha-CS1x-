@@ -78,3 +78,20 @@ This is intentional preservation, not a claim that the high bytes are used by th
 SXG-Create-NF converts MU-family table records and sample streams into the **S-YXG50 DLL's** table/data layout. That is not the CS1x's raw SWP00 interface. Its conversion output, DLL-specific patches, MU Basic maps for MU100/MU128/MU1000, and its effect/level calibration must not be copied into the CS1x runtime as if they were CS1x factory data. The useful parts here are the independent MU50 record parser, field semantics, sample-format interpretation and codec investigation.
 
 The SXG project declares the BSD 3-Clause License (copyright Soundshock). No SXG-Create-NF source is copied into this repository and it is not a build dependency; it is recorded solely as an independent research reference. The native SWP00 playback path remains based on the MAME SWP00 model, and all CS1x bus-map/sample/control promotions remain subject to physical CS1x evidence.
+
+
+## Corrected PCM8-use note from voice-referenced descriptors
+
+The MU50 v1.05 firmware and Wave ID tables were re-walked using the same direct voice-to-Wave-ID references and native sample-window logic:
+
+| Scope | PCM12 (0x40) | PCM8 (0x80) | DPCM (0xC0) | Total |
+|---|---:|---:|---:|---:|
+| All 1,141 descriptor records | 519 | 254 | 368 | 1,141 |
+| Descriptors referenced by Normal Voice elements | 359 | **172** | 358 | 889 |
+
+All 172 referenced PCM8 sample windows were checked against the 4-MiB XR709A00 Wave ROM 1 reference candidate: all are in range and none is all-zero or all-0xFF. The file is byte-identical to the concatenated MU50 Wave ROM pair by the recorded CRC32/SHA-1, and matches the MAME MU10 xr709a0.ic11 reference. The hardware-part match to CS1x IC20 remains a high-confidence candidate, not a direct physical CS1x read.
+
+**This corrects the generic introductory comment inherited from the upstream MAME SWP00 source that claimed the 8-bit format was not used by MU50.** In the MU50 v1.05 host/descriptor tables, format control 0x80 (SWP00 format code 2) is referenced by 172 voice sample zones. The native SWP00 renderer's read_8() path must therefore remain enabled for MU50-derived playback. The parser now reports both total-table and voice-referenced sample-format counts, so the distinction is testable rather than inferred from the raw descriptor census.
+
+The count is based on Normal Voice elements and their Wave IDs, not just unused directory records. The reported 172 windows are nonempty and in-range under the nominal sample-position sweep; the separate dynamic-pitch overshoot limitation still applies.
+

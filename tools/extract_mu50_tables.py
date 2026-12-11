@@ -227,6 +227,10 @@ def parse_decoded(b):
                 fmt: sum(s["format"] == fmt for s in samples)
                 for fmt in ("pcm12", "pcm8", "dpcm8", "reserved")
             },
+            "referenced_sample_format_counts": {
+                fmt: sum(samples[i]["format"] == fmt for i in used_samples)
+                for fmt in ("pcm12", "pcm8", "dpcm8", "reserved")
+            },
             "source_field_3_5_nonzero_upper_byte_count": sum(
                 s["source_field_3_5_u24"] > 0xFFFF for s in samples
             ),
