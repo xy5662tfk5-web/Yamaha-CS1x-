@@ -231,55 +231,53 @@ def add_current_catalog(rows, catalog_path: pathlib.Path | None) -> dict[str, An
     }
 
 
-def summarize_voice_catalog(archive_rows, pre00_count, pre_bank_rows):
+def summarize_voice_catalog(archive_rows, pre00_count, pre_bank_rows, pre12_count, no_sound_rows):
     observed_by_lsb = Counter(key[1] for key in archive_rows)
-    catalogue_by_lsb = Counter()
-    for bank, _program in pre_bank_rows:
-        catalogue_by_lsb[bank] += 1
+    catalogue_by_lsb = Counter(bank for bank, _program in pre_bank_rows)
     missing = []
-    documented_observed = 0
-    resolved = 0
+    documented_observed = resolved = known_no_sound = 0
     outside_range = {}
     for key, rows in sorted(archive_rows.items()):
         bank, program = key[1], key[2]
         if bank == 0:
             documented_observed += 1
-            found = 1 <= program <= pre00_count
+            named = 1 <= program <= pre00_count
         elif 1 <= bank <= 11:
             documented_observed += 1
-            found = (bank, program) in pre_bank_rows
+            named = (bank, program) in pre_bank_rows
+        elif bank == 12:
+            documented_observed += 1
+            named = 1 <= program <= pre12_count
         else:
             outside_range[bank] = outside_range.get(bank, 0) + 1
             continue
-        if found:
+        silent = bank in range(1, 12) and (bank, program) in no_sound_rows
+        if named:
             resolved += 1
+        elif silent:
+            known_no_sound += 1
         else:
             missing.append({
-                "bank_lsb": bank,
-                "program_number": program,
-                "source_files": sorted({
-                    row.get("bank_file", row.get("source_file", ""))
-                    for row in rows
-                })[:8],
+                "bank_lsb":bank,
+                "program_number":program,
+                "source_files":sorted({r.get("bank_file",r.get("source_file","")) for r in rows})[:8],
             })
+    accounted = resolved + known_no_sound
     return {
-        "pre00_name_count": pre00_count,
-        "pre01_to_pre11_catalog_entries": len(pre_bank_rows),
-        "archive_selectors_in_documented_pre00_to_pre11": documented_observed,
-        "archive_selectors_resolved_by_voice_map": resolved,
-        "archive_voice_map_coverage_percent": round(100 * resolved / documented_observed, 2)
-            if documented_observed else 0.0,
-        "archive_selectors_missing_from_voice_map": len(missing),
-        "missing_selectors": missing,
-        "archive_selectors_outside_documented_pre_lsb_0_to_11": dict(
-            sorted(outside_range.items())
-        ),
-        "archive_selectors_by_lsb": dict(
-            sorted(observed_by_lsb.items())
-        ),
-        "catalogue_entries_by_lsb": dict(
-            sorted(catalogue_by_lsb.items())
-        ),
+        "pre00_name_count":pre00_count,
+        "pre01_to_pre11_catalog_entries":len(pre_bank_rows),
+        "pre12_drum_name_count":pre12_count,
+        "explicit_pre_no_sound_selector_count":len(no_sound_rows),
+        "archive_selectors_in_documented_pre00_to_pre12":documented_observed,
+        "archive_selectors_resolved_by_voice_map":resolved,
+        "archive_selectors_known_no_sound":known_no_sound,
+        "archive_voice_name_coverage_percent":round(100*resolved/documented_observed,2) if documented_observed else 0.0,
+        "archive_selector_accounting_percent":round(100*accounted/documented_observed,2) if documented_observed else 0.0,
+        "archive_selectors_missing_from_voice_map":len(missing),
+        "missing_selectors":missing,
+        "archive_selectors_outside_documented_pre_lsb_0_to_12":dict(sorted(outside_range.items())),
+        "archive_selectors_by_lsb":dict(sorted(observed_by_lsb.items())),
+        "catalogue_entries_by_lsb":dict(sorted(catalogue_by_lsb.items())),
     }
 
 
@@ -350,8 +348,10 @@ def render_markdown(report):
         f"- Selectors represented by archive/current snapshots: **{summary['selectors_with_archive_examples']} ({summary['coverage_percent']}%)**",
         f"- Selectors without examples: **{summary['selectors_without_examples']}**",
         f"- Byte-identical 41-byte factory layer payload matches: **{summary['exact_factory_payload_match_rows']} across {summary['selectors_with_exact_factory_payload_match']} selectors**",
-        f"- Archived selectors in documented PRE00-PRE11 banks resolved by voice_map.cpp: **{report['voice_catalog_coverage']['archive_selectors_resolved_by_voice_map']} / {report['voice_catalog_coverage']['archive_selectors_in_documented_pre00_to_pre11']}**",
-        f"- Missing documented PRE voice-map entries used by archives: **{report['voice_catalog_coverage']['archive_selectors_missing_from_voice_map']}**",
+        f"- Archived selectors resolved to named voices in PRE00-PRE12: **{report['voice_catalog_coverage']['archive_selectors_resolved_by_voice_map']} / {report['voice_catalog_coverage']['archive_selectors_in_documented_pre00_to_pre12']}** ({report['voice_catalog_coverage']['archive_voice_name_coverage_percent']}%)",
+        f"- Archived selectors explicitly classified No Sound: **{report['voice_catalog_coverage']['archive_selectors_known_no_sound']}**",
+        f"- Unresolved documented PRE selectors: **{report['voice_catalog_coverage']['archive_selectors_missing_from_voice_map']}**",
+        f"- Selectors outside documented PRE00-PRE12 banks: **{report['voice_catalog_coverage']['archive_selectors_outside_documented_pre_lsb_0_to_12']}**",
         "", "## Coverage by factory bank", "",
         "| Bank | Factory selectors | Archive examples | Exact matches |",
         "|---|---:|---:|---:|",
@@ -389,8 +389,10 @@ def main():
         current_summary = add_current_catalog(archive, args.current_catalog)
         voice_map_path = pathlib.Path(__file__).resolve().parents[1] / "src" / "voice_map.cpp"
         voice_map_source = voice_map_path.read_text(encoding="utf-8")
-        pre00_count, pre_bank_rows = parse_pre_voice_catalog(voice_map_source)
-        voice_catalog = summarize_voice_catalog(archive, pre00_count, pre_bank_rows)
+        pre00_count, pre_bank_rows, pre12_count, no_sound_rows = parse_pre_voice_catalog(voice_map_source)
+        voice_catalog = summarize_voice_catalog(
+            archive, pre00_count, pre_bank_rows, pre12_count, no_sound_rows
+        )
         report = analyze(factory, archive, library_summary, bank_summaries, current_summary, voice_catalog)
         args.json_report.parent.mkdir(parents=True, exist_ok=True)
         args.json_report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

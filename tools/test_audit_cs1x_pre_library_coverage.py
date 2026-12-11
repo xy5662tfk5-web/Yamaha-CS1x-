@@ -105,19 +105,21 @@ class PreLibraryCoverageTests(unittest.TestCase):
         self.assertEqual(report["combined_summary"]["selectors_with_archive_examples"], 1)
         self.assertEqual(report["combined_summary"]["exact_factory_payload_match_rows"], 1)
 
-    def test_archive_selector_coverage_is_checked_against_pre_voice_map(self):
+    def test_archive_selectors_distinguish_named_no_sound_pre12_and_unknown_banks(self):
         rows = {
             (0x3F, 0, 2): [{"source_file":"a.syx"}],
             (0x3F, 1, 3): [{"source_file":"b.syx"}],
             (0x3F, 1, 4): [{"source_file":"b.syx"}],
-            (0x3F, 12, 5): [{"source_file":"c.syx"}],
+            (0x3F, 12, 5): [{"source_file":"drums.syx"}],
+            (0x3F, 127, 5): [{"source_file":"unknown.syx"}],
         }
-        summary = summarize_voice_catalog(rows, 2, {(1, 3)})
-        self.assertEqual(summary["archive_selectors_in_documented_pre00_to_pre11"], 3)
-        self.assertEqual(summary["archive_selectors_resolved_by_voice_map"], 2)
-        self.assertEqual(summary["archive_selectors_missing_from_voice_map"], 1)
-        self.assertEqual(summary["missing_selectors"][0]["program_number"], 4)
-        self.assertEqual(summary["archive_selectors_outside_documented_pre_lsb_0_to_11"], {12:1})
+        summary = summarize_voice_catalog(rows, 2, {(1, 3)}, 6, {(1, 4)})
+        self.assertEqual(summary["archive_selectors_in_documented_pre00_to_pre12"], 4)
+        self.assertEqual(summary["archive_selectors_resolved_by_voice_map"], 3)
+        self.assertEqual(summary["archive_selectors_known_no_sound"], 1)
+        self.assertEqual(summary["archive_selectors_missing_from_voice_map"], 0)
+        self.assertEqual(summary["archive_selectors_outside_documented_pre_lsb_0_to_12"], {127:1})
+        self.assertEqual(summary["archive_selector_accounting_percent"], 100.0)
 
     def test_bad_easysounds_stream_is_rejected(self):
         with self.assertRaises(AuditError):

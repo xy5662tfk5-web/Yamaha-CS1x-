@@ -264,6 +264,8 @@ constexpr std::string_view kPreBankVoiceRows = R"PREBANK(4|1|Dr|umTrx2 A
 8|20|Ba|Yeah A
 9|20|Ba|Yeah B
 10|20|Ba|Yeah C
+4|21|Fx|SwepnRn A
+5|21|Fx|SwepnRn B
 8|21|Ba|Boing A
 9|21|Ba|Boing B
 8|22|Ba|303Vlo A
@@ -962,6 +964,73 @@ constexpr std::string_view kPreBankVoiceRows = R"PREBANK(4|1|Dr|umTrx2 A
 9|128|Dr|LfiAna B
 )PREBANK";
 
+
+// PRE cells explicitly marked No Sound in the Yamaha Data List. The first 60
+// are used by archived Performance files; PRE02/65 is a blank-cell regression case.
+constexpr std::string_view kPreBankNoSoundRows = R"PRENOSOUND(
+1|1
+1|18
+2|1
+2|18
+2|27
+2|34
+2|63
+2|85
+2|88
+2|102
+3|1
+3|18
+3|27
+3|34
+3|38
+3|63
+3|85
+3|88
+3|98
+3|102
+3|103
+5|1
+5|6
+5|54
+5|59
+5|63
+6|1
+6|2
+6|4
+6|6
+6|10
+6|16
+6|48
+6|54
+6|59
+6|63
+6|65
+6|77
+6|120
+7|1
+7|2
+7|4
+7|6
+7|10
+7|16
+7|25
+7|33
+7|48
+7|54
+7|59
+7|63
+7|65
+7|77
+7|103
+7|120
+9|93
+10|1
+10|36
+11|1
+11|2
+2|65
+)PRENOSOUND";
+
 bool parseSmallNumber(std::string_view text, std::uint8_t& value) noexcept {
     if (text.empty()) return false;
     unsigned parsed = 0;
@@ -972,6 +1041,24 @@ bool parseSmallNumber(std::string_view text, std::uint8_t& value) noexcept {
     }
     value = static_cast<std::uint8_t>(parsed);
     return true;
+}
+
+bool isPreBankNoSound(std::uint8_t bank, std::uint8_t program) noexcept {
+    std::size_t cursor = 0;
+    while (cursor < kPreBankNoSoundRows.size()) {
+        const auto end = kPreBankNoSoundRows.find('\\n', cursor);
+        const auto line = kPreBankNoSoundRows.substr(
+            cursor, (end == std::string_view::npos ? kPreBankNoSoundRows.size() : end) - cursor);
+        cursor = end == std::string_view::npos ? kPreBankNoSoundRows.size() : end + 1;
+        if (line.empty()) continue;
+        const auto delimiter = line.find('|');
+        if (delimiter == std::string_view::npos) continue;
+        std::uint8_t rowBank = 0, rowProgram = 0;
+        if (parseSmallNumber(line.substr(0, delimiter), rowBank) &&
+            parseSmallNumber(line.substr(delimiter + 1), rowProgram) &&
+            rowBank == bank && rowProgram == program) return true;
+    }
+    return false;
 }
 
 bool findPreBankVoice(std::uint8_t bank,
@@ -1336,6 +1423,8 @@ VoiceResolution resolveVoice(std::uint8_t msb,
                 result.categoryCode = voice.category;
                 result.voiceName = voice.name;
                 result.status = VoiceResolveStatus::ResolvedWithName;
+            } else if (isPreBankNoSound(lsb, programNumber)) {
+                result.status = VoiceResolveStatus::NoSound;
             } else {
                 result.status = VoiceResolveStatus::ValidBankNameNotCatalogued;
             }
@@ -1416,6 +1505,7 @@ std::string_view voiceBankKindName(VoiceBankKind kind) noexcept {
 std::string_view voiceResolveStatusName(VoiceResolveStatus status) noexcept {
     switch (status) {
     case VoiceResolveStatus::ResolvedWithName: return "resolved-name";
+    case VoiceResolveStatus::NoSound: return "no-sound";
     case VoiceResolveStatus::ValidBankNameNotCatalogued: return "bank-valid-name-pending";
     case VoiceResolveStatus::ProgramOutOfRange: return "program-out-of-range";
     default: return "unsupported-bank";

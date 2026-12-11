@@ -79,9 +79,22 @@ int main() {
     assert(pre11.bankLabel == "PRE11");
     assert(pre11.voiceName == "HipSet D");
 
-    // Program cells left blank in Yamaha's table stay valid but unnamed.
-    assert(cs1x::resolveVoice(63, 2, 65).status ==
-           cs1x::VoiceResolveStatus::ValidBankNameNotCatalogued);
+    // Data List cells explicitly marked No Sound remain valid selectors but are known silent.
+    const auto silentPre01 = cs1x::resolveVoice(63, 1, 1);
+    assert(silentPre01.status == cs1x::VoiceResolveStatus::NoSound);
+    assert(silentPre01.programValid() && silentPre01.isKnownNoSound());
+    assert(!silentPre01.hasVoiceName());
+    assert(cs1x::voiceResolveStatusName(silentPre01.status) == "no-sound");
+    assert(cs1x::resolveVoice(63, 2, 65).status == cs1x::VoiceResolveStatus::NoSound);
+    assert(cs1x::resolveVoice(63, 3, 103).status == cs1x::VoiceResolveStatus::NoSound);
+
+    // These populated PRE04/PRE05 cells were missing from the earlier transcription.
+    const auto sweepRunA = cs1x::resolveVoice(63, 4, 21);
+    const auto sweepRunB = cs1x::resolveVoice(63, 5, 21);
+    assert(sweepRunA.status == cs1x::VoiceResolveStatus::ResolvedWithName);
+    assert(sweepRunB.status == cs1x::VoiceResolveStatus::ResolvedWithName);
+    assert(sweepRunA.categoryCode == "Fx" && sweepRunA.voiceName == "SwepnRn A");
+    assert(sweepRunB.categoryCode == "Fx" && sweepRunB.voiceName == "SwepnRn B");
 
     // PRE12 is the six-entry performance drum-kit bank.
     const auto pre12first = cs1x::resolveVoice(63, 12, 1);

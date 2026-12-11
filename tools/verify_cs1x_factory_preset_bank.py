@@ -153,40 +153,55 @@ def verify_reference(entries: list[dict], reference_path: pathlib.Path) -> None:
                 raise BankError(f"Data List reference mismatch at slot {i+1}: {actual} != {wanted}")
         raise BankError(f"reference must contain 128 rows, received {len(expected)}")
 
-def parse_pre_voice_catalog(source: str) -> tuple[int, set[tuple[int, int]]]:
+def parse_pre_voice_catalog(
+    source: str,
+) -> tuple[int, set[tuple[int, int]], int, set[tuple[int, int]]]:
     pre00_match = re.search(r"kPre00Names\s*\{\{([\s\S]*?)\}\};", source)
     if not pre00_match:
         raise BankError("voice_map.cpp does not contain the PRE00 name catalog")
     pre00_entries = re.findall(
         r'\{\s*"[^"]*"\s*,\s*"[^"]*"\s*\}', pre00_match.group(1)
     )
-    declared_count_match = re.search(
-        r"std::array<VoiceName,\s*(\d+)>\s+kPre00Names", source
-    )
-    if not declared_count_match:
-        raise BankError("cannot read the declared PRE00 array size")
-    declared_count = int(declared_count_match.group(1))
-    if len(pre00_entries) != declared_count:
-        raise BankError(
-            f"PRE00 array declares {declared_count} names but contains {len(pre00_entries)}"
-        )
+    pre00_declared = re.search(r"std::array<VoiceName,\s*(\d+)>\s+kPre00Names", source)
+    if not pre00_declared or len(pre00_entries) != int(pre00_declared.group(1)):
+        raise BankError("PRE00 declared size does not match its name entries")
+
+    pre12_match = re.search(r"kPre12DrumNames\s*\{\{([\s\S]*?)\}\};", source)
+    pre12_entries = re.findall(
+        r'\{\s*"[^"]*"\s*,\s*"[^"]*"\s*\}', pre12_match.group(1)
+    ) if pre12_match else []
+    pre12_declared = re.search(r"std::array<VoiceName,\s*(\d+)>\s+kPre12DrumNames", source)
+    if not pre12_declared or len(pre12_entries) != int(pre12_declared.group(1)):
+        raise BankError("PRE12 declared size does not match its drum-kit name entries")
 
     pre_rows_match = re.search(
-        r'kPreBankVoiceRows\s*=\s*R"PREBANK\(([\s\S]*?)\)PREBANK"',
-        source,
+        r'kPreBankVoiceRows\s*=\s*R"PREBANK\(([\s\S]*?)\)PREBANK"', source,
     )
     if not pre_rows_match:
         raise BankError("voice_map.cpp does not contain the PRE01..PRE11 catalog")
-    rows = set()
+    rows: set[tuple[int, int]] = set()
     for line in pre_rows_match.group(1).splitlines():
         match = re.match(r"\s*(\d+)\|(\d+)\|([^|]+)\|(.+?)\s*$", line)
         if match:
             rows.add((int(match.group(1)), int(match.group(2))))
-    return len(pre00_entries), rows
+
+    silent_match = re.search(
+        r'kPreBankNoSoundRows\s*=\s*R"PRENOSOUND\(([\s\S]*?)\)PRENOSOUND"', source,
+    )
+    if not silent_match:
+        raise BankError("voice_map.cpp does not contain the explicit PRE no-sound selectors")
+    no_sound: set[tuple[int, int]] = set()
+    for line in silent_match.group(1).splitlines():
+        match = re.match(r"\s*(\d+)\|(\d+)\s*$", line)
+        if match:
+            no_sound.add((int(match.group(1)), int(match.group(2))))
+    if rows & no_sound:
+        raise BankError("a PRE selector is listed as both a named voice and No Sound")
+    return len(pre00_entries), rows, len(pre12_entries), no_sound
 
 
 def validate_active_voice_catalog(entries: list[dict], voice_map_source: str) -> dict:
-    pre00_count, pre_rows = parse_pre_voice_catalog(voice_map_source)
+    pre00_count, pre_rows, pre12_count, no_sound_rows = parse_pre_voice_catalog(voice_map_source)
     active = [
         (entry, selector)
         for entry in entries
@@ -194,16 +209,18 @@ def validate_active_voice_catalog(entries: list[dict], voice_map_source: str) ->
         if selector["enabled"]
     ]
     unresolved = []
-    resolved = 0
+    resolved = no_sound = 0
     for entry, selector in active:
         bank = selector["bank_lsb"]
         program = selector["program_number"]
-        is_named = (
-            1 <= program <= pre00_count
-            if bank == 0
-            else (bank, program) in pre_rows
+        named = (
+            1 <= program <= pre00_count if bank == 0
+            else (bank, program) in pre_rows if 1 <= bank <= 11
+            else 1 <= program <= pre12_count if bank == 12
+            else False
         )
-        if selector["bank_msb"] != 0x3F or not is_named:
+        silent = bank in range(1, 12) and (bank, program) in no_sound_rows
+        if selector["bank_msb"] != 0x3F or not (named or silent):
             unresolved.append({
                 "slot":entry["slot"],
                 "performance_name":entry["performance_name"],
@@ -212,8 +229,10 @@ def validate_active_voice_catalog(entries: list[dict], voice_map_source: str) ->
                 "bank_lsb":bank,
                 "program_number":program,
             })
-        else:
+        elif named:
             resolved += 1
+        else:
+            no_sound += 1
     if unresolved:
         preview = unresolved[:10]
         raise BankError(
@@ -223,8 +242,11 @@ def validate_active_voice_catalog(entries: list[dict], voice_map_source: str) ->
     return {
         "pre00_name_count":pre00_count,
         "pre01_to_pre11_catalog_entries":len(pre_rows),
+        "pre12_drum_name_count":pre12_count,
+        "explicit_no_sound_selector_count":len(no_sound_rows),
         "active_layer_references":len(active),
         "resolved_active_layer_references":resolved,
+        "known_no_sound_active_layer_references":no_sound,
         "unresolved_active_layer_references":unresolved,
     }
 

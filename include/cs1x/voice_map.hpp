@@ -17,6 +17,7 @@ enum class VoiceBankKind : std::uint8_t {
 
 enum class VoiceResolveStatus : std::uint8_t {
     ResolvedWithName,
+    NoSound,
     ValidBankNameNotCatalogued,
     UnsupportedBank,
     ProgramOutOfRange
@@ -45,10 +46,14 @@ struct VoiceResolution {
     }
     bool programValid() const noexcept {
         return status == VoiceResolveStatus::ResolvedWithName ||
+               status == VoiceResolveStatus::NoSound ||
                status == VoiceResolveStatus::ValidBankNameNotCatalogued;
     }
     bool hasVoiceName() const noexcept {
         return status == VoiceResolveStatus::ResolvedWithName;
+    }
+    bool isKnownNoSound() const noexcept {
+        return status == VoiceResolveStatus::NoSound;
     }
 };
 
