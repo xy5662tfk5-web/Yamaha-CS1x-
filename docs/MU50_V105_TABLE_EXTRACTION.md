@@ -95,3 +95,11 @@ All 172 referenced PCM8 sample windows were checked against the 4-MiB XR709A00 W
 
 The count is based on Normal Voice elements and their Wave IDs, not just unused directory records. The reported 172 windows are nonempty and in-range under the nominal sample-position sweep; the separate dynamic-pitch overshoot limitation still applies.
 
+
+### DPCM loop-state continuity: native streaming versus offline S-YXG50 conversion
+
+SXG-Create-NF's SampleConvert.py explicitly models continuous ADPCM decoding when producing a static S-YXG50 sample image. It runs the body and loop bytes through the decoder repeatedly, determines how many transitional loop passes are needed for the predictor state to settle (up to eight passes), and stores those passes as a lead-in before the settled loop. This avoids a discontinuity when a pre-decoded sample is played from a fixed PCM buffer.
+
+The native SWP00 renderer should not import that baked lead-in. It must keep the DPCM predictor state live across loop wraps. The current native SWP00 port does this: at loop wrap it moves the sample position back by the loop length and resets only the compressed-byte cursor to the start of the loop; the predictor sample pair and delta accumulator are not reset. Those state variables are reset at key-on, not at each loop. This matches the streaming behavior described by SXG-Create-NF and avoids baking a model-specific transition into ROM-derived samples.
+
+The SXG project's verification document reports that its converted MU50 voice/drum tables were byte-identical to Yamaha's S-YXG50 table for all 438 XG voices and 303 drum keys, with wave tuning matching within 1–2 cents. That is useful independent evidence for its MU50 parser/conversion path, but it is a comparison against Yamaha's software S-YXG50 table, not a direct CS1x hardware capture. Its static output format and DLL patching therefore remain out of scope for our native SWP00 renderer.
