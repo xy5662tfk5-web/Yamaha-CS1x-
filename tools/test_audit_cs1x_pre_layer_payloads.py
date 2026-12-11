@@ -107,8 +107,8 @@ class PreLayerPayloadAuditTests(unittest.TestCase):
             (0x3F,1,2):factory_row(payload(0x3F,1,2,enabled=True),slot=2),
         }
         report=analyze(catalog,factory)
-        self.assertEqual(report["archive_summary"]["unique_snapshot_pre_layer_rows"],1)
-        self.assertEqual(report["archive_summary"]["unique_snapshot_enabled_pre_layer_rows"],1)
+        self.assertEqual(report["archive_summary"]["msb_0x3f_layer_rows"],1)
+        self.assertEqual(report["archive_summary"]["msb_0x3f_enabled_layer_rows"],1)
         self.assertEqual(report["comparison_summary"]["factory_selectors_with_archive_examples"],1)
 
     def test_selector_rejects_wrong_payload_length(self):
