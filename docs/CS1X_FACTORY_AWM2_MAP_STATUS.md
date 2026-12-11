@@ -165,7 +165,7 @@ A cross-check between those 314 active selectors, the existing C++ PRE catalogue
 | PRE01 | 28 | Sc | DstArp B |
 | PRE01 | 68 | Ld | OldMni B |
 | PRE01 | 85 | Pf | Hard B |
-| PRE02 | 93 | Pd | AnglSt B |
+| PRE02 | 93 | Pd | AnglSt C |
 
 After these additions, the catalogue covers every active PRE00–PRE03 selector used by the verified factory Performance bank. Extra catalogued PRE01/PRE02 cells remain valid even when no factory Preset Performance references them.
 
@@ -178,3 +178,5 @@ The PRE voice names and bank/program selectors are now resolved, but Yamaha's Da
 Source: Yamaha CS1x Data List, “Voices for Performances (Bank PRE 0–11),” pp. 12–13:
 https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf#page=12
 
+
+PRE01 Program 93 is also normalized to category Pd (it had previously been labelled Or); PRE02 Program 93 is the distinct AnglSt C variant. Both labels now match the official table.

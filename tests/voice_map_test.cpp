@@ -46,7 +46,7 @@ int main() {
         {1, 28, "Sc", "DstArp B"},
         {1, 68, "Ld", "OldMni B"},
         {1, 85, "Pf", "Hard B"},
-        {2, 93, "Pd", "AnglSt B"},
+        {2, 93, "Pd", "AnglSt C"},
     }};
     for (const auto& expected : preFactoryLayerVoices) {
         const auto voice = cs1x::resolveVoice(63, expected.bankLsb, expected.program);
