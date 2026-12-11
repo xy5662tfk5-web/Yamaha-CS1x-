@@ -206,7 +206,7 @@ The full Performance Library archive was added to the factory-layer comparison. 
 
 ## PRE voice-map reconciliation — 2026-12-11
 
-The full archive audit exposed 62 selectors that were not classified by the earlier PRE map. The official Data List identifies two as omitted named voices (PRE04/21 `SwepnRn A`, PRE05/21 `SwepnRn B`) and the other 60 as cells marked No Sound. The resolver now has an explicit `NoSound` status for these archived cells. PRE12 (LSB 12) is recognized as the documented six-kit drum bank; two LSB 127 archive selectors remain outside the documented PRE range. This closes the metadata accounting for all 903 observed PRE00–PRE12 selectors, but it does not supply their AWM2 Wave IDs or sample addresses.
+The full archive audit exposed 62 selectors that were not classified by the earlier PRE map. The official Data List identifies two as omitted named voices (PRE04/21 `SwepnRn A`, PRE05/21 `SwepnRn B`) and the other 60 as cells marked No Sound. Only five of those silent selectors occur in enabled-layer evidence; the other 55 occur only in muted/unused layer records. The resolver has an explicit `NoSound` status for all 60 cells. PRE12 (LSB 12) is recognized as the documented six-kit drum bank; two LSB 127 active selectors remain outside the documented PRE range. Active-only accounting now covers 848 PRE00–PRE12 selectors: 843 named, five No Sound, zero unresolved. This still does not supply AWM2 Wave IDs or sample addresses.
 
 
 ## PRE layer-parameter variation — 2026-12-11
@@ -220,3 +220,6 @@ The individual Current Performance snapshot audit now filters out layers with Re
 
 
 Current snapshot audits now exclude disabled layer records from voice-usage evidence. This leaves 52 active Current-snapshot/factory overlaps (156 active layer rows); full-bank archives cover 209 factory selectors and the combined active-source coverage remains 226/314 (71.97%).
+
+
+The archived layer inventory contains 60 referenced empty cells, but only five are enabled in the collected Performances. This distinction prevents silent/muted layer placeholders from inflating active voice coverage while retaining explicit No Sound classification for the runtime.

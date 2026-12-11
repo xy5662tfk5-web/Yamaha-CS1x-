@@ -64,11 +64,11 @@ CI note: the archive-inspection workflow runs both PRE layer audits after buildi
 The latest runner report originally found 62 archived selectors that had neither a PRE name nor an explicit silent-slot classification. Review against the official Yamaha Data List resolves them:
 
 - PRE04/program 21 is `Fx SwepnRn A`; PRE05/program 21 is `Fx SwepnRn B`. Both have been added to `voice_map.cpp`.
-- The other 60 archive-used selector/program pairs point to cells marked No Sound in the Data List and are now explicitly classified as `VoiceResolveStatus::NoSound`.
+- The other 60 selector/program pairs seen in the unfiltered layer inventory point to cells marked No Sound in the Data List and are now explicitly classified as `VoiceResolveStatus::NoSound`. Only five of those are enabled-layer references; the other 55 occur only in muted/unused layers.
 - LSB 12 is PRE12, the documented six-kit drum bank. The archive contains five of its six selectors.
 - LSB 127 remains unsupported and is retained as an unknown raw bank value.
 
-Expected accounting after this change: 903 selectors in documented PRE00–PRE12; 843 resolve to named voices; 60 are explicitly No Sound; none remain unresolved. The 71.97% factory selector archive-coverage metric is separate: it measures how many of the 314 factory PRE00–PRE03 selectors appear in the available Performance library.
+Active-only accounting after this change: 848 selectors in documented PRE00–PRE12; 843 resolve to named voices; five active selectors are explicitly No Sound; none remain unresolved. The other 55 No Sound cells are still classified by the resolver but occur only in disabled layer records. The 71.97% factory selector archive-coverage metric is separate: it measures how many of the 314 factory PRE00–PRE03 selectors appear in the available Performance library.
 
 Source: official Yamaha CS1x Data List, printed pp. 12–14: https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf.
 
@@ -81,3 +81,6 @@ The archive-derived report now compares full 41-byte layer payloads across repea
 ## Active Current snapshot evidence filter — 2026-12-11
 
 The combined selector coverage counts only enabled/Receive Note layers in individual Current Performance snapshots. Of 181 strict snapshots (87 unique source hashes), 180 active MSB 0x3F layer rows are present. Fifty-two Current-only active selectors intersect the factory PRE00–PRE03 set; 17 add selectors beyond the full-bank archive's 209, keeping combined coverage at 226/314 (71.97%). Muted/unused layer records remain in the source catalog but are not counted as active selector evidence.
+
+
+The active-only selector accounting is distinct from the raw layer inventory. In the 87 unique Current snapshots, 180 of 284 MSB 0x3F layer records are enabled. Across full banks and active Current captures, 848 distinct selectors fall in PRE00–PRE12; the five enabled No Sound selectors are PRE01/1, PRE03/103, PRE07/25, PRE09/93 and PRE10/36. The remaining 55 explicitly classified No Sound cells are not counted as active use.

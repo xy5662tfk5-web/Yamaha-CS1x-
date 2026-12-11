@@ -85,7 +85,7 @@ Sources: Yamaha CS1x Data List, XG Normal Voice List (printed page 6): https://d
 
 ## Explicit No Sound cells and PRE12
 
-The Yamaha Data List uses a dedicated No Sound marking for empty PRE bank/program cells. For archived Performance selectors that target documented silent cells, the resolver now returns `VoiceResolveStatus::NoSound`: the selector is within a supported bank/program range, but it is a deliberately silent slot, not a missing sample-map entry. Sixty archived selector pairs are explicitly tagged this way; other unclassified cells remain `ValidBankNameNotCatalogued` until separately reviewed.
+The Yamaha Data List uses a dedicated No Sound marking for empty PRE bank/program cells. For archived Performance selectors that target documented silent cells, the resolver now returns `VoiceResolveStatus::NoSound`: the selector is within a supported bank/program range, but it is a deliberately silent slot, not a missing sample-map entry. Sixty selector pairs occur in the unfiltered layer inventory and are explicitly tagged this way; only five occur in enabled-layer evidence, while the other 55 appear in muted/unused layers. Other unclassified cells remain `ValidBankNameNotCatalogued` until separately reviewed.
 
 The archive audit also exposed two populated entries missing from the earlier transcription: PRE04/program 21 = `Fx SwepnRn A` and PRE05/program 21 = `Fx SwepnRn B`. Both names are now in the PRE catalogue. PRE12 (MSB 63, LSB 12) is the separately documented six-kit drum bank and is checked as PRE12, not as an unknown bank.
 

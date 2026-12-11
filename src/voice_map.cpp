@@ -965,8 +965,10 @@ constexpr std::string_view kPreBankVoiceRows = R"PREBANK(4|1|Dr|umTrx2 A
 )PREBANK";
 
 
-// PRE cells explicitly marked No Sound in the Yamaha Data List. The first 60
-// are used by archived Performance files; PRE02/65 is a blank-cell regression case.
+// PRE cells explicitly marked No Sound in the Yamaha Data List. Sixty selector
+// pairs occur in the unfiltered layer archive; five occur in enabled layers and
+// the others are only present in muted/unused Performance layer records. PRE02/65
+// is an additional blank-cell regression case.
 constexpr std::string_view kPreBankNoSoundRows = R"PRENOSOUND(
 1|1
 1|18
