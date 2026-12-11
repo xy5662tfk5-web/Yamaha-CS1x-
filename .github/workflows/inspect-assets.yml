@@ -8,6 +8,7 @@ on:
       - "Performances.zip"
       - "CS1xEdit12.lha"
       - "yamaha-cs1x-tutorial-disk-td01-cs1xye.zip"
+      - ".github/workflows/inspect-assets.yml"
       - "tools/inspect_uploaded_assets.py"
       - "tools/scan_cs1x_performance_archives.py"
       - "tools/test_scan_cs1x_performance_archives.py"

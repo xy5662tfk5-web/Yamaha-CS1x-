@@ -54,3 +54,6 @@ The generated JSON preserves source bank/file/slot provenance per factory select
 ## Interpretation boundary
 
 Coverage means that a PRE bank/program selector appears in at least one supplied full Performance bank or strict Current Performance snapshot. It does not recover the underlying AWM2 element count, Wave IDs, key/velocity zones, sample addresses, loop points or SWP00 register profiles. Those still require CS1x IC15 host-ROM evidence and verified Wave ROM captures.
+
+
+CI note: the archive-inspection workflow runs both PRE layer audits after building the library archive and Current Performance catalog. Shell continuations in the audit commands are validated by the live workflow; edits to this workflow file also trigger the inspection job.
