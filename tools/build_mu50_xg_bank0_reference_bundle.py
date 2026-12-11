@@ -196,26 +196,26 @@ def build(input_zip,output):
             fmt,f"0x{s['control']:02X}","hypothesis",source
         ]))
     (output/"samples.psv").write_text(
-        "# MU50 v1.05 XG Bank 0 descriptors; hypothesis only.\\n"
-        "# id|name|data address|encoded bytes|anchor|pre-loop|loop|format|format byte|evidence|source\\n"+
-        "\\n".join(samples)+"\\n",encoding="utf-8")
+        "# MU50 v1.05 XG Bank 0 descriptors; hypothesis only.\n"
+        "# id|name|data address|encoded bytes|anchor|pre-loop|loop|format|format byte|evidence|source\n"+
+        "\n".join(samples)+"\n",encoding="utf-8")
     (output/"voices.psv").write_text(
-        "# MU50 v1.05 XG Normal Bank 0, 128 programs; provisional control bytes.\\n"
-        "# id|bank MSB|bank LSB|program|key low|key high|velocity low|velocity high|root key|fine tune cents|root pitch|sample ID|zone evidence|zone source|control evidence|control source|r0..r15|element index\\n"+
-        "\\n".join(zones)+"\\n",encoding="utf-8")
+        "# MU50 v1.05 XG Normal Bank 0, 128 programs; provisional control bytes.\n"
+        "# id|bank MSB|bank LSB|program|key low|key high|velocity low|velocity high|root key|fine tune cents|root pitch|sample ID|zone evidence|zone source|control evidence|control source|r0..r15|element index\n"+
+        "\n".join(zones)+"\n",encoding="utf-8")
     (output/"runtime.ini").write_text(
-        "format=CS1X_RUNTIME_BUNDLE_V3\\n"
-        "wave_rom_1=wave1.bin\\n"
-        f"wave_rom_1_crc32=0x{crc32(wave1):08X}\\n"
-        "wave_rom_2=wave2-not-dumped-placeholder.bin\\n"
-        f"wave_rom_2_crc32=0x{crc32(wave2):08X}\\n"
-        "performance=performance.syx\\nwave_windows=wave_windows.psv\\nsamples=samples.psv\\nvoices=voices.psv\\n"
-        "release_by_layer=0x35,0x35,0x35,0x35\\n"
-        "release_by_part="+",".join(["0x35"]*16)+"\\n",encoding="utf-8")
+        "format=CS1X_RUNTIME_BUNDLE_V3\n"
+        "wave_rom_1=wave1.bin\n"
+        f"wave_rom_1_crc32=0x{crc32(wave1):08X}\n"
+        "wave_rom_2=wave2-not-dumped-placeholder.bin\n"
+        f"wave_rom_2_crc32=0x{crc32(wave2):08X}\n"
+        "performance=performance.syx\nwave_windows=wave_windows.psv\nsamples=samples.psv\nvoices=voices.psv\n"
+        "release_by_layer=0x35,0x35,0x35,0x35\n"
+        "release_by_part="+",".join(["0x35"]*16)+"\n",encoding="utf-8")
     (output/"wave_windows.psv").write_text(
-        "# Hypothesis only; IC20 bus base/CE not traced.\\n"
-        "# chip|busBase|chipOffset|length|evidence|sourceNote\\n"
-        "wave1|0x000000|0x000000|0x400000|hypothesis|MU50 Wave ROM pair matches XR709A00 candidate; CS1x bus mapping unverified\\n",
+        "# Hypothesis only; IC20 bus base/CE not traced.\n"
+        "# chip|busBase|chipOffset|length|evidence|sourceNote\n"
+        "wave1|0x000000|0x000000|0x400000|hypothesis|MU50 Wave ROM pair matches XR709A00 candidate; CS1x bus mapping unverified\n",
         encoding="utf-8")
     manifest={
         "status":"experimental MU50 v1.05 XG Normal Bank 0 reference bundle; hypothesis only",
@@ -228,20 +228,20 @@ def build(input_zip,output):
         "performance_bank":"128 generated one-layer SysEx slots for Bank MSB 0 / LSB 0 / Program 1-128",
         "warnings":["Not a verified CS1x factory voice map.","Does not include CS1x PRE Performance voices.","Wave ROM data are user-supplied and remain local."]
     }
-    (output/"bundle-manifest.json").write_text(json.dumps(manifest,indent=2)+"\\n",encoding="utf-8")
+    (output/"bundle-manifest.json").write_text(json.dumps(manifest,indent=2)+"\n",encoding="utf-8")
     (output/"README.txt").write_text(
-        "# MU50 v1.05 XG Bank 0 reference bundle — experimental only\\n\\n"
+        "# MU50 v1.05 XG Bank 0 reference bundle — experimental only\n\n"
         "This local-only bundle exposes 128 MU50 XG Normal Bank 0 programs through the CS1x Performance transport and the SWP00 renderer. "
-        "All sample/zone/control/bus evidence remains hypothesis-only; this is not a verified CS1x or complete MU50 clone.\\n\\n"
-        f"- {len(zones)} note/velocity zones across 128 programs\\n"
-        f"- {len(samples)} referenced Wave ID/sample descriptors\\n"
-        "- Wave ROM1 is the supplied MU50 pair byte-match reference for XR709A00; it is not a physical CS1x IC20 read.\\n"
-        "- Wave ROM2 is an unmapped all-FF placeholder, not an IC21 dump.\\n"
-        "- The 16 SWP00 control bytes are a provisional development dry profile, shared across voices.\\n"
-        "- Root pitch uses the existing 0x0800 reference baseline plus MU50 descriptor root/fine and element note shift; still hypothesis.\\n\\n"
-        "Standalone: File -> Load MU50 Wave ROM1 Reference Bundle… and select this directory.\\n"
-        "AU: copy the directory to ~/Library/Application Support/Yamaha CS1x/RuntimeBundle/ only for intentional experimental audition; restart Logic.\\n"
-        "Keep separate from any evidence-verified CS1x runtime.\\n",encoding="utf-8")
+        "All sample/zone/control/bus evidence remains hypothesis-only; this is not a verified CS1x or complete MU50 clone.\n\n"
+        f"- {len(zones)} note/velocity zones across 128 programs\n"
+        f"- {len(samples)} referenced Wave ID/sample descriptors\n"
+        "- Wave ROM1 is the supplied MU50 pair byte-match reference for XR709A00; it is not a physical CS1x IC20 read.\n"
+        "- Wave ROM2 is an unmapped all-FF placeholder, not an IC21 dump.\n"
+        "- The 16 SWP00 control bytes are a provisional development dry profile, shared across voices.\n"
+        "- Root pitch uses the existing 0x0800 reference baseline plus MU50 descriptor root/fine and element note shift; still hypothesis.\n\n"
+        "Standalone: File -> Load MU50 Wave ROM1 Reference Bundle… and select this directory.\n"
+        "AU: copy the directory to ~/Library/Application Support/Yamaha CS1x/RuntimeBundle/ only for intentional experimental audition; restart Logic.\n"
+        "Keep separate from any evidence-verified CS1x runtime.\n",encoding="utf-8")
     return manifest
 
 def main():
