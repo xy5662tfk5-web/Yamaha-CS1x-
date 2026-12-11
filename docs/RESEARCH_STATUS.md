@@ -561,3 +561,11 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - The host publishes the next safe block boundary before rendering. Events arriving while a callback chunk is rendering are stamped for the next chunk/callback, not retroactively inserted into a block whose ingress transfer has already completed.
 - The SPSC ingress remains single-consumer and lock-free on the audio side; non-audio producers are serialized before queue insertion.
 - Added regression assertions for Performance-mode CC and Channel Aftertouch rejection at render time.
+
+
+### Methodology cross-reference: JP-8000 / JE8086 case study
+
+- Added [CS1x reverse-engineering method notes](CS1X_REVERSE_ENGINEERING_METHODS.md), based on the Habr article about The Usual Suspects' JP-8000/JE8086 work.
+- Reusable methods are controlled one-variable experiments, logic/bus correlation, differential tests against hardware, audio-level validation (including DC offset and loop continuity), and profiling before optimization.
+- JP-specific DSP architecture, opcodes, SuperSaw constants, sample rate and four-DSP schedule are explicitly excluded from CS1x technical facts.
+- The method supports the current IC15 → PRE selector → AWM2 element/sample metadata recovery path; it does not replace the missing physical IC15/IC20/IC21 evidence.

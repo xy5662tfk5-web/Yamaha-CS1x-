@@ -56,7 +56,7 @@ python3 tools/rom_audit.py roms/your_dump.bin
 python3 tools/rom_audit.py /path/to/CS1x_IC15_Main.bin --cs1x-chip main
 ```
 
-The tool reports file size, CRC32, SHA-1 and SHA-256. CS1x profiles cover IC20 Wave ROM 1, IC21 Wave ROM 2 and IC15 Main ROM. A matching hash proves identity only against a known reference hash; a filename or chip label alone does not establish authenticity. See [CS1x IC15 Main ROM discovery](docs/CS1X_IC15_MAIN_ROM_DISCOVERY.md).
+The tool reports file size, CRC32, SHA-1 and SHA-256. CS1x profiles cover IC20 Wave ROM 1, IC21 Wave ROM 2 and IC15 Main ROM. A matching hash proves identity only against a known reference hash; a filename or chip label alone does not establish authenticity. See [CS1x IC15 Main ROM discovery](docs/CS1X_IC15_MAIN_ROM_DISCOVERY.md). For a cross-model example of disciplined black-box testing, bus analysis and hardware-vs-emulator validation, see [reverse-engineering method notes](docs/CS1X_REVERSE_ENGINEERING_METHODS.md).
 
 For a native C++ check of the two physical Wave ROM capacities and chip identities, build and run:
 

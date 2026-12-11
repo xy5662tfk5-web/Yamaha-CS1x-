@@ -74,3 +74,10 @@ The local MU10 parser is a format comparison tool. Its 1,141 sample descriptors,
 A native MIDI-driven plugin does not need to execute IC15 if its CS1x Performance and SWP00 register behavior have been independently reconstructed. IC15 is nevertheless high priority for discovering factory AWM2 voice/sample metadata and is mandatory for a bootable original-firmware machine emulation.
 
 The project currently has no verified IC15 dump, no verified CS1x Wave ROM 1/2 dumps and no production IC20/IC21 SWP00 address map. These are real external-data dependencies, not code tasks that can be satisfied by adding more synthetic fixtures.
+
+
+## Research methodology reference: JP-8000 reverse-engineering case study
+
+A separate methodological note records lessons from the Habr article on The Usual Suspects' Roland JP-8000/JE8086 work: controlled black-box experiments, bus observation, differential tests against hardware, audio-output validation, and optimization only after correctness. These methods are adapted to CS1x's H8/3002 + SWP00 architecture; JP-8000 DSP opcodes, memory layout, SuperSaw constants and multi-DSP schedule are explicitly not treated as CS1x data.
+
+See [Reverse-engineering method notes](CS1X_REVERSE_ENGINEERING_METHODS.md).
