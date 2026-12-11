@@ -38,6 +38,58 @@ class Mu50XgBank0BuilderTests(unittest.TestCase):
                 cursor+=length
         self.assertEqual(cursor,len(data))
 
+    def test_generated_bundle_text_files_use_real_line_endings(self):
+        import tempfile
+        import zipfile
+        from unittest.mock import patch
+
+        wave = b"MU50 test wave"
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            input_zip = root / "reference.zip"
+            output = root / "bundle"
+            with zipfile.ZipFile(input_zip, "w") as archive:
+                archive.writestr("xr174c0.ic7", b"firmware-fixture")
+                archive.writestr("xq057c0.ic18", wave[:7])
+                archive.writestr("xq058c0.ic19", wave[7:])
+
+            fake_voices = [
+                {"name":f"VOICE {index:03d}", "elements":[]}
+                for index in range(128)
+            ]
+            fake_performance = bytes(128 * 317)
+            with (
+                patch.object(builder, "WAVE_SIZE", len(wave)),
+                patch.object(builder, "WAVE_CRC", builder.crc32(wave)),
+                patch.object(builder, "WAVE_SHA1", builder.sha1(wave)),
+                patch.object(builder, "normalize_rom", return_value=b"normalized firmware"),
+                patch.object(builder, "parse_voice_tables", return_value=(fake_voices, list(range(128)))),
+                patch.object(builder, "parse_samples", return_value=([], [])),
+                patch.object(builder, "performance_bank", return_value=fake_performance),
+            ):
+                builder.build(input_zip, output)
+
+            runtime = (output / "runtime.ini").read_text(encoding="utf-8")
+            windows = (output / "wave_windows.psv").read_text(encoding="utf-8")
+            samples = (output / "samples.psv").read_text(encoding="utf-8")
+            voices = (output / "voices.psv").read_text(encoding="utf-8")
+            manifest_text = (output / "bundle-manifest.json").read_text(encoding="utf-8")
+            readme = (output / "README.txt").read_text(encoding="utf-8")
+
+            self.assertIn("\n", runtime)
+            self.assertIn("format=CS1X_RUNTIME_BUNDLE_V3\n", runtime)
+            self.assertIn("wave_windows=wave_windows.psv\n", runtime)
+            self.assertNotIn("\\n", runtime)
+            self.assertIn("\n", windows)
+            self.assertNotIn("\\n", windows)
+            self.assertIn("\n", samples)
+            self.assertIn("\n", voices)
+            self.assertNotIn("\\n", samples)
+            self.assertNotIn("\\n", voices)
+            self.assertEqual(json.loads(manifest_text)["programs"], 128)
+            self.assertIn("\n", readme)
+            self.assertNotIn("\\n", readme)
+
     def test_invalid_firmware_fingerprint_is_refused(self):
         with self.assertRaises(builder.BundleError):
             builder.normalize_rom(bytes(builder.ROM_SIZE))
