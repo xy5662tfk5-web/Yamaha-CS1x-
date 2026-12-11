@@ -54,3 +54,8 @@ A byte-identical match proves only that the Performance layer record is byte-ide
 A difference for the same PRE selector can be a Performance-layer override rather than a different underlying voice. Missing examples are archive-coverage gaps, not proof of missing factory voices. The 181 snapshots contain only 87 unique source hashes, so duplicate archive copies are not counted as independent observations.
 
 This audit improves our ability to validate layer parsing and collect representative captures. The decisive missing evidence remains the CS1x IC15 main program ROM (1 MiB) and physical IC20/IC21 Wave ROM reads or equivalent verified dumps.
+
+
+## Scope note — broader full-bank coverage
+
+The 17.2% figure in this document is intentionally limited to the 181 strict individual Current Performance snapshots. It is not the total coverage of the supplied archive. The eight full EASYSOUNDS banks and Editor banks add many more active selectors; combined full-bank and Current snapshot coverage is **226 of 314 factory selectors (71.97%)**. See [the full PRE library coverage audit](CS1X_PRE_LIBRARY_COVERAGE.md).

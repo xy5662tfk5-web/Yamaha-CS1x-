@@ -1,0 +1,56 @@
+# CS1x factory PRE selector coverage from archived Performance banks
+
+Date: 2026-12-11
+
+## Result
+
+The verified Performance Library archive contains eight EASYSOUNDS 128-slot SysEx banks plus Editor Extra/User/default banks. The EASYSOUNDS streams contain 13 setup messages, 896 Performance packets (128 × 7), and one trailer. The audit validates the framing, normalizes the seven-packet records, checks all source hashes and the manifest SHA-256 of every record, and deduplicates the 317-byte records. The factory Preset bank itself is excluded from the candidate pool.
+
+| Measurement | Result |
+|---|---:|
+| Non-factory bank sources | 11 |
+| Bank slot occurrences | 1,408 |
+| Unique 317-byte bank records after deduplication | 1,188 |
+| Active layer references in unique records | 2,512 |
+| Unique archived Bank-MSB 0x3F selectors | 832 |
+| Factory active PRE00–PRE03 selectors | 314 |
+| Factory selectors seen in full-bank archive | 209 |
+| Factory selectors seen in full-bank archive + Current snapshots | **226 (71.97%)** |
+| Factory selectors still without an archive example | 88 |
+| Byte-identical 41-byte factory layer payload matches | **14 across 13 selectors** |
+
+### Coverage by factory bank
+
+| Bank | Factory selectors | Archive examples (combined) | Exact matches |
+|---|---:|---:|---:|
+| PRE00 | 128 | 116 | 4 |
+| PRE01 | 111 | 68 | 6 |
+| PRE02 | 51 | 28 | 3 |
+| PRE03 | 24 | 14 | 1 |
+
+### Exact layer-payload matches
+
+Seven of the 14 exact matches come from the full-bank TutorialPFM archive (banks/04_TutorialPFM.syx): PRE00/programs 20, 60, 84; PRE01/programs 60, 84; PRE02/programs 60, 84.
+
+The other seven matches are in separate Current Performance captures: PRE00/121; PRE01/38 (two occurrences), 63 and 121; PRE02/121; PRE03/121.
+
+A match is the complete 41-byte layer payload, not just a selector. It proves that the captured layer record is byte-for-byte equal to the factory Performance layer record. It still does **not** expose the underlying AWM2 element directory or Wave IDs.
+
+## Reproduction
+
+The inspect-assets workflow runs the following after exporting the verified library and building the strict Current Performance catalog:
+
+```sh
+python3 tools/audit_cs1x_pre_library_coverage.py \
+  --library-zip build/td01-review/CS1x-Performance-Library-Verified.zip \
+  --factory-bank build/asset-review/cs1x_editor_lha/CS1xEditor/Banks/Preset.bank \
+  --current-catalog build/td01-review/current-performance-catalog/catalog.json \
+  --json-report build/td01-review/pre-library-coverage/report.json \
+  --markdown build/td01-review/pre-library-coverage/report.md
+```
+
+The generated JSON preserves source bank/file/slot provenance per factory selector. The audit verifies archive-wide SHA-256 values and every 317-byte record hash in the manifest. EASYSOUNDS preamble/trailer messages are parsed separately; their data is not mistaken for Performance records.
+
+## Interpretation boundary
+
+Coverage means that a PRE bank/program selector appears in at least one supplied full Performance bank or strict Current Performance snapshot. It does not recover the underlying AWM2 element count, Wave IDs, key/velocity zones, sample addresses, loop points or SWP00 register profiles. Those still require CS1x IC15 host-ROM evidence and verified Wave ROM captures.

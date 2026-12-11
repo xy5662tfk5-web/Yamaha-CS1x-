@@ -197,3 +197,8 @@ https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=52
 ## Archive payload cross-check update — 2026-12-11
 
 The strict Current Performance collection was compared with the recovered factory Preset bank. 54 of 314 active factory PRE selectors have at least one archive example (17.2%); seven 41-byte layer records across six selectors are byte-identical. This validates only the layer payloads. It does not infer Wave IDs or AWM2 elements. See [CS1x PRE layer payload cross-check](CS1X_PRE_LAYER_PAYLOAD_CROSSCHECK.md); the `inspect-assets.yml` workflow now regenerates the report on every relevant asset or tool change.
+
+
+## Expanded factory PRE selector coverage — 2026-12-11
+
+The full Performance Library archive was added to the factory-layer comparison. Eleven non-factory 128-slot banks yield 1,188 unique 317-byte records after SHA-256 deduplication and 2,512 active layer references. Together with strict individual Current Performance captures, 226 of the 314 factory PRE00–PRE03 selectors are now represented (71.97%); 88 still lack archive examples. There are 14 exact 41-byte factory layer payload matches across 13 selectors. This improves validation of the selector/layer parser, not the AWM2 Wave ID map. See [CS1x PRE library coverage](CS1X_PRE_LIBRARY_COVERAGE.md).

@@ -276,3 +276,6 @@ To research undocumented Performance parameters without guessing field names, co
 
 
 For a byte-level comparison between the factory PRE layer records and archived Current Performance captures, see [CS1x PRE layer payload cross-check](docs/CS1X_PRE_LAYER_PAYLOAD_CROSSCHECK.md). The audit is deliberately separate from the missing AWM2 Wave ID map.
+
+
+The full-bank PRE selector audit now cross-checks all verified EASYSOUNDS/Editor Performance banks and Current Performance snapshots against the factory Preset bank: [CS1x PRE library coverage](docs/CS1X_PRE_LIBRARY_COVERAGE.md). It currently covers 226/314 active factory PRE selectors without claiming to recover AWM2 Wave IDs.
