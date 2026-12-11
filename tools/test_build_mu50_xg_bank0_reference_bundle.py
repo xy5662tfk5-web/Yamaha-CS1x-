@@ -16,6 +16,14 @@ class Mu50XgBank0BuilderTests(unittest.TestCase):
         self.assertEqual(builder.sample_window(10, 20, 0x80), (-10, 21))
         self.assertEqual(builder.sample_window(10, 20, 0xC3), (-9, 21))
 
+    def test_compressed8_span_keeps_loop_anchor_guard_byte(self):
+        data_address, encoded_length, anchor, read_start, read_end = \\
+            builder.sample_data_span(0x001000, 0, 2705, 0xDF)
+        self.assertEqual(data_address, anchor)
+        self.assertEqual(read_start, anchor + 1)
+        self.assertEqual(data_address + encoded_length, read_end)
+        self.assertEqual(encoded_length, 2706)
+
     def test_packet_checksum_and_packet_size(self):
         packet = builder.packet([0x01,0x02,0x03], 0x70, 0x2a, 0x00)
         self.assertEqual(len(packet), 5 + 4 + 3 + 1 + 1)
@@ -87,7 +95,10 @@ class Mu50XgBank0BuilderTests(unittest.TestCase):
             self.assertIn("\n", voices)
             self.assertNotIn("\\n", samples)
             self.assertNotIn("\\n", voices)
-            self.assertEqual(json.loads(manifest_text)["programs"], 128)
+            manifest = json.loads(manifest_text)
+            self.assertEqual(manifest["programs"], 128)
+            self.assertEqual(len(manifest["bank0_programs"]), 128)
+            self.assertEqual(manifest["firmware_sha1"], builder.sha1(b"firmware-fixture"))
             self.assertIn("\n", readme)
             self.assertNotIn("\\n", readme)
 
