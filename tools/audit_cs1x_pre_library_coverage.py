@@ -6,9 +6,9 @@ from collections import Counter, defaultdict
 from typing import Any
 
 try:
-    from tools.verify_cs1x_factory_preset_bank import BankError, parse_bank, split_record
+    from tools.verify_cs1x_factory_preset_bank import BankError, parse_bank, parse_pre_voice_catalog, split_record
 except ModuleNotFoundError:
-    from verify_cs1x_factory_preset_bank import BankError, parse_bank, split_record
+    from verify_cs1x_factory_preset_bank import BankError, parse_bank, parse_pre_voice_catalog, split_record
 
 RECORD_SIZE = 317
 BANK_SIZE = 128 * RECORD_SIZE
@@ -231,7 +231,59 @@ def add_current_catalog(rows, catalog_path: pathlib.Path | None) -> dict[str, An
     }
 
 
-def analyze(factory, archive_rows, library_summary, bank_summaries, current_summary):
+def summarize_voice_catalog(archive_rows, pre00_count, pre_bank_rows):
+    observed_by_lsb = Counter(key[1] for key in archive_rows)
+    catalogue_by_lsb = Counter()
+    for bank, _program in pre_bank_rows:
+        catalogue_by_lsb[bank] += 1
+    missing = []
+    documented_observed = 0
+    resolved = 0
+    outside_range = {}
+    for key, rows in sorted(archive_rows.items()):
+        bank, program = key[1], key[2]
+        if bank == 0:
+            documented_observed += 1
+            found = 1 <= program <= pre00_count
+        elif 1 <= bank <= 11:
+            documented_observed += 1
+            found = (bank, program) in pre_bank_rows
+        else:
+            outside_range[bank] = outside_range.get(bank, 0) + 1
+            continue
+        if found:
+            resolved += 1
+        else:
+            missing.append({
+                "bank_lsb": bank,
+                "program_number": program,
+                "source_files": sorted({
+                    row.get("bank_file", row.get("source_file", ""))
+                    for row in rows
+                })[:8],
+            })
+    return {
+        "pre00_name_count": pre00_count,
+        "pre01_to_pre11_catalog_entries": len(pre_bank_rows),
+        "archive_selectors_in_documented_pre00_to_pre11": documented_observed,
+        "archive_selectors_resolved_by_voice_map": resolved,
+        "archive_voice_map_coverage_percent": round(100 * resolved / documented_observed, 2)
+            if documented_observed else 0.0,
+        "archive_selectors_missing_from_voice_map": len(missing),
+        "missing_selectors": missing,
+        "archive_selectors_outside_documented_pre_lsb_0_to_11": dict(
+            sorted(outside_range.items())
+        ),
+        "archive_selectors_by_lsb": dict(
+            sorted(observed_by_lsb.items())
+        ),
+        "catalogue_entries_by_lsb": dict(
+            sorted(catalogue_by_lsb.items())
+        ),
+    }
+
+
+def analyze(factory, archive_rows, library_summary, bank_summaries, current_summary, voice_catalog_summary=None):
     factory_keys = set(factory)
     archive_keys = set(archive_rows)
     overlap = factory_keys & archive_keys
@@ -266,6 +318,7 @@ def analyze(factory, archive_rows, library_summary, bank_summaries, current_summ
         "format": "CS1X_FACTORY_PRE_LIBRARY_COVERAGE_V1",
         "library_archive_summary": library_summary,
         "current_catalog_summary": current_summary,
+        "voice_catalog_coverage": voice_catalog_summary or {},
         "combined_summary": {
             "factory_active_pre_selectors": len(factory),
             "selectors_with_archive_examples": len(overlap),
@@ -297,6 +350,8 @@ def render_markdown(report):
         f"- Selectors represented by archive/current snapshots: **{summary['selectors_with_archive_examples']} ({summary['coverage_percent']}%)**",
         f"- Selectors without examples: **{summary['selectors_without_examples']}**",
         f"- Byte-identical 41-byte factory layer payload matches: **{summary['exact_factory_payload_match_rows']} across {summary['selectors_with_exact_factory_payload_match']} selectors**",
+        f"- Archived selectors in documented PRE00-PRE11 banks resolved by voice_map.cpp: **{report['voice_catalog_coverage']['archive_selectors_resolved_by_voice_map']} / {report['voice_catalog_coverage']['archive_selectors_in_documented_pre00_to_pre11']}**",
+        f"- Missing documented PRE voice-map entries used by archives: **{report['voice_catalog_coverage']['archive_selectors_missing_from_voice_map']}**",
         "", "## Coverage by factory bank", "",
         "| Bank | Factory selectors | Archive examples | Exact matches |",
         "|---|---:|---:|---:|",
@@ -332,7 +387,11 @@ def main():
             args.library_zip, hashlib.sha256(bank).hexdigest()
         )
         current_summary = add_current_catalog(archive, args.current_catalog)
-        report = analyze(factory, archive, library_summary, bank_summaries, current_summary)
+        voice_map_path = pathlib.Path(__file__).resolve().parents[1] / "src" / "voice_map.cpp"
+        voice_map_source = voice_map_path.read_text(encoding="utf-8")
+        pre00_count, pre_bank_rows = parse_pre_voice_catalog(voice_map_source)
+        voice_catalog = summarize_voice_catalog(archive, pre00_count, pre_bank_rows)
+        report = analyze(factory, archive, library_summary, bank_summaries, current_summary, voice_catalog)
         args.json_report.parent.mkdir(parents=True, exist_ok=True)
         args.json_report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         if args.markdown:
