@@ -22,6 +22,13 @@ constexpr std::string_view kPreBankVoiceRows = R"PREBANK(
 1|2|Sc|Second B
 2|2|Sc|Second C
 )PREBANK";
+constexpr std::array<VoiceName, 6> kPre12DrumNames{{
+    {"Dr", "TechKt A"}, {"Dr", "ElctrKtA"}, {"Dr", "JnglKt A"},
+    {"Dr", "HpHpKt A"}, {"Dr", "8o8Kit A"}, {"Dr", "9o9Kit A"},
+}};
+constexpr std::string_view kPreBankNoSoundRows = R"PRENOSOUND(
+1|1
+)PRENOSOUND";
 '''
         selectors = [
             {"layer_index":0,"enabled":True,"bank_msb":0x3F,
@@ -63,6 +70,64 @@ constexpr std::string_view kPreBankVoiceRows = R"PREBANK(
         }
         with self.assertRaises(verify.BankError):
             verify.validate_active_voice_catalog([entry],source)
+
+    def test_voice_catalog_parser_reads_pre12_and_no_sound_rows(self):
+        source = r'''
+constexpr std::array<VoiceName, 2> kPre00Names{{
+    {"First A", "Dr"},
+    {"Second A", "Sc"},
+}};
+constexpr std::array<VoiceName, 6> kPre12DrumNames{{
+    {"Dr", "TechKt A"}, {"Dr", "ElctrKtA"}, {"Dr", "JnglKt A"},
+    {"Dr", "HpHpKt A"}, {"Dr", "8o8Kit A"}, {"Dr", "9o9Kit A"},
+}};
+constexpr std::string_view kPreBankVoiceRows = R"PREBANK(
+1|3|Sq|Kirmes B
+4|21|Fx|SwepnRn A
+5|21|Fx|SwepnRn B
+)PREBANK";
+constexpr std::string_view kPreBankNoSoundRows = R"PRENOSOUND(
+1|1
+2|65
+)PRENOSOUND";
+'''
+        pre00, named, pre12, silent = verify.parse_pre_voice_catalog(source)
+        self.assertEqual(pre00, 2)
+        self.assertEqual(named, {(1,3),(4,21),(5,21)})
+        self.assertEqual(pre12, 6)
+        self.assertEqual(silent, {(1,1),(2,65)})
+
+    def test_factory_validator_accepts_documented_no_sound_selector(self):
+        source = r'''
+constexpr std::array<VoiceName, 1> kPre00Names{{ {"First A", "Dr"} }};
+constexpr std::array<VoiceName, 6> kPre12DrumNames{{
+    {"Dr", "TechKt A"}, {"Dr", "ElctrKtA"}, {"Dr", "JnglKt A"},
+    {"Dr", "HpHpKt A"}, {"Dr", "8o8Kit A"}, {"Dr", "9o9Kit A"},
+}};
+constexpr std::string_view kPreBankVoiceRows = R"PREBANK(
+1|3|Sq|Kirmes B
+)PREBANK";
+constexpr std::string_view kPreBankNoSoundRows = R"PRENOSOUND(
+1|1
+)PRENOSOUND";
+'''
+        entry = {
+            "slot":1,"performance_name":"Test","active_layers":1,
+            "layer_voice_selectors":[
+                {"layer_index":0,"enabled":True,"bank_msb":0x3F,
+                 "bank_lsb":1,"program_change":0,"program_number":1},
+                {"layer_index":1,"enabled":False,"bank_msb":0x3F,
+                 "bank_lsb":1,"program_change":0,"program_number":1},
+                {"layer_index":2,"enabled":False,"bank_msb":0x3F,
+                 "bank_lsb":2,"program_change":0,"program_number":1},
+                {"layer_index":3,"enabled":False,"bank_msb":0x3F,
+                 "bank_lsb":3,"program_change":0,"program_number":1},
+            ]
+        }
+        result = verify.validate_active_voice_catalog([entry], source)
+        self.assertEqual(result["resolved_active_layer_references"], 0)
+        self.assertEqual(result["known_no_sound_active_layer_references"], 1)
+        self.assertEqual(result["unresolved_active_layer_references"], [])
 
     def test_bad_size_is_rejected(self):
         with self.assertRaises(verify.BankError):

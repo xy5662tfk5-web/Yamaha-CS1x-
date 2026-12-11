@@ -81,3 +81,12 @@ The Yamaha CS1x Data List's XG Normal Voice List provides an `EL` field for Bank
 This commit covers the alternative bank/program entries already catalogued by name (banks 1, 3, 6, 8, 12, 14, 16, 17, 18, 19, 20, 24 and 40). It does not yet encode every populated cell in the full Yamaha tables for banks 25, 27, 28, 32–39, 41–43, 45, 64–71 and 72/96–101; those entries need to be added before calling the complete alternative-bank matrix finished. The PRE00–PRE12 selector tables do not publish the XG `EL` field: PRE performance layer counts are a separate parameter and cannot be treated as AWM2 element counts. PRE `elementCount` therefore remains unknown rather than inheriting a Bank 0 value.
 
 Sources: Yamaha CS1x Data List, XG Normal Voice List (printed page 6): https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf#page=6 and https://www.manualslib.com/manual/341072/Yamaha-Cs1x.html?page=6. Yamaha's related XG voice-list format labels the same field as “Element number”: https://data.yamaha.com/files/download/other_assets/5/324895/P250E3.pdf#page=6.
+
+
+## Explicit No Sound cells and PRE12
+
+The Yamaha Data List uses a dedicated No Sound marking for empty PRE bank/program cells. For archived Performance selectors that target documented silent cells, the resolver now returns `VoiceResolveStatus::NoSound`: the selector is within a supported bank/program range, but it is a deliberately silent slot, not a missing sample-map entry. Sixty archived selector pairs are explicitly tagged this way; other unclassified cells remain `ValidBankNameNotCatalogued` until separately reviewed.
+
+The archive audit also exposed two populated entries missing from the earlier transcription: PRE04/program 21 = `Fx SwepnRn A` and PRE05/program 21 = `Fx SwepnRn B`. Both names are now in the PRE catalogue. PRE12 (MSB 63, LSB 12) is the separately documented six-kit drum bank and is checked as PRE12, not as an unknown bank.
+
+Source: Yamaha CS1x Data List, “Voices for Performances (Bank PRE 0–11)” and “Voices for Performances (Bank PRE 12),” printed pp. 12–14: https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf.

@@ -1046,7 +1046,7 @@ bool parseSmallNumber(std::string_view text, std::uint8_t& value) noexcept {
 bool isPreBankNoSound(std::uint8_t bank, std::uint8_t program) noexcept {
     std::size_t cursor = 0;
     while (cursor < kPreBankNoSoundRows.size()) {
-        const auto end = kPreBankNoSoundRows.find('\\n', cursor);
+        const auto end = kPreBankNoSoundRows.find('\n', cursor);
         const auto line = kPreBankNoSoundRows.substr(
             cursor, (end == std::string_view::npos ? kPreBankNoSoundRows.size() : end) - cursor);
         cursor = end == std::string_view::npos ? kPreBankNoSoundRows.size() : end + 1;

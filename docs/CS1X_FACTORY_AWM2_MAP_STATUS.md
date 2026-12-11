@@ -202,3 +202,8 @@ The strict Current Performance collection was compared with the recovered factor
 ## Expanded factory PRE selector coverage — 2026-12-11
 
 The full Performance Library archive was added to the factory-layer comparison. Eleven non-factory 128-slot banks yield 1,188 unique 317-byte records after SHA-256 deduplication and 2,512 active layer references. Together with strict individual Current Performance captures, 226 of the 314 factory PRE00–PRE03 selectors are now represented (71.97%); 88 still lack archive examples. There are 14 exact 41-byte factory layer payload matches across 13 selectors. This improves validation of the selector/layer parser, not the AWM2 Wave ID map. See [CS1x PRE library coverage](CS1X_PRE_LIBRARY_COVERAGE.md).
+
+
+## PRE voice-map reconciliation — 2026-12-11
+
+The full archive audit exposed 62 selectors that were not classified by the earlier PRE map. The official Data List identifies two as omitted named voices (PRE04/21 `SwepnRn A`, PRE05/21 `SwepnRn B`) and the other 60 as cells marked No Sound. The resolver now has an explicit `NoSound` status for these archived cells. PRE12 (LSB 12) is recognized as the documented six-kit drum bank; two LSB 127 archive selectors remain outside the documented PRE range. This closes the metadata accounting for all 903 observed PRE00–PRE12 selectors, but it does not supply their AWM2 Wave IDs or sample addresses.

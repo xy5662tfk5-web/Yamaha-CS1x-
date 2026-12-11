@@ -57,3 +57,17 @@ Coverage means that a PRE bank/program selector appears in at least one supplied
 
 
 CI note: the archive-inspection workflow runs both PRE layer audits after building the library archive and Current Performance catalog. Shell continuations in the audit commands are validated by the live workflow; edits to this workflow file also trigger the inspection job.
+
+
+## PRE voice-map reconciliation — 2026-12-11
+
+The latest runner report originally found 62 archived selectors that had neither a PRE name nor an explicit silent-slot classification. Review against the official Yamaha Data List resolves them:
+
+- PRE04/program 21 is `Fx SwepnRn A`; PRE05/program 21 is `Fx SwepnRn B`. Both have been added to `voice_map.cpp`.
+- The other 60 archive-used selector/program pairs point to cells marked No Sound in the Data List and are now explicitly classified as `VoiceResolveStatus::NoSound`.
+- LSB 12 is PRE12, the documented six-kit drum bank. The archive contains five of its six selectors.
+- LSB 127 remains unsupported and is retained as an unknown raw bank value.
+
+Expected accounting after this change: 903 selectors in documented PRE00–PRE12; 843 resolve to named voices; 60 are explicitly No Sound; none remain unresolved. The 71.97% factory selector archive-coverage metric is separate: it measures how many of the 314 factory PRE00–PRE03 selectors appear in the available Performance library.
+
+Source: official Yamaha CS1x Data List, printed pp. 12–14: https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf.
