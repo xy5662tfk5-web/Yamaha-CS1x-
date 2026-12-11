@@ -56,6 +56,19 @@ def sample_window(attack,loop,control):
     if not windows: windows.append(bnd(first))
     return min(x[0] for x in windows),max(x[1] for x in windows)
 
+def sample_data_span(anchor, attack, loop, control):
+    start_rel, end_rel = sample_window(attack, loop, control)
+    read_start = anchor + start_rel
+    read_end = anchor + end_rel
+    # Runtime metadata requires the loop anchor to be inside the encoded
+    # span. Compressed8 starts reading at anchor+1, so keep the anchor guard
+    # byte in dataAddress/encodedByteLength rather than starting after it.
+    data_address = min(anchor, read_start)
+    if data_address < 0 or read_end <= data_address:
+        raise BundleError("sample descriptor produces an invalid encoded data span")
+    return data_address, read_end - data_address, anchor, read_start, read_end
+
+
 def parse_voice_tables(d):
     voices=[]; starts=[]; pos=OV
     for vi in range(NV):
@@ -141,7 +154,8 @@ def build(input_zip,output):
         needed={"xr174c0.ic7","xq057c0.ic18","xq058c0.ic19"}
         if not needed.issubset(set(archive.namelist())):
             raise BundleError("ZIP must contain xr174c0.ic7, xq057c0.ic18 and xq058c0.ic19")
-        firmware=normalize_rom(archive.read("xr174c0.ic7"))
+        archive_firmware=archive.read("xr174c0.ic7")
+        firmware=normalize_rom(archive_firmware)
         wave1=archive.read("xq057c0.ic18")+archive.read("xq058c0.ic19")
     if len(wave1)!=WAVE_SIZE or crc32(wave1)!=WAVE_CRC or sha1(wave1)!=WAVE_SHA1:
         raise BundleError("ordered MU50 Wave ROM pair does not match known 4-MiB XR709A00 reference")
@@ -164,10 +178,10 @@ def build(input_zip,output):
                 high=min(element["key_high"],s["key_high"])
                 if low>high: continue
                 if s["format"] not in (0,1,2,3): continue
-                start_rel,end_rel=sample_window(s["attack"],s["loop"],s["control"])
-                start=s["anchor"]+start_rel; end=s["anchor"]+end_rel
-                if start<0 or end>WAVE_SIZE or end<=start:
-                    raise BundleError(f"descriptor {sample_index} span [{start:#x},{end:#x}) is outside Wave ROM1")
+                data_address, encoded_length, anchor, read_start, end = sample_data_span(
+                    s["anchor"], s["attack"], s["loop"], s["control"])
+                if read_start<0 or end>WAVE_SIZE or encoded_length<=0:
+                    raise BundleError(f"descriptor {sample_index} span [{data_address:#x},{end:#x}) is outside Wave ROM1")
                 if s["root"]>127: raise BundleError(f"descriptor {sample_index} root key is not a MIDI note")
                 used_samples.add(sample_index)
                 sample_id=f"mu50-bank0-sample-{sample_index:04d}"
@@ -186,13 +200,13 @@ def build(input_zip,output):
     samples=[]
     for i in sorted(used_samples):
         s=descriptors[i]
-        start_rel,end_rel=sample_window(s["attack"],s["loop"],s["control"])
-        start=s["anchor"]+start_rel; end=s["anchor"]+end_rel
+        data_address, encoded_length, anchor, read_start, end = sample_data_span(
+            s["anchor"], s["attack"], s["loop"], s["control"])
         fmt=("pcm16","pcm12","pcm8","compressed8")[s["format"]]
         source=f"MU50 v1.05 descriptor {i}; ordered MU50 Wave ROM pair/MU10 XR709A00 reference; not CS1x verified"
         samples.append("|".join([
-            f"mu50-bank0-sample-{i:04d}",f"MU50 descriptor {i}",f"0x{start:06X}",
-            f"0x{end-start:X}",f"0x{s['anchor']:06X}",str(s["attack"]),str(s["loop"]),
+            f"mu50-bank0-sample-{i:04d}",f"MU50 descriptor {i}",f"0x{data_address:06X}",
+            f"0x{encoded_length:X}",f"0x{anchor:06X}",str(s["attack"]),str(s["loop"]),
             fmt,f"0x{s['control']:02X}","hypothesis",source
         ]))
     (output/"samples.psv").write_text(
@@ -220,7 +234,15 @@ def build(input_zip,output):
     manifest={
         "status":"experimental MU50 v1.05 XG Normal Bank 0 reference bundle; hypothesis only",
         "programs":128,"voice_zones":len(zones),"sample_descriptors":len(samples),
+        "firmware_crc32":f"{crc32(archive_firmware):08X}",
+        "firmware_sha1":sha1(archive_firmware),
         "wave1_crc32":f"{crc32(wave1):08X}","wave1_sha1":sha1(wave1),
+        "bank0_programs":[
+            {"program":pc+1,"firmware_voice_index":voice_index,
+             "name":voices[voice_index]["name"],
+             "element_count":len(voices[voice_index]["elements"])}
+            for pc,voice_index in enumerate(bank0)
+        ],
         "wave2":"512-KiB all-FF placeholder; not a dump and not mapped",
         "bus_map":"hypothesis: Wave1 at 0x000000; not a traced CS1x IC20 address window",
         "root_pitch":"0x0800 baseline; descriptor root/fine and element note shift applied; hypothesis",
