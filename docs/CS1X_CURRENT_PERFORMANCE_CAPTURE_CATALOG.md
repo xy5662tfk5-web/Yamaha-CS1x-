@@ -71,3 +71,8 @@ The original firmware and Wave ROM dependencies remain open:
 - IC20 Wave ROM 1, 4 MiB, physical CS1x dump/hash comparison still pending;
 - IC21 Wave ROM 2, 512 KiB, no verified dump and no exact-target package pinout yet;
 - production SWP00 MA/MD and IC9/IC12 → CE/OE net trace still incomplete.
+
+
+## Cross-check against the recovered factory Preset bank
+
+The 181 strict Current Performance snapshots were deduplicated by exact source SHA-256 and compared with the recovered 128-slot factory bank at the complete 41-byte layer-payload level. Results and limits are recorded in [CS1x PRE layer payload cross-check](CS1X_PRE_LAYER_PAYLOAD_CROSSCHECK.md). The audit found archive examples for 54 of the 314 active factory PRE selectors and seven byte-identical layer records across six selectors. This is useful parser evidence, not an AWM2 sample map: it does not expose Wave IDs or the underlying PRE voice element descriptors.

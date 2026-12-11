@@ -273,3 +273,6 @@ A local-only generator now builds a 128-program MU50 XG Normal Bank 0 audition b
 ## Controlled CS1x Performance captures
 
 To research undocumented Performance parameters without guessing field names, compare two seven-packet SysEx snapshots with `tools/compare_cs1x_performance_dumps.py`. It validates packet framing/checksums and emits an exact byte-level JSON diff; only the known name and layer selector fields are interpreted. See [CS1x capture and diff workflow](docs/CS1X_CAPTURE_DIFF_WORKFLOW.md).
+
+
+For a byte-level comparison between the factory PRE layer records and archived Current Performance captures, see [CS1x PRE layer payload cross-check](docs/CS1X_PRE_LAYER_PAYLOAD_CROSSCHECK.md). The audit is deliberately separate from the missing AWM2 Wave ID map.

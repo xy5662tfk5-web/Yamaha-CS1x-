@@ -1,0 +1,56 @@
+# CS1x PRE layer payload cross-check
+
+Date: 2026-12-11
+
+## Result
+
+A byte-level comparison was performed between the verified 128-slot factory `Preset.bank` and the strict Current Performance archive catalog.
+
+| Measurement | Result |
+|---|---:|
+| Strict Current Performance snapshots | 181 |
+| Unique source SHA-256 snapshots | 87 |
+| Duplicate snapshot occurrences removed | 94 |
+| Layer rows after source deduplication | 348 |
+| MSB 0x3F layer rows in deduplicated archive | 284 |
+| Enabled MSB 0x3F layer rows | 180 |
+| Active factory layer references | 314 |
+| Factory PRE selectors with archive examples | 54 (17.2%) |
+| Factory PRE selectors without archive examples | 260 |
+| Archive rows for overlapping factory selectors | 87 |
+| Byte-identical 41-byte factory payload matches | 7 across 6 selectors |
+
+### Coverage by factory bank
+
+| Bank | Factory selectors | Archive examples | Exact payload matches |
+|---|---:|---:|---:|
+| PRE00 | 128 | 32 | 1 |
+| PRE01 | 111 | 13 | 4 |
+| PRE02 | 51 | 6 | 1 |
+| PRE03 | 24 | 3 | 1 |
+
+The six selectors with at least one complete byte-identical layer payload are PRE00/program 121, PRE01/programs 38, 63 and 121, PRE02/program 121, and PRE03/program 121. PRE01/program 38 has two exact occurrences; the other five selectors have one each.
+
+The Current Performance archive also contains two selectors with Bank MSB 0x3F and Bank LSB 0x0C. They are preserved as raw selectors and are **not** called PRE12: the known CS1x voice catalogue currently documents PRE00–PRE11.
+
+## How to reproduce
+
+The `inspect-assets.yml` workflow now runs:
+
+```sh
+python3 tools/audit_cs1x_pre_layer_payloads.py \
+  --catalog build/td01-review/current-performance-catalog/catalog.json \
+  --factory-bank build/asset-review/cs1x_editor_lha/CS1xEditor/Banks/Preset.bank \
+  --json-report build/td01-review/pre-layer-payload-crosscheck/report.json \
+  --markdown build/td01-review/pre-layer-payload-crosscheck/report.md
+```
+
+The tool validates the factory bank against its pinned SHA-256 and all 896 Yamaha SysEx packet checksums. It then deduplicates Current Performance snapshots by source SHA-256, checks that the parsed selector metadata agrees with the raw first three layer bytes, and compares the full 41-byte layer payload.
+
+## Interpretation boundary
+
+A byte-identical match proves only that the Performance layer record is byte-identical to the factory layer record. It does not recover the underlying PRE voice's AWM2 element count, Wave IDs, sample addresses, root-key/velocity zones, loop points or SWP00 register program.
+
+A difference for the same PRE selector can be a Performance-layer override rather than a different underlying voice. Missing examples are archive-coverage gaps, not proof of missing factory voices. The 181 snapshots contain only 87 unique source hashes, so duplicate archive copies are not counted as independent observations.
+
+This audit improves our ability to validate layer parsing and collect representative captures. The decisive missing evidence remains the CS1x IC15 main program ROM (1 MiB) and physical IC20/IC21 Wave ROM reads or equivalent verified dumps.

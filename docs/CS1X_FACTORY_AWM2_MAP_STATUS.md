@@ -192,3 +192,8 @@ The H8 disassembler now includes a generic 1-MiB H8/300H Advanced-mode input pro
 
 Source: Yamaha CS1x Service Manual, circuit/parts diagrams (IC11, IC15, IC20 and IC21):
 https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=52
+
+
+## Archive payload cross-check update — 2026-12-11
+
+The strict Current Performance collection was compared with the recovered factory Preset bank. 54 of 314 active factory PRE selectors have at least one archive example (17.2%); seven 41-byte layer records across six selectors are byte-identical. This validates only the layer payloads. It does not infer Wave IDs or AWM2 elements. See [CS1x PRE layer payload cross-check](CS1X_PRE_LAYER_PAYLOAD_CROSSCHECK.md); the `inspect-assets.yml` workflow now regenerates the report on every relevant asset or tool change.
