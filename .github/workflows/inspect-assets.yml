@@ -112,18 +112,18 @@ jobs:
             --selectors-csv build/td01-review/current-performance-catalog/selectors.csv
       - name: Cross-check current layer payloads against factory PRE records
         run: |
-          python3 tools/audit_cs1x_pre_layer_payloads.py \\
-            --catalog build/td01-review/current-performance-catalog/catalog.json \\
-            --factory-bank build/asset-review/cs1x_editor_lha/CS1xEditor/Banks/Preset.bank \\
-            --json-report build/td01-review/pre-layer-payload-crosscheck/report.json \\
+          python3 tools/audit_cs1x_pre_layer_payloads.py \
+            --catalog build/td01-review/current-performance-catalog/catalog.json \
+            --factory-bank build/asset-review/cs1x_editor_lha/CS1xEditor/Banks/Preset.bank \
+            --json-report build/td01-review/pre-layer-payload-crosscheck/report.json \
             --markdown build/td01-review/pre-layer-payload-crosscheck/report.md
       - name: Cross-check factory PRE selectors against all archived banks and Current snapshots
         run: |
-          python3 tools/audit_cs1x_pre_library_coverage.py \\
-            --library-zip build/td01-review/CS1x-Performance-Library-Verified.zip \\
-            --factory-bank build/asset-review/cs1x_editor_lha/CS1xEditor/Banks/Preset.bank \\
-            --current-catalog build/td01-review/current-performance-catalog/catalog.json \\
-            --json-report build/td01-review/pre-library-coverage/report.json \\
+          python3 tools/audit_cs1x_pre_library_coverage.py \
+            --library-zip build/td01-review/CS1x-Performance-Library-Verified.zip \
+            --factory-bank build/asset-review/cs1x_editor_lha/CS1xEditor/Banks/Preset.bank \
+            --current-catalog build/td01-review/current-performance-catalog/catalog.json \
+            --json-report build/td01-review/pre-library-coverage/report.json \
             --markdown build/td01-review/pre-library-coverage/report.md
       - name: Recover CRLF-derived candidates against checksum-valid same-name references
         run: python3 tools/recover_cs1x_crlf_duplicates.py --candidates build/td01-review/performance-collection/crlf_recovery_candidates --references build/asset-review/performances_zip/Performances --out build/td01-review/performance-collection/crlf_recovered_checksum_valid --json build/td01-review/crlf_recovery_report.json --markdown build/td01-review/crlf_recovery_report.md
