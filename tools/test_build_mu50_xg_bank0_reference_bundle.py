@@ -17,8 +17,7 @@ class Mu50XgBank0BuilderTests(unittest.TestCase):
         self.assertEqual(builder.sample_window(10, 20, 0xC3), (-9, 21))
 
     def test_compressed8_span_keeps_loop_anchor_guard_byte(self):
-        data_address, encoded_length, anchor, read_start, read_end = \\
-            builder.sample_data_span(0x001000, 0, 2705, 0xDF)
+        data_address, encoded_length, anchor, read_start, read_end = builder.sample_data_span(0x001000, 0, 2705, 0xDF)
         self.assertEqual(data_address, anchor)
         self.assertEqual(read_start, anchor + 1)
         self.assertEqual(data_address + encoded_length, read_end)
