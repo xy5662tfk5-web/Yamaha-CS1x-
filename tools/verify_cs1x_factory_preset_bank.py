@@ -160,8 +160,16 @@ def parse_pre_voice_catalog(source: str) -> tuple[int, set[tuple[int, int]]]:
     pre00_entries = re.findall(
         r'\{\s*"[^"]*"\s*,\s*"[^"]*"\s*\}', pre00_match.group(1)
     )
-    if len(pre00_entries) != 128:
-        raise BankError(f"expected 128 PRE00 names, found {len(pre00_entries)}")
+    declared_count_match = re.search(
+        r"std::array<VoiceName,\s*(\d+)>\s+kPre00Names", source
+    )
+    if not declared_count_match:
+        raise BankError("cannot read the declared PRE00 array size")
+    declared_count = int(declared_count_match.group(1))
+    if len(pre00_entries) != declared_count:
+        raise BankError(
+            f"PRE00 array declares {declared_count} names but contains {len(pre00_entries)}"
+        )
 
     pre_rows_match = re.search(
         r'kPreBankVoiceRows\s*=\s*R"PREBANK\(([\s\S]*?)\)PREBANK"',
