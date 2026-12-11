@@ -79,7 +79,7 @@ The selected Performance must have at least one voice zone for every unmuted lay
 
 ## Evidence policy and activation
 
-Cs1xRuntimeSession::loadBundleDirectory(path, false, &error) is the production/default policy: all bus windows, sample records, voice zones and control profiles must be schematic_verified or dump_verified. The explicit true override exists for unit tests and controlled development fixtures only; native wrappers must not silently enable it.
+Cs1xRuntimeSession::loadBundleDirectory(path, false, &error) is the strict verified policy: all bus windows, sample records, voice zones and control profiles must be schematic_verified or dump_verified. The explicit true policy is reserved for clearly labelled experimental/reference audition. The Standalone exposes this only through **File → Load MU50 Wave ROM1 Reference Bundle…**. The AU intentionally accepts an explicitly installed reference bundle from its standard RuntimeBundle directory by calling `loadBundleDirectory(..., true, ...)`; it marks its factory-preset names **HYPOTHESIS / CROSS-MODEL**. Do not describe or use that mode as a verified CS1x runtime.
 
 The load sequence is:
 
@@ -93,7 +93,15 @@ The load sequence is:
 8. Parse all four Performance and sixteen Multi release-speed bytes; no defaults are supplied.
 9. Materialize the verified 16 MiB SWP00 logical address space, install it, attach the dispatcher and prepare bounded held-note capacity before audio starts.
 
-The native AU and Standalone wrappers are connected to this session. During host initialization they resolve the bundle directory, create a `Cs1xRuntimeSession`, and call `loadBundleDirectory(..., false, ...)`; hypothesis-only assets are therefore rejected in production. When a valid bundle is loaded, AU render and Standalone/CoreAudio render call the shared session's `renderInterleaved()` path. When no valid bundle is available, the hosts retain the clearly labelled Audition Tone fallback. The test bundle is generated locally by the test and is not Yamaha ROM/sample data. This integration proves the host-to-core route, not factory sound fidelity: no verified physical CS1x ROM dump, production bus map, complete AWM2 catalogue or measured voice calibration is included.
+The native AU and Standalone wrappers use the same `Cs1xRuntimeSession` renderer. The Standalone's **Load Verified Runtime Bundle…** path calls the strict policy (`allowHypothesis=false`), while its separately labelled MU50 reference menu explicitly opts into `allowHypothesis=true`. The AU loads the bundle from its standard location during `Initialize()` with the experimental policy enabled so a user-installed MU50 reference package can be auditioned; its factory-preset labels include **HYPOTHESIS / CROSS-MODEL**. With no valid bundle, both hosts retain the clearly labelled Audition Tone fallback. This integration proves the host-to-core route, not factory sound fidelity: no verified physical CS1x ROM dump, production bus map, complete CS1x AWM2 catalogue or measured CS1x voice calibration is included.
+
+## What can be auditioned today
+
+- **MU50 XG Normal Bank 0 reference:** the experimental builder can export 128 MU50 Bank 0 programs using the real 4-MiB MU50 Wave ROM1 pair and MU50 v1.05 firmware descriptors. The generated Performance bank is a transport harness, not a CS1x factory Performance bank. Bus placement, provisional SWP00 controls and the unused 512-KiB Wave2 placeholder remain hypothesis-only.
+- **Saved Grand Piano reference package:** `MU50-Wave1-Reference-Bundle-loadfix.zip` contains one playable MU50 Grand Piano reference voice with 14 note zones/descriptors. It is not 128 original CS1x factory presets.
+- **CS1x factory Performance bank:** the 128 parameter records and their PRE selectors can be listed and selected as data, but they cannot render authentic factory voices until the CS1x-specific AWM2 element/sample maps and verified SWP00 controls are supplied. Presets without a voice map are labelled **AWM2 MAP MISSING** and do not invent audio.
+
+These are three different states and must remain visibly distinct in the AU/Standalone UI and documentation.
 
 ## Current hardware limitation
 
@@ -108,7 +116,7 @@ Both native hosts consult the same location during initialization:
 2. Otherwise, the standard per-user directory is:
    ~/Library/Application Support/Yamaha CS1x/RuntimeBundle
 
-Copy the verified files into that directory (or point CS1X_RUNTIME_BUNDLE at another directory) before launching the DAW or Standalone app. The AU and Standalone pass the same production evidence policy to the loader: hypothesis-only records are never accepted. When no valid bundle exists, the current development Audition Tone remains available.
+For a verified CS1x package, copy only evidence-verified files into this directory. For experimental MU50 audition, copy the complete MU50 Wave1 reference bundle here deliberately, then restart Logic; the AU will accept its hypothesis-only entries and identify its presets as **HYPOTHESIS / CROSS-MODEL**. Do not mix the experimental reference files with a verified CS1x bundle. When no valid bundle exists, the current development Audition Tone remains available.
 
 The Standalone application also provides **File → Load Verified Runtime Bundle…** (Shift-Command-O). Select the bundle directory directly; do not select individual files. Before replacing a running session it stops CoreAudio and disconnects CoreMIDI, validates the selected directory using the same production policy, and then installs the new session. A rejected bundle leaves the previous session active. The window title distinguishes “Verified Runtime” from “Audition Tone”. The AU continues to use the environment variable or standard Application Support directory because loading is configured when the Audio Unit instance is created.
 
