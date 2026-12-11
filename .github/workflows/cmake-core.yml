@@ -36,6 +36,10 @@ jobs:
         run: python3 -m unittest discover -s tools -p 'test_build_mu50_xg_bank0_reference_bundle.py' -v
       - name: Test MU50 H8 lookup table audit helpers
         run: python3 -m unittest discover -s tools -p 'test_audit_mu50_h8_tables.py' -v
+      - name: Test CS1x factory PRE layer voice catalogue verifier
+        run: python3 -m unittest discover -s tools -p 'test_verify_cs1x_factory_preset_bank.py' -v
+      - name: Test CS1x factory PRE layer voice catalogue verifier
+        run: python3 -m unittest discover -s tools -p 'test_verify_cs1x_factory_preset_bank.py' -v
 
   build-and-test-macos-intel:
     runs-on: macos-15-intel
