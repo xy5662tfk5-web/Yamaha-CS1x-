@@ -6,6 +6,7 @@ import csv
 import hashlib
 import json
 import pathlib
+import re
 import sys
 
 BANK_SIZE = 40576
@@ -152,6 +153,74 @@ def verify_reference(entries: list[dict], reference_path: pathlib.Path) -> None:
                 raise BankError(f"Data List reference mismatch at slot {i+1}: {actual} != {wanted}")
         raise BankError(f"reference must contain 128 rows, received {len(expected)}")
 
+def parse_pre_voice_catalog(source: str) -> tuple[int, set[tuple[int, int]]]:
+    pre00_match = re.search(r"kPre00Names\s*\{\{([\s\S]*?)\}\};", source)
+    if not pre00_match:
+        raise BankError("voice_map.cpp does not contain the PRE00 name catalog")
+    pre00_entries = re.findall(
+        r'\{\s*"[^"]*"\s*,\s*"[^"]*"\s*\}', pre00_match.group(1)
+    )
+    if len(pre00_entries) != 128:
+        raise BankError(f"expected 128 PRE00 names, found {len(pre00_entries)}")
+
+    pre_rows_match = re.search(
+        r'kPreBankVoiceRows\s*=\s*R"PREBANK\(([\s\S]*?)\)PREBANK"',
+        source,
+    )
+    if not pre_rows_match:
+        raise BankError("voice_map.cpp does not contain the PRE01..PRE11 catalog")
+    rows = set()
+    for line in pre_rows_match.group(1).splitlines():
+        match = re.match(r"\s*(\d+)\|(\d+)\|([^|]+)\|(.+?)\s*$", line)
+        if match:
+            rows.add((int(match.group(1)), int(match.group(2))))
+    return len(pre00_entries), rows
+
+
+def validate_active_voice_catalog(entries: list[dict], voice_map_source: str) -> dict:
+    pre00_count, pre_rows = parse_pre_voice_catalog(voice_map_source)
+    active = [
+        (entry, selector)
+        for entry in entries
+        for selector in entry["layer_voice_selectors"]
+        if selector["enabled"]
+    ]
+    unresolved = []
+    resolved = 0
+    for entry, selector in active:
+        bank = selector["bank_lsb"]
+        program = selector["program_number"]
+        is_named = (
+            1 <= program <= pre00_count
+            if bank == 0
+            else (bank, program) in pre_rows
+        )
+        if selector["bank_msb"] != 0x3F or not is_named:
+            unresolved.append({
+                "slot":entry["slot"],
+                "performance_name":entry["performance_name"],
+                "layer_index":selector["layer_index"],
+                "bank_msb":selector["bank_msb"],
+                "bank_lsb":bank,
+                "program_number":program,
+            })
+        else:
+            resolved += 1
+    if unresolved:
+        preview = unresolved[:10]
+        raise BankError(
+            f"{len(unresolved)} active factory PRE selectors are missing from "
+            f"voice_map.cpp; first unresolved entries: {preview}"
+        )
+    return {
+        "pre00_name_count":pre00_count,
+        "pre01_to_pre11_catalog_entries":len(pre_rows),
+        "active_layer_references":len(active),
+        "resolved_active_layer_references":resolved,
+        "unresolved_active_layer_references":unresolved,
+    }
+
+
 def main() -> int:
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bank",type=pathlib.Path,required=True)
@@ -162,6 +231,10 @@ def main() -> int:
         data=args.bank.read_bytes()
         entries=parse_bank(data)
         verify_reference(entries,args.reference)
+        voice_map_path=pathlib.Path(__file__).resolve().parents[1] / "src" / "voice_map.cpp"
+        voice_map_coverage=validate_active_voice_catalog(
+            entries, voice_map_path.read_text(encoding="utf-8")
+        )
         report={
             "status":"verified",
             "size_bytes":len(data),
@@ -171,6 +244,7 @@ def main() -> int:
             "checksums_valid":True,
             "names_and_active_layers_match_reference":True,
             "layer_voice_map_audit":layer_voice_map_summary(entries),
+            "voice_catalog_coverage":voice_map_coverage,
             "first":entries[0],
             "last":entries[-1]
         }

@@ -12,6 +12,58 @@ class FactoryPresetBankVerifierTests(unittest.TestCase):
         self.assertEqual(len(verify.PACKET_LENGTHS), 7)
         self.assertEqual(verify.PACKET_COUNTS, (0x2E,0x15,0x09,0x29,0x29,0x29,0x29))
 
+    def test_pre_voice_catalog_resolves_every_active_factory_selector(self):
+        source = '''
+constexpr std::array<VoiceName, 2> kPre00Names{{
+    {"First A", "Dr"},
+    {"Second A", "Sc"},
+}};
+constexpr std::string_view kPreBankVoiceRows = R"PREBANK(
+1|2|Sc|Second B
+2|2|Sc|Second C
+)PREBANK";
+'''
+        selectors = [
+            {"layer_index":0,"enabled":True,"bank_msb":0x3F,
+             "bank_lsb":0,"program_change":1,"program_number":2},
+            {"layer_index":1,"enabled":True,"bank_msb":0x3F,
+             "bank_lsb":1,"program_change":1,"program_number":2},
+            {"layer_index":2,"enabled":False,"bank_msb":0x3F,
+             "bank_lsb":2,"program_change":1,"program_number":2},
+            {"layer_index":3,"enabled":False,"bank_msb":0x3F,
+             "bank_lsb":3,"program_change":1,"program_number":2},
+        ]
+        entries = [{
+            "slot":2,"performance_name":"Sin*Arp","active_layers":2,
+            "layer_voice_selectors":selectors
+        }]
+        coverage=verify.validate_active_voice_catalog(entries,source)
+        self.assertEqual(coverage["pre00_name_count"],2)
+        self.assertEqual(coverage["pre01_to_pre11_catalog_entries"],2)
+        self.assertEqual(coverage["active_layer_references"],2)
+        self.assertEqual(coverage["resolved_active_layer_references"],2)
+
+    def test_pre_voice_catalog_rejects_missing_active_selector(self):
+        source = '''
+constexpr std::array<VoiceName, 1> kPre00Names{{
+    {"First A", "Dr"},
+}};
+constexpr std::string_view kPreBankVoiceRows = R"PREBANK(
+1|2|Sc|Second B
+)PREBANK";
+'''
+        entry = {
+            "slot":2,"performance_name":"Test","active_layers":2,
+            "layer_voice_selectors":[
+                {"layer_index":0,"enabled":True,"bank_msb":0x3F,
+                 "bank_lsb":0,"program_change":1,"program_number":2},
+                {"layer_index":1,"enabled":True,"bank_msb":0x3F,
+                 "bank_lsb":2,"program_change":1,"program_number":2},
+            ]
+        }
+        with self.assertRaises(verify.BankError):
+            verify.validate_active_voice_catalog([entry],source)
+
     def test_bad_size_is_rejected(self):
         with self.assertRaises(verify.BankError):
             verify.parse_bank(b"bad")
