@@ -130,6 +130,12 @@ def parse_samples(b):
     for i in range(N["samples"]):
         p = O["samples"] + i * 16
         d = b[p:p + 16]
+        # Preserve the raw 24-bit descriptor fields independently of the
+        # 16-bit counters modelled by the native SWP00 start/loop registers.
+        # SXG-Create-NF reads bytes +3..+5 and +6..+8 as 24-bit source offsets;
+        # MAME's SWP00 streaming block stores m_start/m_loop as uint16.
+        source_field_3_5_u24 = int.from_bytes(d[3:6], "big")
+        source_field_6_8_u24 = int.from_bytes(d[6:9], "big")
         attack, loop = u16(d, 4), u16(d, 7)
         fmt, anchor = d[12] >> 6, int.from_bytes(d[9:12], "big")
         if fmt == 1:
@@ -143,6 +149,10 @@ def parse_samples(b):
         rows.append({
             "index": i, "offset": p, "attenuation": d[0],
             "root_key": s8(d[1]), "fine_tune": s8(d[2]),
+            "source_field_3_5_u24": source_field_3_5_u24,
+            "source_field_6_8_u24": source_field_6_8_u24,
+            "swp00_start_register_samples": attack,
+            "swp00_loop_register_samples": loop,
             "attack_samples": attack, "loop_samples": loop,
             "loop_anchor": anchor, "format_code": fmt, "format": encoding,
             "format_parameter": d[12] & 63, "unknown_byte_13": d[13],
@@ -217,6 +227,12 @@ def parse_decoded(b):
                 fmt: sum(s["format"] == fmt for s in samples)
                 for fmt in ("pcm12", "pcm8", "dpcm8", "reserved")
             },
+            "source_field_3_5_nonzero_upper_byte_count": sum(
+                s["source_field_3_5_u24"] > 0xFFFF for s in samples
+            ),
+            "source_field_6_8_nonzero_upper_byte_count": sum(
+                s["source_field_6_8_u24"] > 0xFFFF for s in samples
+            ),
         },
     }
 

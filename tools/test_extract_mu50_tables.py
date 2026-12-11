@@ -4,7 +4,7 @@ import unittest
 
 from extract_mu50_tables import (
     ROM_SIZE, O, N, ExtractionError, audit_wave1, parse_decoded,
-    parse_sample_sets, read_rom, swap_words,
+    parse_sample_sets, parse_samples, read_rom, swap_words,
 )
 
 
@@ -65,6 +65,20 @@ class Mu50TableExtractorTests(unittest.TestCase):
         self.assertIsNone(r["program_maps"]["xg_bank_selectors"][2]["program_bank_index"])
         self.assertEqual(r["program_maps"]["program_banks"][0]["programs"][0]["voice_index"], 0)
         self.assertEqual(r["program_maps"]["program_banks"][1]["programs"][0]["voice_index"], 1)
+
+    def test_preserves_source_u24_fields_and_native_swp00_u16_counters(self):
+        b = bytearray(fixture())
+        p = O["samples"]
+        b[p + 3:p + 6] = bytes((0x01, 0x02, 0x03))
+        b[p + 6:p + 9] = bytes((0x04, 0x05, 0x06))
+        sample = parse_samples(bytes(b))[0]
+        self.assertEqual(sample["source_field_3_5_u24"], 0x010203)
+        self.assertEqual(sample["source_field_6_8_u24"], 0x040506)
+        self.assertEqual(sample["swp00_start_register_samples"], 0x0203)
+        self.assertEqual(sample["swp00_loop_register_samples"], 0x0506)
+        # Legacy names remain aliases for the native 16-bit register counts.
+        self.assertEqual(sample["attack_samples"], 0x0203)
+        self.assertEqual(sample["loop_samples"], 0x0506)
 
     def test_unaligned_sample_pointer_is_rejected(self):
         b = bytearray(fixture())
