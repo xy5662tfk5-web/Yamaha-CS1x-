@@ -220,7 +220,7 @@ def add_current_catalog(rows, catalog_path: pathlib.Path | None) -> dict[str, An
             if not enabled or key[0] != 0x3F:
                 continue
             active_pre_rows += 1
-            rows[key].append({
+            rows.setdefault(key, []).append({
                 "source_kind":"current_capture", "source_sha256":digest,
                 "source_file":filename, "performance_name":name,
                 "slot":None, "layer":int(layer.get("layer", 0)), "payload":payload,
