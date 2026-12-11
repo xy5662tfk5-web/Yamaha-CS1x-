@@ -147,7 +147,7 @@ jobs:
           cp ../resources/user-performances/README-LD_MegaHook.txt CS1x-AU-LD-MegaHook-Installer/
           cp ../resources/factory-performances/CS1x_Factory_Preset_Bank.reference.csv CS1x-AU-LD-MegaHook-Installer/
           gzip -dc ../resources/factory-performances/CS1x_Factory_Preset_Bank.bank.gz > CS1x-AU-LD-MegaHook-Installer/CS1x_Factory_Preset_Bank.bank
-          chmod +x CS1x-AU-LD_MegaHook-Installer/Install-CS1x-AU-LD_MegaHook.command
+          chmod +x CS1x-AU-LD-MegaHook-Installer/Install-CS1x-AU-LD_MegaHook.command
           /usr/bin/ditto -c -k --keepParent CS1x-AU-LD-MegaHook-Installer CS1x-AU-LD-MegaHook-Intel-Installer.zip
       - name: Upload Intel Audio Unit + LD_MegaHook installer
         uses: actions/upload-artifact@v4
