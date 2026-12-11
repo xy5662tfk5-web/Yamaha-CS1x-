@@ -7,11 +7,11 @@ import zipfile
 
 try:
     from tools.audit_cs1x_pre_library_coverage import (
-        AuditError, analyze, normalize_bank_blob, parse_library_banks,
+        AuditError, analyze, normalize_bank_blob, parse_library_banks, summarize_voice_catalog,
     )
 except ModuleNotFoundError:
     from audit_cs1x_pre_library_coverage import (
-        AuditError, analyze, normalize_bank_blob, parse_library_banks,
+        AuditError, analyze, normalize_bank_blob, parse_library_banks, summarize_voice_catalog,
     )
 
 
@@ -106,7 +106,6 @@ class PreLibraryCoverageTests(unittest.TestCase):
         self.assertEqual(report["combined_summary"]["exact_factory_payload_match_rows"], 1)
 
     def test_archive_selector_coverage_is_checked_against_pre_voice_map(self):
-        from audit_cs1x_pre_library_coverage import summarize_voice_catalog
         rows = {
             (0x3F, 0, 2): [{"source_file":"a.syx"}],
             (0x3F, 1, 3): [{"source_file":"b.syx"}],
