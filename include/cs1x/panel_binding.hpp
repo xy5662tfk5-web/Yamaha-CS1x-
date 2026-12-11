@@ -5,6 +5,7 @@
 #include "cs1x/swp00_midi_event_queue.hpp"
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -75,7 +76,9 @@ public:
 
     Cs1xPanelMode mode() const noexcept { return mode_; }
     // Last active sound engine. Utility is a panel page, not a third voice engine.
-    Cs1xPanelMode audioMode() const noexcept { return audioMode_; }
+    Cs1xPanelMode audioMode() const noexcept {
+        return audioMode_.load(std::memory_order_acquire);
+    }
     // Attach once the voice dispatcher and verified calibration tables exist.
     // The dispatcher must outlive this binding.
     void attachVoiceDispatcher(Swp00VoiceDispatcher* dispatcher) noexcept;
@@ -208,7 +211,7 @@ private:
     std::array<PerformanceLayer, 4> baseLayers_{};
     std::array<std::uint8_t, 6> knobValues_{};
     Cs1xPanelMode mode_{Cs1xPanelMode::Performance};
-    Cs1xPanelMode audioMode_{Cs1xPanelMode::Performance};
+    std::atomic<Cs1xPanelMode> audioMode_{Cs1xPanelMode::Performance};
     std::uint8_t midiChannel_{};
     std::uint8_t selectedLayer_{};
     std::uint8_t selectedPart_{};

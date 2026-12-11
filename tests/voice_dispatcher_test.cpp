@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <new>
+#include <memory>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -102,7 +103,7 @@ void addSyntheticSample(Awm2SampleMap& samples, Swp00WaveBusMap& bus) {
     sample.loopSamples = 0;
     sample.format = Swp00SampleFormat::Pcm16;
     sample.formatControl = 0x00;
-    sample.evidence = WaveMapEvidence::DumpVerified;
+    sample.evidence = WaveMapEvidence::Hypothesis;
     sample.sourceNote = "synthetic fixture only; not a Yamaha sample dump";
     assert(samples.add(sample, bus, true).valid());
 }
@@ -121,7 +122,7 @@ void addProgramZone(Awm2VoiceMap& voices, std::uint8_t program, bool withControl
     zone.rootKey = 60;
     zone.rootPitchWord = 0x0f00;
     zone.sampleId = "dispatcher-sample";
-    zone.evidence = WaveMapEvidence::DumpVerified;
+    zone.evidence = WaveMapEvidence::Hypothesis;
     zone.sourceNote = "synthetic mapping fixture only";
     if (withControlProfile) {
         Awm2VoiceControlBlock controls;
@@ -253,7 +254,8 @@ int main() {
     assert(voices.addZone(overflowControlZone) ==
            Awm2VoiceMapStatus::InvalidZone);
 
-    Swp00 swp;
+    auto swpStorage = std::make_unique<Swp00>();
+    Swp00& swp = *swpStorage;
     // Seed channel envelope defaults so the dispatcher must restore these
     // after a release write overwrites Decay Speed/Level.
     for (std::uint8_t channel = 0; channel < 32; ++channel) {
@@ -275,7 +277,8 @@ int main() {
 
     // Explicit setup-time reservation bounds internal held-note storage.
     // The second note is rejected before it can key on or consume a voice.
-    Swp00 capacitySwp;
+    auto capacitySwpStorage = std::make_unique<Swp00>();
+    Swp00& capacitySwp = *capacitySwpStorage;
     Swp00VoiceDispatcher capacityDispatcher(
         capacitySwp, voices, samples, bus);
     assert(capacityDispatcher.prepareRealtimeCapacity(1, 3));
@@ -349,10 +352,25 @@ int main() {
         assert(capacityDispatcher.availablePreparedHeldNoteSlots() == 2);
     }
 
+    // Replacing the runtime clears active note bookkeeping without discarding
+    // the preallocated realtime storage that the new ROM/maps will reuse.
+    const auto beforeRuntimeReset = capacityDispatcher.noteOn(
+        performance, 0, 75, 100, true);
+    assert(beforeRuntimeReset.status == Swp00NoteOnStatus::Started);
+    assert(capacityDispatcher.heldNoteCount() == 1);
+    assert(capacityDispatcher.availablePreparedHeldNoteSlots() == 1);
+    capacitySwp.reset();
+    capacityDispatcher.resetForRuntimeReplacement();
+    assert(capacityDispatcher.heldNoteCount() == 0);
+    assert(capacityDispatcher.hasPreparedRealtimeCapacity());
+    assert(capacityDispatcher.availablePreparedHeldNoteSlots() == 2);
+    assert(capacityDispatcher.stolenReleaseTailCount() == 0);
+
     // Caller-owned Note Off storage survives repeated releases. Seed a
     // long diagnostic string in slot 0; successful release writes back into
     // that slot without discarding its existing capacity.
-    Swp00 noteOffReuseSwp;
+    auto noteOffReuseSwpStorage = std::make_unique<Swp00>();
+    Swp00& noteOffReuseSwp = *noteOffReuseSwpStorage;
     Swp00VoiceDispatcher noteOffReuseDispatcher(
         noteOffReuseSwp, voices, samples, bus);
     assert(noteOffReuseDispatcher.prepareRealtimeCapacity(1, 3));
@@ -394,7 +412,8 @@ int main() {
 
     // Only an explicitly installed DumpVerified transfer curve may
     // replace a baseline per-voice SWP00 control byte.
-    Swp00 calibratedSwp;
+    auto calibratedSwpStorage = std::make_unique<Swp00>();
+    Swp00& calibratedSwp = *calibratedSwpStorage;
     for (std::uint8_t channel = 0; channel < 32; ++channel) {
         calibratedSwp.write_register(channelRegister(0x28, channel), 0x03);
         calibratedSwp.write_register(channelRegister(0x29, channel), 0x10);
@@ -437,6 +456,308 @@ int main() {
 
     const std::array<std::uint8_t, 4> calibratedRelease{{0x20, 0, 0, 0}};
     assert(calibratedDispatcher.noteOff(3, 60, calibratedRelease).releasedVoiceCount == 1);
+
+    // A single Performance layer with two simultaneous AWM2 elements
+    // allocates two SWP00 channels and retains both in one held-note group.
+    Awm2VoiceMap multiElementVoices;
+    addProgramZone(multiElementVoices, 1);
+    Awm2VoiceZone secondElement = multiElementVoices.zones().front();
+    secondElement.id = "dispatcher-program-1-element-1";
+    secondElement.elementIndex = 1;
+    secondElement.sourceNote = "synthetic second-element fixture only";
+    assert(multiElementVoices.addZone(secondElement) == Awm2VoiceMapStatus::Prepared);
+
+    auto multiElementSwpStorage = std::make_unique<Swp00>();
+    Swp00& multiElementSwp = *multiElementSwpStorage;
+    Swp00VoiceDispatcher multiElementDispatcher(
+        multiElementSwp, multiElementVoices, samples, bus);
+    assert(multiElementDispatcher.prepareRealtimeCapacity(1, 4));
+    auto multiElementPerformance = makePerformance(1);
+    multiElementPerformance.common.pitchBendControl = 0x40;
+    const auto multiElementStart = multiElementDispatcher.noteOn(
+        multiElementPerformance, 9, 60, 100, true);
+    assert(multiElementStart.status == Swp00NoteOnStatus::Started);
+    assert(multiElementStart.startedVoiceCount == 2);
+    assert(multiElementStart.layers.size() == 1);
+    assert(multiElementStart.layers[0].status == Swp00LayerDispatchStatus::Started);
+    assert(multiElementStart.layers[0].elementCount == 2);
+    assert(multiElementStart.layers[0].elementChannels[0] == 0);
+    assert(multiElementStart.layers[0].elementChannels[1] == 1);
+    assert(multiElementStart.layers[0].elementZoneIds[0] == "dispatcher-program-1");
+    assert(multiElementStart.layers[0].elementZoneIds[1] ==
+           "dispatcher-program-1-element-1");
+    assertMode(multiElementSwp, 0, 0);
+    assertMode(multiElementSwp, 1, 0);
+    const auto multiElementBend = multiElementDispatcher.dispatchPerformancePitchBend(
+        multiElementPerformance, 9, 0x7f, 0x7f);
+    assert(multiElementBend.accepted);
+    assert(multiElementBend.updatedVoiceCount == 2);
+    const std::array<std::uint8_t, 4> multiElementRelease{{0x35, 0, 0, 0}};
+    const auto multiElementOff = multiElementDispatcher.noteOff(
+        9, 60, multiElementRelease);
+    assert(multiElementOff.status == Swp00NoteOffStatus::Released);
+    assert(multiElementOff.releasedVoiceCount == 2);
+    assert(multiElementDispatcher.heldNoteCount() == 0);
+    assertMode(multiElementSwp, 0, 2);
+    assertMode(multiElementSwp, 1, 2);
+
+    // Validate every element's control profile before issuing the first
+    // Key On. A missing second-element profile must not leave element 0 keyed.
+    Awm2VoiceMap incompleteElementControls;
+    addProgramZone(incompleteElementControls, 1);
+    Awm2VoiceZone elementWithoutControls =
+        incompleteElementControls.zones().front();
+    elementWithoutControls.id = "dispatcher-program-1-element-1-no-controls";
+    elementWithoutControls.elementIndex = 1;
+    elementWithoutControls.swp00Controls.reset();
+    elementWithoutControls.sourceNote =
+        "synthetic missing-control regression fixture";
+    assert(incompleteElementControls.addZone(elementWithoutControls) ==
+           Awm2VoiceMapStatus::Prepared);
+    auto incompleteElementControlsSwpStorage = std::make_unique<Swp00>();
+    Swp00& incompleteElementControlsSwp = *incompleteElementControlsSwpStorage;
+    Swp00VoiceDispatcher incompleteElementControlsDispatcher(
+        incompleteElementControlsSwp, incompleteElementControls, samples, bus);
+    auto incompleteElementPerformance = makePerformance(1);
+    const auto incompleteElementStart =
+        incompleteElementControlsDispatcher.noteOn(
+            incompleteElementPerformance, 14, 60, 100, true);
+    assert(incompleteElementStart.status == Swp00NoteOnStatus::NoVoiceStarted);
+    assert(incompleteElementStart.startedVoiceCount == 0);
+    assert(incompleteElementStart.layers.size() == 1);
+    assert(incompleteElementStart.layers[0].status ==
+           Swp00LayerDispatchStatus::MissingVoiceControlProfile);
+    assert(incompleteElementControlsDispatcher.heldNoteCount() == 0);
+    for (std::uint8_t channel = 0; channel < 32; ++channel) {
+        Swp00EnvelopeStatus envelope{};
+        std::string detail;
+        assert(readSwp00VoiceEnvelopeStatus(
+            incompleteElementControlsSwp, channel, envelope, &detail));
+        assert(!envelope.active);
+    }
+
+    // Key/velocity splits are resolved independently for each simultaneous
+    // element. Element 0 is split by velocity; element 1 is split by key.
+    // These synthetic fixtures test routing only, not factory CS1x data.
+    Awm2VoiceMap splitElementVoices;
+    const auto addSplitElementZone = [&](const char* id,
+                                         std::uint8_t elementIndex,
+                                         std::uint8_t keyLow,
+                                         std::uint8_t keyHigh,
+                                         std::uint8_t velocityLow,
+                                         std::uint8_t velocityHigh) {
+        Awm2VoiceZone zone;
+        zone.id = id;
+        zone.bankMsb = 63;
+        zone.bankLsb = 0;
+        zone.programNumber = 1;
+        zone.elementIndex = elementIndex;
+        zone.keyLow = keyLow;
+        zone.keyHigh = keyHigh;
+        zone.velocityLow = velocityLow;
+        zone.velocityHigh = velocityHigh;
+        zone.rootKey = 60;
+        zone.rootPitchWord = 0x0f00;
+        zone.sampleId = "dispatcher-sample";
+        zone.evidence = WaveMapEvidence::Hypothesis;
+        zone.sourceNote = "synthetic per-element split fixture; not Yamaha factory data";
+        Awm2VoiceControlBlock controls;
+        controls.registers = {{
+            0x27, 0xff, 0x00, 0x00, 0x80, 0x00, 0xff, 0x00,
+            0x03, 0x10, 0xff, 0x00, 0xff, 0xff, 0x00, 0x00
+        }};
+        controls.evidence = WaveMapEvidence::Hypothesis;
+        controls.sourceNote = "synthetic SWP00 register fixture only";
+        zone.swp00Controls = controls;
+        std::string detail;
+        assert(splitElementVoices.addZone(zone, &detail) ==
+               Awm2VoiceMapStatus::Prepared);
+    };
+    addSplitElementZone("element-0-velocity-low", 0, 0, 127, 1, 63);
+    addSplitElementZone("element-0-velocity-high", 0, 0, 127, 64, 127);
+    addSplitElementZone("element-1-key-low", 1, 0, 59, 1, 127);
+    addSplitElementZone("element-1-key-high", 1, 60, 127, 1, 127);
+
+    auto splitElementSwpStorage = std::make_unique<Swp00>();
+    Swp00& splitElementSwp = *splitElementSwpStorage;
+    Swp00VoiceDispatcher splitElementDispatcher(
+        splitElementSwp, splitElementVoices, samples, bus);
+    auto splitElementPerformance = makePerformance(1);
+    const std::array<std::uint8_t, 4> splitElementRelease{{0x35, 0, 0, 0}};
+
+    const auto highVelocityUpperKey = splitElementDispatcher.noteOn(
+        splitElementPerformance, 10, 60, 100, true);
+    assert(highVelocityUpperKey.status == Swp00NoteOnStatus::Started);
+    assert(highVelocityUpperKey.startedVoiceCount == 2);
+    assert(highVelocityUpperKey.layers[0].elementZoneIds[0] ==
+           "element-0-velocity-high");
+    assert(highVelocityUpperKey.layers[0].elementZoneIds[1] ==
+           "element-1-key-high");
+    assert(splitElementDispatcher.noteOff(
+        10, 60, splitElementRelease).releasedVoiceCount == 2);
+
+    const auto lowVelocityUpperKey = splitElementDispatcher.noteOn(
+        splitElementPerformance, 10, 60, 40, true);
+    assert(lowVelocityUpperKey.status == Swp00NoteOnStatus::Started);
+    assert(lowVelocityUpperKey.layers[0].elementZoneIds[0] ==
+           "element-0-velocity-low");
+    assert(lowVelocityUpperKey.layers[0].elementZoneIds[1] ==
+           "element-1-key-high");
+    assert(splitElementDispatcher.noteOff(
+        10, 60, splitElementRelease).releasedVoiceCount == 2);
+
+    const auto highVelocityLowerKey = splitElementDispatcher.noteOn(
+        splitElementPerformance, 10, 55, 100, true);
+    assert(highVelocityLowerKey.status == Swp00NoteOnStatus::Started);
+    assert(highVelocityLowerKey.layers[0].elementZoneIds[0] ==
+           "element-0-velocity-high");
+    assert(highVelocityLowerKey.layers[0].elementZoneIds[1] ==
+           "element-1-key-low");
+    assert(splitElementDispatcher.noteOff(
+        10, 55, splitElementRelease).releasedVoiceCount == 2);
+
+    // The AWM2 element index range is 0..3. Exercise all four simultaneously
+    // on four independent SWP00 channels; fixtures remain synthetic hypotheses.
+    Awm2VoiceMap fourElementVoices;
+    for (std::uint8_t elementIndex = 0; elementIndex < 4; ++elementIndex) {
+        Awm2VoiceZone zone;
+        zone.id = "dispatcher-four-element-" + std::to_string(elementIndex);
+        zone.bankMsb = 63;
+        zone.bankLsb = 0;
+        zone.programNumber = 1;
+        zone.elementIndex = elementIndex;
+        zone.keyLow = 0;
+        zone.keyHigh = 127;
+        zone.velocityLow = 1;
+        zone.velocityHigh = 127;
+        zone.rootKey = 60;
+        zone.rootPitchWord = 0x0f00;
+        zone.sampleId = "dispatcher-sample";
+        zone.evidence = WaveMapEvidence::Hypothesis;
+        zone.sourceNote = "synthetic four-element routing fixture; not Yamaha factory data";
+        Awm2VoiceControlBlock controls;
+        controls.registers = {{
+            0x27, 0xff, 0x00, 0x00, 0x80, 0x00, 0xff, 0x00,
+            0x03, 0x10, 0xff, 0x00, 0xff, 0xff, 0x00, 0x00
+        }};
+        controls.evidence = WaveMapEvidence::Hypothesis;
+        controls.sourceNote = "synthetic SWP00 profile only; not measured CS1x data";
+        zone.swp00Controls = controls;
+        std::string detail;
+        assert(fourElementVoices.addZone(zone, &detail) ==
+               Awm2VoiceMapStatus::Prepared);
+    }
+    auto fourElementSwpStorage = std::make_unique<Swp00>();
+    Swp00& fourElementSwp = *fourElementSwpStorage;
+    Swp00VoiceDispatcher fourElementDispatcher(
+        fourElementSwp, fourElementVoices, samples, bus);
+    auto fourElementPerformance = makePerformance(1);
+    const auto fourElementStart = fourElementDispatcher.noteOn(
+        fourElementPerformance, 15, 60, 100, true);
+    assert(fourElementStart.status == Swp00NoteOnStatus::Started);
+    assert(fourElementStart.startedVoiceCount == 4);
+    assert(fourElementStart.layers.size() == 1);
+    assert(fourElementStart.layers[0].elementCount == 4);
+    std::array<bool, 32> fourElementChannelsSeen{};
+    for (std::uint8_t elementIndex = 0; elementIndex < 4; ++elementIndex) {
+        const auto channel = fourElementStart.layers[0].elementChannels[elementIndex];
+        assert(channel < fourElementChannelsSeen.size());
+        assert(!fourElementChannelsSeen[channel]);
+        fourElementChannelsSeen[channel] = true;
+        assert(fourElementStart.layers[0].elementZoneIds[elementIndex] ==
+               "dispatcher-four-element-" + std::to_string(elementIndex));
+    }
+    const auto fourElementOff = fourElementDispatcher.noteOff(
+        15, 60, splitElementRelease);
+    assert(fourElementOff.status == Swp00NoteOffStatus::Released);
+    assert(fourElementOff.releasedVoiceCount == 4);
+    assert(fourElementDispatcher.heldNoteCount() == 0);
+
+    // Performance channel-global Sustain must retain all four element
+    // channels after Note Off and release them together on pedal-up.
+    assert(fourElementDispatcher.setSustainPedal(15, 127).status ==
+           Swp00SustainStatus::Updated);
+    const auto fourElementSustainedStart = fourElementDispatcher.noteOn(
+        fourElementPerformance, 15, 61, 96, true);
+    assert(fourElementSustainedStart.status == Swp00NoteOnStatus::Started);
+    assert(fourElementSustainedStart.startedVoiceCount == 4);
+    const auto fourElementSustainedOff = fourElementDispatcher.noteOff(
+        15, 61, splitElementRelease);
+    assert(fourElementSustainedOff.status ==
+           Swp00NoteOffStatus::DeferredBySustain);
+    assert(fourElementSustainedOff.releasedVoiceCount == 0);
+    for (std::uint8_t elementIndex = 0; elementIndex < 4; ++elementIndex)
+        assertMode(fourElementSwp,
+                   fourElementSustainedStart.layers[0].elementChannels[elementIndex],
+                   0);
+    const auto fourElementSustainUp =
+        fourElementDispatcher.setSustainPedal(15, 0);
+    assert(fourElementSustainUp.status == Swp00SustainStatus::Updated);
+    assert(fourElementSustainUp.releasedNoteGroups == 1);
+    assert(fourElementSustainUp.releasedVoiceCount == 4);
+    assert(fourElementDispatcher.heldNoteCount() == 0);
+    for (std::uint8_t elementIndex = 0; elementIndex < 4; ++elementIndex)
+        assertMode(fourElementSwp,
+                   fourElementSustainedStart.layers[0].elementChannels[elementIndex],
+                   2);
+
+    // Sustain must defer the whole multi-element note group, then release
+    // every element together when the channel-global pedal comes up.
+    auto sustainMultiElementSwpStorage = std::make_unique<Swp00>();
+    Swp00& sustainMultiElementSwp = *sustainMultiElementSwpStorage;
+    Swp00VoiceDispatcher sustainMultiElementDispatcher(
+        sustainMultiElementSwp, splitElementVoices, samples, bus);
+    assert(sustainMultiElementDispatcher.setSustainPedal(11, 127).status ==
+           Swp00SustainStatus::Updated);
+    const auto sustainMultiElementStart = sustainMultiElementDispatcher.noteOn(
+        splitElementPerformance, 11, 60, 100, true);
+    assert(sustainMultiElementStart.status == Swp00NoteOnStatus::Started);
+    assert(sustainMultiElementStart.startedVoiceCount == 2);
+    const auto sustainMultiElementOff = sustainMultiElementDispatcher.noteOff(
+        11, 60, splitElementRelease);
+    assert(sustainMultiElementOff.status ==
+           Swp00NoteOffStatus::DeferredBySustain);
+    assert(sustainMultiElementOff.releasedVoiceCount == 0);
+    assert(sustainMultiElementDispatcher.heldNoteCount() == 1);
+    assertMode(sustainMultiElementSwp,
+               sustainMultiElementStart.layers[0].elementChannels[0], 0);
+    assertMode(sustainMultiElementSwp,
+               sustainMultiElementStart.layers[0].elementChannels[1], 0);
+    const auto sustainMultiElementPedalUp =
+        sustainMultiElementDispatcher.setSustainPedal(11, 0);
+    assert(sustainMultiElementPedalUp.status == Swp00SustainStatus::Updated);
+    assert(sustainMultiElementPedalUp.releasedNoteGroups == 1);
+    assert(sustainMultiElementPedalUp.releasedVoiceCount == 2);
+    assert(sustainMultiElementDispatcher.heldNoteCount() == 0);
+    assertMode(sustainMultiElementSwp,
+               sustainMultiElementStart.layers[0].elementChannels[0], 2);
+    assertMode(sustainMultiElementSwp,
+               sustainMultiElementStart.layers[0].elementChannels[1], 2);
+
+    // A grouped two-element voice must not partially start when only one
+    // physical SWP00 channel is free. The final idle channel remains silent.
+    auto insufficientElementChannelsSwpStorage = std::make_unique<Swp00>();
+    Swp00& insufficientElementChannelsSwp = *insufficientElementChannelsSwpStorage;
+    for (std::uint8_t channel = 0; channel < 31; ++channel)
+        assert(triggerSwp00VoiceKeyOn(insufficientElementChannelsSwp, channel));
+    Swp00VoiceDispatcher insufficientElementChannelsDispatcher(
+        insufficientElementChannelsSwp, multiElementVoices, samples, bus);
+    const auto insufficientElementChannelsStart =
+        insufficientElementChannelsDispatcher.noteOn(
+            multiElementPerformance, 13, 60, 100, true);
+    assert(insufficientElementChannelsStart.status ==
+           Swp00NoteOnStatus::NoVoiceStarted);
+    assert(insufficientElementChannelsStart.startedVoiceCount == 0);
+    assert(insufficientElementChannelsStart.layers.size() == 1);
+    assert(insufficientElementChannelsStart.layers[0].status ==
+           Swp00LayerDispatchStatus::NoIdleVoice);
+    assert(insufficientElementChannelsDispatcher.heldNoteCount() == 0);
+    Swp00EnvelopeStatus lastChannelStatus{};
+    std::string lastChannelError;
+    assert(readSwp00VoiceEnvelopeStatus(
+        insufficientElementChannelsSwp, 31, lastChannelStatus,
+        &lastChannelError));
+    assert(!lastChannelStatus.active);
 
     // Three Performance layers allocate distinct SWP00 channels.
     const auto first = dispatcher.noteOn(performance, 2, 60, 100, true);
@@ -518,7 +839,8 @@ int main() {
 
     // The block-renderer summary path releases the same groups/voices without
     // accumulating a vector of per-group diagnostic result objects.
-    Swp00 realtimeAllOffSwp;
+    auto realtimeAllOffSwpStorage = std::make_unique<Swp00>();
+    Swp00& realtimeAllOffSwp = *realtimeAllOffSwpStorage;
     Swp00VoiceDispatcher realtimeAllOffDispatcher(
         realtimeAllOffSwp, voices, samples, bus);
     assert(realtimeAllOffDispatcher.prepareRealtimeCapacity(2, 4));
@@ -533,7 +855,8 @@ int main() {
     assert(realtimeAllOff.releasedVoiceCount == 6);
     assert(realtimeAllOffDispatcher.heldNoteCount() == 0);
 
-    Swp00 realtimeSustainSwp;
+    auto realtimeSustainSwpStorage = std::make_unique<Swp00>();
+    Swp00& realtimeSustainSwp = *realtimeSustainSwpStorage;
     Swp00VoiceDispatcher realtimeSustainDispatcher(
         realtimeSustainSwp, voices, samples, bus);
     assert(realtimeSustainDispatcher.prepareRealtimeCapacity(1, 4));
@@ -641,8 +964,58 @@ int main() {
     assert(newOff.releasedVoiceCount == 3);
     assertMode(swp, 0, 2);
 
-    // Exhaust all channels. No active channel may be stolen.
+    // A new Performance note may reclaim the oldest already-released
+    // envelope tails when the 32-channel pool is otherwise occupied. Held
+    // keys remain protected and only channels after successful Note-Off are
+    // eligible for this policy.
+    auto tailStealSwpStorage = std::make_unique<Swp00>();
+    Swp00& tailStealSwp = *tailStealSwpStorage;
+    Swp00VoiceDispatcher tailStealDispatcher(
+        tailStealSwp, voices, samples, bus);
+    const auto tailStealFirst = tailStealDispatcher.noteOn(
+        performance, 5, 60, 100, true);
+    assert(tailStealFirst.status == Swp00NoteOnStatus::Started);
+    assert(tailStealFirst.startedVoiceCount == 3);
+    const std::array<std::uint8_t, 4> tailStealRelease{{0x11, 0x22, 0x33, 0}};
+    const auto tailStealOff = tailStealDispatcher.noteOff(
+        5, 60, tailStealRelease);
+    assert(tailStealOff.status == Swp00NoteOffStatus::Released);
+    assert(tailStealOff.releasedVoiceCount == 3);
+    assertMode(tailStealSwp, 0, 2);
+    assertMode(tailStealSwp, 1, 2);
+    assertMode(tailStealSwp, 2, 2);
+    assert(tailStealDispatcher.stolenReleaseTailCount() == 0);
+    // Occupy every other hardware channel with external active voices, so the
+    // next three-element Performance note can start only by reclaiming tails
+    // that the dispatcher itself knows have already received Note-Off.
+    for (std::uint8_t channel = 3; channel < 32; ++channel)
+        assert(triggerSwp00VoiceKeyOn(tailStealSwp, channel));
+
+    const auto tailStealSecond = tailStealDispatcher.noteOn(
+        performance, 5, 64, 100, true);
+    assert(tailStealSecond.status == Swp00NoteOnStatus::Started);
+    assert(tailStealSecond.startedVoiceCount == 3);
+    assert(tailStealSecond.layers[0].channel == 0);
+    assert(tailStealSecond.layers[1].channel == 1);
+    assert(tailStealSecond.layers[2].channel == 2);
+    assert(tailStealDispatcher.stolenReleaseTailCount() == 3);
+    assertMode(tailStealSwp, 0, 0);
+    assertMode(tailStealSwp, 1, 0);
+    assertMode(tailStealSwp, 2, 0);
+    // The released first key group was already consumed at Note-Off; stealing
+    // its tail cannot make a later stale Note-Off release the replacement.
+    const auto tailStealStaleOff = tailStealDispatcher.noteOff(
+        5, 60, tailStealRelease);
+    assert(tailStealStaleOff.status == Swp00NoteOffStatus::NoMatchingHeldNote);
+    assertMode(tailStealSwp, 0, 0);
+    assert(tailStealDispatcher.noteOff(
+        5, 64, tailStealRelease).releasedVoiceCount == 3);
+
+    // Exhaust all channels. No active channel may be stolen. The dispatcher
+    // must be reset together with SWP00 so stale release-tail ownership from
+    // the previous runtime cannot make newly triggered voices stealable.
     swp.reset();
+    dispatcher.resetForRuntimeReplacement();
     for (std::uint8_t channel = 0; channel < 32; ++channel)
         assert(triggerSwp00VoiceKeyOn(swp, channel));
     const auto exhausted = dispatcher.noteOn(performance, 2, 64, 100, true);
@@ -663,7 +1036,8 @@ int main() {
         syntheticRom[address + 1] = static_cast<std::uint8_t>(
             (static_cast<std::uint16_t>(sample) >> 8) & 0xff);
     }
-    Swp00 audioSwp;
+    auto audioSwpStorage = std::make_unique<Swp00>();
+    Swp00& audioSwp = *audioSwpStorage;
     audioSwp.set_wave_rom(std::move(syntheticRom));
     audioSwp.write_register(0x200 + 0xbe * 2, 0x00);
     audioSwp.write_register(0x200 + 0xbe * 2 + 1, 0x80);
@@ -714,7 +1088,8 @@ int main() {
 
     // Once all setup-time maps and held-note slots are prepared, successful
     // dispatcher Note On/Off, Sustain-up and All Notes Off must not allocate.
-    Swp00 allocationAuditSwp;
+    auto allocationAuditSwpStorage = std::make_unique<Swp00>();
+    Swp00& allocationAuditSwp = *allocationAuditSwpStorage;
     Swp00VoiceDispatcher allocationAuditDispatcher(
         allocationAuditSwp, voices, samples, bus);
     assert(allocationAuditDispatcher.prepareRealtimeCapacity(4, 4));
@@ -769,6 +1144,37 @@ int main() {
     assert(allocationAuditAllOff.noteGroupsReleased == 2);
     assert(allocationAuditDispatcher.heldNoteCount() == 0);
     assert(trackedAllocations == 0);
+
+    // Grouped Performance AWM2 elements keep the prepared Note On/Off path
+    // allocation-free as well; both physical channels belong to one MIDI key.
+    auto groupedAllocationAuditSwpStorage = std::make_unique<Swp00>();
+    Swp00& groupedAllocationAuditSwp = *groupedAllocationAuditSwpStorage;
+    Swp00VoiceDispatcher groupedAllocationAuditDispatcher(
+        groupedAllocationAuditSwp, fourElementVoices, samples, bus);
+    assert(groupedAllocationAuditDispatcher.prepareRealtimeCapacity(1, 4));
+    Swp00NoteOnResult groupedAllocationAuditOn;
+    Swp00NoteOffResult groupedAllocationAuditOff;
+    const std::array<std::uint8_t, 4> groupedAllocationAuditRelease{{
+        0x20, 0, 0, 0
+    }};
+    trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
+    groupedAllocationAuditDispatcher.noteOnInto(
+        fourElementPerformance, 12, 60, 100,
+        groupedAllocationAuditOn, true);
+    groupedAllocationAuditDispatcher.noteOffInto(
+        12, 60, groupedAllocationAuditRelease, groupedAllocationAuditOff);
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+    const auto groupedTrackedAllocations =
+        trackedHeapAllocationCount.load(std::memory_order_relaxed);
+    assert(groupedAllocationAuditOn.status == Swp00NoteOnStatus::Started);
+    assert(groupedAllocationAuditOn.startedVoiceCount == 4);
+    assert(groupedAllocationAuditOn.layers.size() == 1);
+    assert(groupedAllocationAuditOn.layers[0].elementCount == 4);
+    assert(groupedAllocationAuditOff.status == Swp00NoteOffStatus::Released);
+    assert(groupedAllocationAuditOff.releasedVoiceCount == 4);
+    assert(groupedAllocationAuditDispatcher.heldNoteCount() == 0);
+    assert(groupedTrackedAllocations == 0);
 
     // Invalid-input/error paths also report through bounded error sinks.
     // These must not allocate even though they populate diagnostic text.

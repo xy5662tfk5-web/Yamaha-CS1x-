@@ -1,0 +1,109 @@
+import importlib.util
+import json
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).with_name("build_mu50_xg_bank0_reference_bundle.py")
+spec = importlib.util.spec_from_file_location("mu50_xg_builder", SCRIPT)
+builder = importlib.util.module_from_spec(spec)
+import sys
+sys.modules[spec.name] = builder
+spec.loader.exec_module(builder)
+
+class Mu50XgBank0BuilderTests(unittest.TestCase):
+    def test_sample_window_keeps_interpolation_guard(self):
+        self.assertEqual(builder.sample_window(10, 20, 0x00), (-20, 42))
+        self.assertEqual(builder.sample_window(10, 20, 0x80), (-10, 21))
+        self.assertEqual(builder.sample_window(10, 20, 0xC3), (-9, 21))
+
+    def test_compressed8_span_keeps_loop_anchor_guard_byte(self):
+        data_address, encoded_length, anchor, read_start, read_end = builder.sample_data_span(0x001000, 0, 2705, 0xDF)
+        self.assertEqual(data_address, anchor)
+        self.assertEqual(read_start, anchor + 1)
+        self.assertEqual(data_address + encoded_length, read_end)
+        self.assertEqual(encoded_length, 2706)
+
+    def test_packet_checksum_and_packet_size(self):
+        packet = builder.packet([0x01,0x02,0x03], 0x70, 0x2a, 0x00)
+        self.assertEqual(len(packet), 5 + 4 + 3 + 1 + 1)
+        self.assertEqual(packet[0], 0xF0)
+        self.assertEqual(packet[-1], 0xF7)
+        self.assertEqual(sum(packet[5:-1]) & 0x7f, 0)
+
+    def test_bank_contains_128_complete_slots_and_896_valid_packets(self):
+        voices=[{"name":f"V{i:03d}","elements":[]} for i in range(128)]
+        data=builder.performance_bank(voices,list(range(128)))
+        self.assertEqual(len(data),128*317)
+        cursor=0
+        lengths=[57,32,20,52,52,52,52]
+        for slot in range(128):
+            for length in lengths:
+                packet=data[cursor:cursor+length]
+                self.assertEqual(packet[0],0xF0)
+                self.assertEqual(packet[-1],0xF7)
+                self.assertEqual((sum(packet[5:-1])&0x7f),0)
+                self.assertEqual(packet[7],slot)
+                cursor+=length
+        self.assertEqual(cursor,len(data))
+
+    def test_generated_bundle_text_files_use_real_line_endings(self):
+        import tempfile
+        import zipfile
+        from unittest.mock import patch
+
+        wave = b"MU50 test wave"
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            input_zip = root / "reference.zip"
+            output = root / "bundle"
+            with zipfile.ZipFile(input_zip, "w") as archive:
+                archive.writestr("xr174c0.ic7", b"firmware-fixture")
+                archive.writestr("xq057c0.ic18", wave[:7])
+                archive.writestr("xq058c0.ic19", wave[7:])
+
+            fake_voices = [
+                {"name":f"VOICE {index:03d}", "elements":[]}
+                for index in range(128)
+            ]
+            fake_performance = bytes(128 * 317)
+            with (
+                patch.object(builder, "WAVE_SIZE", len(wave)),
+                patch.object(builder, "WAVE_CRC", builder.crc32(wave)),
+                patch.object(builder, "WAVE_SHA1", builder.sha1(wave)),
+                patch.object(builder, "normalize_rom", return_value=b"normalized firmware"),
+                patch.object(builder, "parse_voice_tables", return_value=(fake_voices, list(range(128)))),
+                patch.object(builder, "parse_samples", return_value=([], [])),
+                patch.object(builder, "performance_bank", return_value=fake_performance),
+            ):
+                builder.build(input_zip, output)
+
+            runtime = (output / "runtime.ini").read_text(encoding="utf-8")
+            windows = (output / "wave_windows.psv").read_text(encoding="utf-8")
+            samples = (output / "samples.psv").read_text(encoding="utf-8")
+            voices = (output / "voices.psv").read_text(encoding="utf-8")
+            manifest_text = (output / "bundle-manifest.json").read_text(encoding="utf-8")
+            readme = (output / "README.txt").read_text(encoding="utf-8")
+
+            self.assertIn("\n", runtime)
+            self.assertIn("format=CS1X_RUNTIME_BUNDLE_V3\n", runtime)
+            self.assertIn("wave_windows=wave_windows.psv\n", runtime)
+            self.assertNotIn("\\n", runtime)
+            self.assertIn("\n", windows)
+            self.assertNotIn("\\n", windows)
+            self.assertIn("\n", samples)
+            self.assertIn("\n", voices)
+            self.assertNotIn("\\n", samples)
+            self.assertNotIn("\\n", voices)
+            manifest = json.loads(manifest_text)
+            self.assertEqual(manifest["programs"], 128)
+            self.assertEqual(len(manifest["bank0_programs"]), 128)
+            self.assertEqual(manifest["firmware_sha1"], builder.sha1(b"firmware-fixture"))
+            self.assertIn("\n", readme)
+            self.assertNotIn("\\n", readme)
+
+    def test_invalid_firmware_fingerprint_is_refused(self):
+        with self.assertRaises(builder.BundleError):
+            builder.normalize_rom(bytes(builder.ROM_SIZE))
+
+if __name__=="__main__":
+    unittest.main()

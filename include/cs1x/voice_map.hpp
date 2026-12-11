@@ -17,6 +17,7 @@ enum class VoiceBankKind : std::uint8_t {
 
 enum class VoiceResolveStatus : std::uint8_t {
     ResolvedWithName,
+    NoSound,
     ValidBankNameNotCatalogued,
     UnsupportedBank,
     ProgramOutOfRange
@@ -35,16 +36,24 @@ struct VoiceResolution {
     std::string_view bankGroup{};
     std::string_view categoryCode{};
     std::string_view voiceName{};
+    // Yamaha Data List EL field. Zero means no element count has been
+    // transcribed for this selector; it is not a zero-element voice.
+    std::uint8_t elementCount{};
 
+    bool hasElementCount() const noexcept { return elementCount != 0; }
     bool bankKnown() const noexcept {
         return kind != VoiceBankKind::Unknown;
     }
     bool programValid() const noexcept {
         return status == VoiceResolveStatus::ResolvedWithName ||
+               status == VoiceResolveStatus::NoSound ||
                status == VoiceResolveStatus::ValidBankNameNotCatalogued;
     }
     bool hasVoiceName() const noexcept {
         return status == VoiceResolveStatus::ResolvedWithName;
+    }
+    bool isKnownNoSound() const noexcept {
+        return status == VoiceResolveStatus::NoSound;
     }
 };
 

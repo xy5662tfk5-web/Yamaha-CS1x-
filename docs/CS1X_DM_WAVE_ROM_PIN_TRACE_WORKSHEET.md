@@ -1,0 +1,205 @@
+# CS1x DM Wave ROM pin-to-net trace worksheet
+
+## Evidence rule
+
+This worksheet is a capture form, not a completed netlist. It separates exact package pin functions from PCB wiring. Leave a board-net field blank until it has been read from a legible schematic or confirmed by continuity/logic measurement on an identified DM board revision.
+
+Do not activate a production `wave_windows.psv` entry from package capacities or from a visually adjacent component. Do not assume that IC21 uses the related MSM534001E pin numbers.
+
+## Board identity and available photo references
+
+The Yamaha service parts list identifies the DM circuit board as assembly part `VU395100`, silkscreen family `XR669C0`. A photographed donor board listing shows the silkscreen `XR669 DM A0272`; this is a useful physical identification lead, but the listing does not establish that its suffix/revision matches every CS1x board or the exact revision used for any future ROM dump.
+
+Available visual references:
+- [Audio Destrukt CS1x teardown (2012)](https://audiodestrukt.wordpress.com/2012/05/19/yamaha-cs1x-teardown-and-repair/) states that it contains high-resolution logic-board photographs. The photos are useful for identifying board placement and orientation; the exposed views do not currently provide a readable IC20/IC21 pin-to-net trace.
+- [Reverb donor DM board listing](https://reverb.com/en-fr/item/78987049-yamaha-cs1x-original-main-board-full-working-part-xr669-dm-eprom-bios-xr72500) includes six board photographs. One visible side is partially obstructed by the metal shield; the reverse-side views show board markings and PCB tracks but not enough resolution/continuity context to assign every IC18/IC20/IC21/IC9/IC12 net.
+- The service manual's printed page 62 (PDF page index 51) is the primary schematic reference; its whole-sheet view establishes topology and reference designators, but not every fine net label at the available rendered scale.
+
+Treat the photo references as revision/geometry evidence only. Before marking any pin-to-net row verified, record the exact board marking and compare that same board against the schematic or a continuity/logic capture.
+
+## Board identification record
+
+| Field | Recorded value |
+|---|---|
+| CS1x serial / region | |
+| DM board assembly marking | VU395100 (service parts list); verify actual board sticker/silkscreen |
+| DM PCB revision | XR669C0 is the service-manual board designation; confirm exact suffix on the physical unit |
+| IC18 marking / orientation | TC170C120SF-003 / XQ036A00; verify fitted board |
+| IC20 marking / orientation | MX23C3210MC-12 / XR709A00; verify pin 1 |
+| IC21 marking / orientation | MSM534021B / XS291A00; verify package and pin 1 |
+| IC9 marking / orientation | TC74HC139AF-TP1 / XE462A00 |
+| IC12 marking / orientation | SN74HC138NSR / XD835A00 |
+| Measurement date / operator | |
+| Schematic / photo evidence files | |
+
+## SWP00 physical endpoints
+
+The service-manual LSI table gives the package pin numbers below. These identify the ASIC terminals only; they do not prove which PCB net reaches a ROM pin.
+
+| Signal group | Signal | SWP00 package pin | DM net name | Destination pin / device | Evidence / measurement |
+|---|---|---:|---|---|---|
+| Address output | MA0 | 59 | | | |
+| Address output | MA1 | 60 | | | |
+| Address output | MA2 | 61 | | | |
+| Address output | MA3 | 62 | | | |
+| Address output | MA4 | 63 | | | |
+| Address output | MA5 | 64 | | | |
+| Address output | MA6 | 65 | | | |
+| Address output | MA7 | 67 | | | |
+| Address output | MA8 | 68 | | | |
+| Address output | MA9 | 69 | | | |
+| Address output | MA10 | 70 | | | |
+| Address output | MA11 | 71 | | | |
+| Address output | MA12 | 72 | | | |
+| Address output | MA13 | 74 | | | |
+| Address output | MA14 | 75 | | | |
+| Address output | MA15 | 76 | | | |
+| Address output | MA16 | 77 | | | |
+| Address output | MA17 | 78 | | | |
+| Address output | MA18 | 79 | | | |
+| Address output | MA19 | 81 | | | |
+| Address output | MA20 | 82 | | | |
+| Address output | MA21 | 83 | | | |
+| Address output | MA22 | 84 | | | |
+| Address output | MA23 | 85 | | | |
+| Data input | MD0 | 49 | | | |
+| Data input | MD1 | 51 | | | |
+| Data input | MD2 | 52 | | | |
+| Data input | MD3 | 53 | | | |
+| Data input | MD4 | 54 | | | |
+| Data input | MD5 | 55 | | | |
+| Data input | MD6 | 56 | | | |
+| Data input | MD7 | 57 | | | |
+
+## IC20 exact component endpoints
+
+IC20 is the 44-pin SOP MX23C3210MC-12. In Byte Mode, BYTE must be LOW, D15/A-1 becomes the least-significant address input, then A0–A20; D0–D7 are active. CE and OE are active LOW.
+
+| IC20 function | Package pin | Expected signal polarity / mode | DM net name | SWP00 source | Evidence / measurement |
+|---|---:|---|---|---|---|
+| CE | 12 | Active LOW | | | |
+| OE | 14 | Active LOW | | | |
+| BYTE | 33 | LOW selects 4M × 8 Byte Mode | | | |
+| VSS | 13 | Ground | | | |
+| VCC | 23 | Supply | | | |
+| VSS | 32 | Ground | | | |
+| A-1 (D15 in Word Mode) | 31 | Byte Mode address LSB | | | |
+| A0 | 11 | Address input | | | |
+| A1 | 10 | Address input | | | |
+| A2 | 9 | Address input | | | |
+| A3 | 8 | Address input | | | |
+| A4 | 7 | Address input | | | |
+| A5 | 6 | Address input | | | |
+| A6 | 5 | Address input | | | |
+| A7 | 4 | Address input | | | |
+| A8 | 42 | Address input | | | |
+| A9 | 41 | Address input | | | |
+| A10 | 40 | Address input | | | |
+| A11 | 39 | Address input | | | |
+| A12 | 38 | Address input | | | |
+| A13 | 37 | Address input | | | |
+| A14 | 36 | Address input | | | |
+| A15 | 35 | Address input | | | |
+| A16 | 34 | Address input | | | |
+| A17 | 3 | Address input | | | |
+| A18 | 2 | Address input | | | |
+| A19 | 43 | Address input | | | |
+| A20 | 44 | Address input | | | |
+| D0 | 15 | Data output | | | |
+| D1 | 17 | Data output | | | |
+| D2 | 19 | Data output | | | |
+| D3 | 21 | Data output | | | |
+| D4 | 24 | Data output | | | |
+| D5 | 27 | Data output | | | |
+| D6 | 29 | Data output | | | |
+| D7 | 30 | Data output | | | |
+
+## IC21 exact-target fields: leave package pins unresolved
+
+The service manual and exact-marking OKI indexed datasheet excerpt establish IC21 logical organisation as 524,288 × 8, single 5.0-V supply, TTL-compatible, with asynchronous I/O requiring no external clock: 19 logical address bits and 8 data bits. The exact MSM534021B package type, pin count and top-view are still unconfirmed.
+
+A separate OKI 1990/1991 Memory Data Book lists the related but distinct MSM534001A as a 512K × 8, 32-pin, +5-V mask ROM. That older device's package count is family context only and does not prove the MSM534021B package. The 32-pin MSM534001E drawing below remains a comparison-part pinout, not an IC21 pinout.
+
+| Logical signal | IC21 physical pin | DM net name | SWP00 source | Evidence / measurement |
+|---|---:|---|---|---|
+| A0 … A18 | **UNRESOLVED** | | | |
+| D0 … D7 | **UNRESOLVED** | | | |
+| CE | **UNRESOLVED** | | | |
+| OE | **UNRESOLVED** | | | |
+| VCC / VSS | **UNRESOLVED** | | | |
+
+Do not copy the MSM534001E pin 22 / pin 24 CE/OE assignment into this table. That is a comparison-part drawing only, not an exact MSM534021B pinout. The exact-target CE/OE physical pins and their polarity remain unresolved. The July 1999 OKI datasheet CD-ROM lists 32-pin packages for the related MSM534001E/MSM534031E 4-Mbit parts, but it does not list MSM534021B and therefore does not verify IC21's package or pin numbering.
+
+## Decoder placement note
+
+On the service manual's full DM sheet (printed p.62 / PDF page index 51), IC9 is drawn in the upper shift-register/control-decoder region and IC12 in the central H8/SRAM address-logic region. The SWP00 and IC20/IC21 Wave ROM blocks are drawn in the lower sound-memory region. This makes the decoder package locations easier to find, but neither IC9 nor IC12 is yet confirmed as the actual IC20/IC21 CE/OE source. The worksheet records both package pinouts so their nets can be investigated; do not assume either one is part of the Wave ROM select path until the physical CE/OE trace proves it.
+
+## Higher-resolution WAVE ROW schematic check — 2026-12-07
+
+A clearer full-page scan of the original DM sheet is now available:
+
+https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=52
+
+The lower sound-memory region visibly groups IC20 and IC21 under the WAVE ROW label and places IC22 (SC7SU04F / X1348A00 inverter) immediately beside that group. The bus labels in this region include WA0–WA22 and WD0–WD15. These names and widths are not automatically equivalent to the SWP00 package-level MA0–MA23 / MD0–MD7 table.
+
+IC9 is located in the upper control/shift-register decoder area; IC12 is in the central CPU/control decoder area. The higher-resolution sheet does not establish either decoder as the actual IC20/IC21 CE/OE source. IC22 is a better local trace target, but its exact pin-to-net connections have not yet been followed.
+
+| Device / bus | Visible schematic fact | Net-to-pin trace still required |
+|---|---|---|
+| IC20 | 32-Mbit WAVE ROM 1 in WAVE ROW region | All WA lines, WD data lane(s), CE and OE |
+| IC21 | 4-Mbit WAVE ROM 2 in WAVE ROW region | All WA lines, WD data lane(s), CE and OE |
+| IC22 | SC7SU04F inverter adjacent to WAVE ROW | Exact package pinout, which input/output pairs are used, and destination nets |
+| WA0–WA22 | Labels on the local waveform-memory bus | Relation to SWP00 MA pins and ROM address pins |
+| WD0–WD15 | Labels on the local waveform-memory data bus | Which ROM data outputs feed each line and how the 16 labelled lines connect to the SWP00 MD interface |
+
+Do not assume a direct 1:1 mapping from MA0–MA23 to WA0–WA22 or from WD0–WD15 to MD0–MD7. Record intermediate lane/buffer logic and any address transforms before editing the logical bus map.
+
+## Decoder package endpoints
+
+The standard device pin functions and active-low truth tables are represented in `include/cs1x/cs1x_board_decoder.hpp`. The used section/output and DM net names remain unknown until traced.
+
+### IC9 — TC74HC139AF-TP1 (dual 2-to-4)
+
+| Section | /G pin | A pin | B pin | /Y0 | /Y1 | /Y2 | /Y3 | Used? | Destination |
+|---|---:|---:|---:|---:|---:|---:|---:|---|---|
+| 1 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | | |
+| 2 | 15 | 14 | 13 | 12 | 11 | 10 | 9 | | |
+
+### IC12 — SN74HC138NSR (3-to-8)
+
+| G1 (active HIGH) | /G2A | /G2B | A | B | C | /Y0 | /Y1 | /Y2 | /Y3 | /Y4 | /Y5 | /Y6 | /Y7 | Destination |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 6 | 4 | 5 | 1 | 2 | 3 | 15 | 14 | 13 | 12 | 11 | 10 | 9 | 7 | |
+
+## CE/OE truth and decoder trace record
+
+Complete one row per physical ROM control input. A chip-select decoder is not identified merely because an output is active LOW: trace the actual destination pin and the full enable path.
+
+| Destination | ROM control pin | Actual DM net | Decoder reference | Decoder section/output | Enable condition | Measured inactive level | Measured active level | Source evidence |
+|---|---:|---|---|---|---|---|---|---|
+| IC20 CE | 12 | | | | | | | |
+| IC20 OE | 14 | | | | | | | |
+| IC21 CE | | | | | | | | |
+| IC21 OE | | | | | | | | |
+
+## Address-window derivation
+
+Do not fill a base address from ROM size alone. Record the actual Boolean decode and all address permutations first.
+
+| ROM | Bus address bits used | Decoder terms | Bus base | Length | Alias / permutation | Evidence class | Independent read/capture |
+|---|---|---|---:|---:|---|---|---|
+| IC20 / Wave ROM 1 | | | | 0x400000 | | | |
+| IC21 / Wave ROM 2 | | | | 0x080000 | | | |
+
+## Capture procedure and acceptance criteria
+
+1. Photograph both DM-board sides perpendicular to the PCB; include board assembly/revision, reference designators and component pin-1 marks.
+2. Confirm package type before counting pins. Do not assume a top-view pin diagram applies to a TSOP/DIP/SOP variant with a different lead layout.
+3. With power removed, use continuity measurements to trace ASIC/decoder/ROM endpoints. Record meter mode, probe points and observed resistance; do not infer a net from line crossings on the schematic.
+4. With the board powered only in a controlled bench setup, measure IC20 BYTE and ROM CE/OE logic levels using a high-impedance probe. Confirm BYTE=LOW for Byte Mode and record the actual IC20 CE/OE control waveforms.
+5. Capture SWP00 MA/MD, IC22 inverter inputs/outputs, WA0–WA22, WD0–WD15 and the actual ROM CE/OE states during note playback. Use an appropriately rated high-impedance logic probe and verify signal voltage before selecting a logic-analyser threshold.
+6. Repeat any address-line relationship at several sample reads; record stable mappings and potential aliases.
+7. Only promote a pin-to-net row to verified when it is tied to the same identified DM revision and backed by a readable schematic or repeatable continuity/logic capture.
+8. Independently hash raw IC20 and IC21 reads. The physical images, pin map and bus windows must agree before the runtime map is tagged `dump_verified` or `schematic_verified`.
+
+The project currently supports separate IC20/IC21 images and evidence-gated wave windows. This worksheet does not change the production runtime map or enable any hypothesis window.

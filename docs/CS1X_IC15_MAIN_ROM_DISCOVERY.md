@@ -1,0 +1,83 @@
+# CS1x IC15 Main ROM: identity, dump status and AWM2 research path
+
+## Confirmed physical identity
+
+The June 1996 Yamaha CS1x Service Manual parts list identifies a separate Main ROM:
+
+| Field | Value |
+|---|---|
+| DM reference | IC15 |
+| Yamaha part number | XR725C00 |
+| Physical marking | 272AV*** |
+| Capacity | 8 Mbit = 1,048,576 bytes (1 MiB) |
+| Board role | MAIN ROM for the HD6413002 H8/3002 host CPU |
+
+This is not either waveform ROM:
+
+- IC20 / XR709A00 / MX23C3210MC-12: 32 Mbit, 4 MiB, Wave ROM 1.
+- IC21 / XS291A00 / MSM534021B: 4 Mbit, 512 KiB, Wave ROM 2.
+- IC15 / XR725C00 / 272AV***: 8 Mbit, 1 MiB, Main ROM.
+
+The three devices must be audited and stored as separate raw images. The Main ROM must not be fed to the SWP00 wave-bus loader.
+
+Primary source: Yamaha CS1x Service Manual, electrical parts list, printed p.60 (PDF page 60 in the searchable 61-page copy):
+https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=60
+
+## Public dump search
+
+A public search pass found a Gearspace request posted on 2026-09-26 asking for any CS1x 8-Mbit IC15 firmware dump in .bin or .hex form. The post mentions version 1.05 as a possible latest revision, but does not provide evidence for that version. At the time of this check the thread shows zero replies. This is evidence that the dump remains a difficult public acquisition target, not proof that no private dump exists.
+
+Source: https://gearspace.com/threads/yamaha-cs1x-firmware-dump.1469082/
+
+No verified IC15 image or cryptographic fingerprint is currently included in this repository. Do not use MU10, MU50, AN1x or another Yamaha H8 firmware as a substitute. Their CPU family or sound ASIC compatibility does not establish identical voice tables, firmware layout or control behavior.
+
+## Audit a lawful physical read
+
+The ROM audit utility now has a dedicated profile:
+
+```sh
+python3 tools/rom_audit.py /path/to/CS1x_IC15_Main.bin --cs1x-chip main \
+  --json-report ./CS1x_IC15_Main.audit.json
+```
+
+The profile enforces exactly 1,048,576 bytes and labels the image IC15 / XR725C00 / 272AV***. It records CRC32, SHA-1 and SHA-256. The tool never treats a matching size, filename or part label as proof of physical provenance.
+
+Preserve the untouched raw read. If a programmer emits multiple reads, retain each read and compare hashes before deciding whether they are stable. Keep any byte-swapped or otherwise transformed copy separate and describe the transformation in the manifest. The repository should store hashes and provenance only, not copyrighted Yamaha firmware bytes.
+
+## Public discussion and unresolved OS revision claims
+
+Two separate public requests for the CS1x Main ROM were checked on 2026-12-04:
+
+- [Gearspace: Yamaha CS1X firmware dump](https://gearspace.com/threads/yamaha-cs1x-firmware-dump.1469082/) was started on 2026-09-26 and explicitly asks for the 8-Mbit IC15 .bin/.hex image. The page still contains the opening request only; no dump or verified revision is attached.
+- [Sequencer.de: Firmware für Yamaha CS1X](https://www.sequencer.de/synthesizer/threads/firmware-fuer-yamaha-cs1x.179923/) was started on 2026-09-24. The author says they had seen commercial offers described as version 1.05; a reply repeats version 1.02 as the latest, but explicitly attributes that statement to an AI answer. Neither version claim is backed by a readable IC15 ROM image, dump hash or Yamaha bulletin in the thread.
+
+Therefore **neither v1.02 nor v1.05 is treated as verified firmware identity**. Record the complete physical IC15 marking, programmer read mode, raw dump size and SHA-256 for any future file. Different version labels must not be inferred from a seller listing or forum post alone.
+
+## How IC15 could contribute to original AWM2 recovery
+
+IC15 is the next likely research target for the factory voice/sample directory because related Yamaha SWP00 systems store voice tables, sample descriptors and selector relationships in host firmware. That is a cross-model lead, not yet a confirmed CS1x fact.
+
+Once a verified CS1x IC15 dump is available:
+
+1. Record raw size and hashes; repeat the read if possible to confirm stability.
+2. Inspect byte order, address-bus mapping and fixed strings without altering the source image.
+3. Search for repeated record structures and pointer tables, retaining raw offsets and byte ranges.
+4. Test candidate element records against CS1x voice selectors and the documented element-count catalogue. Do not equate Performance layer count with AWM2 element count.
+5. Resolve candidate Wave IDs and sample descriptors against independently dumped IC20 and IC21 contents.
+6. Validate key/velocity boundaries, root pitch, loop anchor, pre-loop length, loop length and sample format against SWP00 behavior and reference captures.
+7. Promote a descriptor to the production runtime only when the firmware bytes, physical ROM range and interpretation are independently supported. All MU10-derived offsets remain tagged MU10_REFERENCE_ONLY until confirmed against CS1x bytes.
+
+The local MU10 parser is a format comparison tool. Its 1,141 sample descriptors, 247 sample-set references and 743 normal voice records are not asserted to exist at the same offsets or in the same layout in IC15.
+
+## Scope boundary
+
+A native MIDI-driven plugin does not need to execute IC15 if its CS1x Performance and SWP00 register behavior have been independently reconstructed. IC15 is nevertheless high priority for discovering factory AWM2 voice/sample metadata and is mandatory for a bootable original-firmware machine emulation.
+
+The project currently has no verified IC15 dump, no verified CS1x Wave ROM 1/2 dumps and no production IC20/IC21 SWP00 address map. These are real external-data dependencies, not code tasks that can be satisfied by adding more synthetic fixtures.
+
+
+## Research methodology reference: JP-8000 reverse-engineering case study
+
+A separate methodological note records lessons from the Habr article on The Usual Suspects' Roland JP-8000/JE8086 work: controlled black-box experiments, bus observation, differential tests against hardware, audio-output validation, and optimization only after correctness. These methods are adapted to CS1x's H8/3002 + SWP00 architecture; JP-8000 DSP opcodes, memory layout, SuperSaw constants and multi-DSP schedule are explicitly not treated as CS1x data.
+
+See [Reverse-engineering method notes](CS1X_REVERSE_ENGINEERING_METHODS.md).

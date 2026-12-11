@@ -2,7 +2,7 @@ name: C++ Core Build and Tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/cs1x-au-plugin]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -27,6 +27,20 @@ jobs:
       - name: Run CTest suite
         run: ctest --test-dir build --output-on-failure
 
+      - name: Test C++ Wave ROM audit CLI end-to-end
+        run: python3 tools/test_cs1x_wave_rom_audit.py --exe build/cs1x_wave_rom_audit
+
+      - name: Test MU50 v1.05 voice and sample table extractor
+        run: python3 -m unittest discover -s tools -p 'test_extract_mu50_tables.py' -v
+      - name: Test MU50 XG Bank 0 reference bundle builder
+        run: python3 -m unittest discover -s tools -p 'test_build_mu50_xg_bank0_reference_bundle.py' -v
+      - name: Test MU50 H8 lookup table audit helpers
+        run: python3 -m unittest discover -s tools -p 'test_audit_mu50_h8_tables.py' -v
+      - name: Test CS1x factory PRE layer voice catalogue verifier
+        run: python3 -m unittest discover -s tools -p 'test_verify_cs1x_factory_preset_bank.py' -v
+      - name: Test CS1x Performance dump differential analyser
+        run: python3 -m unittest discover -s tools -p 'test_compare_cs1x_performance_dumps.py' -v
+
   build-and-test-macos-intel:
     runs-on: macos-15-intel
     timeout-minutes: 30
@@ -45,3 +59,88 @@ jobs:
 
       - name: Run CTest suite
         run: ctest --test-dir build --output-on-failure
+      
+      - name: Test C++ Wave ROM audit CLI end-to-end
+        run: python3 tools/test_cs1x_wave_rom_audit.py --exe build/cs1x_wave_rom_audit
+
+      - name: Test MU50 v1.05 voice and sample table extractor
+        run: python3 -m unittest discover -s tools -p 'test_extract_mu50_tables.py' -v
+
+      - name: Test MU50 H8 lookup table audit helpers
+        run: python3 -m unittest discover -s tools -p 'test_audit_mu50_h8_tables.py' -v
+
+      - name: Test CS1x factory PRE layer voice catalogue verifier
+        run: python3 -m unittest discover -s tools -p 'test_verify_cs1x_factory_preset_bank.py' -v
+      - name: Test CS1x Performance dump differential analyser
+        run: python3 -m unittest discover -s tools -p 'test_compare_cs1x_performance_dumps.py' -v
+
+  h8-firmware-disassembler-intel:
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "12.0"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          toolchain: stable
+
+      - name: Run H8/3003 disassembler tests
+        run: cargo test --manifest-path tools/cs1x-h8-disasm/Cargo.toml
+
+      - name: Test H8 direct-call graph helper
+        run: python3 -m unittest discover -s tools -p 'test_h8_callgraph.py' -v
+
+      - name: Build Intel macOS command-line tool
+        run: cargo build --release --manifest-path tools/cs1x-h8-disasm/Cargo.toml
+
+      - name: Package disassembler and README
+        run: |
+          mkdir -p build/CS1x-H8-Disassembler
+          cp tools/cs1x-h8-disasm/target/release/cs1x-h8-firmware-disasm build/CS1x-H8-Disassembler/
+          cp tools/cs1x-h8-disasm/README.md build/CS1x-H8-Disassembler/
+          tar -czf build/CS1x-H8-Disassembler-Intel-macOS.tar.gz -C build/CS1x-H8-Disassembler .
+
+      - name: Upload Intel H8 firmware disassembler
+        uses: actions/upload-artifact@v4
+        with:
+          name: CS1x-H8-Disassembler-Intel-macOS
+          path: build/CS1x-H8-Disassembler-Intel-macOS.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+
+  h8-firmware-disassembler-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          toolchain: stable
+
+      - name: Run H8/3003 disassembler tests
+        run: cargo test --manifest-path tools/cs1x-h8-disasm/Cargo.toml
+
+      - name: Build Linux command-line tool
+        run: cargo build --release --manifest-path tools/cs1x-h8-disasm/Cargo.toml
+
+      - name: Package disassembler and README
+        run: |
+          mkdir -p build/CS1x-H8-Disassembler
+          cp tools/cs1x-h8-disasm/target/release/cs1x-h8-firmware-disasm build/CS1x-H8-Disassembler/
+          cp tools/cs1x-h8-disasm/README.md build/CS1x-H8-Disassembler/
+          tar -czf build/CS1x-H8-Disassembler-Linux-x86_64.tar.gz -C build/CS1x-H8-Disassembler .
+
+      - name: Upload Linux H8 firmware disassembler
+        uses: actions/upload-artifact@v4
+        with:
+          name: CS1x-H8-Disassembler-Linux-x86_64
+          path: build/CS1x-H8-Disassembler-Linux-x86_64.tar.gz
+          if-no-files-found: error
+          retention-days: 30

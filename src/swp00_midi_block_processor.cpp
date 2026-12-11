@@ -276,6 +276,10 @@ static Swp00MidiBlockResult renderSwp00MultiPartMidiBlockImpl(
             break;
         }
         case Swp00MidiEventType::ChannelAftertouch: {
+            if (panel != nullptr && panel->audioMode() != Cs1xPanelMode::Multi) {
+                accepted = false;
+                break;
+            }
             const auto update = dispatcher.dispatchMultiPartChannelAftertouch(
                 multi, event.midiChannel, event.value);
             accepted = update.midiState.status == MultiPartMidiUpdateStatus::Applied ||
@@ -283,6 +287,10 @@ static Swp00MidiBlockResult renderSwp00MultiPartMidiBlockImpl(
             break;
         }
         case Swp00MidiEventType::KeyAftertouch: {
+            if (panel != nullptr && panel->audioMode() != Cs1xPanelMode::Multi) {
+                accepted = false;
+                break;
+            }
             const auto update = dispatcher.dispatchMultiPartKeyAftertouch(
                 multi, event.midiChannel, event.note, event.value);
             accepted = update.midiState.status == MultiPartMidiUpdateStatus::Applied ||
@@ -671,6 +679,10 @@ Swp00MidiBlockResult renderSwp00RealtimePanelModeBlock(
         }
 
         case Swp00MidiEventType::ChannelAftertouch: {
+            if (panel.audioMode() != Cs1xPanelMode::Multi) {
+                accepted = false;
+                break;
+            }
             const auto update = dispatcher.dispatchMultiPartChannelAftertouch(
                 multi, event.midiChannel, event.value);
             accepted =
@@ -681,6 +693,10 @@ Swp00MidiBlockResult renderSwp00RealtimePanelModeBlock(
         }
 
         case Swp00MidiEventType::KeyAftertouch: {
+            if (panel.audioMode() != Cs1xPanelMode::Multi) {
+                accepted = false;
+                break;
+            }
             const auto update = dispatcher.dispatchMultiPartKeyAftertouch(
                 multi, event.midiChannel, event.note, event.value);
             accepted =
@@ -691,6 +707,21 @@ Swp00MidiBlockResult renderSwp00RealtimePanelModeBlock(
         }
 
         case Swp00MidiEventType::ControlChange: {
+            // These CCs address XG Multi Part parameters. Until the matching
+            // CS1x Performance-to-SWP00 control translators are calibrated,
+            // reject them in Performance instead of mutating hidden Multi state.
+            const bool multiPartOnlyController =
+                event.controller == 6 || event.controller == 38 ||
+                event.controller == 7 || event.controller == 10 ||
+                event.controller == 66 || event.controller == 91 ||
+                event.controller == 93 || event.controller == 94 ||
+                event.controller == 96 || event.controller == 97;
+            if (panel.audioMode() != Cs1xPanelMode::Multi &&
+                multiPartOnlyController) {
+                accepted = false;
+                break;
+            }
+
             // In Performance mode Bank Select belongs to the Performance
             // preset selector (MSB 63: Preset/User Performance), not to the
             // dormant XG Multi Part state. No Performance bank resolver is

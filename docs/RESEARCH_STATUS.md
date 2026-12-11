@@ -31,14 +31,14 @@ Last updated: 2026-12-01
 - Yamaha QY700's service manual independently lists the exact same XR709A00 / MX23C3210MC-12 32-Mbit WAVE ROM.
 - MAME's MU10 driver provides a 4 MiB SWP00-region image xr709a0.ic11, CRC32 4261c0bc, SHA-1 5286b933976f9e3a9ca82523b8d591b616cf9479. The source comment says it groups the MU10 ROM data into one image.
 - Same Yamaha part number and chip organization make this the primary direct reference candidate for CS1x Wave ROM 1. The actual CS1x chip dump has not yet been compared, so byte identity is pending.
-- MU50's two-chip 4 MiB region remains a secondary comparison reference; MAME describes MU10 as sharing MU50's SWP00 and wave ROM content.
+- The user-supplied `mu50.zip` was audited: `xq057c0.ic18` (2 MiB at SWP00 offset 0) + `xq058c0.ic19` (2 MiB at offset 0x200000) concatenate to 4 MiB and match MAME MU10 `xr709a0.ic11` by its published CRC32 `4261c0bc` and SHA-1 `5286b933976f9e3a9ca82523b8d591b616cf9479`. The derived combined SHA-256 is `9756a9371d3c057b6fd7e1d6716c5e31fac9515356d056ab1ce651306a53ace9`. This is the strongest Wave ROM 1 reference candidate so far, but a direct read from the user's physical CS1x IC20 is still needed for board-specific confirmation.
 
 ### MU50 lineage and reference ROM comparison
 
 - Confirmed the CS1x is a descendant of the MU50 tone-generator design; both use the Yamaha SWP00 family (TC170C120SF / Yamaha XQ036A00).
 - Confirmed the host CPU is different: CS1x HD6413002FP16 (H8/3002), MU50 HD6413003TF12 (H8/3003). Do not assume identical CPU firmware or control glue.
 - Documented the different Wave ROM organizations: CS1x 4 MiB + 512 KiB; MU50 2 MiB + 2 MiB.
-- MAME's MU50 4 MiB SWP00 region is recorded with both chip offsets and hashes as a comparison candidate. Exact sample-image identity with CS1x remains unverified.
+- MAME's MU50 4 MiB SWP00 region is now reconstructed from the supplied ZIP in its exact chip order and hash-matches MAME MU10's 4 MiB Wave ROM reference. This confirms the MU50/MU10 image identity. Since CS1x IC20 has the same XR709A00 / MX23C3210MC-12 part identity, it is a high-confidence IC20 content candidate; direct identity with a physical CS1x IC20 is still awaiting an actual chip read.
 - The SY77 relationship is documented as the historical AWM2 technology origin, not a drop-in hardware/ROM match.
 
 ### AWM2 voice-zone map and Performance-to-sample preparation
@@ -63,11 +63,13 @@ Last updated: 2026-12-01
 - The sample-format sizing helper follows SWP00's 16/12/8/compressed-8 bit stream formats. New `minimumEncodedSpanBytes()` accounts for pre-loop data before the loop anchor and the post-anchor interpolation guard. The zero-pre-loop/zero-loop one-shot case includes position 0 and position 1, as observed in MAME's SWP00 implementation.
 - The sample validator now verifies that the encoded record covers the complete pre-loop span, loop data and the interpolation neighbour, and that the entire byte range is covered by eligible verified SWP00 bus windows. `Swp00WaveBusMap::materializeAddressSpace()` builds the 16 MiB SWP00 logical image from explicit physical-chip windows, fills unmapped gaps with 0xFF and rejects hypothesis-only windows by default. `bindToSwp00()` transfers ownership into SWP00 without a second full-size copy.
 - `encodeSwp00SampleRegisterWrites()` translates a validated record into the eight streaming-block writes (16-bit start, full format-control byte, 24-bit sample address, 16-bit loop) for channels 0–31. It does not issue key-on.
-- The sample-map test now renders synthetic PCM16 end-to-end: physical Wave ROM image → explicit test bus map → 16 MiB SWP00 view → sample-register encoder → key-on → stereo output. This validates software integration only; the test mapping is hypothetical and no real CS1x IC20/IC22 chip-select wiring or authentic ROM data is asserted.
+- The sample-map test now renders synthetic PCM16 end-to-end: physical Wave ROM image → explicit test bus map → 16 MiB SWP00 view → sample-register encoder → key-on → stereo output. This validates software integration only; the test mapping is hypothetical and no real CS1x IC20/IC21 chip-select wiring or authentic ROM data is asserted.
 
 ### Physical CS1x Wave ROM inventory
 
 - Added `Cs1xWaveRomSet` with separate physical address spaces for Wave ROM 1 (MX23C3210MC-12, exactly 0x400000 bytes) and Wave ROM 2 (MSM534021B, exactly 0x080000 bytes).
+- `RomImage` now computes CRC32 and SHA-256; the native `cs1x_wave_rom_audit` CLI emits a JSON manifest for IC20/IC21, with end-to-end tests against independently calculated Python digests.
+- Physical chip loading uses bounded reads for the exact device capacity, rejecting short and oversized files before inserting them into the ROM set.
 - Provides per-chip binary loading, strict size validation, bounded byte reads, CRC32 audit metadata and safe replacement (invalid-sized data does not overwrite a previously loaded chip).
 - It intentionally does not concatenate the chips or guess chip-select/address wiring to SWP00; the bus map remains a hardware reverse-engineering task.
 - `cs1x_wave_rom_set_test` validates both physical capacities, chip markings, independent byte-address ranges, rejected-size behavior, audit data and clear/reset behavior. Test patterns are synthetic, not Yamaha ROM contents.
@@ -263,7 +265,7 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - This layer preserves the controller values but does not yet translate Volume/Pan/Expression/Modulation/Portamento or effect sends to SWP00 registers. The SWP00 mixer model uses its own 8-bit attenuation and interpolated pan/gain codes; the XG-to-SWP00 transfer curves still need firmware/capture evidence.
 - Added `MultiModeState::routeNoteOn()`: matches the part receive channel (including Omni/off), Receive Note Message, note and velocity windows, and Note Shift. It retains both raw block payloads plus Bank/Program, volume/pan, Detune and send metadata in each fixed-capacity request. Drum Thru/Drum 1/Drum 2 are deliberately excluded from the melodic path.
 - Connected Multi Part requests to `Swp00VoiceDispatcher::noteOnMultiPart()` and the existing common 32-channel allocator. The dispatcher prepares the same explicit sample/pitch/control-profile playback plan as Performance mode, retains Part index per voice lease, and provides separate Multi Part Note Off, MIDI velocity-zero adapter, sustain/deferred release and CC123 handling with 16 caller-supplied release-speed values.
-- This is an executable integration path, not yet a complete CS1x Multi sound implementation. It requires explicit AWM2 sample zones, calibrated root pitch words and provenance-tagged SWP00 0x20..0x2F control profiles. XG Element Reserve is now validated against the shared 32-element budget and enforced by the Multi allocator: each new Part element is admitted only if enough idle SWP00 channels remain for every other Part's unfilled reservation. Voice ownership persists through SWP00 Release tails, so a released-but-still-sounding element continues to satisfy its owner's reserve. No active voice is stolen. Current accounting maps one AWM2 zone to one SWP00 element/channel; original multi-element voice expansion, priority/stealing rules, exact velocity-sense curves, XG Part volume/pan/send/tone-control conversion, system effects routing and Drum Setup playback remain open. No sample or control values have been invented to fill those gaps.
+- This is an executable integration path, not yet a complete CS1x Multi sound implementation. It requires explicit AWM2 sample zones for every mapped element, calibrated root pitch words and provenance-tagged SWP00 0x20..0x2F control profiles. XG Element Reserve is validated against the shared 32-element budget and enforced by the Multi allocator: each new Part element is admitted only if enough idle SWP00 channels remain for every other Part's unfilled reservation. Voice ownership persists through SWP00 Release tails, so a released-but-still-sounding element continues to satisfy its owner's reserve. No active voice is stolen. Multi-element dispatch is implemented by resolving one zone per matching element index (0–3), allocating a distinct channel/plan for each, and keeping them in one MIDI-note group; synthetic Multi Part and Drum Setup tests exercise this path. This is routing infrastructure only: no factory CS1x sample/zone values have been recovered. Original priority/stealing rules, exact velocity-sense response, complete XG Part tone-register conversion and system-effects programming remain open.
 - Added `cs1x_multi_part_dispatcher_test` with synthetic fixtures for one/two-Part allocation, Part-indexed Note Off release, sustain, velocity-zero Note Off and CC123. Synthetic fixtures validate software wiring only, not authentic CS1x sound data.
 - Added `.github/workflows/cmake-core.yml` to configure/build the C++17 core and run CTest on pushes/PRs to `main`. Tests use `assert()` for some fixture operations, so CMake now explicitly keeps assertions enabled for test targets in Release builds.
 - Release C++ CI run [46686824699](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46686824699): build succeeded and all 13/13 CTest targets passed. Coverage includes both XG Multi Part data blocks, Bank Select/Program Change receive switches, live CC receive filtering/state propagation, end-to-end Bank/Program → AWM2 zone → SWP00 selection, sustain/Note Off/CC123 and cross-mode Performance/Multi voice-pool isolation.
@@ -307,7 +309,7 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - If idle channels exist but are protected by another Part's unfilled reserve, the layer reports NoVoiceDueToElementReserve; if no idle channels exist, it reports NoIdleVoice. No active channel is stolen or interrupted. Performance mode continues using its original allocator.
 - When an SWP00 envelope becomes inactive, ownership is cleared; the channel can then be reused and any stale held-key lease detached. A released voice retains its Part ownership until that point, so its tail counts toward the reserve.
 - Tests cover default reserve values, the aggregate 32-element cap in Parameter Change and Bulk Dump, denial when another Part's reserve is still unmet, admission of that other Part's reserved elements, and reuse accounting for Part-owned Release tails.
-- Fidelity limit: the current AWM2 zone model allocates one zone as one SWP00 element. Original CS1x voices composed of multiple simultaneous elements are not yet represented as multi-element allocations, so the reservation engine currently protects the number of modeled channels/elements rather than claiming fully reconstructed original voice element counts.
+- Fidelity limit: each AWM2 zone allocates one SWP00 element/channel, and the dispatcher now groups the complete set of zones matching element indices 0–3. This represents simultaneous-element playback in the runtime, but it does not identify the true element count or zone/sample data for undocumented PRE selectors. Element Reserve protects actual modeled runtime channels; it is not a claim that factory CS1x voice element maps have been reconstructed.
 
 ### XG Multi Part Velocity Sensitivity Depth/Offset (2026-12-02)
 
@@ -539,3 +541,31 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - No authentic CS1x Wave ROM 1/2 images are included; the MU10 same-part-number Wave ROM 1 remains a reference candidate, not a verified CS1x dump.
 - The physical CS1x SWP00 chip-select/bus mapping, complete sample map, authentic root-pitch records and Performance AEG/FEG/filter/LFO/effects conversion remain incomplete.
 - The full MIDI renderer is not yet callback-safe due remaining allocations. A fixed-capacity dispatch/result/plan path and allocation audit are required before a production plugin callback.
+
+
+### Shared SWP00 host adapter — 2026-12-03
+
+- Added \`Cs1xSwp00AudioHost\` as a portable host bridge around the existing \`Swp00\`, \`Swp00VoiceDispatcher\`, Performance/Multi models, panel binding and SPSC event ingress.
+- It translates supported MIDI 1.0 events into the existing frame-timestamped renderer, sends panel/key events through the same queue, and emits interleaved stereo float audio for CoreAudio/AU callbacks in fixed 512-frame chunks.
+- UI/CoreMIDI producer calls are serialized before the SPSC handoff; the audio consumer does not take the producer lock. Dispatcher capacity reservation is exposed as an explicit setup-time \`prepare()\` call.
+- Release-speed arrays are explicit constructor inputs. The adapter does not infer release curves from raw CS1x or XG envelope parameters.
+- Added a synthetic-only end-to-end host test. It verifies event ingress, Performance dispatch, SWP00 rendering and stereo interleaving. Its synthetic PCM, bus window, root-pitch word and register profile are test fixtures, not Yamaha ROM/voice data.
+- Important: this milestone adds the shared host boundary to \`cs1x_core\`; the current native AU and Standalone wrappers have not yet been replaced with this adapter because the verified ROM bus map, AWM2 sample/voice maps, per-zone control profiles and release-speed calibration are still absent. Their audible path remains the explicitly labelled Audition Tone.
+- Real-time status remains partial: prepared Note On/Off paths have zero-heap tests, but the complete callback graph is not yet certified for production hard-real-time use.
+
+
+### Audio-host event-boundary hardening — 2026-12-03
+
+- MIDI producers no longer read the mutable Performance/Multi panel mode. They enqueue the original MIDI event type and the audio-thread renderer selects the active route at the event's exact sample-frame boundary.
+- Multi-only Control Change and Channel/Key Aftertouch paths are rejected by the renderer while Performance mode is active. Universal channel-mode, Sustain and Pitch Bend paths retain their cross-mode behavior.
+- The host publishes the next safe block boundary before rendering. Events arriving while a callback chunk is rendering are stamped for the next chunk/callback, not retroactively inserted into a block whose ingress transfer has already completed.
+- The SPSC ingress remains single-consumer and lock-free on the audio side; non-audio producers are serialized before queue insertion.
+- Added regression assertions for Performance-mode CC and Channel Aftertouch rejection at render time.
+
+
+### Methodology cross-reference: JP-8000 / JE8086 case study
+
+- Added [CS1x reverse-engineering method notes](CS1X_REVERSE_ENGINEERING_METHODS.md), based on the Habr article about The Usual Suspects' JP-8000/JE8086 work.
+- Reusable methods are controlled one-variable experiments, logic/bus correlation, differential tests against hardware, audio-level validation (including DC offset and loop continuity), and profiling before optimization.
+- JP-specific DSP architecture, opcodes, SuperSaw constants, sample rate and four-DSP schedule are explicitly excluded from CS1x technical facts.
+- The method supports the current IC15 → PRE selector → AWM2 element/sample metadata recovery path; it does not replace the missing physical IC15/IC20/IC21 evidence.

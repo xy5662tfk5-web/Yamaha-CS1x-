@@ -19,10 +19,13 @@ enum class WaveRomChip : std::uint8_t {
 struct WaveRomChipSpec {
     WaveRomChip chip{};
     std::string_view logicalName{};
+    std::string_view boardReferenceDesignator{};
     std::string_view partMarking{};
     std::string_view yamahaPartNumber{};
     std::uint32_t capacityBits{};
     std::size_t capacityBytes{};
+    std::uint8_t addressBitsIn8BitOrganization{};
+    std::uint8_t dataBits{};
 };
 
 struct WaveRomChipAudit {
@@ -30,12 +33,17 @@ struct WaveRomChipAudit {
     bool loaded{};
     std::size_t actualBytes{};
     std::uint32_t crc32{};
+    std::string sha256;
 };
 
 class Cs1xWaveRomSet {
 public:
     static constexpr std::size_t waveRom1Bytes = 0x400000; // 32 Mbit = 4 MiB
     static constexpr std::size_t waveRom2Bytes = 0x080000; // 4 Mbit = 512 KiB
+    // Yamaha CS1x Service Manual LSI pin description (printed page 15)
+    // explicitly labels MA0..MA23 as the Wave memory address bus and
+    // MD0..MD7 as the Wave memory data bus. This records bus width only;
+    // physical ROM chip-select and address wiring remain separately unverified.
     static constexpr unsigned swp00WaveAddressBits = 24;
     static constexpr unsigned swp00WaveDataBits = 8;
     static constexpr std::size_t swp00WaveAddressSpaceBytes = 0x1000000;
@@ -57,6 +65,8 @@ public:
     bool readByte(WaveRomChip chip, std::uint32_t address,
                   std::uint8_t& value) const noexcept;
 
+    // Digests are byte-integrity identifiers only. They do not prove a ROM
+    // dump is genuine Yamaha data or establish its SWP00 bus address window.
     WaveRomChipAudit audit(WaveRomChip chip) const;
     std::array<WaveRomChipAudit, 2> auditAll() const;
 

@@ -1,6 +1,6 @@
 # CS1x hardware identity: SWP00, ROM map and MU50 compatibility
 
-Last checked: 2026-12-01
+Last checked: 2026-12-04
 
 ## Confirmed by the Yamaha CS1x Service Manual
 
@@ -14,6 +14,74 @@ The June 1996 CS1x Service Manual identifies the sound generator as:
 - **M5M5256CFP-70LL** — SRAM listed in the parts list.
 
 The two waveform ROM capacities sum to 36 Mbit = 4.5 MiB, matching the CS1x specification. The service-manual parts list is the primary source for these identities and capacities; the block/circuit diagrams show the SWP00, CPU, ROM and panel circuitry.
+
+For the board-level signal-by-signal worklist and current evidence boundaries, see the [Wave ROM board-trace ledger](CS1X_WAVE_ROM_TRACE_LEDGER.md).
+
+## SWP00 waveform-bus pins: exact package pin numbers
+
+The SWP00 LSI pin-description table on printed page 17 of the June 1996 service manual gives the physical pin numbers below. The repository mirrors these assignments in `include/cs1x/swp00_wave_memory_bus_pinout.hpp` and checks them in `tests/swp00_wave_memory_bus_pinout_test.cpp`.
+
+| SWP00 signal | SWP00 package pin |
+|---|---:|
+| MD0 | 49 |
+| MD1 | 51 |
+| MD2 | 52 |
+| MD3 | 53 |
+| MD4 | 54 |
+| MD5 | 55 |
+| MD6 | 56 |
+| MD7 | 57 |
+| MA0 | 59 |
+| MA1 | 60 |
+| MA2 | 61 |
+| MA3 | 62 |
+| MA4 | 63 |
+| MA5 | 64 |
+| MA6 | 65 |
+| MA7 | 67 |
+| MA8 | 68 |
+| MA9 | 69 |
+| MA10 | 70 |
+| MA11 | 71 |
+| MA12 | 72 |
+| MA13 | 74 |
+| MA14 | 75 |
+| MA15 | 76 |
+| MA16 | 77 |
+| MA17 | 78 |
+| MA18 | 79 |
+| MA19 | 81 |
+| MA20 | 82 |
+| MA21 | 83 |
+| MA22 | 84 |
+| MA23 | 85 |
+
+These are SWP00 package pins and bus bit numbers, not a completed net-to-pin continuity table for the ROM devices. The DM circuit diagram on printed page 62 (PDF page 52) places SWP00, IC20, IC21 and decode logic in the waveform-memory section. The scan confirms the architecture and physical endpoint identities, but its fine traces are not sufficiently legible to sign off every MA-to-address-pin and decoder-to-CE/OE connection. The remaining board-side trace must still establish which MA bits reach each ROM address pin, how the IC20 BYTE input is strapped, how IC21's address bus is wired, and which decoder output controls each chip enable.
+
+The IC20 component pinout is available from the exact MX23C3210MC-12 datasheet and is modelled separately in `cs1x_wave_rom_pinout.hpp`; the type now explicitly marks the component pinout verified while keeping board-net and BYTE-strap flags false. IC21 remains lower-confidence: the current 32-pin table is explicitly a related-part MSM534001E candidate, not a confirmed MSM534021B pinout; the code separately marks its board-net connections unverified. IC9/IC12 package-level decoder pin functions are known, but each decoder record marks board-net assignments unverified. Their selected output truth table remains open until traced from a legible schematic or confirmed by continuity measurements.
+
+## IC21 Wave ROM 2 identity versus pinout evidence
+
+The CS1x service-manual parts list identifies IC21 as Yamaha part `XS291A00`, device `MSM534021B`, function `ROM 4M (WAVE2)`. The indexed OKI device description identifies the MSM534021B as a 524,288-word × 8-bit Mask ROM (4 Mbit), on a single 5.0 V supply with TTL-compatible I/O. This is consistent with the 512-KiB Wave ROM 2 capacity enforced by the repository's ROM inventory.
+
+The service-manual parts list confirms device identity and 4-Mbit capacity. An OKI Semiconductor indexed OCR record for the exact `MSM534021B` marking describes 524,288-word × 8-bit organization, a single 5.0-V supply and TTL-compatible I/O. This is useful exact-marking evidence for the electrical organization, but the retrieved record does **not** provide a sufficiently legible primary pin-configuration drawing or an unambiguous package top-view for this exact suffix. The existing 32-pin table in `cs1x_ic21_pinout_candidate.hpp` is transcribed from related part MSM534001E and remains tagged `RelatedPartOnly`; do not use its CE/OE/address pin numbers as verified MSM534021B connections. The board-side net trace to IC21 pins, including address-bit order, CE and OE, remains open.
+
+Sources:
+- Yamaha CS1x Service Manual, IC parts list / Wave ROM 2 identity: https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf
+- OKI MSM534021B indexed device description: https://www.datasheetarchive.com/?q=0d210
+
+## Board-trace status encoded in C++
+
+The source hierarchy is now explicit in the headers and tests:
+
+| Component | What the repository knows | What is still unverified |
+|---|---|---|
+| IC20 MX23C3210MC-12 | Exact component-datasheet pinout, 44-pin SOP, Byte Mode address/data functions | DM-board net-to-pin assignments and the physical BYTE strap |
+| IC21 MSM534021B | Service-manual part identity/capacity; related MSM534001E 32-pin pinout candidate | Exact MSM534021B package drawing and all DM-board address/data/CE/OE nets |
+| IC9 TC74HC139AF-TP1 | Exact decoder part identity and package-level section pin functions | Which section, input/enable nets and output drive either ROM |
+| IC12 SN74HC138NSR | Exact decoder part identity and package-level enable/select/output pin functions | Which nets and outputs are used in the DM design |
+
+These boundaries are enforced by compile-time metadata and tests: IC20 exposes separate component-pinout and board-trace flags; IC21 exposes separate exact-target-pinout and board-trace flags; decoder records expose `boardNetAssignmentsVerified`. The board-trace flags remain false. No production SWP00 Wave ROM window is inferred from the current schematic scan.
 
 ## What MAME already provides
 
