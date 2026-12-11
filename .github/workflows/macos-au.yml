@@ -87,6 +87,26 @@ jobs:
           python3 tools/verify_cs1x_factory_preset_bank.py \
             --bank "$PRESET_BANK" \
             --reference resources/factory-performances/CS1x_Factory_Preset_Bank.reference.csv
+      - name: Run differential analyser against real factory bank slots 1 and 128
+        run: |
+          PRESET_BANK="${RUNNER_TEMP}/CS1x_Factory_Preset_Bank.bank"
+          python3 tools/compare_cs1x_performance_dumps.py \
+            --before "$PRESET_BANK" --after "$PRESET_BANK" --slot 1 \
+            --json-out "${RUNNER_TEMP}/preset-slot-1-self-diff.json"
+          python3 tools/compare_cs1x_performance_dumps.py \
+            --before "$PRESET_BANK" --after "$PRESET_BANK" --slot 128 \
+            --json-out "${RUNNER_TEMP}/preset-slot-128-self-diff.json"
+          python3 - <<'PY'
+          import json, os
+          for slot in (1, 128):
+              path = os.path.join(os.environ["RUNNER_TEMP"], f"preset-slot-{slot}-self-diff.json")
+              with open(path, encoding="utf-8") as stream:
+                  report = json.load(stream)
+              assert report["changed_payload_byte_count"] == 0, (slot, report)
+              assert report["before"]["selected_bank_slot"] == slot
+              assert report["after"]["selected_bank_slot"] == slot
+          print("Factory Performance records 1 and 128 pass self-diff")
+          PY
       - name: Verify two simultaneous AU instances without RuntimeBundle (fallback path)
         env:
           CS1X_RUNTIME_BUNDLE: ${{ runner.temp }}/cs1x-no-runtime-bundle
