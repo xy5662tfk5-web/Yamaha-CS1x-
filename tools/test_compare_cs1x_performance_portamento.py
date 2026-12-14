@@ -99,6 +99,42 @@ class PerformancePortamentoDiffTests(unittest.TestCase):
                 for x in result["per_layer_controller_extension_candidates"]
             ))
 
+    def test_detects_changed_payload_in_per_layer_controller_extension(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            before, after = self.write_pair(
+                root,
+                make_capture(extension=b"\\x00"),
+                make_capture(extension=b"\\x01"),
+            )
+            result = compare.compare_captures(before, after)
+            self.assertEqual(result["conclusion"], "undocumented_per_layer_extension_candidate")
+            candidate = next(
+                x for x in result["per_layer_controller_extension_candidates"]
+                if x["address"] == "60 02 50"
+            )
+            self.assertEqual(candidate["baseline_payload"], "00")
+            self.assertEqual(candidate["changed_payload"], "01")
+            self.assertEqual(candidate["changed_offsets"], ["0x00"])
+
+    def test_rejects_missing_documented_layer_block(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            baseline = root / "before.syx"
+            changed = root / "after.syx"
+            packets = [
+                make_packet(0x60, 0, 0x00, bytes(0x2E)),
+                make_packet(0x60, 0, 0x30, bytes(0x17)),
+                make_packet(0x60, 0, 0x50, bytes(9)),
+            ] + [
+                make_packet(0x60, i, 0x00, bytes(0x29))
+                for i in (1, 2, 4)
+            ]
+            baseline.write_bytes(b"".join(packets))
+            changed.write_bytes(b"".join(packets))
+            with self.assertRaisesRegex(ValueError, "missing required Performance block 60 03 00"):
+                compare.compare_captures(baseline, changed)
+
     def test_rejects_bad_checksum(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
