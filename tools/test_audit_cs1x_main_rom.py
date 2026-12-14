@@ -25,7 +25,7 @@ class MainRomAuditTests(unittest.TestCase):
         result = audit.decode_reset_vector(b"\x00\x01\x23\x45" + b"\x00")
         self.assertEqual(result["big_endian_u32_candidate"], "0x00012345")
         self.assertEqual(result["low_20_bit_candidate"], "0x12345")
-        self.assertTrue(result["low_20_bit_value_falls_inside_1mib_range"])
+        self.assertTrue(result["low_24_bit_value_falls_inside_1mib_range"])
 
     def test_audit_requires_exact_one_mib_size(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -56,9 +56,17 @@ class MainRomAuditTests(unittest.TestCase):
                 result["actual_untouched_image"]["sha256"],
                 audit.digest_bytes(bytes(image))["sha256"],
             )
+            self.assertEqual(
+                result["identity_status"],
+                "matches-local-reference-after-diagnostic-word-byte-swap",
+            )
             comparison = result["reference_comparison"]
             self.assertFalse(comparison["raw_byte_identical"])
             self.assertTrue(comparison["diagnostic_word_byte_swap_identical"])
+            self.assertEqual(
+                result["identity_status"],
+                "matches-local-reference-after-diagnostic-word-byte-swap",
+            )
             self.assertEqual(candidate.read_bytes(), bytes(image))
 
     def test_reference_must_also_be_one_mib(self) -> None:
