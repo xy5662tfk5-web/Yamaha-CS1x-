@@ -1,6 +1,6 @@
 # Research status
 
-Last updated: 2026-12-01
+Last updated: 2026-12-14
 
 ## Project target
 
@@ -9,6 +9,24 @@ Last updated: 2026-12-01
 - Planned deliverables: AU, VST3 and Standalone; Logic Pro is the primary host for validation.
 - Priority: original Performance behavior and sound-data fidelity, not UI work.
 - No Yamaha firmware or waveform ROM images are distributed in this repository.
+
+## 2026-12-14 hardware and ROM follow-up
+
+### CS1x DM Wave Row trace
+
+- Re-opened the CS1x Service Manual's DM circuit sheet, drawing 8811294, printed page 62, alongside the IC18 SWP00 pin-assignment table.
+- The schematic's Wave Row text extraction exposes memory-side labels \`WA0–WA22\` and \`WD0–WD15\`. These are not yet proven one-to-one with the SWP00 waveform port: IC18's own pin table defines \`MA0–MA23\` as 24 address outputs and \`MD0–MD7\` as 8 data inputs. The two namespaces must remain separate until each endpoint is traced.
+- Confirmed IC20 device-level mode pins from the Macronix MX23C3210MC-12 44-pin SOP datasheet: pin 33 is BYTE; pin 31 is D15/A-1. BYTE=H selects 2M×16 word mode; BYTE=L selects 4M×8 byte mode and makes pin 31 the A-1 input. This defines the exact board checks but does **not** establish the CS1x BYTE strap or pin-31 route.
+- Reconciled IC22 with the CS1x Service Manual's own six-pin SC7SU04FEL block diagram: pin 1 NC, pin 2 IN, pin 3 VSS, pin 5 OUT, pin 6 VDD; pin 4 remains unspecified. The BOM lists IC3 and IC22 as two separate instances of this inverter; only IC22 is placed in the Wave Row area.
+- Added a cautious Yamaha QY700 comparison: its parts list independently identifies XR709A00 / MX23C3210MC-12 as the 32M Wave ROM paired with TC170C120SF-003 SWP00; its SWP00 table has the same MA0–MA23 / MD0–MD7 pin assignments. Its schematic labels the memory block \`ROM-32M (8/16)\`, but that label does not reveal the actual BYTE strap. QY700 has no equivalent of the CS1x's separate 512-KiB IC21, so no QY700 chip-select mapping is copied into CS1x.
+- \`Swp00WaveBusMap\` and the production \`Awm2SampleMap\` remain empty-by-default for real CS1x data. No chip-select window, BYTE level, CE/OE polarity, or address transform has been fabricated. See \`docs/CS1X_DM_WAVE_ROM_TRACE.md\` and \`docs/CS1X_WAVE_ROM_INVENTORY.md\`.
+
+### Wave ROM 1 dump diagnostics
+
+- Extended \`tools/compare_cs1x_wave1_reference.py\` to compare a local 4-MiB IC20 dump in raw byte order and as a diagnostic candidate with adjacent bytes swapped inside every 16-bit word.
+- The transformation is in-memory only; source files are never rewritten. Reports distinguish raw exact hash/byte match from a possible word-byte-order match and explicitly warn that the latter does not establish the physical BYTE strap, D15/A-1 route, CE/OE wiring, or SWP00 map.
+- Added regression tests for the word-swap helper, odd-length rejection, and a candidate that matches a supplied reference only after the diagnostic transform.
+- GitHub Actions: Python reverse-engineering tools passed on Python 3.11 and 3.12 at commit \`1dd0c6d6456b019f80e7f4fdd157c15be35892\` (run 49329577552). No AU/C++ source was changed in this hardware/documentation/tooling pass.
 
 ## Implemented and tested
 
