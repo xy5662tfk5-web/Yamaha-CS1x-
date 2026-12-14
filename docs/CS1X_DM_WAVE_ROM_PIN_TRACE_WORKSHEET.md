@@ -27,8 +27,11 @@ Treat the photo references as revision/geometry evidence only. Before marking an
 | IC18 marking / orientation | TC170C120SF-003 / XQ036A00; verify fitted board |
 | IC20 marking / orientation | MX23C3210MC-12 / XR709A00; verify pin 1 |
 | IC21 marking / orientation | MSM534021B / XS291A00; verify package and pin 1 |
+| IC3 marking / orientation | SC7SU04FEL / X1348A00; grouped with IC22 in the DM parts list as inverter; verify fitted marking/orientation |
 | IC9 marking / orientation | TC74HC139AF-TP1 / XE462A00 |
 | IC12 marking / orientation | SN74HC138NSR / XD835A00 |
+| IC22 marking / orientation | SC7SU04FEL / X1348A00; CS1x symbol terminals 1=NC, 2=IN, 3=VSS, 5=OUT, 6=VDD; pin 4/package geometry unresolved |
+| IC23 marking / orientation | NJM78L05UA / XJ598A00 regulator +5 V; do not confuse with IC22 inverter |
 | Measurement date / operator | |
 | Schematic / photo evidence files | |
 
