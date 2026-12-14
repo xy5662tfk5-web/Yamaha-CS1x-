@@ -41,6 +41,7 @@ The address in the descriptor is treated as the loop anchor / sample-position ze
 - **DPCM:** the reader consumes compressed bytes starting at `loop_anchor + 1 - attack`; the count is `attack + loop`. The `attack=0, loop=0` one-shot edge case still primes one byte.
 - **PCM8:** each read step fetches the current sample and its adjacent next byte. The interval includes both bytes for the last nominal source position.
 - **PCM12:** each four-sample packed group occupies six bytes. The reader fetches different 16-bit words depending on `sample_pos & 3`: phase 0 reads words at group offsets 0 and 2; phase 1 reads 0, 2 and 4; phase 2 reads 2 and 4; phase 3 reads 4 and 6. The footprint is calculated from these actual packed-word reads, including the adjacent interpolation sample.
+- **PCM loop-phase adjustment:** for PCM descriptors with a nonzero lower-six-bit loop adjustment and a nonempty loop, MAME adds the adjustment to the fractional phase at loop wrap. The audit conservatively preserves one extra nominal source position (`loop_wrap_guard_samples=1`) for those descriptors. The MU50 DPCM path reuses the low bits as codec controls and does not apply this PCM loop adjustment.
 - **Reserved format 0:** no footprint is invented. Such records are listed as unsupported by the audit.
 
 The calculated interval is `[data_start, data_end_exclusive)`. The audit reports the first and last byte actually fetched by the nominal source-position sweep, rather than estimating the extent by multiplying sample count by a generic bits-per-sample ratio. This matters for DPCM's one-sample read offset and for PCM12's phase-dependent packed-word accesses.
@@ -57,7 +58,8 @@ Using the uploaded MU50 v1.05 firmware and the two uploaded MU50 waveform ROMs:
 - 71 program banks, 247 Wave IDs, and 1,141 sample descriptors.
 - Normal voices reference 186 distinct Wave IDs and 889 distinct sample descriptors.
 - Sample formats: 519 packed PCM12, 254 PCM8 and 368 DPCM.
-- All 1,141 nominal read intervals fit inside the 4 MiB concatenated MU50 Wave ROM pair.
+- 61 descriptors require one PCM loop-phase guard sample because their lower-six-bit loop adjustment is nonzero.
+- All 1,141 nominal read intervals, including those loop-phase guard samples, fit inside the 4 MiB concatenated MU50 Wave ROM pair.
 - Minimum read start: byte 0. Maximum read end (exclusive): byte 4,192,496.
 - Wave ID 37, referenced by the MU50 Grand Piano voice, resolves to 14 consecutive descriptor zones (179–192).
 
