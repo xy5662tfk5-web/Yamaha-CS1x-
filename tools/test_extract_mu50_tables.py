@@ -77,15 +77,22 @@ class Mu50TableExtractorTests(unittest.TestCase):
         common[14:16] = bytes((0, 127))
 
         pcm12 = bytearray(common)
-        pcm12[4:6] = (9).to_bytes(2, "big")
-        pcm12[7:9] = (15).to_bytes(2, "big")
+        pcm12[4:6] = (10).to_bytes(2, "big")
+        pcm12[7:9] = (14).to_bytes(2, "big")
         pcm12[12] = 0x40 | 0x15
         r = parse_sample_descriptor(bytes(pcm12), 0, O["samples"])
         self.assertEqual(r["format"], "pcm12")
         self.assertEqual(r["loop_fraction_code"], 0x15)
         self.assertIsNone(r["dpcm_scale_exponent"])
-        self.assertEqual(r["data_start"], 0x200 - 12)
+        self.assertEqual(r["data_start"], 0x200 - 15)
+        self.assertFalse(r["pcm12_nibble_phase_required"])
         self.assertEqual(r["encoded_bytes_with_guard"], 42)
+
+        # Odd pre-loop counts need a nibble-phase check against an actual
+        # descriptor/render; preserve that uncertainty explicitly.
+        pcm12[4:6] = (9).to_bytes(2, "big")
+        odd = parse_sample_descriptor(bytes(pcm12), 4, O["samples"] + 64)
+        self.assertTrue(odd["pcm12_nibble_phase_required"])
 
         pcm8 = bytearray(common)
         pcm8[4:6] = (9).to_bytes(2, "big")
