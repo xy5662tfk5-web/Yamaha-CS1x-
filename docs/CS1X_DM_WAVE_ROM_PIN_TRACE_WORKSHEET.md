@@ -243,11 +243,11 @@ https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=53
 https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=50
 
 
-## IC22 six-terminal diagram cross-check
+## IC22 CS1x-specific terminal numbering
 
-The CS1x and Yamaha S80 service manuals both depict SC7SU04FEL (XI348A00) as a six-numbered-terminal inverter. Both identify pins 1=NC, 2=IN, 3=VSS, 5=OUT and 6=VDD; neither labels pin 4. The component map and test therefore record schematic terminal numbering through pin 6 but retain `packagePinCount=0` (unknown) and `pin4FunctionKnown=false`. Other Yamaha manuals show a five-pin diagram for the same text marking with different output/supply numbering, so the actual fitted package outline, pin count, pin-1 orientation and all DM copper nets require confirmation on this board.
+The CS1x Service Manual IC Block Diagram (printed p.18 / PDF p.16) depicts five connected terminals labelled 1=NC, 2=IN, 3=VSS, 5=OUT and 6=VDD. The S80 manual independently repeats these same terminal numbers. For CS1x, therefore, use OUT=5 and VDD=6; terminal 4 is not shown or assigned. This model-specific drawing takes precedence over other Yamaha products that show a different 1–5 map for SC7SU04FEL (OUT=4, VDD=5). Do not use the CLP-120/MU100/P-80 map to renumber CS1x IC22.
 
-The separate CLP-120 manual displays a five-pin diagram with different OUT/VDD pin numbers; it is comparison-only and must not be transferred to the CS1x.
+`packagePinCount=0` is retained because the actual package outline, fitted lead/pad count and pin-1 orientation have not been inspected on a specific CS1x DM board. The terminal-function map is known from the CS1x manual, but IC22's PCB net destinations remain blank until a legible pin-to-net trace or continuity measurement is available.
 
 Sources:
 - Yamaha CS1x Service Manual, IC Block Diagram, printed p.18 / PDF p.16: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=16
