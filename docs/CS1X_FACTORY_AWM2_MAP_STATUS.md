@@ -79,7 +79,7 @@ The new [Current Performance capture catalogue](CS1X_CURRENT_PERFORMANCE_CAPTURE
 - The DM board contains separate Wave ROMs: IC20 / XR709A00 / MX23C3210MC-12 (32 Mbit, 4 MiB) and IC21 / XS291A00 / MSM534021B (4 Mbit, 512 KiB).
 - The DM circuit sheet shows the sound ASIC, both Wave ROM devices and decoder IC9 in the same sound-memory section.
 
-The component pinout of IC20 is exact from the Macronix MX23C3210 datasheet and is coded/tested. For IC21, the exact-marking OKI MSM534021B indexed datasheet excerpt independently confirms 524,288 × 8 organization, a single 5.0-V supply, TTL compatibility and asynchronous I/O. This does not expose a trustworthy package top-view or physical pin assignments. A related OKI 32-pin drawing remains explicitly comparison-only in code; its CE/OE pins must not be treated as IC21 pins. The repository keeps the target package type/count, CE/OE pin numbers and board net connections unresolved.
+The component pinout of IC20 is exact from the Macronix MX23C3210 datasheet and is coded/tested. For IC21, the exact-marking OKI MSM534021B indexed description confirms 524,288 × 8 organization, a single 5.0-V supply, TTL compatibility and asynchronous I/O. In addition, the CS1x DM schematic now provides the direct 32-terminal terminal map for IC21 (A0–A18, D0–D7, CE, OE, VCC, VSS), which is encoded and tested separately from the related MSM534001E comparison table. The physical package outline/lead geometry, pin-1 orientation, CE/OE active polarity and all board net connections remain unresolved.
 
 ## What is *not* in the Data List
 
