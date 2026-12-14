@@ -242,7 +242,7 @@ https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=50
 
 ## IC22 six-terminal diagram cross-check
 
-The CS1x and Yamaha S80 service manuals both depict SC7SU04FEL (XI348A00) as a six-numbered-terminal inverter. Both identify pins 1=NC, 2=IN, 3=VSS, 5=OUT and 6=VDD; neither labels pin 4. The component map and test therefore record `packagePinCount=6` but keep `pin4FunctionKnown=false`. The actual package outline, pin-1 orientation and all DM copper nets still require confirmation on the fitted board.
+The CS1x and Yamaha S80 service manuals both depict SC7SU04FEL (XI348A00) as a six-numbered-terminal inverter. Both identify pins 1=NC, 2=IN, 3=VSS, 5=OUT and 6=VDD; neither labels pin 4. The component map and test therefore record schematic terminal numbering through pin 6 but retain `packagePinCount=0` (unknown) and `pin4FunctionKnown=false`. Other Yamaha manuals show a five-pin diagram for the same text marking with different output/supply numbering, so the actual fitted package outline, pin count, pin-1 orientation and all DM copper nets require confirmation on this board.
 
 The separate CLP-120 manual displays a five-pin diagram with different OUT/VDD pin numbers; it is comparison-only and must not be transferred to the CS1x.
 
