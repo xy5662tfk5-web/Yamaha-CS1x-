@@ -20,6 +20,11 @@ int main() {
     static_assert(Pinout::groundPin == 3);
     static_assert(Pinout::outputPin == 5);
     static_assert(Pinout::supplyPin == 6);
+    static_assert(Pinout::comparisonPackagePinCount == 5);
+    static_assert(Pinout::comparisonOutputPin == 4);
+    static_assert(Pinout::comparisonSupplyPin == 5);
+    static_assert(Pinout::comparisonFivePinCandidateVerified);
+    static_assert(!Pinout::fittedBoardPinoutVerified);
 
     assert(Pinout::referenceDesignator == "IC22");
     assert(Pinout::sharedCs1xReferences == "IC3, IC22");
