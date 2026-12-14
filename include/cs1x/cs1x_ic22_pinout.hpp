@@ -22,7 +22,7 @@ struct Cs1xSc7su04felIc22Pinout {
     // The CS1x/S80 schematic symbol uses terminal numbers up to 6 and labels
     // 1,2,3,5,6; terminal 4 is omitted. Other Yamaha manuals show a five-pin
     // variant with different numbering for the same text marking, so this
-    // diagram must not be treated as proof of the fitted physical package.
+    // diagram must not be treated as proof of the fitted physical package. Other Yamaha service manuals for the same SC7SU04FEL marking show the conventional five-pin assignment (OUT=4, VDD=5), and parts-catalogue records describe SOT-153/SOT-23. Keep that as an explicit comparison candidate until the fitted IC22 package and board revision are inspected.
     static constexpr std::uint8_t packagePinCount = 0; // not established
     static constexpr std::uint8_t highestNumberedTerminalShown = 6;
     static constexpr bool exactCs1xPinDiagramVerified = true;
@@ -33,8 +33,19 @@ struct Cs1xSc7su04felIc22Pinout {
     static constexpr std::uint8_t ncPin = 1;
     static constexpr std::uint8_t inputPin = 2;
     static constexpr std::uint8_t groundPin = 3;
-    static constexpr std::uint8_t outputPin = 5;
-    static constexpr std::uint8_t supplyPin = 6;
+    // These two numbers reproduce the CS1x manual's IC-block symbol only;
+    // do not interpret them as verified physical package pins.
+    static constexpr std::uint8_t outputPin = 5; // CS1x schematic terminal
+    static constexpr std::uint8_t supplyPin = 6; // CS1x schematic terminal
+
+    // Alternative five-pin SOT-153/SOT-23 drawing found for the same device
+    // marking in other Yamaha service manuals. This is a comparison candidate,
+    // not a production pin map for the fitted CS1x IC22.
+    static constexpr std::uint8_t comparisonPackagePinCount = 5;
+    static constexpr std::uint8_t comparisonOutputPin = 4;
+    static constexpr std::uint8_t comparisonSupplyPin = 5;
+    static constexpr bool comparisonFivePinCandidateVerified = true;
+    static constexpr bool fittedBoardPinoutVerified = false;
 
     static constexpr std::string_view function = "single inverter";
     static constexpr bool outputIsInvertedInput = true;
@@ -64,6 +75,11 @@ constexpr bool cs1xIc22IdentifiedPinsAreUnique() noexcept {
 static_assert(Cs1xSc7su04felIc22Pinout::exactCs1xPinDiagramVerified);
 static_assert(Cs1xSc7su04felIc22Pinout::packagePinCount == 0);
 static_assert(Cs1xSc7su04felIc22Pinout::highestNumberedTerminalShown == 6);
+static_assert(Cs1xSc7su04felIc22Pinout::comparisonPackagePinCount == 5);
+static_assert(Cs1xSc7su04felIc22Pinout::comparisonOutputPin == 4);
+static_assert(Cs1xSc7su04felIc22Pinout::comparisonSupplyPin == 5);
+static_assert(Cs1xSc7su04felIc22Pinout::comparisonFivePinCandidateVerified);
+static_assert(!Cs1xSc7su04felIc22Pinout::fittedBoardPinoutVerified);
 static_assert(!Cs1xSc7su04felIc22Pinout::pin4FunctionKnown);
 static_assert(!Cs1xSc7su04felIc22Pinout::packageGeometryVerified);
 static_assert(!Cs1xSc7su04felIc22Pinout::boardNetConnectionsVerified);
