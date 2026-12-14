@@ -215,3 +215,7 @@ Switching Portamento Off with CC65 cancels a running glide at its current pitch.
 
 
 The sample-frame MIDI path dispatches CC65 through `Swp00VoiceDispatcher` so switching Portamento Off cancels the active per-voice ramp at the event's sample offset; CC121 cancels it and restores base pitch. Regression tests cover both events inside a rendered MIDI block.
+
+## Performance Portamento
+
+Multi Mode has an evidence-gated frame-based Portamento path. Native Performance Mode Portamento remains a separate open mapping task: the Owner's Manual says the switch is per Layer and Time is common, while the native SysEx parser currently sees only one Common Switch/Time pair and no documented per-Layer switch in the 41-byte Layer block. See `docs/CS1X_PERFORMANCE_PORTAMENTO_GAP.md`. It is not enabled by copying Multi Part parameter offsets.
