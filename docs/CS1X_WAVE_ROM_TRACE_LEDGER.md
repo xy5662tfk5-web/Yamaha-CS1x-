@@ -301,7 +301,7 @@ Sources:
 
 ## Wave Row resistor-array evidence correction — 2026-12-14
 
-A second, line-by-line review of the original DM circuit sheet (printed page 62) narrows the resistor-array references that can be read confidently. In the WAVE ROW/SWP00 area, the searchable sheet text appears to identify **RA15 and RA16**. It does not provide reliable support for RA17, RA18 or RA19 as Wave Row array references; those three designators are withdrawn from the trace target list unless a clearer original image or board marking confirms them.
+A second review exposes an OCR disagreement. The line-by-line extraction around the SWP00/WAVE ROW pins visibly yields labels that appear to be **RA15 and RA16**, while a separate structured description of the same printed page 62 summarizes the resistor-network group as **RA15–RA19**. The full-sheet screenshot is not sharp enough to read every individual reference designator, so RA17–RA19 cannot currently be either confirmed or ruled out individually. The best current record is: RA15/RA16 directly supported by the line extraction; RA17–RA19 retained as tentative candidates from the structured page description.
 
 There is also an important parts-list discrepancy. The electrical parts list's Resistor Array section groups:
 - RA1, RA5, RA6, RA21–RA26 as 10K × 4 (RE047100);
@@ -310,7 +310,7 @@ There is also an important parts-list discrepancy. The electrical parts list's R
 
 That list does **not** specify RA15 or RA16. Therefore their schematic labels do not yet establish that these are service-listed resistor arrays, their element count, resistance values, package type, or fitted component identity. Do not assign 10K × 4, 100 Ω × 4 or 47K × 4 to RA15/RA16 by analogy. The Wave Row area also includes C51/C52/C53/C129 and IC22/IC20/IC21, but the exact electrical role of any intermediary part remains dependent on a readable wire trace or physical continuity evidence.
 
-The capture worksheet has been narrowed to RA15 and RA16 only and records this mismatch explicitly. Record their actual top markings and fitted package before measuring element pairs. Do not add RA17–RA19 to the physical checklist until confirmed.
+The physical worksheet now lists RA15/RA16 as readable candidates and RA17–RA19 as unconfirmed candidates. For an actual board inspection, record which of these designators are physically present before tracing them. Do not assume all five are populated or that they share a common resistor value/package.
 
 Sources:
 - Yamaha CS1x Service Manual, DM circuit diagram, printed p.62 / PDF page 52; searchable extraction near lines 7655–7671 shows RA16 and RA15 labels among the WA/WD and ROM pins: https://manualzz.com/doc/24225828/yamaha-cs1x-control-synthesizer-service-manual
