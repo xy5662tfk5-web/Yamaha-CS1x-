@@ -573,3 +573,10 @@ Next evidence action: ask the seller for the actual replacement chip's marking/p
 
 - A second integration bug was found by adding sample-frame tests: `renderSwp00MultiPartMidiBlock()` routed CC65 directly to `MultiModeState`, bypassing the dispatcher that owns active SWP00 ramps. Added CC65 to the dispatch list so Portamento Off at a queued sample offset cancels the running lease ramp; CC121 already used that route. New MIDI block tests cover both cancellations at frame 25 of a 64-frame block.
 - Final validation after the routing fix: C++ Core Build and Tests run `49365917192` passed at commit `f1f4b0e9e0a6092f00462894ec5dc06f1ffdc0a6`; 16/16 CTest passed, including `cs1x_midi_block_processor_test`, and 12/12 MU50 metadata extractor Python tests passed. Workflow: https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/49365917192.
+
+### Performance Mode Portamento data-layout gap (2026-12-15)
+
+- Yamaha Owner's Manual page 26 says Performance Portamento Switch is independently set per Layer, while Portamento Time is shared by all Layers.
+- The strict native Performance SysEx parser currently receives a single nine-byte Common Controller block at `0x60 00 50` with one Portamento Switch (`0x57`) and one Time (`0x58`) value, plus four 41-byte Layer blocks at `0x60 0L 00` / `0x7L pp 00`. The Data List 2-4 mapping for those 41 bytes (offsets 00..28) does not list a Portamento Switch field.
+- XG Multi Part extended offsets `nn 67/68` are a separate mode and must not be copied into native Performance Layer bytes by assumption. Multi Portamento is implemented; Performance glide remains intentionally unimplemented until per-Layer switch storage and common-time semantics are reconciled against real checksum-valid Performance dumps or firmware.
+- Added `docs/CS1X_PERFORMANCE_PORTAMENTO_GAP.md` with the Owner's Manual/Data List discrepancy, current parser layout, and the four specific evidence steps required before implementing Performance glide.
