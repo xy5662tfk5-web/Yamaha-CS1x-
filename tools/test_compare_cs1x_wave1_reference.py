@@ -85,7 +85,7 @@ class WordByteOrderDiagnosticTests(unittest.TestCase):
             self.assertFalse(report["matches_known_mu10_reference_hashes"])
             self.assertTrue(
                 report["diagnostic_16bit_word_byte_swap"]
-                     ["interpretation"] == "candidate-matches-after-16-bit-word-byte-swap"
+                     ["provided_reference_byte_identical"]
             )
             self.assertTrue(
                 report["diagnostic_16bit_word_byte_swap_comparison"]["byte_identical"]
