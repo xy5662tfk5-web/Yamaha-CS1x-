@@ -49,6 +49,10 @@ The uploaded MU50 v1.05 firmware has 1,141 sample descriptors. The exact nominal
 
 The current reference bundle's second 512 KiB file is an all-`0xFF` placeholder, not a dump of CS1x IC21 / MSM534021B. No Wave ROM 2 content has been established by this comparison.
 
+## Wave Row signal-name discrepancy
+
+The service-manual DM sheet's Wave Row block labels memory-side signals `WA0–WA22` and `WD0–WD15` around IC20/IC21. The IC18 SWP00 pin-assignment table, however, specifies the actual SWP00 waveform interface as `MA0–MA23` (24 outputs) and `MD0–MD7` (8 inputs). Do not conflate these names or assume that all 16 `WD` lines terminate at the eight `MD` pins. The physical connection may include byte/word selection or shared host-memory lanes; this needs line-by-line tracing on drawing 8811294 or continuity checks on the board. The production map remains empty.
+
 ## SWP00 address-map and sample-map layer
 
 The repository now contains `Swp00WaveBusMap` and `Awm2SampleMap`. Neither installs a guessed CS1x chip-select mapping. Each physical window must be entered with explicit evidence, and the sample-map validator refuses a sample whose encoded byte span is not covered by eligible bus windows.
