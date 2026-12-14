@@ -1,0 +1,102 @@
+# CS1x DM board: Wave ROM and Main ROM trace ledger
+
+**Scope:** Yamaha CS1x, DM board, service-manual circuit diagram 1/2 (DM), drawing 8811294, printed page 62.  
+**Board identification in the service manual:** DM, VU395100, board artwork/revision XR669B0.  
+**Status:** evidence ledger only. This document deliberately does not invent SWP00 chip-select windows or ROM offsets.
+
+## 1. Confirmed devices
+
+| RefDes | Service-manual identity | Function | Capacity / interface | Evidence |
+|---|---|---|---|---|
+| IC11 | HD6413002FP16, Yamaha XQ375A00 | Main H8/3002 host CPU | 16-bit CPU data bus, 20-bit external address bus as used by the board | Service-manual parts list, LSI pin table and DM schematic |
+| IC15 | 272AV***, Yamaha XR725C00 | Main program ROM for IC11 | 8 Mbit = 1 MiB | Parts list and DM schematic |
+| IC18 | TC170C120SF-003, Yamaha XQ036A00 | SWP00 tone generator | Separate CPU-control interface and waveform-memory interface | SWP00 LSI pin table and DM schematic |
+| IC20 | MX23C3210MC-12, Yamaha XR709A00 | Wave ROM 1 | 32 Mbit; Macronix part supports 4M x 8 byte mode or 2M x 16 word mode | Parts list and Macronix MX23C3210 datasheet |
+| IC21 | MSM534021B, Yamaha XS291A00 | Wave ROM 2 | 4 Mbit (512 KiB) | Parts list |
+| IC22 | SC7SU04FEL, Yamaha X1348A00 | Single inverter gate | One logic input and one inverted output | Parts list and IC block diagram |
+| IC9 | TC74HC139AF-TP1, Yamaha XE462A00 | Dual 2-to-4 decoder | Two independent decoder sections | Parts list and IC block diagram |
+| IC12 | SN74HC138NSR, Yamaha XD835A00 | 3-to-8 decoder | Three select inputs, three enables, eight active-low outputs | Parts list and IC block diagram |
+
+**Important distinction:** IC15 is the H8 main-program ROM. It is not the AWM2 waveform store. Audio sample bytes are held in IC20 and IC21 and are read by IC18.
+
+## 2. Two different buses at IC18
+
+The CS1x SWP00 pin table defines two electrically distinct interfaces:
+
+### Host/CPU control interface
+- CA0–CA10: CPU address inputs.
+- CD0–CD7: CPU data interface.
+- CSN: chip-select input.
+- WRN and RDN: host write/read strobes.
+
+### Waveform-memory interface
+- MA0–MA23: 24-bit waveform address bus, outputs from SWP00.
+- MD0–MD7: 8-bit waveform data bus, inputs to SWP00.
+
+Do not connect the H8 A0–A19/D0–D15 memory bus directly to the SWP00 MA/MD bus in the software model. The SWP00 MA/MD interface is the bus used to read IC20/IC21 sample data.
+
+## 3. IC20 device-level facts
+
+The Macronix MX23C3210 datasheet specifies:
+- 32-Mbit mask ROM.
+- 4M x 8 in byte mode, or 2M x 16 in word mode.
+- Address inputs A0–A20 plus a dual-purpose D15/A-1 pin.
+- Separate CE and OE control inputs.
+- BYTE pin selects byte/word organisation.
+
+Consequently the IC20 physical mode must be read from the board wiring, especially the BYTE strap and the route of D15/A-1. The service-manual IC18 pin table confirms an 8-bit MD0–MD7 input bus, but that fact alone does not prove the electrical mode or every address connection at IC20.
+
+## 4. IC21 device-level facts and limitation
+
+The service-manual parts list identifies IC21 as MSM534021B, a 4-Mbit Wave ROM. The resulting physical capacity is 524,288 bytes when represented as an 8-bit ROM image.
+
+A manufacturer datasheet with a sufficiently clear, source-verifiable pin table for the exact MSM534021B suffix has not yet been located in this research pass. Therefore do not publish an exact pin-to-MA mapping, CE/OE polarity, or address-line count for IC21 based only on assumptions from other OKI mask ROM families.
+
+## 5. Logic around the Wave ROMs
+
+- IC22 is a single SC7SU04FEL inverter. The service-manual IC block diagram gives its logic pins as input pin 2, output pin 5, VSS pin 3 and VDD pin 6.
+- The DM schematic places IC22 in the Wave ROM area. Its existence establishes that one local signal is inverted, but this ledger does **not** assign that signal to IC20 CE, IC20 OE, IC21 CE, IC21 OE, or an address line until the input and output nets have been traced unambiguously.
+- IC9 is a TC74HC139 decoder. The service-manual circuit description lists CS3, RD and A19 among its inputs. Its use as an IC20/IC21 chip selector has not been proven.
+- IC12 is a SN74HC138 decoder. It is documented in the control/panel decode section. No verified connection from its outputs to IC20/IC21 control pins has been established.
+
+## 6. Current trace status
+
+| Trace item | Status | What is safe to implement now |
+|---|---|---|
+| IC15 is separate from Wave ROMs | Confirmed | Keep main firmware image separate from waveform ROM inventory |
+| IC18 MA0–MA23 and MD0–MD7 interface widths/directions | Confirmed by SWP00 pin table | Keep a 24-bit logical wave address bus and 8-bit data read path |
+| IC20 exact part and capacity | Confirmed by Yamaha parts list and Macronix datasheet | Validate 4-MiB image size; record BYTE-mode evidence separately |
+| IC21 exact part and capacity | Confirmed by Yamaha parts list | Validate separate 512-KiB physical image size |
+| IC20 BYTE mode / D15-A-1 strap | Unresolved | Do not assume byte or word mode yet |
+| IC20 address-bit wiring to MA bus | Unresolved | No production SWP00 window |
+| IC21 address-bit wiring to MA bus | Unresolved | No production SWP00 window |
+| IC20 CE/OE source and polarity | Unresolved | Do not infer a chip-select decoder equation |
+| IC21 CE/OE source and polarity | Unresolved | Do not infer a chip-select decoder equation |
+| IC22 input/output net names | Part and gate function confirmed; connected net unresolved | Record the inverter, do not assign its signal |
+| IC9/IC12 involvement in Wave ROM selection | Unresolved / not established | Do not wire either decoder into the sample-ROM model |
+| IC15 raw firmware image | No verified CS1x dump in repository | Do not substitute MU10/MU50/AN1x firmware |
+
+The current code's empty-by-default `Swp00WaveBusMap` remains correct. The two physical ROMs must remain independent until their address windows and any address/data transforms are schematic-verified or dump-verified.
+
+## 7. Next evidence needed to close the trace
+
+1. A legible close-up of the actual DM PCB with board marking/revision visible.
+2. Straight-on macro photos of IC20, IC21, IC22, IC9 and IC12, including nearby resistor arrays and trace vias.
+3. For IC20: confirm the exact package/marking; inspect BYTE and D15/A-1 continuity; follow A0–A20, CE and OE.
+4. For IC21: confirm package/marking and obtain an exact-suffix datasheet or board-level pin continuity map; follow its address and enable pins.
+5. Trace IC22 pin 2 and pin 5 to their actual net labels and destination pins.
+6. Verify each candidate bus net against the IC18 pin table; preserve separate MA/MD and CA/CD namespaces.
+7. Only after those checks, enter two explicit, non-overlapping physical-chip windows into `Swp00WaveBusMap`, with provenance and evidence level. Do not concatenate the images just because their capacities sum to 4.5 MiB.
+
+## 8. Sources
+
+- Yamaha CS1x Service Manual, June 1996, document 2.7K-454, DM circuit diagram 1/2, drawing 8811294, printed page 62.
+  - https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf
+- Yamaha CS1x Service Manual, SWP00 LSI pin table, printed page 17; IC block diagrams, printed pages 18–19; DM parts list.
+  - Same service-manual URL above.
+- Macronix, MX23C3210, 32M-bit Mask ROM (8/16-bit output), datasheet P/N PM0247.
+  - https://www.alldatasheet.co.kr/html-pdf/212175/MCNIX/MX23C3210_99/155/1/MX23C3210_99.html
+- Current project architecture notes:
+  - `docs/CS1X_WAVE_ROM_INVENTORY.md`
+  - `docs/SWP00_WAVE_BUS_AND_AWM2_SAMPLE_MAP.md`
+  - `docs/CS1X_FULL_HARDWARE_REQUIREMENTS.md`
