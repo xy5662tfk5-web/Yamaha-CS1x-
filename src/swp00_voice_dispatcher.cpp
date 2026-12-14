@@ -1521,6 +1521,34 @@ Swp00MultiPartControlChangeResult Swp00VoiceDispatcher::dispatchMultiPartControl
         result.midiState.status != MultiPartMidiUpdateStatus::IgnoredByReceiveSwitch)
         return result;
 
+    // A Part Portamento-off switch stops any in-flight glide immediately
+    // at its current pitch. CC121 is stronger: it clears Portamento Switch and
+    // must cancel the ramp before the pitch refresh below restores base pitch.
+    if (result.midiState.status == MultiPartMidiUpdateStatus::Applied &&
+        (controller == 65 || controller == 121)) {
+        for (auto& held : heldNotes_) {
+            if (!held.multiPart || held.midiChannel != midiChannel)
+                continue;
+            for (auto& lease : held.voices) {
+                bool cancelRamp = controller == 121;
+                if (controller == 65) {
+                    const auto* part = multi.findPart(lease.layerIndex);
+                    cancelRamp = part &&
+                        part->liveControllers().portamentoSwitchReceived &&
+                        part->liveControllers().portamento == 0;
+                }
+                if (!cancelRamp || !lease.portamento.active)
+                    continue;
+                lease.portamento = {};
+                for (auto& snapshot : held.monoPartVoices) {
+                    if (snapshot.partIndex == lease.layerIndex &&
+                        snapshot.lease.channel == lease.channel)
+                        snapshot.lease.portamento = {};
+                }
+            }
+        }
+    }
+
     if (result.midiState.pitchStateChanged) {
         const auto pitchRefresh = updateHeldMultiPartPitch(
             multi, midiChannel, result.midiState);
