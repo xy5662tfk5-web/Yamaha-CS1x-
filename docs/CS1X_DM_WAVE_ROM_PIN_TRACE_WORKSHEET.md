@@ -23,7 +23,7 @@ Treat the photo references as revision/geometry evidence only. Before marking an
 |---|---|
 | CS1x serial / region | |
 | DM board assembly marking | VU395100 (service parts list); verify actual board sticker/silkscreen |
-| DM PCB revision | XR669C0 is the service-manual board designation; confirm exact suffix on the physical unit |
+| DM PCB revision | Service-manual DM circuit-sheet note says XR669B0; electrical parts-list entry for VU395100 says XR669C0. Resolve against the fitted board before tracing. |
 | IC18 marking / orientation | TC170C120SF-003 / XQ036A00; verify fitted board |
 | IC20 marking / orientation | MX23C3210MC-12 / XR709A00; verify pin 1 |
 | IC21 marking / orientation | MSM534021B / XS291A00; verify package and pin 1 |
@@ -223,3 +223,17 @@ Do not fill a base address from ROM size alone. Record the actual Boolean decode
 8. Independently hash raw IC20 and IC21 reads. The physical images, pin map and bus windows must agree before the runtime map is tagged `dump_verified` or `schematic_verified`.
 
 The project currently supports separate IC20/IC21 images and evidence-gated wave windows. This worksheet does not change the production runtime map or enable any hypothesis window.
+
+
+## DM board revision discrepancy in the service manual — 2026-12-14
+
+The same Yamaha CS1x Service Manual contains two different DM board suffixes for board assembly VU395100:
+
+- The DM circuit-diagram/parts note (printed p.63 / PDF page 53) labels the DM board `XR669B0`.
+- The electrical parts-list row for DM board `VU395100` (printed p.60 / PDF page 50) lists `XR669C0`.
+
+This may reflect a revision/production variant or an editorial inconsistency; the manual alone does not tell us which suffix is fitted to an individual CS1x. The worksheet therefore no longer calls either suffix the single definitive board revision. Record the actual physical silkscreen/sticker and component population before assigning continuity measurements or transferring any pin-to-net result to another board.
+
+Primary source: Yamaha CS1x Service Manual, Circuit Diagram 2/2 note (printed p.63) and Electrical Parts List (printed p.60):
+https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=53
+https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=50
