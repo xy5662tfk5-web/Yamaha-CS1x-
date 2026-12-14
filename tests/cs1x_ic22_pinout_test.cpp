@@ -41,5 +41,14 @@ int main() {
         assert(Pinout::identifiedPins[i].number == expectedPins[i]);
     }
 
+    const std::array<std::string_view, 5> expectedComparisonSignals{{
+        "NC", "IN", "VSS", "OUT", "VDD"
+    }};
+    const std::array<std::uint8_t, 5> expectedComparisonPins{{1, 2, 3, 4, 5}};
+    for (std::size_t i = 0; i < expectedComparisonSignals.size(); ++i) {
+        assert(Pinout::comparisonPins[i].signal == expectedComparisonSignals[i]);
+        assert(Pinout::comparisonPins[i].number == expectedComparisonPins[i]);
+    }
+
     return 0;
 }
