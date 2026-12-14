@@ -326,3 +326,11 @@ Do not infer series termination, pull-up/down or data-lane function from the RA 
 
 Sources: Yamaha CS1x Service Manual DM circuit diagram, printed p.62; electrical parts list, printed p.60.
 
+
+## Historical XR669 photo: board and OS label evidence
+
+An ended Reverb donor-board listing includes a photo of a board marked approximately `XR669 A0272 DM YAMAHA`. The photo shows a socketed DIP device labelled `CS1X YAMAHA`; its second label line appears to end in `72500`, but the full text is not legible enough to transcribe. The seller explicitly described the board as including `OS EPROM BIOS XR72500`.
+
+Use this image as a board/OS-device locator only. It does not establish the exact IC reference designator, full IC15 top marking, device type, package pin count, DM revision equivalence, or raw firmware contents. The listing is ended and the seller account is removed. Do not copy the seller's abbreviated `XR72500` into the verified IC15 part-number field; the Yamaha service manual states `XR725C00 / 272AV***`.
+
+Source: https://reverb.com/en-fr/item/78987049-yamaha-cs1x-original-main-board-full-working-part-xr669-dm-eprom-bios-xr72500
