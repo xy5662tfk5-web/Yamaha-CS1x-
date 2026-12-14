@@ -20,6 +20,9 @@ Last updated: 2026-12-15
 
 - Additional evidence: an ended sale of an original CS1x XR669 DM main board says its included BIOS/OS EPROM is XR72500; the low-resolution photo appears to show a DIP ROM marked “©1996 YAMAHA XR72500”. This is a visual corroboration lead only. Keep the manual's formal IC15 identity XR725C00 / 272AV*** separate until a sharper photo or physical chip read reconciles the markings.
 - Version caveat: a September 2026 Sequencer.de discussion contains an unsupported claim that v1.02 was final, explicitly attributed by its author to AI output; the thread starter points to the commercial V1.05 listings. Neither side supplies a firmware dump or Yamaha release documentation. V1.05 must remain seller-claimed, not an independently established latest OS.
+
+- Hardware-class comparison: ST's M27C800 is an 8-Mbit EPROM in 42-pin DIP and supports 1M×8 or 512K×16; its datasheet calls out pin compatibility with common 8-Mbit mask ROMs. Since CS1x IC15 is an 8-Mbit Main ROM on the H8/3002 D0–D15 bus, this is a plausible replacement class to ask the seller about, but no evidence yet identifies the V1.05 product as M27C800 or confirms the exact IC15 socket pinout/timing.
+- Added `tools/audit_cs1x_main_rom.py` and unit tests. It requires exactly 1 MiB, preserves the source file, hashes the untouched image, decodes the first four reset-vector bytes as a diagnostic candidate and compares raw vs adjacent-byte-swapped candidate layouts when a local reference is supplied. No actual IC15 binary exists in the repo, so this is preparation tooling, not a ROM decode result.
 - No C++ audio engine or AU source changed in this research update.
 
 ## 2026-12-14 hardware and ROM follow-up
