@@ -81,3 +81,22 @@ The project currently has no verified IC15 dump, no verified CS1x Wave ROM 1/2 d
 A separate methodological note records lessons from the Habr article on The Usual Suspects' Roland JP-8000/JE8086 work: controlled black-box experiments, bus observation, differential tests against hardware, audio-output validation, and optimization only after correctness. These methods are adapted to CS1x's H8/3002 + SWP00 architecture; JP-8000 DSP opcodes, memory layout, SuperSaw constants and multi-DSP schedule are explicitly not treated as CS1x data.
 
 See [Reverse-engineering method notes](CS1X_REVERSE_ENGINEERING_METHODS.md).
+
+
+## Targeted public-source refresh — 2026-12-14
+
+A second search pass used the exact strings `XR725C00`, `272AV`, `CS1x H8/3002 firmware dump` and `IC15 .bin/.hex`. It still did not locate a raw CS1x IC15 image, a reproducible SHA-256 fingerprint, or a Yamaha firmware-update package containing the Main ROM bytes.
+
+The two public discussion leads remain requests/discussion rather than firmware sources:
+- Gearspace still presents the request for a 1-MiB IC15 `.bin` or `.hex` dump without an attached dump or verified reply.
+- Sequencer.de discusses the fact that CS1x OS is physically stored on the board and is not updated through MIDI; a reply repeats a version claim attributed to an AI answer, not to a ROM image, hash or Yamaha bulletin.
+
+The same search pass for IC21's exact marking `MSM534021B` did not produce an exact-target OKI datasheet or pinout. The public OKI material found describes related parts such as `MSM534001E` and `MSM534002E`; their package tables and pins are not promoted to IC21 evidence. Keep IC21's physical package, address pins, CE/OE pins and DM net connections unresolved.
+
+Sources checked:
+- Gearspace IC15 dump request: https://gearspace.com/threads/yamaha-cs1x-firmware-dump.1469082/
+- Sequencer.de CS1x ROM discussion: https://www.sequencer.de/synthesizer/threads/firmware-fuer-yamaha-cs1x.179923/
+- OKI Datasheet CD-ROM (1999), mask-ROM tables: https://en.wikichip.org/w/images/3/3e/OKI_Datasheet_%28July%2C_1999%29.pdf
+- OKI Memory Data Book (1990): https://deramp.com/downloads/mfe_archive/050-Component%20Specifications/OKI/1990_OKI_Memory_Data_Book.pdf
+
+This refresh is a record of the search scope and its negative result, not proof that no privately held or unindexed dump exists.
