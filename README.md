@@ -205,3 +205,11 @@ The XG Multi SWP00 allocator now honors the Part Mono/Poly parameter (offset 05)
 
 
 XG Multi Part Same Note Key On Assign (Data List offset 06) now affects real allocation. In Poly mode, Single assignment (00) reuses one SWP00 channel for repeated Note Ons of the same Part/key while leaving other pitches polyphonic; Multi assignment (01) allocates independent channels for duplicate keys. Held key groups retain priority playback snapshots so repeated Note Offs consume the correct key-down count without cutting off the current Single-assigned voice. Mono remains a separate all-pitches single-channel/last-note-priority mode. CC120 All Sound Off also invalidates suspended priority snapshots for the affected MIDI channel, preventing a lower held Mono key from restarting after immediate silence; the MIDI key groups remain until their matching Note Offs.
+
+
+## Multi Part Portamento
+
+The XG Multi Part dispatcher supports frame-based Portamento for melodic Part voices when a 128-entry `Swp00PortamentoCalibration` curve with `DumpVerified` provenance is installed. CC65 enables the Part switch, CC5 selects the calibrated duration, and CC84 can identify the source key. The new voice starts at the still-active source voice's current pitch and moves toward the destination pitch using logarithmic SWP00 pitch interpolation. The MIDI block renderer advances this glide sample-frame accurately while leaving ordinary block rendering unchanged.
+
+Switching Portamento Off with CC65 cancels a running glide at its current pitch. CC121 cancels it and restores the voice to its canonical base pitch. Pitch Bend / Aftertouch / RPN changes retarget the glide without resetting its elapsed-frame position. If no verified calibration table is installed, the controller state is retained but voices start at their destination pitch immediately. No guessed time curve is included for production; synthetic curves are test fixtures only.
+
