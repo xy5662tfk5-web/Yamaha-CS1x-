@@ -100,3 +100,29 @@ Sources checked:
 - OKI Memory Data Book (1990): https://deramp.com/downloads/mfe_archive/050-Component%20Specifications/OKI/1990_OKI_Memory_Data_Book.pdf
 
 This refresh is a record of the search scope and its negative result, not proof that no privately held or unindexed dump exists.
+
+
+## Physical replacement-chip acquisition lead — 2026-12-14
+
+A new commercial lead is now available: [Studio Supplies — Yamaha CS1X V1.05 OS EPROM](https://www.studio.supplies/product/yamaha-cs1x-v1-05-os-eprom/). The seller's product page describes one EPROM, labels it CS1X V1.05 OS, states CS1X-only compatibility, and shows it as in stock at the time of review. The same seller's [Reverb listing](https://reverb.com/item/70057367-yamaha-cs1x-v1-05-os-eprom-new) also describes one CS1X V1.05 OS EPROM; the Reverb page displayed eight in stock when checked.
+
+This is a **physical-media acquisition lead, not a verified IC15 dump**. The pages do not publish:
+- a photograph that lets us read the actual chip's top marking and identify its package/pin count;
+- the exact EPROM device type, organization or capacity;
+- a raw 1,048,576-byte binary image or any CRC/SHA digest;
+- evidence that the offered part is the original 272AV*** / XR725C00, rather than a programmed replacement device;
+- a verified compatibility/pinout statement for the specific IC15 footprint on every DM revision.
+
+The Yamaha service manual still defines the board's IC15 as 272AV*** / XR725C00, 8-Mbit Main ROM. Therefore do not record the offered EPROM as an IC15-equivalent or label its contents V1.05 in the ROM manifest until the seller supplies device details and the data is read back.
+
+### Acquisition verification request
+
+Before treating this as an IC15 source, request from the seller:
+1. Sharp top-side photo of the actual EPROM marking, plus package outline and pin count.
+2. Exact programmed memory part number, capacity and organization.
+3. Confirmation that the contents are the CS1x V1.05 image and that the device is intended as an IC15 replacement for the CS1x DM board.
+4. Preferably the raw binary before shipment, exactly 1,048,576 bytes, plus SHA-256; alternatively permission to read the chip and publish a hash-only verification record.
+
+If a chip is obtained without a binary, first identify its exact part and electrical pinout. Read it twice with a matching programmer/adapter, preserve both untouched reads, compare hashes, and run the existing rom_audit.py --cs1x-chip main profile. Do not assume a pin-compatible programmer profile from the product title alone.
+
+This lead improves the practical acquisition route: it may supply a programmed OS device that can be read, but it does not yet close the IC15 dependency or reveal the factory AWM2 descriptor layout.
