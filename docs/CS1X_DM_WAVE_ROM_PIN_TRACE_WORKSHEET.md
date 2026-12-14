@@ -287,3 +287,13 @@ Primary visual source: [Yamaha CS1x Service Manual, DM circuit diagram, printed 
 The 2026-12-14 public-source refresh did not locate a raw `XR725C00` / `272AV***` 1-MiB Main ROM image, a reproducible SHA-256, or a Yamaha update package containing the IC15 bytes. The [Gearspace IC15 dump request](https://gearspace.com/threads/yamaha-cs1x-firmware-dump.1469082/) remains a request rather than a firmware source. Keep the ROM audit profile ready, but do not substitute a MU10/MU50/AN1x image or label a file as CS1x IC15 based on capacity or filename alone.
 
 The photo and schematic audit does not change firmware, runtime maps, ROM images, or AU behavior. The next valid physical-trace evidence must come from a readable photo of the actual identified DM board or repeatable continuity/logic capture tied to that board revision.
+
+## IC22 package pin conflict — added 2026-12-14
+
+Do not assume the CS1x IC Block Diagram's six-numbered-terminal symbol is the fitted package pinout. The CS1x and S80 service manuals label the inverter symbol 1=NC, 2=IN, 3=VSS, 5=OUT, 6=VDD. Other Yamaha service manuals using the same SC7SU04FEL / XI348A00 marking show a five-pin assignment: 1=NC, 2=IN, 3=VSS, 4=OUT, 5=VDD. A parts-catalogue record also identifies the exact marking as Toshiba SOT-153/SOT-23.
+
+The worksheet therefore retains two columns of evidence:
+- CS1x schematic terminal numbers: OUT=5, VDD=6.
+- Five-pin comparison candidate: OUT=4, VDD=5.
+
+Neither is recorded as the actual fitted board package until IC22's top marking, package lead count and pin-1 orientation are photographed on the identified DM board. The pin-to-net destinations remain blank.
