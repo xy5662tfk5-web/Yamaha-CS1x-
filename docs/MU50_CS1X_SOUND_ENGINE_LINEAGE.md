@@ -75,3 +75,14 @@ The ROM interface therefore belongs directly to the SWP00 waveform path. The exi
 - Yamaha QY700 Service Manual, same XR709A00 Wave ROM: https://medias.audiofanzine.com/files/qy700-service-manual-481770.pdf
 - Electronic Musician, March 1997, “Voice Architecture”: https://www.worldradiohistory.com/Archive-All-Music/Electronic-Musician/1997/Electronic-Musician-1997-03.pdf#page=152
 - Yamaha history of AWM2 / SY77: https://usa.yamaha.com/musical-instruments/keyboards/explore/synth-50th/history/chapter003.html
+
+
+## Additional H8/3002 host comparator: Yamaha QS300
+
+MAME's QS300 source provides a second Yamaha H8/3002 + SWP00 reference:
+- The main H8/3002 is configured at 16 MHz, matching the CS1x CPU clock.
+- A second H8/3002 handles panel/control and communicates through latches; the CS1x instead has its own MKS2 keyboard/panel architecture.
+- External MIDI input/output use SCI0 in the MAME QS300 driver, which is consistent with the CS1x service-manual pin labels RXD0/TXD0 for MIDI and RXD1 for keyboard input.
+- QS300's SWP00 region uses the same two 2-MiB images as MU50 (CRC/SHA-1 exact match). MAME comments that they are identical to MU50 ROMs.
+
+This makes QS300 a useful second reference for H8/3002 at 16 MHz, SCI0 MIDI routing and SWP00 coexistence. It is not a CS1x firmware or memory-map donor: QS300 has two H8 CPUs, a 2-MiB main-program region, a 512-KiB sub-CPU ROM and different RAM/I/O mapping. See [MDK_CAB_MAME_YAMAHA_ROM_INDEX.md](MDK_CAB_MAME_YAMAHA_ROM_INDEX.md).
