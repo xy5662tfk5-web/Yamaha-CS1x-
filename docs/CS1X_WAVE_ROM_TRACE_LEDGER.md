@@ -45,6 +45,7 @@ Primary source:
 | IC20 / MX23C3210MC-12 | Service-manual identity/capacity; exact 44-pin SOP component-datasheet pinout; Byte Mode has D0–D7 and logical address pins A-1, A0–A20 | DM-board pin-to-net trace; physical BYTE strap level; CE/OE control nets; exact MA-to-address mapping | `cs1x_wave_rom_pinout.hpp`; `exactComponentPinoutVerified=true`, `boardNetConnectionsVerified=false`, `byteModeBoardStrapVerified=false` |
 | IC21 / MSM534021B | Service-manual identity; exact-marking OKI indexed record confirms 524,288 × 8, single 5 V supply, TTL compatibility and asynchronous I/O (19 address bits + 8 data bits) | Exact target package type/count/top-view and physical pin assignment; every board address/data/CE/OE connection | `cs1x_ic21_pinout_candidate.hpp` separates exact-target electrical/organization facts from unverified package pins; MSM534001E pin table is explicitly comparison-only |
 | IC22 / SC7SU04FEL | CS1x/S80 schematic symbols label 1=NC, 2=IN, 3=VSS, 5=OUT, 6=VDD; highest numbered symbol terminal is 6 | Pin 4 function, actual physical package pin count/outline, pin-1 orientation on the fitted board, and every IC22 pin-to-net destination | `cs1x_ic22_pinout.hpp` records schematic terminal numbers only; `packagePinCount=0` (unknown), `pin4FunctionKnown=false`, `packageGeometryVerified=false`, `boardNetConnectionsVerified=false` |
+| IC23 / NJM78L05UA | DM parts list identifies IC23 / XJ598A00 as a +5-V regulator; it is not the nearby IC22 inverter | Regulator input/output/ground rail tracing is not part of the Wave ROM address/data map; do not confuse IC23 with the inverter group IC3/IC22 | DM parts list; board-net tracing not relevant to SWP00 Wave ROM selection |
 | IC9 / TC74HC139AF-TP1 | DM parts list assigns IC9 and confirms device family; standard dual 2-to-4 package section pins are represented | Which section is used; input and active-low enable nets; selected output(s); ROM CE/OE destination | `cs1x_board_decoder.hpp`; `boardNetAssignmentsVerified=false` |
 | IC12 / SN74HC138NSR | DM parts list assigns IC12 and confirms device family; standard 3-to-8 package pins are represented | Select/enable nets and whether any output controls IC20/IC21 or related decode | `cs1x_board_decoder.hpp`; `boardNetAssignmentsVerified=false` |
 
@@ -251,3 +252,13 @@ Sources:
 - Yamaha CS1x Service Manual, printed p.18 / PDF p.16: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=16
 - Yamaha S80 Service Manual, printed p.19: https://dannychesnut.com/Music/Yamaha/S80/S80ServiceManual/S80MAIN_E.pdf#page=19
 - CLP-120 five-pin comparison-only diagram: https://www.lost-manuals.com/pdf/yamaha--clavinova-clp-120--service--ID14940.pdf#page=22
+
+
+## IC22 versus IC23 component identity correction — 2026-12-14
+
+The DM circuit-board component list explicitly groups **IC3 and IC22** as SC7SU04FEL (Yamaha X1348A00) single inverters. The same list separately identifies **IC23** as NJM78L05UA (Yamaha XJ598A00), +5-V regulator. Therefore the regulator is not IC22; it is IC23. This resolves a contradictory sentence that had appeared in the Wave ROM inventory and SWP00 map notes, and those two documents have been corrected.
+
+This correction establishes component identity and the intended next local signal-trace target. It does **not** yet identify which net reaches IC22 pin 2 (IN), where IC22 pin 5 (OUT) goes, or whether that inverter participates in ROM address, data, CE or OE logic. The CS1x schematic's pin labels 1=NC, 2=IN, 3=VSS, 5=OUT and 6=VDD remain component-terminal evidence only; package outline, pin-1 orientation on a particular fitted board, and PCB net destinations remain unresolved.
+
+Primary source: Yamaha CS1x Service Manual, DM circuit-board component list, printed p.63 / PDF page index 52, lines naming IC3,22 as SC7SU04FEL inverter and IC23 as NJM78L05UA regulator:
+https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=53
