@@ -175,3 +175,13 @@ Therefore, when a physical IC15 is obtained, preserve the raw programmer read ex
 The Wave Row `WA/WD` lines and the SWP00 `MA/MD` pins are a separate sound-sample memory path. Do not feed IC15 bytes into the SWP00 sample ROM set or treat its CPU-side `A/D` lines as Wave ROM address/data.
 
 Source: Yamaha CS1x Service Manual, Circuit Diagram 1/2 (DM), printed p.62 / PDF p.52; structured extraction describes separate IC15 ROM block and IC20/IC21 Wave Row block: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=52
+
+## New public firmware-dump request — 2026-12-14
+
+A new Sequencer.de thread titled **Firmware für Yamaha CS1X** was started on 2026-12-13 (the page rendered as "Gestern" during the 2026-12-14 review). The author asks for any CS1x firmware dump and reports that the Synth EPROM Pack (DBWBP.COM), version dated 2025-07-16, had already been checked without finding a CS1x image. The author mentions V1.05 as a version they believe exists, but provides no binary, chip photograph, hash or Yamaha bulletin.
+
+A reply states that the CS1x OS resides on a physical ROM/EPROM and is not updated through MIDI, SysEx or diskette. Treat this as a forum participant's statement, not as a formal Yamaha source. It is consistent with the service manual's separate physical IC15 Main ROM, but it is not evidence of the IC15 contents or version.
+
+This new request is independent of the 2026-09-26 Gearspace thread. Neither currently provides a verified CS1x IC15 BIN/HEX. Keep the acquisition status unchanged: exact chip identity and capacity known from the service manual; binary and SHA-256 not found.
+
+Source: https://www.sequencer.de/synthesizer/threads/firmware-fuer-yamaha-cs1x.179923/
