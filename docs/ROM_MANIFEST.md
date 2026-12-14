@@ -24,13 +24,26 @@ The Yamaha QY700 parts list identifies IC32 as MX23C3210MC-12 / XR709A00, 32M WA
 
 The CS1x service parts list specifies Wave ROM 1 as XR709A00 / MX23C3210MC-12 (32 Mbit). MAME's MU10 image xr709a0.ic11 is exactly 4 MiB and carries CRC32 4261c0bc, SHA-1 5286b933976f9e3a9ca82523b8d591b616cf9479. The Yamaha QY700 service manual independently lists the same XR709A00 / MX23C3210MC-12 wave ROM. This same-part-number identity makes MU10 the primary direct reference candidate for CS1x Wave ROM 1. A physical CS1x dump is still required to establish the byte-for-byte match.
 
+## Uploaded MU50 Wave ROM pair — hash-verified reference candidate
+
+The two uploaded MU50 wave devices, concatenated in MAME SWP00 address order, produce a 4 MiB image with:
+- CRC32: `4261c0bc`
+- SHA-1: `5286b933976f9e3a9ca82523b8d591b616cf9479`
+- SHA-256: `9756a9371d3c057b6fd7e1d6716c5e31fac9515356d056ab1ce651306a53ace9`
+
+Those size/CRC/SHA-1 values match MAME MU10 `xr709a0.ic11`. Because CS1x IC20 has the same Yamaha XR709A00 / MX23C3210MC-12 part identity, this is a high-confidence **Wave ROM 1 reference candidate**. It is not a direct physical CS1x IC20 dump, and it does not prove the CS1x board uses the same address wiring or chip-select window.
+
+The associated MU50 v1.05 descriptor audit covers 1,141 nominal SWP00 read intervals (519 PCM12, 254 PCM8, 368 DPCM), all within the 4 MiB candidate; min start byte 0, max end-exclusive byte 4,192,496. See `docs/MU50_V105_TABLE_EXTRACTION.md` for the exact read-footprint model. Nominal sample reads do not bound all possible external pitch modulation.
+
+The separate CS1x test bundle's 512 KiB Wave ROM 2 placeholder is all `0xFF` and is not an IC21 dump. Keep the CS1X-WAVE-B slot as `TBD / Not dumped`.
+
 ## MU50 reference image (secondary comparison; not a CS1x ROM set)
 
 MAME's MU50 driver places two 2 MiB mask ROMs in a 4 MiB SWP00 region:
 - XQ057B00 / xq057c0.ic18: offset 0x000000, size 0x200000, CRC32 d4adbc7e, SHA-1 32f653c7644d060f5a6d63a435ae3a7412386d92.
 - XQ058B00 / xq058c0.ic19: offset 0x200000, size 0x200000, CRC32 7b68f475, SHA-1 adf68689b4842ec5bc9b0ea1bb99cf66d2dec4de.
 
-This 4 MiB image is a useful comparison candidate for the CS1x 4 MiB Wave ROM 1. No byte-for-byte match has been established. Do not label either MU50 chip as a CS1x ROM.
+This 4 MiB image is a useful comparison candidate for the CS1x 4 MiB Wave ROM 1 and is hash-identical to the MAME MU10 `xr709a0.ic11` image. Do not label either MU50 chip as a direct CS1x physical dump.
 
 ## Required provenance fields for each physical dump
 
