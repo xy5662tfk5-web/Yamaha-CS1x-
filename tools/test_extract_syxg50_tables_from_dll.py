@@ -12,7 +12,7 @@ from extract_syxg50_tables_from_dll import (
 def make_table(wave_name="SXGWAVE4.TBL", lengths=None, decoded=1):
     lengths = [1] * 17 if lengths is None else lengths
     data = bytearray(0x64 + sum(lengths))
-    data[:16] = b"MU50 4MB V2.0\0\0"
+    data[:16] = b"MU50 4MB V2.0\0\0\0"
     encoded_name = wave_name.encode("ascii")
     data[0x10:0x20] = encoded_name[:16].ljust(16, b"\0")
     data[0x1F] = decoded
