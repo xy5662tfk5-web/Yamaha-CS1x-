@@ -138,11 +138,25 @@ The linked page `comment-page-9` is a 2017 YMF724 / Power YMF discussion. It is 
 
 A later comment on page 9 also reports that MU50.dll silently fell back to its installed S-YXG50 table directory when a local test table was missing. This is a useful warning for A/B tests: isolate or rename the fallback directory and verify the loaded asset path before concluding that two different table sets render identically. This is a software-test hygiene observation, not a ROM-format fact.
 
-## 6.1 MU50 parser update in the CS1x repository
+## 6.1 MU50 parser and SWP00 read-footprint update in the CS1x repository
 
-The existing metadata-only MU50 v1.05 extractor now emits the complete byte-12 format byte, decoded format code, loop-fraction code for PCM formats, and DPCM scale/offset fields. It also reports a review flag for 12-bit PCM records with an odd pre-loop sample count, where nibble-phase alignment must be verified against a real sample/render before exact address claims are made.
+The existing metadata-only MU50 v1.05 extractor was revised to calculate the nominal byte interval actually fetched by the SWP00 streaming-block readers, instead of estimating a generic pre-loop/loop span with a broad interpolation guard.
 
-Regression tests were added for MU50 format codes `0x40` / `0x80` / `0xC0`, their respective guarded spans, DPCM scale/offset decoding, the reserved `0x00` format code, and the odd-attack nibble-review warning. These are synthetic metadata tests; they do not validate any CS1x physical ROM address.
+The revised logic follows MAME's reader paths:
+- DPCM begins at `loop_anchor + 1 - attack`; it consumes `attack + loop` bytes over the nominal source-position sweep, with one priming byte for the zero-attack/zero-loop one-shot edge case.
+- PCM8 reads the current byte and the adjacent next byte at each nominal source position.
+- PCM12 computes the actual packed-word reads for each `sample_pos & 3` phase (four samples per six-byte group). It no longer approximates the pre-loop start as `floor(attack / 2) * 3`.
+- Reserved MU50 descriptor format `0x00` has no inferred footprint and is marked unsupported.
+
+The uploaded MU50 v1.05 data was independently re-audited against the saved `mu50-exact-swp00-read-footprint-audit.json`:
+- 1,141 descriptors: 519 PCM12, 254 PCM8, 368 DPCM.
+- All nominal read intervals are inside the 4 MiB MU50 Wave ROM reference pair.
+- The smallest read address is byte 0; the largest end-exclusive address is 4,192,496.
+- Wave ID 37 zones 179, 180, 191 and 192 match the saved audit's exact start/end byte vectors.
+
+The updated regression tests include those four descriptor vectors, plus separate format and packed-read cases. They are parser/unit-test fixtures and do not establish CS1x board-level chip-select wiring. The footprint intentionally covers nominal source positions, not every possible dynamic pitch overshoot.
+
+The complete parser description and run command are in [MU50_V105_TABLE_EXTRACTION.md](MU50_V105_TABLE_EXTRACTION.md). The current production `Swp00WaveBusMap` remains empty until the real CS1x IC20/IC21 windows are traced.
 
 ## 7. Proposed follow-up experiment
 
