@@ -51,7 +51,7 @@ The original S-YXG50 pair `SXGBIN41.TBL` / `SXGWAVE4.TBL` is not present in the 
 - 4.1-MiB decoded pair: voice table CRC32 `32919DF0`; waveform file CRC32 `10F63E24`.
 - 2.0-MiB encrypted pair: voice table CRC32 `B23C8878`; waveform file CRC32 `BC2AA577`.
 
-The portable S-YXG50 package says the decoded resources are embedded in `syxg50.dll`. If a legally obtained DLL becomes available, `spessasus/syxg2sfe/src/convert/extract_rom.py` can extract the two RCDATA resources: identify the voice-table resource by its 17-length header, then read the associated waveform resource name at offset `0x10`. The method and the unresolved `0x5C` decoder discrepancy are documented in `docs/CS1X_S_YXG50_TBL_FORMAT_REFERENCE.md`.
+The portable S-YXG50 package says the decoded resources are embedded in `syxg50.dll`. If a legally obtained DLL becomes available, `spessasus/syxg2sfe/src/convert/extract_rom.py` can extract the two RCDATA resources: identify the voice-table resource by its 17-length header, then read the associated waveform resource name at offset `0x10`. The method and the unresolved `0x5C` decoder discrepancy are documented in `docs/CS1X_S_YXG50_TBL_FORMAT_REFERENCE.md`. The project also has a local helper at `tools/extract_syxg50_tables_from_dll.py`; it extracts the pair byte-for-byte, reports CRC32 and rejects ambiguous matches. It has five synthetic tests but has not yet been run against a real Yamaha DLL.
 
 These software assets must never be listed as physical CS1x IC20/IC21 dumps. They are only reference material for cross-checking MU-family voice/sample metadata and software decode paths.
 
