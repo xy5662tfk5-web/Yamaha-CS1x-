@@ -242,11 +242,13 @@ Sources:
 Next trace action: establish IC22's actual package outline and pin-1 orientation on the specific DM board revision, then trace pin 2 and pin 5 to board nets. Do not assign a function to pin 4, infer the fitted package outline, or map a WA/WD/CE/OE net without board evidence.
 
 
-## IC22 six-terminal diagram cross-check — 2026-12-14
+## IC22 CS1x-specific terminal-numbering check — 2026-12-14
 
-The CS1x IC Block Diagram labels NC=1, IN=2, VSS=3, OUT=5 and VDD=6. The Yamaha S80 Service Manual independently shows the same SC7SU04FEL (XI348A00) inverter with the same numbered terminals. Taken together, these Yamaha diagrams depict a six-numbered-terminal device; pin 4 remains unlabelled in both diagrams and is not assigned a function. This confirms the CS1x schematic terminal numbering only; it does not resolve the physical package. The component record therefore retains `packagePinCount=0` (unknown), `pin4FunctionKnown=false`, `packageGeometryVerified=false` and `boardNetConnectionsVerified=false`.
+The CS1x Service Manual IC Block Diagram (printed p.18 / PDF p.16) depicts five connected signal terminals numbered **1=NC, 2=IN, 3=VSS, 5=OUT and 6=VDD**. In particular, the CS1x inverter output is terminal 5 and its supply is terminal 6; terminal number 4 is not shown or assigned. The Yamaha S80 manual independently repeats the same SC7SU04FEL (XI348A00) numbering. Treat this model-specific CS1x terminal map as controlling evidence. It is five displayed signal endpoints with a highest label of 6, not evidence that six pins are all connected.
 
-A separate Yamaha CLP-120 manual shows a five-pin version/diagram for the same SC7SU04FEL marking, with OUT=4 and VDD=5. That is evidence of a different drawing/variant in another product, not permission to rewrite the CS1x mapping. No CLP-120 pin numbers are used by the CS1x implementation.
+The package outline, physical lead count, presence/absence of a physical pad corresponding to terminal 4, fitted IC22 orientation and PCB destinations still require confirmation on an actual identified DM board. Therefore `packagePinCount=0` (unknown), `pin4FunctionKnown=false`, `packageGeometryVerified=false` and `boardNetConnectionsVerified=false` remain deliberate. The production pin-function mapping remains OUT=5 / VDD=6.
+
+Other Yamaha products (including CLP-120, MU100 and P-80) show a different 1–5 terminal drawing for SC7SU04FEL, with OUT=4 and VDD=5. These cross-model drawings demonstrate that other product documentation uses a different package/terminal convention; they do **not** override the CS1x manual. Do not copy their 1–5 mapping into the CS1x implementation.
 
 Sources:
 - Yamaha CS1x Service Manual, printed p.18 / PDF p.16: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=16
@@ -263,11 +265,11 @@ This correction establishes component identity and the intended next local signa
 Primary source: Yamaha CS1x Service Manual, DM circuit-board component list, printed p.63 / PDF page index 52, lines naming IC3,22 as SC7SU04FEL inverter and IC23 as NJM78L05UA regulator:
 https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=53
 
-## IC22 package-pin conflict audit — 2026-12-14
+## IC22 cross-model terminal-map comparison — 2026-12-14
 
-The exact CS1x Service Manual IC Block Diagram (printed p.18 / PDF page index 15 in the 61-page copy) labels the SC7SU04FEL / XI348A00 symbol as NC=1, IN=2, VSS=3, OUT=5 and VDD=6. The same six-numbered-terminal symbol is reproduced in the Yamaha S80 Service Manual. These are the terminal numbers printed in those two service manuals; they are not a verified outline of the IC22 package fitted to a CS1x board.
+The exact CS1x Service Manual IC Block Diagram (printed p.18 / PDF page index 15 in the 61-page copy) shows five connected terminals of SC7SU04FEL / XI348A00 labelled NC=1, IN=2, VSS=3, OUT=5 and VDD=6. The S80 manual reproduces the same CS1x-compatible terminal numbering. This is the controlling mapping for CS1x; it does not establish the complete physical package outline or whether an unlabelled terminal 4 is physically present.
 
-A conflicting five-pin drawing exists for the same SC7SU04FEL / XI348A00 marking:
+Other Yamaha products show a different 1–5 terminal drawing for a component with the same SC7SU04FEL / XI348A00 marking:
 - Yamaha CLP-120 service manual shows NC=1, IN=2, VSS=3, OUT=4, VDD=5.
 - Yamaha P-80 service manual shows the same five-terminal assignment.
 - Yamaha MU100 service manual shows the same five-terminal assignment.
@@ -275,7 +277,7 @@ A conflicting five-pin drawing exists for the same SC7SU04FEL / XI348A00 marking
 - A parts-catalogue record for exact marking SC7SU04FEL identifies Toshiba and SOT-153/SOT-23 package family. SOT-153 is a five-lead package designation.
 - Toshiba's current TC7SU04F/TC7SU04FU official documentation is a related-family comparison and shows five-lead packages. It is not used as an exact SC7SU04FEL datasheet.
 
-This means the CS1x/S80 six-numbered symbol and the repeated five-pin package drawings cannot both be copied into a physical IC22 pin map without resolving the fitted package. Possible explanations include a schematic-symbol error, a part/package variant, or a documentation revision difference. No one explanation is promoted to fact.
+The CS1x-specific manual mapping (OUT=5, VDD=6) must be retained for this instrument. The alternative OUT=4 / VDD=5 map is a cross-model comparison only and must not be used to renumber CS1x IC22. The remaining physical question is package geometry and how the documented terminal numbers land on the fitted board footprint; that requires a readable photo of the actual IC22 and its pad layout.
 
 Code policy:
 - `cs1x_ic22_pinout.hpp` preserves the CS1x schematic-symbol terminal numbers as schematic evidence.
@@ -286,7 +288,7 @@ Required physical resolution:
 1. Read the IC22 top marking on the actual DM board.
 2. Photograph the complete package including all leads and pin-1 orientation.
 3. Identify the exact package footprint (five pads vs six pads) and board revision.
-4. Only then decide whether physical OUT is pin 4 or pin 5 and VDD is pin 5 or pin 6.
+4. Confirm the actual lead/pad corresponding to the CS1x manual's OUT=5 and VDD=6 terminals; do not substitute the cross-model OUT=4 / VDD=5 map.
 5. Trace the identified OUT terminal to the actual DM net before assigning any WA/WD/CE/OE function.
 
 Sources:
