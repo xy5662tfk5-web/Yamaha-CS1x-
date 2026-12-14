@@ -109,3 +109,16 @@ Studio Supplies' official Contact page exposes a contact form and lists `shop@st
 The Gearspace thread specifically requesting a CS1x IC15 8-Mbit firmware dump remains at **0 replies** when checked 2026-12-15. The request is dated 2026-09-26 and explicitly distinguishes IC15 main firmware from waveform ROMs. No public IC15 binary has been located in this check: https://gearspace.com/threads/yamaha-cs1x-firmware-dump.1469082/
 
 Next evidence action: ask the seller for the actual replacement chip's marking/package and an optional raw 1-MiB dump with checksum. Do not claim that a file exists or that the listing's V1.05 binary has been verified.
+
+## H8/3002 reset vector bus modes
+
+The H8/3002 hardware manual shows two distinct reset-vector bus sequences:
+- Modes 1 and 3 (MD2:MD1:MD0 = 001 or 011): initial bus width is 8 bits; ABWCR resets to 0xFF; vector bytes are fetched at addresses 0x0000, 0x0001, 0x0002 and 0x0003 on D15–D8.
+- Modes 2 and 4 (MD2:MD1:MD0 = 010 or 100): initial bus width is 16 bits; ABWCR resets to 0x00; two words are fetched at addresses 0x0000 and 0x0002 on D15–D0.
+
+The CS1x board's actual MD2–MD0 strap has not yet been verified. The IC15 audit tool therefore reports both reset bus patterns and labels the big-endian PC as a candidate based on a linear byte dump. It does not infer the active CPU mode or physical ROM lane order.
+
+Renesas H8/3002 hardware manual:
+- Reset vector address range and reset sequence: https://www.renesas.com/en/document/mah/microcomputer-h83002-hd6413002-hardware-manual
+- Mode selection table and initial bus widths: same manual, Table 3-1.
+- ABWCR reset values and data-bus lane behavior: same manual, section 6.2.1.
