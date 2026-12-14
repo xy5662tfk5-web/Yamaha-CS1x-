@@ -49,6 +49,12 @@ The uploaded MU50 v1.05 firmware has 1,141 sample descriptors. The exact nominal
 
 The current reference bundle's second 512 KiB file is an all-`0xFF` placeholder, not a dump of CS1x IC21 / MSM534021B. No Wave ROM 2 content has been established by this comparison.
 
+## QY700 same-part SWP00 comparator
+
+The Yamaha QY700 Service Manual independently lists IC32 as Yamaha XR709A00 / MX23C3210MC-12, ROM 32M (WAVE), paired with IC30 TC170C120SF-003 SWP00. Its Wave Row is labelled `ROM-32M (8/16)`; its SWP00 pin table separately confirms the same MD0–MD7 input and MA0–MA23 output interface and package pin numbers as CS1x. This supports using QY700 as a comparative reference for the CS1x IC20 device and SWP00 interface. It does not supply the CS1x IC21 512-KiB memory, nor does the text extraction establish the actual BYTE strap, IC20 address lanes or chip-enable wiring. No QY700 bus window is installed in the CS1x production map.
+
+Source: Yamaha QY700 Service Manual, DM sheet / parts list / SWP00 pin table: https://medias.audiofanzine.com/files/qy700-service-manual-481770.pdf#page=75 .
+
 ## IC20 byte/word mode controls
 
 For the fitted MX23C3210MC-12 44-pin SOP, Macronix assigns pin 33 to `BYTE` and pin 31 to `D15/A-1`. `BYTE=H` selects 2M×16 word mode with D0–D15 active; `BYTE=L` selects 4M×8 byte mode with D0–D7 active and pin 31 serving as the A-1 input. These package-level facts now define the exact board-continuity checks for Wave ROM 1. The CS1x schematic/available photographs have not yet established the actual pin-33 strap or pin-31 route, so the runtime still must not assume either memory organisation.
