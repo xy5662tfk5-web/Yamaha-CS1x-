@@ -132,20 +132,23 @@ Do not copy the MSM534001E pin 22 / pin 24 CE/OE assignment into this table. Tha
 
 ## IC22 component-level package endpoints
 
-The CS1x parts list identifies IC22 as SC7SU04FEL (X1348A00), a single inverter. A Yamaha service-manual component diagram for the same exact SC7SU04FEL marking gives the package endpoint assignment below. These are **component pins**, not traced CS1x DM net connections.
+The CS1x Service Manual's own IC Block Diagram (printed p.18 / PDF page 16) identifies SC7SU04FEL (X1348A00) as a single inverter and shows these numbered terminals. This CS1x-specific numbering takes precedence over a different five-pin numbering shown in the separate CLP-120 manual.
 
 | IC22 pin | Signal | Component role | DM net name | Destination / connected signal | Evidence / measurement |
 |---:|---|---|---|---|---|
-| 1 | NC | No connect | N/A | N/A | Same-marking Yamaha component diagram |
-| 2 | IN | Logic input | | | Same-marking Yamaha component diagram |
-| 3 | VSS | Ground | | | Same-marking Yamaha component diagram |
-| 4 | OUT | Inverted logic output | | | Same-marking Yamaha component diagram |
-| 5 | VDD | Positive supply | | | Same-marking Yamaha component diagram |
+| 1 | NC | No connect | N/A | N/A | CS1x Service Manual IC block diagram |
+| 2 | IN | Logic input | | | CS1x Service Manual IC block diagram |
+| 3 | VSS | Ground | | | CS1x Service Manual IC block diagram |
+| 4 | **UNRESOLVED** | Not identified in CS1x diagram | | | Do not infer from other package drawing |
+| 5 | OUT | Inverted logic output | | | CS1x Service Manual IC block diagram |
+| 6 | VDD | Positive supply | | | CS1x Service Manual IC block diagram |
 
-Pin 2 and pin 4 are the two signal endpoints to trace next. The nearby position of IC22 in the WAVE ROW schematic does not prove that its input or output carries any particular WA/WD line, ROM CE/OE signal, or SWP00 MA/MD bit. Leave the DM net and destination fields blank until a legible pin-to-net schematic trace or continuity measurement on an identified DM revision is available.
+The CS1x service-manual drawing labels OUT as pin 5 and VDD as pin 6. It does not establish the complete physical package geometry or explain pin 4. Do not force the separate CLP-120 five-pin diagram onto IC22. Confirm the actual fitted package and pin-1 orientation on the identified CS1x DM revision before probing.
 
-Source: Yamaha CS1x Service Manual, DM parts list/circuit sheet (IC22 = SC7SU04FEL, X1348A00); Yamaha CLP-120 Service Manual, printed p.22, same exact SC7SU04FEL marking and five-pin component drawing:
-https://www.lost-manuals.com/pdf/yamaha--clavinova-clp-120--service--ID14940.pdf#page=22
+Pin 2 and pin 5 are the signal endpoints to trace next. The schematic placement of IC22 beside WAVE ROW does not prove that either endpoint carries a particular WA/WD line, ROM CE/OE signal, or SWP00 MA/MD bit. Keep the DM net and destination fields blank until a legible pin-to-net trace or continuity measurement is available.
+
+Source: Yamaha CS1x Service Manual, IC Block Diagram, printed p.18 / PDF page 16:
+https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=16
 
 ## Decoder placement note
 
