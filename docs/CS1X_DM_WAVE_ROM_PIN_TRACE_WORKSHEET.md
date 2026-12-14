@@ -143,7 +143,7 @@ The CS1x Service Manual's own IC Block Diagram (printed p.18 / PDF page 16) iden
 | 5 | OUT | Inverted logic output | | | CS1x Service Manual IC block diagram |
 | 6 | VDD | Positive supply | | | CS1x Service Manual IC block diagram |
 
-The CS1x service-manual drawing labels OUT as pin 5 and VDD as pin 6. It does not establish the complete physical package geometry or explain pin 4. Do not force the separate CLP-120 five-pin diagram onto IC22. Confirm the actual fitted package and pin-1 orientation on the identified CS1x DM revision before probing.
+The CS1x and S80 service-manual symbols both show six numbered terminals. They label OUT as pin 5 and VDD as pin 6, while the function of pin 4 is not shown. The fitted package outline and pin-1 orientation on the actual DM board still need physical confirmation. Do not force the separate CLP-120 five-pin diagram onto IC22.
 
 Pin 2 and pin 5 are the signal endpoints to trace next. The schematic placement of IC22 beside WAVE ROW does not prove that either endpoint carries a particular WA/WD line, ROM CE/OE signal, or SWP00 MA/MD bit. Keep the DM net and destination fields blank until a legible pin-to-net trace or continuity measurement is available.
 
@@ -238,3 +238,14 @@ This may reflect a revision/production variant or an editorial inconsistency; th
 Primary source: Yamaha CS1x Service Manual, Circuit Diagram 2/2 note (printed p.63) and Electrical Parts List (printed p.60):
 https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=53
 https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=50
+
+
+## IC22 six-terminal diagram cross-check
+
+The CS1x and Yamaha S80 service manuals both depict SC7SU04FEL (XI348A00) as a six-numbered-terminal inverter. Both identify pins 1=NC, 2=IN, 3=VSS, 5=OUT and 6=VDD; neither labels pin 4. The component map and test therefore record `packagePinCount=6` but keep `pin4FunctionKnown=false`. The actual package outline, pin-1 orientation and all DM copper nets still require confirmation on the fitted board.
+
+The separate CLP-120 manual displays a five-pin diagram with different OUT/VDD pin numbers; it is comparison-only and must not be transferred to the CS1x.
+
+Sources:
+- Yamaha CS1x Service Manual, IC Block Diagram, printed p.18 / PDF p.16: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=16
+- Yamaha S80 Service Manual, IC Block Diagram, printed p.19: https://dannychesnut.com/Music/Yamaha/S80/S80ServiceManual/S80MAIN_E.pdf#page=19
