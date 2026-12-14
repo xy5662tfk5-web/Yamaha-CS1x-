@@ -214,7 +214,13 @@ def compare_captures(baseline_path: Path, changed_path: Path) -> dict[str, objec
                 (key[0] in (0x71, 0x72, 0x73, 0x74) and key[2] == 0x50)
             )
             if candidate_layer:
-                per_layer_extension_blocks.append(item)
+                per_layer_extension_blocks.append({
+                    **item,
+                    "kind": "per_layer_controller_extension_candidate",
+                    "baseline_payload": None if old is None else old.payload.hex(" ").upper(),
+                    "changed_payload": None if new is None else new.payload.hex(" ").upper(),
+                    "warning": "Not listed in the published CS1x Data List; do not assign semantics from address alone.",
+                })
             continue
 
         if len(old.payload) != len(new.payload):
@@ -234,8 +240,22 @@ def compare_captures(baseline_path: Path, changed_path: Path) -> dict[str, objec
                 continue
 
             layer = layer_number(old, slot)
-            if old.low == 0x50 and offset < len(COMMON_CONTROL_FIELDS):
+            is_common_control = (
+                old.low == 0x50 and (
+                    (old.page == 0x60 and old.middle == 0x00) or
+                    old.page == 0x70
+                )
+            )
+            is_per_layer_control_candidate = (
+                old.low == 0x50 and (
+                    (old.page == 0x60 and old.middle in (1, 2, 3, 4)) or
+                    (old.page in (0x71, 0x72, 0x73, 0x74) and old.middle == slot)
+                )
+            )
+            if is_common_control and offset < len(COMMON_CONTROL_FIELDS):
                 field = COMMON_CONTROL_FIELDS[offset]
+            elif is_per_layer_control_candidate:
+                field = "UNDOCUMENTED per-Layer controller byte"
             elif layer is not None and offset in LAYER_FIELDS:
                 field = LAYER_FIELDS[offset]
             else:
@@ -249,9 +269,9 @@ def compare_captures(baseline_path: Path, changed_path: Path) -> dict[str, objec
             }
             changes.append(change)
 
-            if old.low == 0x50 and offset == 0x07:
+            if is_common_control and offset == 0x07:
                 common_switch_change = change | {"address": old.address}
-            if old.low == 0x50 and offset == 0x08:
+            if is_common_control and offset == 0x08:
                 common_time_change = change | {"address": old.address}
 
         if changes:
@@ -267,26 +287,6 @@ def compare_captures(baseline_path: Path, changed_path: Path) -> dict[str, objec
                     "address": old.address,
                     "changes": changes,
                 })
-
-    # Look for packet addresses which follow the layer address but use the
-    # Common Controller offset. They are not in Yamaha's published table.
-    for key in all_keys:
-        page, middle, low = key
-        candidate = (
-            low == 0x50 and
-            ((page == 0x60 and middle in (1, 2, 3, 4)) or
-             (page in (0x71, 0x72, 0x73, 0x74) and middle == slot))
-        )
-        if candidate:
-            old = baseline.get(key)
-            new = changed.get(key)
-            per_layer_extension_blocks.append({
-                "address": f"{page:02X} {middle:02X} {low:02X}",
-                "kind": "per_layer_controller_extension_candidate",
-                "baseline_payload": None if old is None else old.payload.hex(" ").upper(),
-                "changed_payload": None if new is None else new.payload.hex(" ").upper(),
-                "warning": "Not listed in the published CS1x Data List; do not assign semantics from address alone.",
-            })
 
     layer_blocks = [
         p for p in baseline.values() if layer_number(p, slot) is not None
