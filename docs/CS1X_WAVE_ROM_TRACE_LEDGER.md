@@ -299,13 +299,19 @@ Sources:
 - Parts catalogue entry for SC7SU04FEL / Toshiba / SOT-153-SOT-23: https://www.jotrin.kr/product/parts/SC7SU04FEL
 - Toshiba TC7SU04F/TC7SU04FU related-family official datasheet and package data: https://toshiba.semicon-storage.com/us/semiconductor/product/general-purpose-logic-ics/detail.TC7SU04F.html
 
-## Wave Row resistor-network trace points — 2026-12-14
+## Wave Row resistor-array evidence correction — 2026-12-14
 
-A detailed text extraction of the original DM schematic's printed page 62 identifies the local Wave Row cluster as IC22 (SC7SU04F inverter), IC20 (32-Mbit Wave ROM 1), IC21 (4-Mbit Wave ROM 2), signal groups WA0–WA22 and WD0–WD15, capacitors C51/C52/C53/C129, and resistor networks RA15–RA19. The SWP00 block separately has resistor network RA14.
+A second, line-by-line review of the original DM circuit sheet (printed page 62) narrows the resistor-array references that can be read confidently. In the WAVE ROW/SWP00 area, the searchable sheet text appears to identify **RA15 and RA16**. It does not provide reliable support for RA17, RA18 or RA19 as Wave Row array references; those three designators are withdrawn from the trace target list unless a clearer original image or board marking confirms them.
 
-The presence and designators of RA15–RA19 are confirmed by the DM-sheet text. Their exact electrical function (series damping, pull-up/down, bus grouping, or another network topology) is **not** established by the extracted text alone. Do not classify them or assign their pins to specific WA/WD bits without a readable schematic trace or continuity measurement.
+There is also an important parts-list discrepancy. The electrical parts list's Resistor Array section groups:
+- RA1, RA5, RA6, RA21–RA26 as 10K × 4 (RE047100);
+- RA2 and RA14 as 100 Ω × 4 (RE045100);
+- RA27–RA30 as 47K × 4 (RE047470).
 
-The physical worksheet now has an explicit capture table for both ends of RA15–RA19. This is a better next measurement point than guessing the IC22 output net: first identify each fitted array marking/orientation and trace its individual resistor elements to the named WAVE ROW nets and ROM terminals.
+That list does **not** specify RA15 or RA16. Therefore their schematic labels do not yet establish that these are service-listed resistor arrays, their element count, resistance values, package type, or fitted component identity. Do not assign 10K × 4, 100 Ω × 4 or 47K × 4 to RA15/RA16 by analogy. The Wave Row area also includes C51/C52/C53/C129 and IC22/IC20/IC21, but the exact electrical role of any intermediary part remains dependent on a readable wire trace or physical continuity evidence.
 
-Source: Yamaha CS1x Service Manual, DM circuit diagram, printed p.62. The parsed Wave Row description names all devices, bus ranges, capacitors and RA15–RA19:
-https://manualzz.com/doc/24225828/yamaha-cs1x-control-synthesizer-service-manual (see page 62; extracted lines 6961–6971).
+The capture worksheet has been narrowed to RA15 and RA16 only and records this mismatch explicitly. Record their actual top markings and fitted package before measuring element pairs. Do not add RA17–RA19 to the physical checklist until confirmed.
+
+Sources:
+- Yamaha CS1x Service Manual, DM circuit diagram, printed p.62 / PDF page 52; searchable extraction near lines 7655–7671 shows RA16 and RA15 labels among the WA/WD and ROM pins: https://manualzz.com/doc/24225828/yamaha-cs1x-control-synthesizer-service-manual
+- Yamaha CS1x Service Manual, DM electrical parts list, printed p.60 / PDF page 60; resistor-array groupings RA1,5,6,21–26; RA2,14; RA27–30: https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=60
