@@ -154,7 +154,7 @@ A closer electrical-family comparison is now available: the OKI MSM534001E is a 
 | 15 | D2 | 31 | A18 |
 | 16 | VSS | 32 | VCC |
 
-The indexed OKI description for the exact CS1x part MSM534021B identifies it as a 524,288-word × 8-bit mask ROM using a single 5.0-V supply with TTL-compatible I/O. This makes the 5-V MSM534001E pinout a plausible comparison candidate, but **the MSM534001E diagram is evidence for MSM534001E only**; no retrieved source explicitly confirms that MSM534021B has the identical package and pin assignment. An exact 021B pin diagram or board-level continuity trace is still required before assigning any IC21 pin number in production C++ metadata.
+The indexed OKI description for the exact CS1x part MSM534021B identifies it as a 524,288-word × 8-bit mask ROM using a single 5.0-V supply with TTL-compatible I/O. The CS1x DM circuit diagram also gives a model-specific 32-terminal schematic signal map for IC21: A0–A18, D0–D7, CE, OE, VCC and VSS are labelled against numbered terminals 1–32. This is now recorded as schematic evidence in cs1x_ic21_pinout_candidate.hpp; it is not inferred from the related MSM534001E datasheet. The exact physical package outline/lead geometry and pin-1 orientation remain unverified, as do the PCB net connections from these terminal signals to WA/WD/SWP00. Do not copy the MSM534001E active-low CE/OE claim to IC21 without exact-target evidence.
 
 The board-level chip-select, address-line and SWP00 MA-to-IC21 mapping remains unresolved even after a future package pinout confirmation. A chip pinout alone does not identify the PCB net connected to each pin.
 
