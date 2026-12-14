@@ -298,13 +298,20 @@ The worksheet therefore retains two columns of evidence:
 
 Neither is recorded as the actual fitted board package until IC22's top marking, package lead count and pin-1 orientation are photographed on the identified DM board. The pin-to-net destinations remain blank.
 
-## Wave Row intermediate resistor networks RA15–RA19
+## Wave Row resistor-array checks: RA15 and RA16 only
 
-The original DM sheet's Wave Row description explicitly lists resistor networks RA15, RA16, RA17, RA18 and RA19 alongside IC20, IC21, IC22, WA0–WA22 and WD0–WD15. Their exact circuit function and element-to-net mapping are not yet confirmed. Do not assume they are series resistors or pull-ups from the designators alone.
+A second review of the DM sheet's searchable text supports **RA15 and RA16** as the two references visible in the WAVE ROW/SWP00 address/data area. The OCR does not reliably establish RA17, RA18 or RA19 in this block; those references have been removed from this checklist until a clearer original image or physical board marking confirms them.
 
-For the identified DM board, record each network's top marking, package/orientation, element count and both terminal nets. Measure in-circuit only with power removed; account for parallel paths before interpreting resistance.
+The electrical parts list separately identifies:
+- RA1, RA5, RA6, RA21–RA26 = 10K × 4 (RE047100);
+- RA2 and RA14 = 100 Ω × 4 (RE045100);
+- RA27–RA30 = 47K × 4 (RE047470).
 
-| Network | Top marking / package | Element | Terminal A net / destination | Terminal B net / destination | Measured value / mode | Evidence |
+It does not list RA15 or RA16. Their schematic labels alone therefore do not prove exact resistor-array part number, ohmic value, element count, package type, or even that they are the same service-listed array family. Do not borrow the values from the other array groups.
+
+For the actual board, first record the RA15/RA16 top marking, package and orientation. Then trace each physical element to its two board nets using continuity with power removed. The four rows below are placeholders only; confirm actual element count before populating them.
+
+| Reference | Top marking / package / orientation | Element | Terminal A net / destination | Terminal B net / destination | Measured value / mode | Evidence |
 |---|---|---:|---|---|---|---|
 | RA15 | | 1 | | | | |
 | RA15 | | 2 | | | | |
@@ -314,17 +321,8 @@ For the identified DM board, record each network's top marking, package/orientat
 | RA16 | | 2 | | | | |
 | RA16 | | 3 | | | | |
 | RA16 | | 4 | | | | |
-| RA17 | | 1 | | | | |
-| RA17 | | 2 | | | | |
-| RA17 | | 3 | | | | |
-| RA17 | | 4 | | | | |
-| RA18 | | 1 | | | | |
-| RA18 | | 2 | | | | |
-| RA18 | | 3 | | | | |
-| RA18 | | 4 | | | | |
-| RA19 | | 1 | | | | |
-| RA19 | | 2 | | | | |
-| RA19 | | 3 | | | | |
-| RA19 | | 4 | | | | |
 
-Do not presume four elements per fitted package from the table's placeholder rows; confirm each network's actual element count and pin-1 orientation before completing measurements. The DM schematic names RA15–RA19, but a board photo is required to identify the fitted array package and orientation.
+Do not infer series termination, pull-up/down or data-lane function from the RA designators. The current text extraction only supports the labels and their placement, not their circuit purpose.
+
+Sources: Yamaha CS1x Service Manual DM circuit diagram, printed p.62; electrical parts list, printed p.60.
+
