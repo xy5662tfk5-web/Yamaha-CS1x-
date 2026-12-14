@@ -122,3 +122,12 @@ Renesas H8/3002 hardware manual:
 - Reset vector address range and reset sequence: https://www.renesas.com/en/document/mah/microcomputer-h83002-hd6413002-hardware-manual
 - Mode selection table and initial bus widths: same manual, Table 3-1.
 - ABWCR reset values and data-bus lane behavior: same manual, section 6.2.1.
+
+
+## Important version distinction: MU50 v1.05 is not CS1x v1.05
+
+MAME's MU50 driver documents a v1.05 CPU ROM called `xr174c0.ic7`, size 512 KiB, CRC32 `902520A4`, SHA-1 `9ca892920598f9fdf08544dac4c0e54e7d46ee3c`. It belongs to the Yamaha MU50 H8/3003 machine, not to the CS1x H8/3002.
+
+The CS1x service manual identifies IC15 as a separate 1-MiB Main ROM. The Studio Supplies CS1x V1.05 listing is a distinct commercial replacement claim and has no published binary/checksum. Do not use MU50's `xr174c0.ic7` as a candidate IC15 image or treat MAME's MU50 version history as confirmation of the CS1x OS version.
+
+MAME source and hashes: [ymmu50.cpp](https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymmu50.cpp) and [MDK_CAB_MAME_YAMAHA_ROM_INDEX.md](MDK_CAB_MAME_YAMAHA_ROM_INDEX.md).
