@@ -7,12 +7,12 @@
 
 namespace cs1x {
 
-// The CS1x Service Manual's own IC block diagram is the primary source for
-// this device's pin numbering. It identifies IC3 and IC22 as SC7SU04FEL
-// (Yamaha X1348A00), a single inverter, and labels pins 1,2,3,5,6. Pin 4 and
-// the precise package geometry are not resolved by that drawing. Do not
-// substitute the five-pin numbering shown for the same marking in the
-// separate CLP-120 service manual.
+// The CS1x Service Manual's own IC block diagram is the controlling source
+// for this model's terminal numbering. It identifies IC3 and IC22 as
+// SC7SU04FEL (Yamaha X1348A00), a single inverter, and labels five terminals
+// as 1,2,3,5,6. Pin 4 is not shown. Other Yamaha products depict a five-pin
+// 1..5 variant for the same marking; do not substitute that product-specific
+// map for the CS1x pin numbering.
 struct Cs1xSc7su04felIc22Pinout {
     static constexpr std::string_view referenceDesignator = "IC22";
     static constexpr std::string_view sharedCs1xReferences = "IC3, IC22";
@@ -28,6 +28,7 @@ struct Cs1xSc7su04felIc22Pinout {
 // candidate until the fitted IC22 package and board revision are inspected.
     static constexpr std::uint8_t packagePinCount = 0; // not established
     static constexpr std::uint8_t highestNumberedTerminalShown = 6;
+    static constexpr std::uint8_t cs1xManualLabelledTerminalCount = 5;
     static constexpr bool exactCs1xPinDiagramVerified = true;
     static constexpr bool pin4FunctionKnown = false;
     static constexpr bool packageGeometryVerified = false;
@@ -95,6 +96,7 @@ constexpr bool cs1xIc22ComparisonPinsAreUnique() noexcept {
 static_assert(Cs1xSc7su04felIc22Pinout::exactCs1xPinDiagramVerified);
 static_assert(Cs1xSc7su04felIc22Pinout::packagePinCount == 0);
 static_assert(Cs1xSc7su04felIc22Pinout::highestNumberedTerminalShown == 6);
+static_assert(Cs1xSc7su04felIc22Pinout::cs1xManualLabelledTerminalCount == 5);
 static_assert(Cs1xSc7su04felIc22Pinout::comparisonPackagePinCount == 5);
 static_assert(Cs1xSc7su04felIc22Pinout::comparisonOutputPin == 4);
 static_assert(Cs1xSc7su04felIc22Pinout::comparisonSupplyPin == 5);
