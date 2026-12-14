@@ -249,3 +249,38 @@ The separate CLP-120 manual displays a five-pin diagram with different OUT/VDD p
 Sources:
 - Yamaha CS1x Service Manual, IC Block Diagram, printed p.18 / PDF p.16: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=16
 - Yamaha S80 Service Manual, IC Block Diagram, printed p.19: https://dannychesnut.com/Music/Yamaha/S80/S80ServiceManual/S80MAIN_E.pdf#page=19
+
+
+## Public photo and schematic audit — 2026-12-14
+
+This section records what the currently accessible public images actually establish. It does not add any production net assignments.
+
+### DM-board photo leads
+
+| Source | Visible evidence | What it does not prove |
+|---|---|---|
+| [Audio Destrukt CS1x teardown (2012)](https://audiodestrukt.wordpress.com/2012/05/19/yamaha-cs1x-teardown-and-repair/) | The author explicitly says the post includes several high-resolution photographs of the main logic board. This is the strongest public lead for a detailed board image set. | The article rendering currently exposes the text but not direct image-file links at a usable resolution. No IC20/IC21/IC22/IC9/IC12 pin reading is recorded from it yet. |
+| [Reverb XR669 donor-board listing](https://reverb.com/en-fr/item/78987049-yamaha-cs1x-original-main-board-full-working-part-xr669-dm-eprom-bios-xr72500) | One board view shows silkscreen text approximately `XR669 A0272 DM YAMAHA`; other listing views show the board reverse and shielded side. | `A0272` is not the same notation as the service-manual suffixes `XR669B0` / `XR669C0`. The listing photographs do not provide readable close-ups of all five target ICs or a reliable pin-to-net trace. |
+| [Syntaur CS1x main-board photo](https://cdn.syntaur.com/images/6448-Lg.jpg) | Shows a CS1x board and its component placement around the battery and I/O connectors. | It is not a sufficiently close or revision-controlled view of the WAVE ROW area. Do not use it for pin numbering or net assignment. |
+| [eBay XR669 donor-board listing](https://www.ebay.co.uk/itm/334908945199) | Shows a further XR669-family board view with a metal shield over part of the board. | The visible image is an overview; it does not identify the fitted DM suffix or expose the ROM pins well enough to trace continuity. |
+
+The donor-photo marking and the service-manual suffix discrepancy must remain separate evidence items. The service manual labels DM (VU395100) `XR669B0` in its circuit-board note but `XR669C0` in the electrical parts list. Do not normalize `XR669 A0272` to either suffix without a readable sticker/silkscreen on the actual board being traced.
+
+### Schematic re-review
+
+A fresh visual review of the complete DM sheet (printed p.62 / PDF page index 51) confirms the following board topology:
+
+- IC20 and IC21 are separate devices in the lower sound-memory `WAVE ROW` area.
+- IC22 is drawn immediately beside that WAVE ROW section and is identified as an inverter.
+- IC9 is in the upper decoder region; IC12 is in the central CPU/control-decoder region. Their component types and active-low output behavior do not prove that either decoder drives IC20/IC21 CE or OE.
+- The WAVE ROW drawing labels address/data groupings `WA0–WA22` and `WD0–WD15`. These bus names and widths must not be silently renamed to SWP00's package-level `MA0–MA23` and `MD0–MD7`; the exact correspondence, any lane selection, and any intermediate logic still need a legible pin-to-pin trace.
+
+The full-sheet scan is enough to locate the relevant blocks but not to transcribe every fine wire crossing, package terminal and destination. The schematic therefore improves component placement and signal-group identification only; it does not justify a production `wave_windows.psv` entry or a fabricated IC20/IC21 chip-select equation.
+
+Primary visual source: [Yamaha CS1x Service Manual, DM circuit diagram, printed p.62](https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=52).
+
+### IC15 acquisition status
+
+The 2026-12-14 public-source refresh did not locate a raw `XR725C00` / `272AV***` 1-MiB Main ROM image, a reproducible SHA-256, or a Yamaha update package containing the IC15 bytes. The [Gearspace IC15 dump request](https://gearspace.com/threads/yamaha-cs1x-firmware-dump.1469082/) remains a request rather than a firmware source. Keep the ROM audit profile ready, but do not substitute a MU10/MU50/AN1x image or label a file as CS1x IC15 based on capacity or filename alone.
+
+The photo and schematic audit does not change firmware, runtime maps, ROM images, or AU behavior. The next valid physical-trace evidence must come from a readable photo of the actual identified DM board or repeatable continuity/logic capture tied to that board revision.
