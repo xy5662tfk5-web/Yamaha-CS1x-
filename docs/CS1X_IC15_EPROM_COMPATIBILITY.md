@@ -89,3 +89,11 @@ The tool requires exactly 1 MiB, preserves the original file, hashes it and repo
 The Studio Supplies product page's displayed image does not show the replacement EPROM. Its image link resolves to the site's generic 2017 rack/patch-panel banner photo. Therefore the listing currently provides no visual evidence for the chip manufacturer, top marking, pin count, package type, speed suffix or programming label. Do not use the page image to infer any physical EPROM property.
 
 Image target linked from the product page: https://www.studio.supplies/wp-content/uploads/2017/09/Home-Slider-BG-B20-1920x1080.jpg
+
+## Seller contact and public dump status (checked 2026-12-15)
+
+Studio Supplies' official Contact page exposes a contact form and lists `shop@studio.supplies` for order-update communication. Use the contact form or verify that address on the seller's website before sending product questions: https://www.studio.supplies/contact/
+
+The Gearspace thread specifically requesting a CS1x IC15 8-Mbit firmware dump remains at **0 replies** when checked 2026-12-15. The request is dated 2026-09-26 and explicitly distinguishes IC15 main firmware from waveform ROMs. No public IC15 binary has been located in this check: https://gearspace.com/threads/yamaha-cs1x-firmware-dump.1469082/
+
+Next evidence action: ask the seller for the actual replacement chip's marking/package and an optional raw 1-MiB dump with checksum. Do not claim that a file exists or that the listing's V1.05 binary has been verified.
