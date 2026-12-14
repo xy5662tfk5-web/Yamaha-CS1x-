@@ -209,6 +209,7 @@ def audit_wave1(path: pathlib.Path, reference_path: pathlib.Path | None = None) 
                 if swapped_known_hash_match and not known_hash_match
                 else "no-diagnostic-word-byte-swap-match"
             ),
+            "provided_reference_byte_identical": None,
             "caution": (
                 "A transformed hash match only identifies a possible dump byte-order "
                 "difference. It does not prove the CS1x IC20 BYTE strap, D15/A-1 "
@@ -254,6 +255,9 @@ def audit_wave1(path: pathlib.Path, reference_path: pathlib.Path | None = None) 
         }
         result["byte_comparison"] = comparison
         result["diagnostic_16bit_word_byte_swap_comparison"] = swapped_comparison
+        result["diagnostic_16bit_word_byte_swap"]["provided_reference_byte_identical"] = (
+            swapped_comparison["byte_identical"]
+        )
     return result
 
 
