@@ -75,4 +75,25 @@ The original firmware and Wave ROM dependencies remain open:
 
 ## Cross-check against the recovered factory Preset bank
 
-The 181 strict Current Performance snapshots were deduplicated by exact source SHA-256 and compared with the recovered 128-slot factory bank at the complete 41-byte layer-payload level. Results and limits are recorded in [CS1x PRE layer payload cross-check](CS1X_PRE_LAYER_PAYLOAD_CROSSCHECK.md). The audit found archive examples for 54 of the 314 active factory PRE selectors and seven byte-identical layer records across six selectors. This is useful parser evidence, not an AWM2 sample map: it does not expose Wave IDs or the underlying PRE voice element descriptors.
+The 181 strict Current Performance snapshots were deduplicated by exact source SHA-256 and compared with the recovered 128-slot factory bank at the complete 41-byte layer-payload level. Results and limits are recorded in [CS1x PRE layer payload cross-check](CS1X_PRE_LAYER_PAYLOAD_CROSSCHECK.md). The audit found active archive examples for 52 of the 314 factory PRE selectors in the strict Current snapshot collection and seven byte-identical layer records across six selectors. This is useful parser evidence, not an AWM2 sample map: it does not expose Wave IDs or the underlying PRE voice element descriptors.
+
+
+## TD01 tutorial-disk edit-buffer supplement — 2026-12-14
+
+A fresh run of the uploaded TD01 tutorial-disk inspector extracted six additional page-0x60 Current Performance snapshots that were not present in the earlier `Performances.zip` capture collection. They are retained as a separate supplemental source rather than silently changing the historical 181-snapshot strict-catalog baseline.
+
+All six are complete 319-byte seven-packet snapshots and all 42 Yamaha packet checksums pass. All six have distinct SHA-256 hashes. The same TD01 archive also contains the complete `TUTORPFM` 128-slot bank: all 128 seven-packet Performance records are checksum-valid and match the already recovered TutorialPFM bank byte-for-byte (128/128). Thus that bank is an independent archive copy, not 128 additional unique Performance payloads.
+
+| Snapshot | Source MIDI | SHA-256 | Enabled layers | Active selectors |
+|---|---|---|---:|---|
+| Ap-DEMO1 | ARPDEMO1.MID | `01245f4fef3b88586c5aed57adde9c97f700bfc781861fcc4a80afee6f32deb6` | 3 | PRE00/128, PRE01/128, PRE02/128 |
+| Ap-DEMO2 | ARPDEMO2.MID | `409d6f25d2f635db193b7cb2e6b6007b131500836677c935966abdef19275629` | 1 | PRE04/12 |
+| Ap-DEMO3 | ARPDEMO3.MID | `9190ee14ac334b9cc8431a7b968694ba8dc4d20e8c47e572aed9de9da1f5cd42` | 1 | PRE04/60 |
+| Dist Kik | BLUEFUZZ.MID | `2aad76be327c3d54a79e599a010e3801c2849880dcd8664608f101f09eac6639` | 4 | PRE04/127, PRE05/127 (two layers), PRE06/127 |
+| SweepRun | SWEEPRUN.MID | `5efe4f92fd6d96924a4b97cd9268e7cf8fdf1fbf262eb523a1248b4ed1b82052` | 2 | PRE04/21, PRE05/21 |
+| Synchord | TEKKIT.MID | `54d2c07240cbfc1bd4b96ad154a978b3d7a2e072578a89626e2a11c8fd0842b5` | 3 | PRE04/32, PRE05/32, PRE06/32 |
+
+The six snapshots contain 13 unique active Bank MSB/LSB/Program selectors. Three are factory PRE00–PRE02 selectors from Performance slot 128; the other ten unique selectors are in PRE04–PRE06 and therefore outside the four-bank factory Preset layer selector set (PRE00–PRE03). The three factory selectors already have non-factory bank archive examples, so this supplement does **not** increase the combined 226/314 factory-selector coverage. No full 41-byte layer payload in these six snapshots is byte-identical to its corresponding factory Preset layer payload.
+
+These snapshots are still useful regression fixtures: they exercise complete edit-buffer framing, enabled-layer flags, multiple PRE banks, and PRE04–PRE06 selector decoding. They are not AWM2 element records and do not identify Wave IDs, sample addresses, root pitches or SWP00 control profiles. The CI upload retains the extracted bytes under `td01-review/extracted_performances/` in workflow run 49250912419, artifact `cs1x-uploaded-assets-review`.
+
