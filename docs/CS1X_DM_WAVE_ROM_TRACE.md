@@ -52,6 +52,23 @@ This is a confirmed **device pin-function** result, not yet a confirmed CS1x boa
 
 Datasheet: Macronix MX23C3210, P/N PM0247, 44-pin SOP pin configuration and byte/word mode table: https://www.datasheetq.com/en/pdf-html/61716/Macronix/1page/MX23C3210.html
 
+## 2.2 Independent SWP00/32-Mbit ROM comparison: Yamaha QY700
+
+The QY700 service manual provides a second Yamaha board-level reference for the same SWP00 family and the exact Wave ROM 1 OEM part identity:
+
+- QY700 DM parts list, printed page 76, identifies IC30 as TC170C120SF-003 / Yamaha XQ036A00 (SWP00) and IC32 as Yamaha XR709A00 / Macronix MX23C3210MC-12, ROM 32M (WAVE). The Yamaha XR709A00 and physical MX23C3210MC-12 marking therefore match the CS1x IC20 listing; this is stronger than a generic same-capacity comparison.
+- QY700 DM circuit sheet, printed page 76, labels the sound-memory block `ROM-32M (8/16)` alongside SWP00 and DRAM-1M.
+- QY700's SWP00 pin-assignment table (printed page 19) independently gives MD0–MD7 as the 8-bit waveform-memory data input and MA0–MA23 as the 24-bit waveform-memory address output, on the same pin numbers as the CS1x SWP00 table.
+- QY700 uses only a 32-Mbit Wave ROM in its published parts list. It does not include the CS1x's separate 4-Mbit IC21 / XS291A00, so it is a comparator for IC20 and SWP00 only.
+
+**What this comparison does not prove:** the QY700 schematic transcription's `8/16` annotation states the ROM's selectable organization, not which BYTE level is actually strapped on QY700 or CS1x. The available text extraction has not established the QY700 pin-33 BYTE strap either. No QY700 CE/OE, address-lane or BYTE wiring is copied into the CS1x model. This remains a useful reference to guide a future line-by-line visual trace, not a substitute for tracing CS1x DM drawing 8811294 or measuring the CS1x PCB.
+
+Sources:
+- Yamaha QY700 Service Manual, DM circuit sheet printed p.76: https://medias.audiofanzine.com/files/qy700-service-manual-481770.pdf#page=75
+- Yamaha QY700 Service Manual, IC30/IC32 parts list: same PDF, DM parts list.
+- Yamaha QY700 Service Manual, SWP00 pin assignment table printed p.19: same PDF, LSI PIN DESCRIPTION.
+- The CS1x-specific IC20/IC21 mapping remains governed by the CS1x Service Manual, not the QY700 manual.
+
 ## 3. IC20 device-level facts
 
 The Macronix MX23C3210 datasheet specifies:
