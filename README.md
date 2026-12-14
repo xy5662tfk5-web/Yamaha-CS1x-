@@ -213,3 +213,5 @@ The XG Multi Part dispatcher supports frame-based Portamento for melodic Part vo
 
 Switching Portamento Off with CC65 cancels a running glide at its current pitch. CC121 cancels it and restores the voice to its canonical base pitch. Pitch Bend / Aftertouch / RPN changes retarget the glide without resetting its elapsed-frame position. If no verified calibration table is installed, the controller state is retained but voices start at their destination pitch immediately. No guessed time curve is included for production; synthetic curves are test fixtures only.
 
+
+The sample-frame MIDI path dispatches CC65 through `Swp00VoiceDispatcher` so switching Portamento Off cancels the active per-voice ramp at the event's sample offset; CC121 cancels it and restores base pitch. Regression tests cover both events inside a rendered MIDI block.
