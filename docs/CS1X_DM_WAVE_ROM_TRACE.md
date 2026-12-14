@@ -88,7 +88,40 @@ The current code's empty-by-default `Swp00WaveBusMap` remains correct. The two p
 6. Verify each candidate bus net against the IC18 pin table; preserve separate MA/MD and CA/CD namespaces.
 7. Only after those checks, enter two explicit, non-overlapping physical-chip windows into `Swp00WaveBusMap`, with provenance and evidence level. Do not concatenate the images just because their capacities sum to 4.5 MiB.
 
-## 8. Physical-photo lead\n\nAn ended eBay listing titled “Yamaha CS1X Main Board XR669” contains one overview photograph of a CS1x main/DM board: https://www.ebay.co.uk/itm/334908945199 . The metal shield obscures the relevant sound-memory region, and the photo does not establish the exact board suffix/revision or readable IC20/IC21/IC22 markings. Treat it as an orientation reference only, not as trace evidence.\n\n## 9. Sources
+## 8. Physical-photo lead\n\nAn ended eBay listing titled “Yamaha CS1X Main Board XR669” contains one overview photograph of a CS1x main/DM board: https://www.ebay.co.uk/itm/334908945199 . The metal shield obscures the relevant sound-memory region, and the photo does not establish the exact board suffix/revision or readable IC20/IC21/IC22 markings. Treat it as an orientation reference only, not as trace evidence.\n\n## 9. External software-reference audit: S-YXG100 Hybrid
+
+Repository inspected: https://github.com/OnjLouis/syxg100-hybrid (public source, default branch `main`, current README describes version 0.1.9).
+
+### What it is
+
+- A 32-bit Windows VST2 wrapper that retains a supplied S-YXG50 AWM/XG engine and routes selected VL/PVL/SG features to recovered native Yamaha workers.
+- The CMake project explicitly rejects non-Windows or 64-bit targets. It depends on Win32 process/shared-memory/event integration and user-supplied Yamaha runtime files; this is not a macOS AU/VST3 sound engine.
+- Ordinary GM/XG sound rendering remains in S-YXG50; this repository is not a CS1x driver and contains no SWP00 implementation.
+
+### Sound-data provenance and limitations
+
+- The README states that complete packages use MU1000-derived AWM voices and drum kits converted for the S-YXG50 software engine using SXG-Create-NF.
+- The converted table and wave payload is embedded in the user-supplied `syxg50-engine.bin` (README says approximately 87 MiB with extended banks).
+- The README explicitly says the repository source and release assets do not contain Yamaha binaries, ROMs, wave tables, or converted voice data. The hybrid DLL contains integration code, not the waveform data.
+- The README warns this is not MU hardware emulation: some three/four-element voices are folded to two elements, some unsupported effects are approximated, and some loops retain conversion limitations.
+- `Source/ConvertedMuVoiceMap.h` describes a compact optional map for converted-MU engine bank/program availability and aliases. It is not a raw ROM parser, AWM2 sample-descriptor extractor, or SWP00 physical bus map.
+- `Source/XgPartModes.*` has useful examples of XG rhythm-part/reset/bank handling, but these are MIDI compatibility rules, not CS1x hardware findings.
+
+### Relevance to this CS1x research
+
+| Research question | Value of this repository |
+|---|---|
+| CS1x DM schematic / PCB trace | None found |
+| IC15 / IC20 / IC21 / IC22 / IC9 / IC12 pin wiring | None found |
+| SWP00 MA0–MA23 / MD0–MD7 mapping | None found |
+| Authentic CS1x/MU50 ROM dumps or hashes | None supplied |
+| Raw AWM2 voice/sample tables | Not supplied; converted data is embedded in an external user-provided engine |
+| XG MIDI part/rhythm routing patterns | Useful software comparison only |
+| Native CS1x original-sound engine or macOS AU | Not provided |
+
+**Decision:** keep this repository as a secondary MIDI/XG compatibility reference only. Do not copy any bank map, sample address, loop, or converted waveform into the CS1x production catalog as hardware-confirmed data. The CS1x Wave ROM map remains empty-by-default until board-level traces or genuine ROM dumps establish it.
+
+## 10. Sources
 
 - Yamaha CS1x Service Manual, June 1996, document 2.7K-454, DM circuit diagram 1/2, drawing 8811294, printed page 62.
   - https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf
