@@ -541,7 +541,7 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - A Poly-to-Mono transition selects the most recent active Part voice, reuses that channel for the next key and immediately silences other active voices owned by that Part after the replacement playback has been prepared and keyed on. Old key groups lose the silenced/reassigned leases so stale Note Off messages cannot affect the new Mono voice. If a silence write fails, its old lease is retained rather than orphaned.
 - Tests cover one-channel takeover, last-note fallback, Note Off of a superseded key, Sustain-delayed fallback, Poly-to-Mono collapse and unchanged Poly multi-voice allocation.
 - Release CI: 15/15 CTest passed at commit e0db1de3d7e3cfabde98d501647e40310412d551; workflow https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46735352449 .
-- Remaining separate task: portamento glide/time interpolation. Mono note priority is implemented, but no pitch glide is inferred from the stored Portamento switch/time/CC values yet.
+- At the time of this original Multi Mode implementation, only Portamento Switch/Time/Control state was retained. The later frame-based glide implementation and its CC65/CC121 cancellation are documented in `### XG Multi Part Portamento glide and cancellation (2026-12-15)` below.
 
 
 ### Same Note Key On Assign and Mono priority integration (2026-12-02)
@@ -552,7 +552,7 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - CC120 All Sound Off immediately silences active channel voices and clears suspended priority snapshots for the affected input MIDI channel. Host held-key groups remain intact for subsequent Note Off accounting, but a lower Mono key cannot be re-keyed after All Sound Off.
 - Tests cover Poly Single same-note retrigger and FIFO Note Off consumption, Multi duplicate-key independent voices, and CC120 followed by both held Mono Note Offs without fallback resurrection.
 - Release CI: 15/15 CTest passed at commit 06e4acdfdabfca915001c7099b7c97282ea01f7e; workflow https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46737430995 .
-- Portamento Switch/Time/Control CC state is already parsed and retained; continuous pitch glide is still not implemented. It remains separate from Mono and Same Note voice assignment.
+
 
 
 ## Seller contact and public dump status (checked 2026-12-15)
