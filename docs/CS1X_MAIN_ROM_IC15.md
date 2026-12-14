@@ -89,3 +89,8 @@ python tools/audit_cs1x_main_rom.py --rom /path/to/IC15.bin --json /path/to/IC15
 ```
 
 For an authorized local reference comparison, add `--reference /path/to/reference-IC15.bin`. The tool reports a raw exact match separately from a diagnostic word-byte-swap-only match; neither result establishes the physical chip pinout or the origin of a reference image.
+
+
+## M27C800 compatibility check
+
+See [CS1X_IC15_EPROM_COMPATIBILITY.md](CS1X_IC15_EPROM_COMPATIBILITY.md) for the PDIP-42 pin table, word/byte mode, timing grades and the list of physical continuity checks still required. M27C800 is only a datasheet-backed candidate family; the V1.05 seller has not published the exact chip marking or package.
