@@ -34,11 +34,13 @@ def swap_adjacent_bytes_in_16bit_words(data: bytes) -> bytes:
 
 
 def decode_reset_vector(data: bytes) -> dict[str, object]:
-    """Show raw reset-vector bytes and candidate 32-bit interpretations.
+    """Report both H8/3002 reset-vector bus-fetch patterns.
 
-    H8/3002 reads the reset vector at addresses 0x0000..0x0003. This report
-    deliberately exposes the byte sequence and a big-endian interpretation
-    without asserting the CS1x's CPU mode or ROM address decode.
+    The H8/3002 fetches the four-byte reset vector at addresses 0x0000..0x0003.
+    Modes 1/3 fetch four byte-wide values on D15-D8 at addresses 0,1,2,3.
+    Modes 2/4 fetch two 16-bit words on D15-D0 at addresses 0 and 2.
+    The same four logical bytes are shown in both patterns, but the actual
+    CS1x mode straps and ROM-to-data-lane wiring have not yet been verified.
     """
     if len(data) < 4:
         raise ValueError("image is too short to contain the H8 reset vector")
@@ -46,15 +48,46 @@ def decode_reset_vector(data: bytes) -> dict[str, object]:
     value = int.from_bytes(raw, byteorder="big", signed=False)
     low_20 = value & 0xFFFFF
     low_24 = value & 0xFFFFFF
+    word0 = int.from_bytes(raw[0:2], byteorder="big", signed=False)
+    word1 = int.from_bytes(raw[2:4], byteorder="big", signed=False)
     return {
         "raw_bytes_hex": raw.hex().upper(),
         "big_endian_u32_candidate": f"0x{value:08X}",
         "low_20_bit_candidate": f"0x{low_20:05X}",
         "low_24_bit_candidate": f"0x{low_24:06X}",
         "low_24_bit_value_falls_inside_1mib_range": low_24 < MAIN_ROM_SIZE,
+        "h8_reset_fetch_patterns": {
+            "modes_1_and_3": {
+                "md2_md1_md0": ["001", "011"],
+                "address_space": "1 MiB or 16 MiB",
+                "initial_bus_width_bits": 8,
+                "initial_abwcr": "0xFF",
+                "fetch_addresses": ["0x00000", "0x00001", "0x00002", "0x00003"],
+                "active_data_lanes": "D15-D8",
+                "logical_vector_bytes_if_dump_is_linear": [
+                    f"0x{byte:02X}" for byte in raw
+                ],
+                "candidate_pc_if_dump_is_linear_big_endian": f"0x{value:08X}",
+            },
+            "modes_2_and_4": {
+                "md2_md1_md0": ["010", "100"],
+                "address_space": "1 MiB or 16 MiB",
+                "initial_bus_width_bits": 16,
+                "initial_abwcr": "0x00",
+                "fetch_addresses": ["0x00000", "0x00002"],
+                "active_data_lanes": "D15-D0",
+                "word_fetches_if_dump_is_linear_big_endian": [
+                    f"0x{word0:04X}", f"0x{word1:04X}"
+                ],
+                "candidate_pc_if_dump_is_linear_big_endian": f"0x{value:08X}",
+            },
+            "cs1x_mode_strap": "unknown; must determine MD2-MD0 on the actual board",
+        },
         "caution": (
-            "This is a vector-byte interpretation, not proof of the CS1x "
-            "CPU operating mode, chip-select window or physical ROM offset."
+            "The byte sequence and big-endian value are diagnostic candidates. "
+            "The H8/3002 has different reset bus cycles in modes 1/3 and 2/4; "
+            "this report does not establish the CS1x MD2-MD0 strap, EPROM byte "
+            "lane wiring, chip-select window or physical ROM offset."
         ),
     }
 
