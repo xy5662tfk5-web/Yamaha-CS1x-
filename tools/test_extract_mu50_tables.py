@@ -102,14 +102,16 @@ class Mu50TableExtractorTests(unittest.TestCase):
         self.assertEqual(pcm12["data_start"], 0x200 - 16)
         self.assertEqual(pcm12["data_end_exclusive"], 0x200 + 24)
         self.assertEqual(pcm12["nominal_read_span_bytes"], 40)
+        self.assertEqual(pcm12["loop_wrap_guard_samples"], 1)
 
         pcm8 = parse_sample_descriptor(
             descriptor(9, 15, 0x200, 0x80 | 0x02), 1, O["samples"] + 16)
         self.assertEqual(pcm8["format"], "pcm8")
         self.assertEqual(pcm8["loop_phase_adjust_code"], 0x02)
         self.assertEqual(pcm8["data_start"], 0x200 - 9)
-        self.assertEqual(pcm8["data_end_exclusive"], 0x200 + 16)
-        self.assertEqual(pcm8["nominal_read_span_bytes"], 25)
+        self.assertEqual(pcm8["data_end_exclusive"], 0x200 + 17)
+        self.assertEqual(pcm8["nominal_read_span_bytes"], 26)
+        self.assertEqual(pcm8["loop_wrap_guard_samples"], 1)
 
         dpcm = parse_sample_descriptor(
             descriptor(11, 17, 0x200, 0xC0 | 0x1A), 2, O["samples"] + 32)
@@ -121,6 +123,21 @@ class Mu50TableExtractorTests(unittest.TestCase):
         self.assertEqual(dpcm["data_start"], 0x200 - 10)
         self.assertEqual(dpcm["data_end_exclusive"], 0x200 + 18)
         self.assertEqual(dpcm["nominal_read_span_bytes"], 28)
+        self.assertEqual(dpcm["loop_wrap_guard_samples"], 0)
+
+    def test_pcm_loop_phase_adjust_adds_one_wrap_guard_sample(self):
+        # Saved exact audit vector: descriptor 39, PCM12, loop-adjust=2.
+        # The MAME PCM reader applies the fractional loop adjustment at wrap;
+        # the source window needs one additional loop sample for this record.
+        row = parse_sample_descriptor(
+            descriptor_for_test(18781, 11076, 188658, 0x42),
+            39, O["samples"] + 39 * 16)
+        self.assertEqual(row["format"], "pcm12")
+        self.assertEqual(row["loop_phase_adjust_code"], 2)
+        self.assertEqual(row["loop_wrap_guard_samples"], 1)
+        self.assertEqual(row["data_start"], 160486)
+        self.assertEqual(row["data_end_exclusive"], 205276)
+        self.assertEqual(row["nominal_read_span_bytes"], 44790)
 
     def test_swp00_read_footprints_match_saved_mu50_audit_vectors(self):
         # Reference vectors read from the saved MU50 v1.05 exact SWP00
