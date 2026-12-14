@@ -126,3 +126,14 @@ Before treating this as an IC15 source, request from the seller:
 If a chip is obtained without a binary, first identify its exact part and electrical pinout. Read it twice with a matching programmer/adapter, preserve both untouched reads, compare hashes, and run the existing rom_audit.py --cs1x-chip main profile. Do not assume a pin-compatible programmer profile from the product title alone.
 
 This lead improves the practical acquisition route: it may supply a programmed OS device that can be read, but it does not yet close the IC15 dependency or reveal the factory AWM2 descriptor layout.
+
+ 
+### Independent board-listing clue: OS EPROM is a separate physical item
+
+A historical Studio.Supplies/Reverb listing for a Yamaha CS1X main board explicitly said that the board was sold **without the OS EPROM**, and suggested using an existing OS EPROM or purchasing the seller's separate V1.05 EPROM. This supports treating the OS EPROM as a separate replaceable item in the seller's acquisition workflow; it does not establish the exact IC15 package, physical marking, capacity or compatibility with every DM revision.
+
+The current separate EPROM listing describes one chip and provides a boot-time version-check procedure (hold `0`, `-` and `ENTER` while powering up). Treat that shortcut as seller-supplied operational guidance, not as a Yamaha service-manual verification procedure. A returned version screen would corroborate the installed instrument's software label, but it would still not replace a raw read, chip identity and SHA-256 verification.
+
+Sources:
+- Historical CS1X main-board listing (states OS EPROM not included): https://reverb.com/item/70047773-yamaha-cs1x-main-board-xr669
+- Separate CS1X V1.05 EPROM listing (one EPROM; seller version-check guidance): https://reverb.com/item/70057367-yamaha-cs1x-v1-05-os-eprom
