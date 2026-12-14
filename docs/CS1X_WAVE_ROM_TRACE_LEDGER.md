@@ -262,3 +262,36 @@ This correction establishes component identity and the intended next local signa
 
 Primary source: Yamaha CS1x Service Manual, DM circuit-board component list, printed p.63 / PDF page index 52, lines naming IC3,22 as SC7SU04FEL inverter and IC23 as NJM78L05UA regulator:
 https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=53
+
+## IC22 package-pin conflict audit — 2026-12-14
+
+The exact CS1x Service Manual IC Block Diagram (printed p.18 / PDF page index 15 in the 61-page copy) labels the SC7SU04FEL / XI348A00 symbol as NC=1, IN=2, VSS=3, OUT=5 and VDD=6. The same six-numbered-terminal symbol is reproduced in the Yamaha S80 Service Manual. These are the terminal numbers printed in those two service manuals; they are not a verified outline of the IC22 package fitted to a CS1x board.
+
+A conflicting five-pin drawing exists for the same SC7SU04FEL / XI348A00 marking:
+- Yamaha CLP-120 service manual shows NC=1, IN=2, VSS=3, OUT=4, VDD=5.
+- Yamaha P-80 service manual shows the same five-terminal assignment.
+- Yamaha MU100 service manual shows the same five-terminal assignment.
+- A parts-catalogue record for exact marking SC7SU04FEL identifies Toshiba and SOT-153/SOT-23 package family. SOT-153 is a five-lead package designation.
+- Toshiba's current TC7SU04F/TC7SU04FU official documentation is a related-family comparison and shows five-lead packages. It is not used as an exact SC7SU04FEL datasheet.
+
+This means the CS1x/S80 six-numbered symbol and the repeated five-pin package drawings cannot both be copied into a physical IC22 pin map without resolving the fitted package. Possible explanations include a schematic-symbol error, a part/package variant, or a documentation revision difference. No one explanation is promoted to fact.
+
+Code policy:
+- `cs1x_ic22_pinout.hpp` preserves the CS1x schematic-symbol terminal numbers as schematic evidence.
+- The same header now records the five-pin mapping (OUT=4, VDD=5) as an explicit comparison candidate.
+- `packagePinCount=0` and `fittedBoardPinoutVerified=false` remain deliberate. Runtime bus mapping and IC22 net destinations are unchanged.
+
+Required physical resolution:
+1. Read the IC22 top marking on the actual DM board.
+2. Photograph the complete package including all leads and pin-1 orientation.
+3. Identify the exact package footprint (five pads vs six pads) and board revision.
+4. Only then decide whether physical OUT is pin 4 or pin 5 and VDD is pin 5 or pin 6.
+5. Trace the identified OUT terminal to the actual DM net before assigning any WA/WD/CE/OE function.
+
+Sources:
+- Yamaha CS1x Service Manual, IC Block Diagram, printed p.18 / PDF page index 15: https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=16
+- Yamaha S80 Service Manual, IC Block Diagram, SC7SU04FEL / XI348A00: https://dannychesnut.com/Music/Yamaha/S80/S80ServiceManual/S80MAIN_E.pdf#page=19
+- Yamaha CLP-120 Service Manual, SC7SU04FEL / XI348A00 five-pin diagram: https://content.instructables.com/F70/WUSQ/KE1E17WB/F70WUSQKE1E17WB.pdf#page=22
+- Yamaha MU100 Service Manual, SC7SU04FEL / XI348A00 five-pin diagram: https://manuals.plus/m/dab011ac8d5f28d157eaf35846c4dc926c165477668be8489313f025327a7e75.pdf#page=15
+- Parts catalogue entry for SC7SU04FEL / Toshiba / SOT-153-SOT-23: https://www.jotrin.kr/product/parts/SC7SU04FEL
+- Toshiba TC7SU04F/TC7SU04FU related-family official datasheet and package data: https://toshiba.semicon-storage.com/us/semiconductor/product/general-purpose-logic-ics/detail.TC7SU04F.html
