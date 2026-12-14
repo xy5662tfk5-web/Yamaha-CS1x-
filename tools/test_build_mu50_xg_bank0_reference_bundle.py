@@ -23,6 +23,43 @@ class Mu50XgBank0BuilderTests(unittest.TestCase):
         self.assertEqual(data_address + encoded_length, read_end)
         self.assertEqual(encoded_length, 2706)
 
+    def test_compressed8_read_footprint_edges_and_anchor_guard(self):
+        # DPCM's low six control bits are predictor smoothing, not the PCM
+        # fractional-loop adjustment. These cases mirror the SWP00 read
+        # footprint for attack+loop, one-shot, and empty pre-loop streams.
+        cases = [
+            # attack, loop, control, expected relative read start/end
+            (5, 4, 0xC0, -4, 5),
+            (5, 4, 0xDF, -4, 5),
+            (4, 0, 0xC0, -3, 1),
+            (0, 1, 0xC1, 1, 2),
+            (0, 0, 0xFF, 1, 2),
+        ]
+        anchor = 0x002000
+        for attack, loop, control, expected_start, expected_end in cases:
+            data_address, encoded_length, actual_anchor, read_start, read_end = (
+                builder.sample_data_span(anchor, attack, loop, control)
+            )
+            self.assertEqual(actual_anchor, anchor)
+            self.assertEqual(read_start, anchor + expected_start)
+            self.assertEqual(read_end, anchor + expected_end)
+            self.assertLessEqual(data_address, anchor)
+            self.assertEqual(data_address + encoded_length, read_end)
+            self.assertGreaterEqual(data_address, 0)
+
+        # The anchor byte must remain inside the encoded metadata span even
+        # when the first DPCM decode read starts at anchor + 1.
+        data_address, encoded_length, actual_anchor, read_start, read_end = (
+            builder.sample_data_span(anchor, 0, 1, 0xC1)
+        )
+        self.assertEqual(data_address, anchor)
+        self.assertEqual(read_start, anchor + 1)
+        self.assertLess(actual_anchor, data_address + encoded_length)
+
+    def test_compressed8_preloop_underflow_is_rejected(self):
+        with self.assertRaises(builder.BundleError):
+            builder.sample_data_span(3, 5, 4, 0xC0)
+
     def test_packet_checksum_and_packet_size(self):
         packet = builder.packet([0x01,0x02,0x03], 0x70, 0x2a, 0x00)
         self.assertEqual(len(packet), 5 + 4 + 3 + 1 + 1)
