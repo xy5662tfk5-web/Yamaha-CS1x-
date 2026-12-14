@@ -6,7 +6,7 @@ No ROM binaries are distributed with this repository.
 |---|---|---|---:|---|---|---|
 | CS1X-WAVE-A | Wave ROM 1 — XR709A00 / MX23C3210MC-12 | 4 MiB physical chip | 4,194,304 | TBD | TBD | Not dumped / not verified |
 | CS1X-WAVE-B | Wave ROM 2 — XS291A00 / MSM534021B | 512 KiB physical chip | 524,288 | TBD | TBD | Not dumped / not verified |
-| CS1X-MAIN | Main ROM — 272AV*** | 8 Mbit | 1,048,576 | TBD | TBD | Not dumped / not verified |
+| CS1X-MAIN | Main OS ROM — Yamaha XR725C00 / 272AV*** | 8 Mbit | 1,048,576 (1 MiB) | TBD | TBD | Not dumped; V1.05 replacement EPROM is listed, but no binary is verified |
 
 ## External comparison leads
 
@@ -82,3 +82,25 @@ The Hitachi HD6305V0 family handbook specifies 4 KiB ROM and 192 bytes RAM. The 
 ## Main firmware public-search status
 
 As of 2026-12-14, no verified CS1x IC15 Main ROM image has been located in the repository or the public search pass. The Gearspace thread opened 2026-09-26 requesting an 8-Mbit IC15 dump still shows zero replies when checked 2026-12-14. The thread's mention of version 1.05 as possibly latest is unverified. Do not add a guessed version label or substitute MU10/MU50/AN1x firmware. Thread: https://gearspace.com/threads/yamaha-cs1x-firmware-dump.1469082/
+
+
+## CS1x Main OS ROM / IC15 — V1.05 acquisition lead (2026-12-15)
+
+The June 1996 CS1x Service Manual identifies the main CPU ROM as IC15, Yamaha part XR725C00, device marking 272AV***, described as ROM 8M (MAIN). The 8-Mbit capacity corresponds to 1,048,576 bytes (1 MiB). This is distinct from the SWP00 waveform ROMs IC20 (32 Mbit) and IC21 (4 Mbit).
+
+Studio Supplies lists “Yamaha CS1X V1.05 OS EPROM” and says the item consists of one EPROM. When checked on 2026-12-15, the page showed $18.99 and In stock. The seller claims V1.05 fixes system bugs, voice-allocation issues, file-compatibility issues and UI issues, and improves patch import, MIDI SysEx compatibility and overall MIDI functionality. The page says the installed OS version is displayed at boot while holding [0], [-] and [ENTER].
+
+Product page: https://www.studio.supplies/product/yamaha-cs1x-v1-05-os-eprom/
+
+A Reverb listing by the same Studio.Supplies seller repeats the description and showed 8 available when inspected; treat this as a duplicate sales lead, not independent firmware provenance: https://reverb.com/item/70057367-yamaha-cs1x-v1-05-os-eprom-new
+
+Important limits: these are listings for a physical programmed EPROM, not downloadable BIN/HEX files. Neither listing publishes the binary, CRC/SHA hash, replacement chip manufacturer's exact device type, package/pin count, programming voltage/read algorithm, or source provenance. The seller's V1.05 description has not been independently verified by reading an IC15 device in a CS1x. The service-manual OEM marking 272AV*** must not be assumed to be the replacement EPROM's part number.
+
+Acquisition and dump checklist:
+1. Ask the seller for a sharp photograph of the actual chip top-marking and package, the exact EPROM type/capacity, and confirmation that the item is a programmed replacement intended for the CS1x IC15 footprint.
+2. Ask whether the seller can provide a raw 1-MiB BIN read. If not, obtain the physical chip and read it with a programmer explicitly configured for the exact device and voltage.
+3. Preserve at least two untouched reads. Require identical size and SHA-256 before treating the dump as stable; record programmer model, selected device, voltage, adapter/pinout and device-specific options.
+4. Keep the raw dump unchanged. Any byte-lane, word-swap or padding hypothesis must be a separately named diagnostic derivative with its own hash.
+5. After installing/booting a compatible part, verify the seller's version-check key sequence and record the displayed version. A successful version display confirms the instrument identifies the image as V1.05; it does not by itself prove byte-perfect provenance or every OS behavior.
+
+Until an actual dump is obtained and audited, CS1X-MAIN remains Not dumped / not verified. Do not substitute MU10, MU50, AN1x or any other Yamaha firmware.
