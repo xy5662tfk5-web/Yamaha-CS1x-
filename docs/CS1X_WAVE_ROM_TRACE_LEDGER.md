@@ -298,3 +298,14 @@ Sources:
 - Yamaha MU100 Service Manual, SC7SU04FEL / XI348A00 five-pin diagram: https://manuals.plus/m/dab011ac8d5f28d157eaf35846c4dc926c165477668be8489313f025327a7e75.pdf#page=15
 - Parts catalogue entry for SC7SU04FEL / Toshiba / SOT-153-SOT-23: https://www.jotrin.kr/product/parts/SC7SU04FEL
 - Toshiba TC7SU04F/TC7SU04FU related-family official datasheet and package data: https://toshiba.semicon-storage.com/us/semiconductor/product/general-purpose-logic-ics/detail.TC7SU04F.html
+
+## Wave Row resistor-network trace points — 2026-12-14
+
+A detailed text extraction of the original DM schematic's printed page 62 identifies the local Wave Row cluster as IC22 (SC7SU04F inverter), IC20 (32-Mbit Wave ROM 1), IC21 (4-Mbit Wave ROM 2), signal groups WA0–WA22 and WD0–WD15, capacitors C51/C52/C53/C129, and resistor networks RA15–RA19. The SWP00 block separately has resistor network RA14.
+
+The presence and designators of RA15–RA19 are confirmed by the DM-sheet text. Their exact electrical function (series damping, pull-up/down, bus grouping, or another network topology) is **not** established by the extracted text alone. Do not classify them or assign their pins to specific WA/WD bits without a readable schematic trace or continuity measurement.
+
+The physical worksheet now has an explicit capture table for both ends of RA15–RA19. This is a better next measurement point than guessing the IC22 output net: first identify each fitted array marking/orientation and trace its individual resistor elements to the named WAVE ROW nets and ROM terminals.
+
+Source: Yamaha CS1x Service Manual, DM circuit diagram, printed p.62. The parsed Wave Row description names all devices, bus ranges, capacitors and RA15–RA19:
+https://manualzz.com/doc/24225828/yamaha-cs1x-control-synthesizer-service-manual (see page 62; extracted lines 6961–6971).
