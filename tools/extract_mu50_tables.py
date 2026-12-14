@@ -125,30 +125,69 @@ def parse_voices(b):
     return out
 
 
+def parse_sample_descriptor(d, index, offset):
+    """Decode one 16-byte MU50 v1.05 firmware sample descriptor.
+
+    This is the MU50 IC7 program-ROM format documented by MUTable. It is
+    deliberately not the S-YXG50 TBL byte-12 convention or the SWP00 stream
+    format-control register.
+    """
+    if len(d) != 16:
+        raise ExtractionError("MU50 sample descriptor must be exactly 16 bytes")
+
+    attack, loop = u16(d, 4), u16(d, 7)
+    fmt = d[12] >> 6
+    control = d[12] & 0x3F
+    anchor = int.from_bytes(d[9:12], "big")
+
+    loop_fraction = None
+    dpcm_scale = None
+    dpcm_offset_code = None
+    dpcm_initial_offset = None
+
+    if fmt == 1:
+        encoding = "pcm12"
+        pre_bytes = (attack // 2) * 3
+        encoded_bytes = ((attack + loop + 4) // 2) * 3
+        loop_fraction = control
+    elif fmt == 2:
+        encoding = "pcm8"
+        pre_bytes = attack
+        encoded_bytes = attack + loop + 3
+        loop_fraction = control
+    elif fmt == 3:
+        encoding = "dpcm8"
+        pre_bytes = attack
+        encoded_bytes = attack + loop + 3
+        dpcm_scale = (control >> 2) & 0x07
+        dpcm_offset_code = control & 0x03
+        dpcm_initial_offset = (-7, -6, -4, 0)[dpcm_offset_code]
+    else:
+        encoding = "reserved"
+        pre_bytes = attack
+        encoded_bytes = attack + loop + 3
+
+    return {
+        "index": index, "offset": offset, "attenuation": d[0],
+        "root_key": s8(d[1]), "fine_tune": s8(d[2]),
+        "attack_samples": attack, "loop_samples": loop,
+        "loop_anchor": anchor, "format_code": fmt, "format": encoding,
+        "format_byte": d[12], "format_parameter": control,
+        "loop_fraction_code": loop_fraction,
+        "dpcm_scale_exponent": dpcm_scale,
+        "dpcm_offset_code": dpcm_offset_code,
+        "dpcm_initial_offset": dpcm_initial_offset,
+        "unknown_byte_13": d[13], "key_low": d[14], "key_high": d[15],
+        "data_start": anchor - pre_bytes,
+        "encoded_bytes_with_guard": encoded_bytes,
+    }
+
+
 def parse_samples(b):
     rows = []
     for i in range(N["samples"]):
         p = O["samples"] + i * 16
-        d = b[p:p + 16]
-        attack, loop = u16(d, 4), u16(d, 7)
-        fmt, anchor = d[12] >> 6, int.from_bytes(d[9:12], "big")
-        if fmt == 1:
-            encoding, pre, length = "pcm12", (attack // 2) * 3, ((attack + loop + 4) // 2) * 3
-        elif fmt == 2:
-            encoding, pre, length = "pcm8", attack, attack + loop + 3
-        elif fmt == 3:
-            encoding, pre, length = "dpcm8", attack, attack + loop + 3
-        else:
-            encoding, pre, length = "reserved", attack, attack + loop + 3
-        rows.append({
-            "index": i, "offset": p, "attenuation": d[0],
-            "root_key": s8(d[1]), "fine_tune": s8(d[2]),
-            "attack_samples": attack, "loop_samples": loop,
-            "loop_anchor": anchor, "format_code": fmt, "format": encoding,
-            "format_parameter": d[12] & 63, "unknown_byte_13": d[13],
-            "key_low": d[14], "key_high": d[15],
-            "data_start": anchor - pre, "encoded_bytes_with_guard": length,
-        })
+        rows.append(parse_sample_descriptor(b[p:p + 16], i, p))
     return rows
 
 
