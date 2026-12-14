@@ -147,8 +147,9 @@ The CS1x service-manual drawing labels OUT as pin 5 and VDD as pin 6. It does no
 
 Pin 2 and pin 5 are the signal endpoints to trace next. The schematic placement of IC22 beside WAVE ROW does not prove that either endpoint carries a particular WA/WD line, ROM CE/OE signal, or SWP00 MA/MD bit. Keep the DM net and destination fields blank until a legible pin-to-net trace or continuity measurement is available.
 
-Source: Yamaha CS1x Service Manual, IC Block Diagram, printed p.18 / PDF page 16:
+Sources: Yamaha CS1x Service Manual, IC Block Diagram, printed p.18 / PDF page 16; Yamaha S80 Service Manual, IC Block Diagram, printed p.19, same SC7SU04FEL (XI348A00) numbering:
 https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=16
+https://dannychesnut.com/Music/Yamaha/S80/S80ServiceManual/S80MAIN_E.pdf#page=19
 
 ## Decoder placement note
 
