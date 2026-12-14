@@ -19,12 +19,15 @@ int main() {
     static_assert(Candidate::targetSupplyMillivolts == 5000);
     static_assert(Candidate::targetTtlCompatible);
     static_assert(Candidate::targetAsynchronousIo);
+    static_assert(Candidate::exactCs1xSchematicPinAssignmentsVerified);
+    static_assert(Candidate::schematicTerminalCount == 32);
+    static_assert(!Candidate::exactTargetPartDatasheetPinoutVerified);
     static_assert(!Candidate::targetPackagePinsVerified);
     static_assert(Candidate::targetPackagePinCount == 0);
     static_assert(!Candidate::exactTargetPartPinoutVerified);
     static_assert(!Candidate::boardNetConnectionsVerified);
     static_assert(Candidate::evidence ==
-                  cs1x::Cs1xRomPinoutEvidence::RelatedPartOnly);
+                  cs1x::Cs1xRomPinoutEvidence::ExactTargetSchematic);
 
     assert(Candidate::referenceDesignator == "IC21");
     assert(Candidate::targetPartMarking == "MSM534021B");
@@ -38,6 +41,17 @@ int main() {
     assert(Candidate::comparisonOutputEnablePin == 24);
     assert(Candidate::comparisonGroundPin == 16);
     assert(Candidate::comparisonSupplyPin == 32);
+
+    const std::array<std::string_view, 32> expectedSchematicSignals{{
+        "NC", "A16", "A15", "A12", "A7", "A6", "A5", "A4",
+        "A3", "A2", "A1", "A0", "D0", "D1", "D2", "VSS",
+        "D3", "D4", "D5", "D6", "D7", "CE", "A10", "OE",
+        "A11", "A9", "A8", "A13", "A14", "A17", "A18", "VCC"
+    }};
+    for (std::size_t i = 0; i < expectedSchematicSignals.size(); ++i) {
+        assert(Candidate::cs1xSchematicPinsByNumber[i].signal == expectedSchematicSignals[i]);
+        assert(Candidate::cs1xSchematicPinsByNumber[i].pin == i + 1);
+    }
 
     const std::array<std::string_view, 19> expectedAddressNames{{
         "A0", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9",
