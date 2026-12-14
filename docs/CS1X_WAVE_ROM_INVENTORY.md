@@ -75,6 +75,10 @@ SWP00 key-on initializes the sample position to `-start`. The address is the loo
 
 Source: https://github.com/mamedev/mame/blob/master/src/devices/sound/swp00.cpp#L103-L133 and #L167-L303.
 
-## DM-board trace ledger\n\nThe latest schematic-based trace is recorded in [CS1X_DM_WAVE_ROM_TRACE.md](CS1X_DM_WAVE_ROM_TRACE.md). It separates confirmed device/bus facts from unresolved BYTE, CE/OE, chip-select and address-window wiring. The SWP00 production map remains empty until those connections are verified.\n\n## Next reverse-engineering step
+## DM-board trace ledger
+
+The latest schematic-based trace is recorded in [CS1X_DM_WAVE_ROM_TRACE.md](CS1X_DM_WAVE_ROM_TRACE.md). It separates confirmed device/bus facts from unresolved BYTE, CE/OE, chip-select and address-window wiring. The SWP00 production map remains empty until those connections are verified.
+
+## Next reverse-engineering step
 
 Once verified ROM dumps are available, record CRC32/SHA-1/SHA-256 for each physical chip. Compare the CS1x 4 MiB Wave ROM 1 against the MAME MU10 xr709a0.ic11 image (the exact Yamaha part-number match XR709A00, CRC32 4261c0bc, SHA-1 5286b933976f9e3a9ca82523b8d591b616cf9479). The MU50 two-chip region is a secondary cross-check. Only after a physical CS1x dump matches should this candidate be treated as a verified Wave ROM 1 image; then recover the additional 512 KiB Wave ROM 2 placement and the AWM2 sample directory. Only after that should the two byte spaces be mapped into the SWP00's 24-bit read interface.
