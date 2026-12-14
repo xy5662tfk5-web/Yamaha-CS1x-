@@ -166,6 +166,7 @@ On Note On with CC65 Portamento Switch enabled:
 - The sample-frame Multi MIDI renderer advances the ramp once per output frame and splits rendering only while a ramp is active. Ordinary blocks continue through the SWP00 block renderer.
 
 Pitch Bend / Aftertouch / RPN changes update the ramp target while preserving the current interpolation position. CC65 Off cancels the active ramp at its current pitch. CC121 Reset All Controllers cancels it before the pitch refresh, so the voice returns to its canonical base pitch and cannot restart the old ramp on the next rendered frame. The suspended Mono priority snapshots are kept in sync with the canceled ramp state.
+The sample-frame renderer also routes CC65 through the voice dispatcher (rather than updating only `MultiModeState`). This is required because an active SWP00 glide lives in the per-voice lease: sending CC65 only to the state object would switch the Part off but leave the old pitch ramp writing registers on subsequent output frames. CC65 Off and CC121 therefore enter the same dispatcher cancellation path, at the exact queued sample offset.
 
 When no verified Portamento curve is installed, the controller values remain in Part state but the new note starts at the destination pitch immediately. No production CS1x glide timing curve is currently bundled. Synthetic curves exist only in tests and are not a production calibration.
 
