@@ -58,6 +58,41 @@ class CompareStreamsTests(unittest.TestCase):
         )
 
 
+class WordByteOrderDiagnosticTests(unittest.TestCase):
+    def test_swap_adjacent_bytes_in_16bit_words(self) -> None:
+        self.assertEqual(
+            compare.swap_adjacent_bytes_in_16bit_words(b"\x01\x02\x03\x04"),
+            b"\x02\x01\x04\x03",
+        )
+
+    def test_word_byte_swap_requires_even_length(self) -> None:
+        with self.assertRaisesRegex(ValueError, "even-length"):
+            compare.swap_adjacent_bytes_in_16bit_words(b"abc")
+
+    def test_wave1_reports_word_byte_swapped_reference_match(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            candidate = base / "candidate-wave1.bin"
+            reference = base / "mu10.bin"
+            source = bytearray(compare.WAVE1_SIZE)
+            source[0x1234:0x1238] = b"\x11\x22\x33\x44"
+            candidate.write_bytes(source)
+            reference.write_bytes(
+                compare.swap_adjacent_bytes_in_16bit_words(bytes(source))
+            )
+
+            report = compare.audit_wave1(candidate, reference)
+            self.assertFalse(report["matches_known_mu10_reference_hashes"])
+            self.assertTrue(
+                report["diagnostic_16bit_word_byte_swap"]
+                     ["interpretation"] == "candidate-matches-after-16-bit-word-byte-swap"
+            )
+            self.assertTrue(
+                report["diagnostic_16bit_word_byte_swap_comparison"]["byte_identical"]
+            )
+            self.assertFalse(report["byte_comparison"]["byte_identical"])
+
+
 class WaveRomAuditTests(unittest.TestCase):
     def test_wave1_requires_exact_size(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
