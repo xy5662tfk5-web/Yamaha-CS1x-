@@ -155,6 +155,22 @@ This is not yet the XG Part conversion. Yamaha documents XG Part Volume 0..127 a
 References: [MAME SWP00 mixer implementation](https://github.com/mamedev/mame/blob/master/src/devices/sound/swp00.cpp); [Yamaha S03 Data List, Multi Part Volume/Pan ranges](https://data.yamaha.com/files/download/other_assets/1/318121/S03E2.pdf); [Yamaha MU50 MIDI Data Format](https://data.yamaha.com/files/download/other_assets/2/318072/MU50E2.pdf).
 
 
+## Evidence-gated XG Multi Part Portamento
+
+The Multi Part dispatcher implements sample-frame Portamento for melodic Part voices when a complete 128-entry `Swp00PortamentoCalibration` frame curve is installed. The calibration object accepts only `WaveMapEvidence::DumpVerified` provenance, a non-empty source note, a zero-frame mapping at Time=0 and a monotonically non-decreasing curve. There is no guessed milliseconds formula.
+
+On Note On with CC65 Portamento Switch enabled:
+- The destination AWM2/SWP00 playback plan is validated and keyed on first.
+- The dispatcher finds the still-active source Part voice on the same MIDI channel. If CC84 Portamento Control supplied a source key, that key must match; otherwise it uses the most recent eligible held note.
+- The new voice's initial pitch register is set to the source voice's current SWP00 pitch, then its `PortamentoRamp` advances toward the destination pitch over the calibrated output-frame duration.
+- The sample-frame Multi MIDI renderer advances the ramp once per output frame and splits rendering only while a ramp is active. Ordinary blocks continue through the SWP00 block renderer.
+
+Pitch Bend / Aftertouch / RPN changes update the ramp target while preserving the current interpolation position. CC65 Off cancels the active ramp at its current pitch. CC121 Reset All Controllers cancels it before the pitch refresh, so the voice returns to its canonical base pitch and cannot restart the old ramp on the next rendered frame. The suspended Mono priority snapshots are kept in sync with the canceled ramp state.
+
+When no verified Portamento curve is installed, the controller values remain in Part state but the new note starts at the destination pitch immediately. No production CS1x glide timing curve is currently bundled. Synthetic curves exist only in tests and are not a production calibration.
+
+Regression coverage includes a source-key-controlled frame ramp, MIDI block timing, no-calibration fallback, CC65 Off mid-glide and CC121 Reset All Controllers mid-glide.
+
 ## CS1x Multi Mode Reset All Controllers (CC121)
 
 `MultiModeState::applyMidiControlChange(channel, 121, 0)` handles CC121 as a Channel Mode message and does not pass it through the ordinary Receive Control Change family switch. In Multi mode it resets Pitch Bend to center, Channel/Key Aftertouch, Modulation, Expression, Hold1, Portamento Switch, Sostenuto and Soft Pedal; it clears the Portamento Control source-key latch. Per the CS1x Data List's Multi Mode column, Foot Controller, Portamento Time, Volume, Pan, Reverb/Chorus/Variation depths, RPN/NRPN and tuning sensitivities are not reset.
