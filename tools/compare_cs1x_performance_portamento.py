@@ -232,6 +232,18 @@ def compare_captures(baseline_path: Path, changed_path: Path) -> dict[str, objec
             })
 
         changes = []
+        is_common_control = (
+            old.low == 0x50 and (
+                (old.page == 0x60 and old.middle == 0x00) or
+                old.page == 0x70
+            )
+        )
+        is_per_layer_control_candidate = (
+            old.low == 0x50 and (
+                (old.page == 0x60 and old.middle in (1, 2, 3, 4)) or
+                (old.page in (0x71, 0x72, 0x73, 0x74) and old.middle == slot)
+            )
+        )
         max_len = max(len(old.payload), len(new.payload))
         for offset in range(max_len):
             a = old.payload[offset] if offset < len(old.payload) else None
@@ -240,18 +252,6 @@ def compare_captures(baseline_path: Path, changed_path: Path) -> dict[str, objec
                 continue
 
             layer = layer_number(old, slot)
-            is_common_control = (
-                old.low == 0x50 and (
-                    (old.page == 0x60 and old.middle == 0x00) or
-                    old.page == 0x70
-                )
-            )
-            is_per_layer_control_candidate = (
-                old.low == 0x50 and (
-                    (old.page == 0x60 and old.middle in (1, 2, 3, 4)) or
-                    (old.page in (0x71, 0x72, 0x73, 0x74) and old.middle == slot)
-                )
-            )
             if is_common_control and offset < len(COMMON_CONTROL_FIELDS):
                 field = COMMON_CONTROL_FIELDS[offset]
             elif is_per_layer_control_candidate:
@@ -286,6 +286,15 @@ def compare_captures(baseline_path: Path, changed_path: Path) -> dict[str, objec
                     "layer": layer,
                     "address": old.address,
                     "changes": changes,
+                })
+            if is_per_layer_control_candidate:
+                per_layer_extension_blocks.append({
+                    "address": old.address,
+                    "kind": "per_layer_controller_extension_candidate",
+                    "baseline_payload": old.payload.hex(" ").upper(),
+                    "changed_payload": new.payload.hex(" ").upper(),
+                    "changed_offsets": [change["payload_offset"] for change in changes],
+                    "warning": "Not listed in the published CS1x Data List; do not assign semantics from address alone.",
                 })
 
     layer_blocks = [
