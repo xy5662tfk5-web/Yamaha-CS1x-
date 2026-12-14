@@ -49,6 +49,10 @@ The uploaded MU50 v1.05 firmware has 1,141 sample descriptors. The exact nominal
 
 The current reference bundle's second 512 KiB file is an all-`0xFF` placeholder, not a dump of CS1x IC21 / MSM534021B. No Wave ROM 2 content has been established by this comparison.
 
+## IC20 byte/word mode controls
+
+For the fitted MX23C3210MC-12 44-pin SOP, Macronix assigns pin 33 to `BYTE` and pin 31 to `D15/A-1`. `BYTE=H` selects 2M×16 word mode with D0–D15 active; `BYTE=L` selects 4M×8 byte mode with D0–D7 active and pin 31 serving as the A-1 input. These package-level facts now define the exact board-continuity checks for Wave ROM 1. The CS1x schematic/available photographs have not yet established the actual pin-33 strap or pin-31 route, so the runtime still must not assume either memory organisation.
+
 ## Wave Row signal-name discrepancy
 
 The service-manual DM sheet's Wave Row block labels memory-side signals `WA0–WA22` and `WD0–WD15` around IC20/IC21. The IC18 SWP00 pin-assignment table, however, specifies the actual SWP00 waveform interface as `MA0–MA23` (24 outputs) and `MD0–MD7` (8 inputs). Do not conflate these names or assume that all 16 `WD` lines terminate at the eight `MD` pins. The physical connection may include byte/word selection or shared host-memory lanes; this needs line-by-line tracing on drawing 8811294 or continuity checks on the board. The production map remains empty.
