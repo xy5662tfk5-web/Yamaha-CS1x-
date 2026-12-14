@@ -104,8 +104,8 @@ class PerformancePortamentoDiffTests(unittest.TestCase):
             root = pathlib.Path(tmp)
             before, after = self.write_pair(
                 root,
-                make_capture(extension=b"\\x00"),
-                make_capture(extension=b"\\x01"),
+                make_capture(extension=b"\x00"),
+                make_capture(extension=b"\x01"),
             )
             result = compare.compare_captures(before, after)
             self.assertEqual(result["conclusion"], "undocumented_per_layer_extension_candidate")
