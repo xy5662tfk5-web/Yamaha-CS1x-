@@ -88,7 +88,7 @@ The current code's empty-by-default `Swp00WaveBusMap` remains correct. The two p
 6. Verify each candidate bus net against the IC18 pin table; preserve separate MA/MD and CA/CD namespaces.
 7. Only after those checks, enter two explicit, non-overlapping physical-chip windows into `Swp00WaveBusMap`, with provenance and evidence level. Do not concatenate the images just because their capacities sum to 4.5 MiB.
 
-## 8. Sources
+## 8. Physical-photo lead\n\nAn ended eBay listing titled “Yamaha CS1X Main Board XR669” contains one overview photograph of a CS1x main/DM board: https://www.ebay.co.uk/itm/334908945199 . The metal shield obscures the relevant sound-memory region, and the photo does not establish the exact board suffix/revision or readable IC20/IC21/IC22 markings. Treat it as an orientation reference only, not as trace evidence.\n\n## 9. Sources
 
 - Yamaha CS1x Service Manual, June 1996, document 2.7K-454, DM circuit diagram 1/2, drawing 8811294, printed page 62.
   - https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf
