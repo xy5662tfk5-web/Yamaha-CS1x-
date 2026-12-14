@@ -154,6 +154,16 @@ A second independent tool, [spessasus/syxg2sfe](https://github.com/spessasus/syx
 
 The script comments that the original resources are named `SXGBIN41.TBL` / `SXGWAVE4.TBL`, while converted MU50 builds may name them `SXGMU50A1.TBL` / `SXGMU50A1.UPCM`. This is the most direct reproducible path for obtaining the exact original table pair once a legally obtained copy of the DLL is available. The repo does **not** include the DLL or either Yamaha resource.
 
+The CS1x repository now includes a small extraction helper that implements this resource-matching approach without performing any data transformation:
+
+```sh
+python3 -m pip install pefile
+python3 tools/extract_syxg50_tables_from_dll.py /path/to/syxg50.dll --out-dir syxg50-extracted
+python3 -m unittest tools/test_extract_syxg50_tables_from_dll.py
+```
+
+It writes the matching voice-table and waveform resources byte-for-byte plus `syxg50_resources.json`, including the decoded flag, segment lengths, resource names, file sizes and CRC32 values. It reports whether the pair matches one of the known SXG-Create CRC fingerprints, but does not decrypt, unscramble or guess when multiple pairs exist. Five synthetic tests cover header validation, pair matching, ambiguous resources and missing matches. The helper has not yet been tested against a real Yamaha DLL because none of the available local files contains that DLL.
+
 Source: https://github.com/spessasus/syxg2sfe/blob/master/src/convert/extract_rom.py
 
 ## 8. Known CRC32 fingerprints
