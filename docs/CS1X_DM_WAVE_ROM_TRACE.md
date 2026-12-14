@@ -127,7 +127,7 @@ Repository inspected: https://github.com/OnjLouis/syxg100-hybrid (public source,
 
 ## 10. S-YXG50 software-table comparison
 
-The VEG.BY discussion and the 2026 Madaha / SXG-Create software-table parsers have been reviewed as secondary MU-family references. Their TBL structures, sample-meta format and conversion constraints are documented in [CS1X_S_YXG50_SOFTWARE_REFERENCE.md](CS1X_S_YXG50_SOFTWARE_REFERENCE.md). The updated MU50 v1.05 extractor and exact nominal SWP00 read-footprint audit are described in [MU50_V105_TABLE_EXTRACTION.md](MU50_V105_TABLE_EXTRACTION.md). The 1,141-record MU50 footprint result is a format/reader cross-check only; it does not establish CS1x IC20/IC21 wiring or a production SWP00 address window.
+The VEG.BY discussion and the 2026 Madaha / SXG-Create software-table parsers have been reviewed as secondary MU-family references. Their header, 17-segment layout, sample records, DLL resource extraction path and unresolved decoder discrepancy are documented in [CS1X_S_YXG50_TBL_FORMAT_REFERENCE.md](CS1X_S_YXG50_TBL_FORMAT_REFERENCE.md), with the broader software comparison in [CS1X_S_YXG50_SOFTWARE_REFERENCE.md](CS1X_S_YXG50_SOFTWARE_REFERENCE.md). The updated MU50 v1.05 extractor and exact nominal SWP00 read-footprint audit are described in [MU50_V105_TABLE_EXTRACTION.md](MU50_V105_TABLE_EXTRACTION.md). The 1,141-record MU50 footprint result is a format/reader cross-check only; it does not establish CS1x IC20/IC21 wiring or a production SWP00 address window.
 
 ## 11. Sources
 
