@@ -271,6 +271,7 @@ A conflicting five-pin drawing exists for the same SC7SU04FEL / XI348A00 marking
 - Yamaha CLP-120 service manual shows NC=1, IN=2, VSS=3, OUT=4, VDD=5.
 - Yamaha P-80 service manual shows the same five-terminal assignment.
 - Yamaha MU100 service manual shows the same five-terminal assignment.
+- Yamaha QY700 IC Block Diagram shows a five-pin SC7SU04FER inverter with Yamaha part number X1348A00 and the same NC=1, IN=2, VSS=3, OUT=4, VDD=5 assignment. The marking suffix is `R` in the indexed text rather than the CS1x `L`, so this remains corroborating package-family evidence, not proof of the fitted CS1x suffix.
 - A parts-catalogue record for exact marking SC7SU04FEL identifies Toshiba and SOT-153/SOT-23 package family. SOT-153 is a five-lead package designation.
 - Toshiba's current TC7SU04F/TC7SU04FU official documentation is a related-family comparison and shows five-lead packages. It is not used as an exact SC7SU04FEL datasheet.
 
