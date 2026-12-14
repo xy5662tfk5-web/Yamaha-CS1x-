@@ -143,9 +143,10 @@ A later comment on page 9 also reports that MU50.dll silently fell back to its i
 The existing metadata-only MU50 v1.05 extractor was revised to calculate the nominal byte interval actually fetched by the SWP00 streaming-block readers, instead of estimating a generic pre-loop/loop span with a broad interpolation guard.
 
 The revised logic follows MAME's reader paths:
-- DPCM begins at `loop_anchor + 1 - attack`; it consumes `attack + loop` bytes over the nominal source-position sweep, with one priming byte for the zero-attack/zero-loop one-shot edge case.
+- DPCM begins at `loop_anchor + 1 - attack`; it consumes `attack + loop` bytes over the nominal source-position sweep, with one priming byte for the zero-attack/zero-loop one-shot edge case. Its low format bits are decoder controls, not PCM loop adjustment.
 - PCM8 reads the current byte and the adjacent next byte at each nominal source position.
 - PCM12 computes the actual packed-word reads for each `sample_pos & 3` phase (four samples per six-byte group). It no longer approximates the pre-loop start as `floor(attack / 2) * 3`.
+- For PCM12/PCM8 records with nonzero lower-six-bit loop-phase adjustment and a nonempty loop, the audit retains one additional sample at the loop boundary. The uploaded MU50 table contains 61 such descriptors.
 - Reserved MU50 descriptor format `0x00` has no inferred footprint and is marked unsupported.
 
 The uploaded MU50 v1.05 data was independently re-audited against the saved `mu50-exact-swp00-read-footprint-audit.json`:
@@ -154,7 +155,7 @@ The uploaded MU50 v1.05 data was independently re-audited against the saved `mu5
 - The smallest read address is byte 0; the largest end-exclusive address is 4,192,496.
 - Wave ID 37 zones 179, 180, 191 and 192 match the saved audit's exact start/end byte vectors.
 
-The updated regression tests include those four descriptor vectors, plus separate format and packed-read cases. They are parser/unit-test fixtures and do not establish CS1x board-level chip-select wiring. The footprint intentionally covers nominal source positions, not every possible dynamic pitch overshoot.
+The updated regression tests include those four descriptor vectors and a nonzero PCM loop-adjustment vector (MU50 descriptor 39), plus separate format and packed-read cases. The uploaded-data calculation yields 61 one-sample loop-phase guards and still places all 1,141 intervals inside the 4 MiB MU50 Wave ROM pair. These are parser/unit-test fixtures and do not establish CS1x board-level chip-select wiring. The footprint intentionally covers nominal source positions, not every possible dynamic pitch overshoot.
 
 The complete parser description and run command are in [MU50_V105_TABLE_EXTRACTION.md](MU50_V105_TABLE_EXTRACTION.md). The current production `Swp00WaveBusMap` remains empty until the real CS1x IC20/IC21 windows are traced.
 
