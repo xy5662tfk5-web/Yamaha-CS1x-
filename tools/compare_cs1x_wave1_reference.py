@@ -12,6 +12,7 @@ can additionally be compared byte-for-byte. Wave ROM 2 is audited separately.
 from __future__ import annotations
 
 import argparse
+import io
 import hashlib
 import json
 import pathlib
@@ -236,12 +237,12 @@ def audit_wave1(path: pathlib.Path, reference_path: pathlib.Path | None = None) 
             )
         reference_image = reference_path.read_bytes()
         comparison = compare_streams(
-            __import__("io").BytesIO(raw_image),
-            __import__("io").BytesIO(reference_image),
+            io.BytesIO(raw_image),
+            io.BytesIO(reference_image),
         )
         swapped_comparison = compare_streams(
-            __import__("io").BytesIO(swap_adjacent_bytes_in_16bit_words(raw_image)),
-            __import__("io").BytesIO(reference_image),
+            io.BytesIO(swap_adjacent_bytes_in_16bit_words(raw_image)),
+            io.BytesIO(reference_image),
         )
         result["provided_reference"] = {
             "file": str(reference_path),
