@@ -228,9 +228,9 @@ The CS1x Service Manual's own IC Block Diagram, printed p.18 / PDF page 16, is t
 | 5 | OUT | Inverted logic output |
 | 6 | VDD | Positive supply |
 
-The diagram explicitly numbers the output as pin 5 and supply as pin 6. A separate CLP-120 Yamaha service-manual drawing for the same marking uses a different five-pin numbering (OUT=4, VDD=5). That drawing is **not** applied to the CS1x. Consequently the exact CS1x pin numbering is recorded, but the package outline / total pin count remains unknown and pin 4 is left unresolved. The earlier five-pin interpretation in this ledger has been superseded.
+The CS1x and S80 service-manual symbols both show six numbered terminals, explicitly labelling pins 1, 2, 3, 5 and 6. Pin 4 is not labelled and remains unresolved. The fitted component is therefore recorded as a six-numbered-terminal device, while its exact package outline / footprint and pin-1 orientation on the actual DM board remain unverified. A separate CLP-120 Yamaha service-manual drawing for the same marking uses a different five-pin numbering (OUT=4, VDD=5). That drawing is **not** applied to the CS1x. The earlier five-pin interpretation and the temporary unknown-pin-count sentinel have been superseded.
 
-The source establishes component terminals only. It does not connect IC22 pin 2 or pin 5 to any WAVE ROW label, ROM CE/OE, or SWP00 MA/MD signal. `cs1x_ic22_pinout.hpp` and its test use the CS1x numbering and keep `packageGeometryVerified=false` and `boardNetConnectionsVerified=false`.
+The source establishes component terminals only. It does not connect IC22 pin 2 or pin 5 to any WAVE ROW label, ROM CE/OE, or SWP00 MA/MD signal. `cs1x_ic22_pinout.hpp` and its test use the CS1x numbering and keep `packageGeometryVerified=false` and `boardNetConnectionsVerified=false`; the six numbered terminals do not establish the exact fitted package outline or any board net.
 
 Sources:
 - Yamaha CS1x Service Manual, IC Block Diagram, printed p.18 / PDF page 16: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=16
@@ -239,3 +239,15 @@ Sources:
 - Yamaha CLP-120 Service Manual, printed p.22, five-pin drawing for the same marking; comparison-only, not used for the CS1x pin numbering: https://www.lost-manuals.com/pdf/yamaha--clavinova-clp-120--service--ID14940.pdf#page=22
 
 Next trace action: establish IC22's actual package outline and pin-1 orientation on the specific DM board revision, then trace pin 2 and pin 5 to board nets. Do not assign pin 4, a package count, or a WA/WD/CE/OE function without the board evidence.
+
+
+## IC22 six-terminal diagram cross-check — 2026-12-14
+
+The CS1x IC Block Diagram labels NC=1, IN=2, VSS=3, OUT=5 and VDD=6. The Yamaha S80 Service Manual independently shows the same SC7SU04FEL (XI348A00) inverter with the same numbered terminals. Taken together, these Yamaha diagrams depict a six-numbered-terminal device; pin 4 remains unlabelled in both diagrams and is not assigned a function. This supersedes the earlier `packagePinCount=0` sentinel: the component record now stores `packagePinCount=6`, while `pin4FunctionKnown=false`, `packageGeometryVerified=false` and `boardNetConnectionsVerified=false` remain in force.
+
+A separate Yamaha CLP-120 manual shows a five-pin version/diagram for the same SC7SU04FEL marking, with OUT=4 and VDD=5. That is evidence of a different drawing/variant in another product, not permission to rewrite the CS1x mapping. No CLP-120 pin numbers are used by the CS1x implementation.
+
+Sources:
+- Yamaha CS1x Service Manual, printed p.18 / PDF p.16: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=16
+- Yamaha S80 Service Manual, printed p.19: https://dannychesnut.com/Music/Yamaha/S80/S80ServiceManual/S80MAIN_E.pdf#page=19
+- CLP-120 five-pin comparison-only diagram: https://www.lost-manuals.com/pdf/yamaha--clavinova-clp-120--service--ID14940.pdf#page=22
