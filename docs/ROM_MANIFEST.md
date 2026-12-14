@@ -126,3 +126,8 @@ Sources:
 ## Main ROM dump audit utility
 
 `tools/audit_cs1x_main_rom.py` accepts only a 1-MiB IC15 image and reports untouched CRC32/SHA-1/SHA-256, zero/0xFF byte counts, the first four reset-vector bytes and a candidate big-endian 32-bit decode. It also calculates a separate in-memory adjacent-byte swap diagnostic and can compare a supplied local reference in raw and transformed form. No image is rewritten. The reset-vector interpretation is diagnostic only and does not assert the board's H8 operating mode or ROM chip-select mapping. Unit tests are in `tools/test_audit_cs1x_main_rom.py` and run in the Python reverse-engineering CI matrix.
+
+
+## IC15 EPROM candidate and pin-compatibility status
+
+The ST M27C800 is a datasheet-backed 8-Mbit candidate family with PDIP-42, 512K×16 word mode, 1M×8 byte mode, /E and /G controls and a BYTE/VPP mode pin. The CS1x service manual establishes an 8-Mbit Main ROM on the H8/3002 CPU's 16-bit data bus, but does not yet provide verified IC15 EPROM pin-to-pin continuity or the mode strap in this repository. The Studio Supplies V1.05 listing does not state the exact replacement IC. Do not mark M27C800 as the fitted V1.05 part or a confirmed drop-in. See [CS1X_IC15_EPROM_COMPATIBILITY.md](CS1X_IC15_EPROM_COMPATIBILITY.md).
