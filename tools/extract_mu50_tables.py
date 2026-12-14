@@ -125,7 +125,7 @@ def parse_voices(b):
     return out
 
 
-def swp00_nominal_read_footprint(attack, loop, fmt):
+def swp00_nominal_read_footprint(attack, loop, fmt, format_parameter=0):
     """Return byte offsets [first, end_exclusive) read by MAME's SWP00 stream.
 
     Offsets are relative to the 24-bit loop-anchor address. The model follows
@@ -139,16 +139,26 @@ def swp00_nominal_read_footprint(attack, loop, fmt):
         if count == 0:
             # With start=loop=0, keyon still primes one compressed byte.
             count = 1
-        return first, first + count
+        return first, first + count, 0
+
+    if fmt in (1, 2) and loop > 0:
+        # MAME adds the low-six-bit loop adjustment to the fractional phase
+        # at a PCM loop wrap. Preserve one possible extra source position as
+        # the loop-phase guard when that field is nonzero. DPCM reuses these
+        # bits as codec controls and does not use the loop adjustment.
+        loop_wrap_guard_samples = 1 if (format_parameter & 0x3F) else 0
+    else:
+        loop_wrap_guard_samples = 0
+    adjusted_loop = loop + loop_wrap_guard_samples
 
     if fmt == 2:  # PCM8: each step reads m_pos and m_pos + 1.
         first = -attack if attack else 0
-        last_position = loop - 1 if loop else (-1 if attack else 0)
-        return first, last_position + 2
+        last_position = adjusted_loop - 1 if adjusted_loop else (-1 if attack else 0)
+        return first, last_position + 2, loop_wrap_guard_samples
 
     if fmt == 1:  # PCM12: mirror the word reads selected by m_pos & 3.
         first_position = -attack if attack else 0
-        last_position = loop - 1 if loop else (-1 if attack else 1)
+        last_position = adjusted_loop - 1 if adjusted_loop else (-1 if attack else 1)
         # For each m_pos phase: (lowest byte offset, end-exclusive offset)
         # within its six-byte/four-sample packed group.
         phase_reads = {
@@ -170,7 +180,7 @@ def swp00_nominal_read_footprint(attack, loop, fmt):
             end_byte = high if end_byte is None else max(end_byte, high)
         if first_byte is None or end_byte is None:
             raise ExtractionError("empty PCM12 source-position footprint")
-        return first_byte, end_byte
+        return first_byte, end_byte, loop_wrap_guard_samples
 
     # Format code 0 is reserved/unused in the supported MU50 firmware.
     return None
@@ -211,13 +221,14 @@ def parse_sample_descriptor(d, index, offset):
     else:
         encoding = "reserved"
 
-    footprint = swp00_nominal_read_footprint(attack, loop, fmt)
+    footprint = swp00_nominal_read_footprint(attack, loop, fmt, control)
     if footprint is None:
         data_start = None
         data_end = None
         span = None
+        loop_wrap_guard_samples = 0
     else:
-        first_offset, end_offset = footprint
+        first_offset, end_offset, loop_wrap_guard_samples = footprint
         data_start = anchor + first_offset
         data_end = anchor + end_offset
         span = end_offset - first_offset
@@ -230,6 +241,7 @@ def parse_sample_descriptor(d, index, offset):
         "format_byte": d[12], "format_parameter": control,
         "loop_phase_adjust_code": loop_phase_adjust,
         "loop_fraction_code": loop_phase_adjust,  # compatibility alias
+        "loop_wrap_guard_samples": loop_wrap_guard_samples,
         "dpcm_scale_exponent": dpcm_scale,
         "dpcm_offset_code": dpcm_offset_code,
         "dpcm_initial_offset": dpcm_initial_offset,
