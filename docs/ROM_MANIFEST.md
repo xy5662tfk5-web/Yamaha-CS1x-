@@ -58,4 +58,4 @@ The Hitachi HD6305V0 family handbook specifies 4 KiB ROM and 192 bytes RAM. The 
 
 ## Main firmware public-search status
 
-As of 2026-12-01, no verified CS1x IC15 Main ROM image was found. A Gearspace thread started 2026-09-26 asks for any CS1x 8-Mbit IC15 firmware image and showed zero replies when checked; its mention of version 1.05 as possibly latest is unverified. Do not add a guessed version label or substitute MU10/MU50/AN1x firmware. Thread: https://gearspace.com/threads/yamaha-cs1x-firmware-dump.1469082/
+As of 2026-12-14, no verified CS1x IC15 Main ROM image has been located in the repository or the public search pass. The Gearspace thread opened 2026-09-26 requesting an 8-Mbit IC15 dump still shows zero replies when checked 2026-12-14. The thread's mention of version 1.05 as possibly latest is unverified. Do not add a guessed version label or substitute MU10/MU50/AN1x firmware. Thread: https://gearspace.com/threads/yamaha-cs1x-firmware-dump.1469082/
