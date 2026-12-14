@@ -37,7 +37,8 @@ The script:
 - validates Wave ROM 1 is exactly 4 MiB and Wave ROM 2 is exactly 512 KiB;
 - calculates CRC32, SHA-1 and SHA-256;
 - checks Wave ROM 1 against the published MAME MU10 hash;
-- optionally compares Wave ROM 1 byte-for-byte against a supplied MU10 reference and reports contiguous mismatch ranges;
+- reports a diagnostic candidate hash after swapping adjacent bytes inside every 16-bit word; when a local MU10 reference is supplied it also compares this candidate byte-for-byte and reports contiguous mismatch ranges;
+- keeps the raw-dump comparison separate from the diagnostic transform; a transformed match is only a possible dump byte-order clue and does **not** prove the IC20 BYTE strap, D15/A-1 route, CE/OE wiring or SWP00 address map;
 - optionally searches the entire 4 MiB reference for exact, unaligned occurrences of the 512 KiB Wave ROM 2 image;
 - reports all exact matching offsets, or `no-exact-wave2-subimage-found` without claiming that the data is unique;
 - never transforms, concatenates or writes over input dumps.
