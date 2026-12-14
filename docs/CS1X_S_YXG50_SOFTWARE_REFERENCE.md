@@ -11,8 +11,8 @@ The portable VSTi page says its decrypted table assets are embedded into the DLL
 
 The 2017 comment discussion contains reverse-engineering notes for the related YMF724/S-YXG software ecosystem:
 - `WF_STRUCTURE.BIN` is described as the instrument sample-configuration table; `DRW_STRUCTURE.BIN` as the drum sample-configuration table.
-- A sample config byte `0x80` is reported to select a 22,050-Hz, one-byte sample read path; `0x00` selects a 44,100-Hz/two-byte-stride path. The surrounding discussion explicitly shows that the exact 8-/16-bit path selection was not fully solved.
-- A VEG disassembly screenshot shows separate reader-function pointers for two 8-bit and two 16-bit paths, plus a later function called after sample reading. The exact flag source and semantics are not fully established in the thread.
+- In the 2017 YMF724 discussion, Wlad reports `0x80` as a 22,050-Hz one-byte-stride sample-read mode and `0x00` as a 44,100-Hz two-byte-stride mode. In a later clarification he explicitly says he is still observing 8-bit samples in both modes; do **not** interpret this flag by itself as an 8-bit/16-bit selector.
+- VEG's reply says the engine has separate function pointers for 8-bit and 16-bit readers, with two variants for each width, and a further post-processing function. VEG had not established which table-derived flags select those readers. These comments concern the YMF724 software path and are not a CS1x or SWP00 specification.
 - Wlad speculated that an MU100 wave-ROM dump found online might have been read in-circuit and could contain interference if multiple devices shared address/control wiring. The author explicitly framed this as a hypothesis, not a demonstrated diagnosis.
 
 Treat these as historical reverse-engineering observations, not definitive specifications for CS1x, SWP00 or the MU50 physical ROM chips.
@@ -21,6 +21,15 @@ Sources:
 - https://veg.by/ru/projects/syxg50/comment-page-9/
 - https://veg.by/ru/projects/syxg50/comment-page-8/
 - https://veg.by/en/blog/2016/04/25/yamaha-midi-synth-history/
+
+### Historical YMF724 flag caveat
+
+The exact comment thread distinguishes the sample-rate/stride choice from bit depth:
+- Wlad's clarification says `0x80` = 8-bit / 22,050-Hz path and `0x00` = 8-bit / 44,100-Hz path in the YMF724 table experiment.
+- VEG separately identifies two 8-bit and two 16-bit sample-reader functions. The source flags selecting bit depth were not recovered in that discussion.
+- The YMF724 thread therefore cannot be used to infer the meanings of the S-YXG50 or MU50 sample-format fields, still less the CS1x SWP00 format-control register.
+
+Source: https://veg.by/ru/projects/syxg50/comment-page-9/ (comments #28–30, 2017-02-23/24).
 
 ## 2. Madaha: an inspectable parser for S-YXG50 TBL assets
 
@@ -59,6 +68,16 @@ Useful source files:
 - https://github.com/madaha-dev/madaha/blob/main/src/voice_manager/parser/parser_yxg50.rs
 - https://github.com/madaha-dev/madaha/blob/main/docs/TODO.md
 
+### Important field-interpretation discrepancy to keep open
+
+The two modern S-YXG50 software references do not describe byte 12 in the same way:
+- Madaha calls byte 12 `sample_rate_for_sample`; its reader uses bit 7 to choose one-byte versus two-byte stride, and in the two-byte-stride path takes the first byte of each pair while ignoring the second byte as an SMID index.
+- SXG-Create's `Byte_To_SampleFormat(MU.SYXG50, ...)` classifies `0x80` as U8 and `0x00` as U16.
+
+These interpretations are not safely interchangeable. They may reflect different versions/assumptions about the S-YXG50 wave-table contract, or an unresolved reverse-engineering difference. The 2017 YMF724 comments do not settle it because they discuss a different software data path. Do not resolve this by assumption; verify against untouched matching `sxgbin41.tbl` + `sxgwave4.tbl`, the actual reader implementation, and a known sample render.
+
+This discrepancy is specific to the S-YXG50 software table format. It is not the MU50 firmware descriptor's byte-12 format code: MUTable documents MU50 values `0x40` = 12-bit PCM, `0x80` = 8-bit PCM, `0xC0` = DPCM/ADPCM, with `0x00` unused/reserved on MU50. The CS1x SWP00 sample-format control is a separate hardware interface again.
+
 ## 3. SXG-Create: cross-model wave/table conversion reference
 
 Repository: https://github.com/Soundshock/SXG-Create  
@@ -94,7 +113,14 @@ Sources:
 
 **License note:** Madaha is GPL-3.0-or-later. The CS1x project should treat it as a research reference and avoid copying implementation code into the current C++ plugin unless the project deliberately accepts the GPL-3.0-or-later licensing consequences. SXG-Create declares BSD-3-Clause for its code; bundled/reference contributions retain their stated attributions.
 
-## 5. Proposed follow-up experiment
+
+## 6. Exact page-9 comment reading and correction
+
+The linked page `comment-page-9` is a 2017 YMF724 / Power YMF discussion. It is not the page where Madaha was announced; that later announcement is on another page of the same VEG.BY topic. The page-9 thread provides useful historical YMF724 reader-path clues, including the separate 8-/16-bit function pointers and the `0x80` / `0x00` stride/rate experiment. It does not reveal CS1x DM wiring, IC20/IC21 chip-selects, or an SWP00 address map.
+
+A later comment on page 9 also reports that MU50.dll silently fell back to its installed S-YXG50 table directory when a local test table was missing. This is a useful warning for A/B tests: isolate or rename the fallback directory and verify the loaded asset path before concluding that two different table sets render identically. This is a software-test hygiene observation, not a ROM-format fact.
+
+## 7. Proposed follow-up experiment
 
 If original S-YXG50 TBL files are available locally, parse them with Madaha and SXG-Create and compare:
 1. S-YXG50's 4-MiB waveform content against the MAME MU10 `xr709a0.ic11` 4-MiB image (same Yamaha part-number candidate as CS1x Wave ROM 1).
