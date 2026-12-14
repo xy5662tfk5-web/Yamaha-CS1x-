@@ -83,3 +83,9 @@ The tool requires exactly 1 MiB, preserves the original file, hashes it and repo
 - Exact CS1x IC15 socket/pin mapping and BYTE/VPP strap: not yet verified.
 - Actual V1.05 binary / hash: not obtained.
 - AU/C++ audio runtime: unchanged by this ROM hardware-research note.
+
+### Seller product image check (2026-12-15)
+
+The Studio Supplies product page's displayed image does not show the replacement EPROM. Its image link resolves to the site's generic 2017 rack/patch-panel banner photo. Therefore the listing currently provides no visual evidence for the chip manufacturer, top marking, pin count, package type, speed suffix or programming label. Do not use the page image to infer any physical EPROM property.
+
+Image target linked from the product page: https://www.studio.supplies/wp-content/uploads/2017/09/Home-Slider-BG-B20-1920x1080.jpg
