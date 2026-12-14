@@ -141,6 +141,7 @@ def parse_sample_descriptor(d, index, offset):
     anchor = int.from_bytes(d[9:12], "big")
 
     loop_fraction = None
+    pcm12_nibble_phase_required = (fmt == 1 and bool(attack & 1))
     dpcm_scale = None
     dpcm_offset_code = None
     dpcm_initial_offset = None
@@ -174,6 +175,7 @@ def parse_sample_descriptor(d, index, offset):
         "loop_anchor": anchor, "format_code": fmt, "format": encoding,
         "format_byte": d[12], "format_parameter": control,
         "loop_fraction_code": loop_fraction,
+        "pcm12_nibble_phase_required": pcm12_nibble_phase_required,
         "dpcm_scale_exponent": dpcm_scale,
         "dpcm_offset_code": dpcm_offset_code,
         "dpcm_initial_offset": dpcm_initial_offset,
@@ -266,11 +268,15 @@ def audit_wave1(report, path):
         raise ExtractionError("Wave ROM 1 must be exactly 4194304 bytes")
     bad = [s["index"] for s in report["sample_descriptors"]
            if s["data_start"] < 0 or s["data_start"] + s["encoded_bytes_with_guard"] > len(data)]
+    nibble_review = [s["index"] for s in report["sample_descriptors"]
+                     if s.get("pcm12_nibble_phase_required")]
     return {"source": str(path), "size_bytes": len(data),
             "crc32": "%08X" % (zlib.crc32(data) & 0xffffffff),
             "sha1": hashlib.sha1(data).hexdigest(),
             "sha256": hashlib.sha256(data).hexdigest(),
-            "out_of_range_descriptors": bad, "all_ranges_in_bounds": not bad}
+            "out_of_range_descriptors": bad,
+            "pcm12_odd_attack_nibble_review": nibble_review,
+            "all_ranges_in_bounds": not bad}
 
 
 def main():
