@@ -84,3 +84,7 @@ Before using a routed layer note, AWM2 preparation verifies that the signed
 Detune value still matches the two original SysEx nibbles. The same canonical
 Detune calculation is repeated by the pitch-register write validators, so a
 prepared pitch word cannot be silently altered after preparation.
+
+## Performance Mode Portamento mapping remains unresolved
+
+The parser currently decodes one Common Portamento Switch/Time pair from the nine-byte `0x60 00 50` control block. However, the CS1x Owner's Manual says Portamento Switch is per Layer while Time is shared across Layers. The 41-byte native Performance Layer payload map does not list a switch byte. Do not use the XG Multi Part `nn 67/68` offsets as a substitute. See [CS1X_PERFORMANCE_PORTAMENTO_GAP.md](CS1X_PERFORMANCE_PORTAMENTO_GAP.md).
