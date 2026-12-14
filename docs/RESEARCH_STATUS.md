@@ -588,3 +588,13 @@ Next evidence action: ask the seller for the actual replacement chip's marking/p
 - Found a public SysexDB CS1x catalog listing several single-patch `.syx` files, but the FileProvider download links redirect to login. The catalog is a lead only; no SysexDB binary was downloaded or decoded in this work.
 - Added `tools/compare_cs1x_performance_portamento.py` and six tests. It validates raw Yamaha CS1x SysEx framing, count and checksum; requires the seven documented Common/Layer blocks; compares Common 0x57/0x58; annotates changes in 41-byte layer blocks; and reports undocumented per-layer controller blocks such as `60 01 50` as candidates only. It does not assign hidden parameter semantics.
 - Added `docs/CS1X_PERFORMANCE_PORTAMENTO_CAPTURE.md` with the precise one-change-at-a-time 1Perf capture procedure and evidence boundary. Performance Portamento remains unimplemented until a real layer-toggle-only dump difference is captured and repeated.
+
+### Performance Mode Portamento capture analyzer added (2026-12-15)
+
+- Added `tools/compare_cs1x_performance_portamento.py` and `tools/test_compare_cs1x_performance_portamento.py`. The analyzer splits raw CS1x SysEx streams, validates manufacturer/model, 7-bit data, 14-bit byte count, checksum, full 7-block Performance dump structure, and address-keyed packet pairs.
+- It reports differences in the documented Common Controller bytes `0x57` (Portamento Switch) and `0x58` (Portamento Time), labels all changed bytes in the 41-byte layer blocks, and reports unknown per-layer extension blocks such as `60 0L 50` or `7L pp 50` as candidates only. It never assigns hidden semantics based on address alone.
+- Added a controlled `1Perf` capture procedure in `docs/CS1X_PERFORMANCE_PORTAMENTO_CAPTURE.md`. Capture before/after changing only one Layer's PORTA SWITCH, repeat for all four layers, then separately change only common TIME.
+- Yamaha Data List Reset All Controllers shows CC65 reset OFF in Multi Mode but ON in Performance Mode. This is a separate live MIDI controller default and is not the same as the saved Common Controller byte `0x57` (default OFF).
+- SysexDB lists several CS1x single-patch SysEx files, but its FileProvider links redirect to login; no sample file was downloaded or decoded. Real hardware captures are still needed.
+- Python reverse-engineering CI passed on Python 3.11 and 3.12 at commit `47607e8322fc28b0e45038a112c898775794e630`: 68/68 tests in each job. Workflow: https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/49378345670.
+- No Performance voice/audio code was changed because no per-Layer Porta Switch storage has been verified. Multi frame-based Portamento and CC65/CC121 cancellation remain unchanged.
