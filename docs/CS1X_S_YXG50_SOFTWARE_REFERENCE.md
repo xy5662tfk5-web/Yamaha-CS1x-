@@ -34,6 +34,10 @@ The exact comment thread distinguishes the sample-rate/stride choice from bit de
 
 Source: https://veg.by/ru/projects/syxg50/comment-page-9/ (comments #28–30, 2017-02-23/24).
 
+## 2. Binary-layout reference
+
+The detailed segment map, sample-record offsets, lookup chain, decoder discrepancy and SXG-Create-NF cross-check are now captured in [CS1X_S_YXG50_TBL_FORMAT_REFERENCE.md](CS1X_S_YXG50_TBL_FORMAT_REFERENCE.md). The key clarification is that S-YXG50 byte 12 has a one-byte versus two-byte storage/read path; calling its `0x00` mode U16 does not prove the second byte is a second PCM sample, because Madaha describes it as an SMID index.
+
 ## 2. Madaha: an inspectable parser for S-YXG50 TBL assets
 
 Repository: https://github.com/madaha-dev/madaha  
@@ -88,13 +92,13 @@ Useful source files:
 
 ### Important field-interpretation discrepancy to keep open
 
-The two modern S-YXG50 software references do not describe byte 12 in the same way:
-- Madaha calls byte 12 `sample_rate_for_sample`; its reader uses bit 7 to choose one-byte versus two-byte stride, and in the two-byte-stride path takes the first byte of each pair while ignoring the second byte as an SMID index.
-- SXG-Create's `Byte_To_SampleFormat(MU.SYXG50, ...)` classifies `0x80` as U8 and `0x00` as U16.
+The references agree that byte 12 selects a one-byte versus two-byte storage/read path, but they use different names for the latter:
+- Madaha calls byte 12 `sample_rate_for_sample`; if bit 7 is clear, it reads 2-byte chunks and extracts the first byte, commenting that the second byte is an SMID index it does not use.
+- SXG-Create's `Byte_To_SampleFormat(MU.SYXG50, ...)` names `0x80` U8 and `0x00` U16 for its conversion target.
 
-These interpretations are not safely interchangeable. They may reflect different versions/assumptions about the S-YXG50 wave-table contract, or an unresolved reverse-engineering difference. The 2017 YMF724 comments do not settle it because they discuss a different software data path. Do not resolve this by assumption; verify against untouched matching `sxgbin41.tbl` + `sxgwave4.tbl`, the actual reader implementation, and a known sample render.
+This is a naming/semantics issue, not sufficient evidence that the two-byte path is ordinary PCM16. TAT's reverse-engineering notes call the fields input/output sample rate (0x80=22050 input; 0x00=44100 output), while Madaha says the second byte is SMID. Resolve only against original matching `sxgbin41.tbl` + `sxgwave4.tbl`, the actual engine, and a known sample render. See the detailed note and unresolved decoder XOR discrepancy in [CS1X_S_YXG50_TBL_FORMAT_REFERENCE.md](CS1X_S_YXG50_TBL_FORMAT_REFERENCE.md).
 
-This discrepancy is specific to the S-YXG50 software table format. It is not the MU50 firmware descriptor's byte-12 format code: MUTable documents MU50 values `0x40` = 12-bit PCM, `0x80` = 8-bit PCM, `0xC0` = DPCM/ADPCM, with `0x00` unused/reserved on MU50. The CS1x SWP00 sample-format control is a separate hardware interface again.
+This S-YXG50 TBL convention is separate from the MU50 IC7 firmware descriptor's byte-12 format code (`0x40`=12-bit PCM, `0x80`=8-bit PCM, `0xC0`=DPCM/ADPCM, `0x00` reserved/unused in the supported MU50 set) and separate again from CS1x SWP00 hardware sample-format controls.
 
 ## 3. SXG-Create: cross-model wave/table conversion reference
 
@@ -158,6 +162,10 @@ The uploaded MU50 v1.05 data was independently re-audited against the saved `mu5
 The updated regression tests include those four descriptor vectors and a nonzero PCM loop-adjustment vector (MU50 descriptor 39), plus separate format and packed-read cases. The uploaded-data calculation yields 61 one-sample loop-phase guards and still places all 1,141 intervals inside the 4 MiB MU50 Wave ROM pair. These are parser/unit-test fixtures and do not establish CS1x board-level chip-select wiring. The footprint intentionally covers nominal source positions, not every possible dynamic pitch overshoot.
 
 The complete parser description and run command are in [MU50_V105_TABLE_EXTRACTION.md](MU50_V105_TABLE_EXTRACTION.md). The current production `Swp00WaveBusMap` remains empty until the real CS1x IC20/IC21 windows are traced.
+
+## 6.2 Independent MU50 converter reference
+
+The latest inspected SXG-Create-NF source supports MU50 v1.05 using the same ROM names already present in the Library (`xr174c0.ic7`, `xq057c0.ic18`, `xq058c0.ic19`) and converts them into S-YXG50-compatible table/wave files. Its verification document reports matching MU50/S-YXG50 voice and drum parameters for 438 XG voices and 303 drum keys, with its own rendered comparison against the Yamaha software table. This is a valuable independent software-side cross-check, not a CS1x hardware proof. Full scope and converter limitations are recorded in [CS1X_S_YXG50_TBL_FORMAT_REFERENCE.md](CS1X_S_YXG50_TBL_FORMAT_REFERENCE.md).
 
 ## 7. Proposed follow-up experiment
 
