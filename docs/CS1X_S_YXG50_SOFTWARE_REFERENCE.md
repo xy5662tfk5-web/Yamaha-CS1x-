@@ -135,6 +135,12 @@ The linked page `comment-page-9` is a 2017 YMF724 / Power YMF discussion. It is 
 
 A later comment on page 9 also reports that MU50.dll silently fell back to its installed S-YXG50 table directory when a local test table was missing. This is a useful warning for A/B tests: isolate or rename the fallback directory and verify the loaded asset path before concluding that two different table sets render identically. This is a software-test hygiene observation, not a ROM-format fact.
 
+## 6.1 MU50 parser update in the CS1x repository
+
+The existing metadata-only MU50 v1.05 extractor now emits the complete byte-12 format byte, decoded format code, loop-fraction code for PCM formats, and DPCM scale/offset fields. It also reports a review flag for 12-bit PCM records with an odd pre-loop sample count, where nibble-phase alignment must be verified against a real sample/render before exact address claims are made.
+
+Regression tests were added for MU50 format codes `0x40` / `0x80` / `0xC0`, their respective guarded spans, DPCM scale/offset decoding, the reserved `0x00` format code, and the odd-attack nibble-review warning. These are synthetic metadata tests; they do not validate any CS1x physical ROM address.
+
 ## 7. Proposed follow-up experiment
 
 If original S-YXG50 TBL files are available locally, parse them with Madaha and SXG-Create and compare:
