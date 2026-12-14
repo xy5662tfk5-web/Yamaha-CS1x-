@@ -44,3 +44,12 @@ The Data List's separate XG Multi Part extended parameter block has `nn 67` Port
 4. Only after identifying the switch source, reuse the existing sample-frame ramp engine with explicit per-layer enable flags and the shared Performance TIME value. Continue requiring a dump-verified 128-point frame curve; do not invent milliseconds.
 
 No production Performance Portamento value or hidden Layer byte is currently inferred.
+## New evidence: controller reset defaults and a controlled capture tool
+
+The official Data List's Reset All Controllers table shows Portamento Switch reset differently by mode: Multi Mode = OFF, Performance Mode (other than Parts 5–16) = ON. This is the default received CC65 controller state after CC121, not the same thing as the serialized Performance Common Controller byte at `0x57` (whose Data List default is OFF). Keep those two state domains separate.
+
+References: Yamaha CS1x Data List, Reset All Controllers table at printed p.19, and MIDI Data Table 2-3 at printed p.23: https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf
+
+The project now includes [`tools/compare_cs1x_performance_portamento.py`](../tools/compare_cs1x_performance_portamento.py). Capture two raw `1Perf` SysEx dumps around a change to only one Layer's PORTA SWITCH and compare them. It validates packet length/checksum; reports Common offsets `0x57` and `0x58`; shows all Layer payload differences with Data List field names; and flags undocumented per-layer extension addresses without assigning meaning to them.
+
+Capture instructions and limitations: [CS1X_PERFORMANCE_PORTAMENTO_CAPTURE.md](CS1X_PERFORMANCE_PORTAMENTO_CAPTURE.md).
