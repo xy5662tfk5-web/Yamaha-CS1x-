@@ -297,3 +297,34 @@ The worksheet therefore retains two columns of evidence:
 - Five-pin comparison candidate: OUT=4, VDD=5.
 
 Neither is recorded as the actual fitted board package until IC22's top marking, package lead count and pin-1 orientation are photographed on the identified DM board. The pin-to-net destinations remain blank.
+
+## Wave Row intermediate resistor networks RA15–RA19
+
+The original DM sheet's Wave Row description explicitly lists resistor networks RA15, RA16, RA17, RA18 and RA19 alongside IC20, IC21, IC22, WA0–WA22 and WD0–WD15. Their exact circuit function and element-to-net mapping are not yet confirmed. Do not assume they are series resistors or pull-ups from the designators alone.
+
+For the identified DM board, record each network's top marking, package/orientation, element count and both terminal nets. Measure in-circuit only with power removed; account for parallel paths before interpreting resistance.
+
+| Network | Top marking / package | Element | Terminal A net / destination | Terminal B net / destination | Measured value / mode | Evidence |
+|---|---|---:|---|---|---|---|
+| RA15 | | 1 | | | | |
+| RA15 | | 2 | | | | |
+| RA15 | | 3 | | | | |
+| RA15 | | 4 | | | | |
+| RA16 | | 1 | | | | |
+| RA16 | | 2 | | | | |
+| RA16 | | 3 | | | | |
+| RA16 | | 4 | | | | |
+| RA17 | | 1 | | | | |
+| RA17 | | 2 | | | | |
+| RA17 | | 3 | | | | |
+| RA17 | | 4 | | | | |
+| RA18 | | 1 | | | | |
+| RA18 | | 2 | | | | |
+| RA18 | | 3 | | | | |
+| RA18 | | 4 | | | | |
+| RA19 | | 1 | | | | |
+| RA19 | | 2 | | | | |
+| RA19 | | 3 | | | | |
+| RA19 | | 4 | | | | |
+
+Do not presume four elements per fitted package from the table's placeholder rows; confirm each network's actual element count and pin-1 orientation before completing measurements. The DM schematic names RA15–RA19, but a board photo is required to identify the fitted array package and orientation.
