@@ -59,6 +59,19 @@ An exact-part Datasheet Archive OCR entry identifies MSM534021B as a 524,288-wor
 - IC9 is a TC74HC139 decoder. The service-manual circuit description lists CS3, RD and A19 among its inputs. Its use as an IC20/IC21 chip selector has not been proven.
 - IC12 is a SN74HC138 decoder. It is documented in the control/panel decode section. No verified connection from its outputs to IC20/IC21 control pins has been established.
 
+## 5.1 Wave-row net-name cross-check against SWP00 package pins
+
+A higher-resolution visual inspection of the service-manual DM sheet (printed page 62, drawing 8811294) and the adjacent SWP00 pin-assignment table adds a useful distinction:
+
+- The lower-center sheet area labels the memory block `WAVE ROW`, containing IC20 (32M ROM), IC21 (4M ROM) and the nearby IC22 inverter.
+- The sheet-level visual/OCR transcription records memory-side net labels `WA0–WA22` and `WD0–WD15`. Treat these as *schematic net names observed in the Wave Row region*, not as proven one-to-one pin mappings.
+- The SWP00 package table independently identifies its waveform interface as `MA0–MA23` outputs and `MD0–MD7` inputs. In particular, MD0 is package pin 49, pin 50 is VSS, MD1–MD7 are pins 51–57; MA0–MA6 are pins 59–65, MA7–MA12 pins 67–72, MA13–MA18 pins 74–79, and MA19–MA23 pins 81–85.
+- Therefore the `WD0–WD15` label set must **not** be assigned wholesale to SWP00 MD0–MD7. It may describe a wider ROM-side/host-side bus, a byte/word-lane arrangement, or a visual/OCR interpretation that still requires direct line-by-line tracing. Likewise `WA0–WA22` is not yet proven to be the full MA0–MA23 pin sequence.
+
+This exposes a concrete open question rather than resolving it: how the ROM-side WA/WD nets connect to SWP00 MA/MD pins, including whether IC20 is strapped for byte or word mode and how IC21 is selected. The existing physical map remains empty until those endpoints are traced.
+
+Primary source: Yamaha CS1x Service Manual, LSI pin assignment table for IC18 (printed page 17) and DM circuit sheet (printed page 62, drawing 8811294). The PDF page transcription is also available at https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=52 .
+
 ## 6. Current trace status
 
 | Trace item | Status | What is safe to implement now |
