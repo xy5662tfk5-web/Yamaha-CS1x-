@@ -234,6 +234,7 @@ The source establishes component terminals only. It does not connect IC22 pin 2 
 
 Sources:
 - Yamaha CS1x Service Manual, IC Block Diagram, printed p.18 / PDF page 16: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=16
+- Yamaha S80 Service Manual, IC Block Diagram, printed p.19, same SC7SU04FEL (XI348A00), same numbered NC/IN/VSS/OUT/VDD terminals 1/2/3/5/6: https://dannychesnut.com/Music/Yamaha/S80/S80ServiceManual/S80MAIN_E.pdf#page=19
 - Yamaha CS1x Service Manual, DM parts list/circuit sheet identifying IC3,22 as SC7SU04FEL (X1348A00), inverter: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=53
 - Yamaha CLP-120 Service Manual, printed p.22, five-pin drawing for the same marking; comparison-only, not used for the CS1x pin numbering: https://www.lost-manuals.com/pdf/yamaha--clavinova-clp-120--service--ID14940.pdf#page=22
 
