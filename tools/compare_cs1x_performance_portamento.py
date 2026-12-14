@@ -179,7 +179,33 @@ def classify_capture(packets: dict[tuple[int, int, int], Packet]) -> tuple[int, 
             f"Common Controller block at {control.address} must contain 9 bytes"
         )
     slot = control.middle if control.page == 0x70 else 0
-    return control.page, slot
+    page = control.page
+    common_middle = slot if page == 0x70 else 0
+    expected_effect_size = 0x17 if page == 0x60 else 0x15
+
+    required_blocks = {
+        (page, common_middle, 0x00): 0x2E,
+        (page, common_middle, 0x30): expected_effect_size,
+        (page, common_middle, 0x50): 0x09,
+    }
+    for layer in range(1, 5):
+        layer_key = (
+            (0x60, layer, 0x00) if page == 0x60
+            else (0x70 + layer, slot, 0x00)
+        )
+        required_blocks[layer_key] = 0x29
+
+    for key, expected_size in required_blocks.items():
+        packet = packets.get(key)
+        address = f"{key[0]:02X} {key[1]:02X} {key[2]:02X}"
+        if packet is None:
+            raise ValueError(f"capture is missing required Performance block {address}")
+        if len(packet.payload) != expected_size:
+            raise ValueError(
+                f"Performance block {address} has {len(packet.payload)} bytes; "
+                f"expected {expected_size}"
+            )
+    return page, slot
 
 
 def compare_captures(baseline_path: Path, changed_path: Path) -> dict[str, object]:
