@@ -50,7 +50,7 @@ Consequently the IC20 physical mode must be read from the board wiring, especial
 
 The service-manual parts list identifies IC21 as MSM534021B, a 4-Mbit Wave ROM. The resulting physical capacity is 524,288 bytes when represented as an 8-bit ROM image.
 
-A manufacturer datasheet with a sufficiently clear, source-verifiable pin table for the exact MSM534021B suffix has not yet been located in this research pass. Therefore do not publish an exact pin-to-MA mapping, CE/OE polarity, or address-line count for IC21 based only on assumptions from other OKI mask ROM families.
+An exact-part Datasheet Archive OCR entry identifies MSM534021B as a 524,288-word × 8-bit mask ROM, consistent with the 4-Mbit / 512-KiB capacity. The searchable entry is here: https://www.datasheetarchive.com/?q=msm534021b288-wordb724240 . However, a readable manufacturer-origin pin table for this exact suffix has not yet been recovered. Therefore do not publish an exact pin-to-MA mapping, CE/OE polarity, or full board address wiring for IC21 from this OCR summary alone.
 
 ## 5. Logic around the Wave ROMs
 
