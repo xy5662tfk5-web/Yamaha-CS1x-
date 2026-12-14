@@ -35,6 +35,23 @@ The CS1x SWP00 pin table defines two electrically distinct interfaces:
 
 Do not connect the H8 A0–A19/D0–D15 memory bus directly to the SWP00 MA/MD bus in the software model. The SWP00 MA/MD interface is the bus used to read IC20/IC21 sample data.
 
+## 2.1 ROM-side IC20 mode pins now identified
+
+The exact fitted IC20 part in the CS1x parts list is `MX23C3210MC-12`; the Macronix datasheet identifies the `MC` variant as a 44-pin SOP. Its mode pins are now identified at package level:
+
+| IC20 pin | Signal | Meaning |
+|---:|---|---|
+| 33 | BYTE | Selects 8-bit byte mode or 16-bit word mode |
+| 31 | D15/A-1 | D15 data output in word mode; least-significant address input in byte mode |
+
+Macronix mode table:
+- `BYTE = H`: 2M × 16 word mode; `D0–D15` are active data outputs.
+- `BYTE = L`: 4M × 8 byte mode; `D0–D7` are active data outputs, `D8–D14` are high impedance, and pin 31 becomes address input A-1.
+
+This is a confirmed **device pin-function** result, not yet a confirmed CS1x board strap result. The current scan transcription labels Wave Row nets `WD0–WD15`, but those names alone do not prove that IC20 is strapped high or that all 16 output pins are connected as assumed. The remaining decisive checks are: trace IC20 pin 33 to its actual rail/net, trace pin 31 to its destination, and continuity-map IC20 D0–D15 against the named WD nets and SWP00 MD0–MD7 pins. Until then the production mode and address transform stay unresolved.
+
+Datasheet: Macronix MX23C3210, P/N PM0247, 44-pin SOP pin configuration and byte/word mode table: https://www.datasheetq.com/en/pdf-html/61716/Macronix/1page/MX23C3210.html
+
 ## 3. IC20 device-level facts
 
 The Macronix MX23C3210 datasheet specifies:
@@ -54,8 +71,9 @@ An exact-part Datasheet Archive OCR entry identifies MSM534021B as a 524,288-wor
 
 ## 5. Logic around the Wave ROMs
 
-- IC22 is a single SC7SU04FEL inverter. The service-manual IC block diagram gives its logic pins as input pin 2, output pin 5, VSS pin 3 and VDD pin 6.
-- The DM schematic places IC22 in the Wave ROM area. Its existence establishes that one local signal is inverted, but this ledger does **not** assign that signal to IC20 CE, IC20 OE, IC21 CE, IC21 OE, or an address line until the input and output nets have been traced unambiguously.
+- IC22 is a SC7SU04FEL inverter. The **CS1x Service Manual's own IC block diagram** shows a six-pin package: pin 1 NC, pin 2 IN, pin 3 VSS, pin 5 OUT and pin 6 VDD. Pin 4 is not assigned in the extracted pin diagram and is left unspecified here. Do not substitute a five-pin drawing from a different board/package reference.
+- The DM parts list groups IC3 and IC22 as the same SC7SU04FEL part; the DM schematic places IC22 in the Wave ROM area. IC3 is a separate inverter instance and must not be conflated with IC22's Wave Row signal.
+- IC22's existence establishes that one local signal is inverted, but this ledger does **not** assign that signal to IC20 BYTE, IC20 CE/OE, IC21 CE/OE, or an address line until the input and output nets have been traced unambiguously.
 - IC9 is a TC74HC139 decoder. The service-manual circuit description lists CS3, RD and A19 among its inputs. Its use as an IC20/IC21 chip selector has not been proven.
 - IC12 is a SN74HC138 decoder. It is documented in the control/panel decode section. No verified connection from its outputs to IC20/IC21 control pins has been established.
 
