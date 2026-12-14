@@ -222,3 +222,7 @@ Multi Mode has an evidence-gated frame-based Portamento path. Native Performance
 ## Performance Portamento research
 
 Performance Mode Portamento still has a Yamaha documentation mismatch: the Owner's Manual says Switch is per Layer and Time is common, while the native Data List only exposes Common Switch/Time bytes `0x57/0x58` and has no named switch in the 41-byte Layer payload. The Data List separately gives CC65 a Performance-mode Reset All Controllers value of ON. We do not infer an undocumented Layer byte; use the capture/diff procedure in `docs/CS1X_PERFORMANCE_PORTAMENTO_CAPTURE.md`.
+
+## New Yamaha MAME references (MDK.CAB)
+
+MDK.CAB's MAME 0.289 catalogue exposed additional useful Yamaha comparison machines: MU10 (H8/3002 + SWP00), MU50 (H8/3003 + SWP00) and QS300 (two H8/3002 at 16 MHz + SWP00). The QS300 source confirms SCI0 external MIDI routing and uses the same MU50 2×2-MiB SWP00 ROM pair. MU50's MAME BIOS versions v1.02/v1.04/v1.05 are **not** CS1x OS versions. Full ROM hashes, host maps and non-transfer limits are recorded in [docs/MDK_CAB_MAME_YAMAHA_ROM_INDEX.md](docs/MDK_CAB_MAME_YAMAHA_ROM_INDEX.md).
