@@ -80,3 +80,12 @@ Sources:
 ## Main ROM dump audit utility
 
 `tools/audit_cs1x_main_rom.py` accepts only a 1-MiB IC15 image and reports untouched CRC32/SHA-1/SHA-256, zero/0xFF byte counts, the first four reset-vector bytes and a candidate big-endian 32-bit decode. It also calculates a separate in-memory adjacent-byte swap diagnostic and can compare a supplied local reference in raw and transformed form. No image is rewritten. The reset-vector interpretation is diagnostic only and does not assert the board's H8 operating mode or ROM chip-select mapping. Unit tests are in `tools/test_audit_cs1x_main_rom.py` and run in the Python reverse-engineering CI matrix.
+
+
+### Command line
+
+```sh
+python tools/audit_cs1x_main_rom.py --rom /path/to/IC15.bin --json /path/to/IC15-audit.json
+```
+
+For an authorized local reference comparison, add `--reference /path/to/reference-IC15.bin`. The tool reports a raw exact match separately from a diagnostic word-byte-swap-only match; neither result establishes the physical chip pinout or the origin of a reference image.
