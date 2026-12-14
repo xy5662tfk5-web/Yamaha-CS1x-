@@ -35,6 +35,10 @@ The CS1x SWP00 pin table defines two electrically distinct interfaces:
 
 Do not connect the H8 A0–A19/D0–D15 memory bus directly to the SWP00 MA/MD bus in the software model. The SWP00 MA/MD interface is the bus used to read IC20/IC21 sample data.
 
+## 2.0.1 Do not transfer IC20 pin numbering to the IC15 EPROM candidate
+
+The next subsection's pin 33 BYTE / pin 31 D15/A−1 values refer only to the fitted Macronix MX23C3210MC-12 **SOP-44 Wave ROM IC20**. They are not M27C800 pin numbers. The ST M27C800 **PDIP-42 IC15 candidate** uses pin 32 BYTE/VPP, pin 30 Q15/A−1 and pin 31 VSS. Keep the IC15 CPU Main ROM and IC20 SWP00 Wave ROM pin maps separate.
+
 ## 2.1 ROM-side IC20 mode pins now identified
 
 The exact fitted IC20 part in the CS1x parts list is `MX23C3210MC-12`; the Macronix datasheet identifies the `MC` variant as a 44-pin SOP. Its mode pins are now identified at package level:
