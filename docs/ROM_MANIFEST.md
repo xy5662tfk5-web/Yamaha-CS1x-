@@ -131,3 +131,17 @@ Sources:
 ## IC15 EPROM candidate and pin-compatibility status
 
 The ST M27C800 is a datasheet-backed 8-Mbit candidate family with PDIP-42, 512K×16 word mode, 1M×8 byte mode, /E and /G controls and a BYTE/VPP mode pin. The CS1x service manual establishes an 8-Mbit Main ROM on the H8/3002 CPU's 16-bit data bus, but does not yet provide verified IC15 EPROM pin-to-pin continuity or the mode strap in this repository. The Studio Supplies V1.05 listing does not state the exact replacement IC. Do not mark M27C800 as the fitted V1.05 part or a confirmed drop-in. See [CS1X_IC15_EPROM_COMPATIBILITY.md](CS1X_IC15_EPROM_COMPATIBILITY.md).
+
+
+## MAME host firmware fingerprints — comparison only, not CS1x firmware
+
+The MAME MU10 and MU50 drivers include useful host-ROM metadata for testing the ROM audit tools and for understanding the H8/Wave engine lineage. These entries must not be placed in the CS1x IC15 production slot.
+
+| Machine / role | MAME file | Size | CRC32 | SHA-1 | Interpretation |
+|---|---|---:|---|---|---|
+| MU10 Main CPU ROM, Ver0.05 (94-Nov-24) | `xs289a0.ic07` | 512 KiB | `6438c5a7` | `4c2bb0c53a756d64cf6315b85642cab3b86e39fc` | H8/3002 host reference only; word-swapped by MAME loader |
+| MU50 Main ROM v1.05 (Aug 21, 1995) | `xr174c0.ic7` | 512 KiB | `902520a4` | `9ca892920598f9fdf08544dac4c0e54e7d46ee3c` | H8/3003 MU50 firmware; not CS1x V1.05 |
+| MU50 Main ROM v1.04 (May 22, 1995) | `yamaha_mu50.bin` | 512 KiB | `507168ad` | `58c41f10d292cac35ef0e8f93029fbc4685df586` | H8/3003 MU50 firmware; not CS1x IC15 |
+| MU50 Main ROM v1.02 (Apr 20, 1995) | `xq332e0.bin` | 512 KiB | `6fe5bdf5` | `74bb630f8cc575e059cc52cd43b3310e09f26a49` | H8/3003 MU50 firmware; not CS1x IC15 |
+
+Source declarations: MAME `ymmu10.cpp` and `ymmu50.cpp`. See [MDK_CAB_MAME_YAMAHA_ROM_INDEX.md](MDK_CAB_MAME_YAMAHA_ROM_INDEX.md).
