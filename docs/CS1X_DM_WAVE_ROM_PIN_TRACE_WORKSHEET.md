@@ -8,7 +8,7 @@ Do not activate a production `wave_windows.psv` entry from package capacities or
 
 ## Board identity and available photo references
 
-The Yamaha service parts list identifies the DM circuit board as assembly part `VU395100`, silkscreen family `XR669C0`. A photographed donor board listing shows the silkscreen `XR669 DM A0272`; this is a useful physical identification lead, but the listing does not establish that its suffix/revision matches every CS1x board or the exact revision used for any future ROM dump.
+The Yamaha service documentation identifies the DM circuit board as assembly part `VU395100`, but is internally inconsistent about its suffix: the DM circuit-sheet note says `XR669B0`, while the electrical parts-list entry says `XR669C0`. A photographed donor board listing shows the silkscreen `XR669 DM A0272`; this is a useful physical identification lead, but it does not establish which documented suffix/revision matches every CS1x board or the exact revision used for any future ROM dump.
 
 Available visual references:
 - [Audio Destrukt CS1x teardown (2012)](https://audiodestrukt.wordpress.com/2012/05/19/yamaha-cs1x-teardown-and-repair/) states that it contains high-resolution logic-board photographs. The photos are useful for identifying board placement and orientation; the exposed views do not currently provide a readable IC20/IC21 pin-to-net trace.
