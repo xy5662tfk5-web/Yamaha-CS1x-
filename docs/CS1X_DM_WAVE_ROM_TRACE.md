@@ -88,7 +88,11 @@ The current code's empty-by-default `Swp00WaveBusMap` remains correct. The two p
 6. Verify each candidate bus net against the IC18 pin table; preserve separate MA/MD and CA/CD namespaces.
 7. Only after those checks, enter two explicit, non-overlapping physical-chip windows into `Swp00WaveBusMap`, with provenance and evidence level. Do not concatenate the images just because their capacities sum to 4.5 MiB.
 
-## 8. Physical-photo lead\n\nAn ended eBay listing titled “Yamaha CS1X Main Board XR669” contains one overview photograph of a CS1x main/DM board: https://www.ebay.co.uk/itm/334908945199 . The metal shield obscures the relevant sound-memory region, and the photo does not establish the exact board suffix/revision or readable IC20/IC21/IC22 markings. Treat it as an orientation reference only, not as trace evidence.\n\n## 9. External software-reference audit: S-YXG100 Hybrid
+## 8. Physical-photo lead
+
+An ended eBay listing titled “Yamaha CS1X Main Board XR669” contains one overview photograph of a CS1x main/DM board: https://www.ebay.co.uk/itm/334908945199 . The metal shield obscures the relevant sound-memory region, and the photo does not establish the exact board suffix/revision or readable IC20/IC21/IC22 markings. Treat it as an orientation reference only, not as trace evidence.
+
+## 9. External software-reference audit: S-YXG100 Hybrid
 
 Repository inspected: https://github.com/OnjLouis/syxg100-hybrid (public source, default branch `main`, current README describes version 0.1.9).
 
@@ -121,7 +125,11 @@ Repository inspected: https://github.com/OnjLouis/syxg100-hybrid (public source,
 
 **Decision:** keep this repository as a secondary MIDI/XG compatibility reference only. Do not copy any bank map, sample address, loop, or converted waveform into the CS1x production catalog as hardware-confirmed data. The CS1x Wave ROM map remains empty-by-default until board-level traces or genuine ROM dumps establish it.
 
-## 10. S-YXG50 software-table comparison\n\nThe VEG.BY discussion and the 2026 Madaha / SXG-Create software-table parsers have been reviewed as secondary MU-family references. Their TBL structures, sample-meta format and conversion constraints are documented separately in [CS1X_S_YXG50_SOFTWARE_REFERENCE.md](CS1X_S_YXG50_SOFTWARE_REFERENCE.md). These software tables do not establish CS1x IC20/IC21 wiring or a production SWP00 address window.\n\n## 11. Sources
+## 10. S-YXG50 software-table comparison
+
+The VEG.BY discussion and the 2026 Madaha / SXG-Create software-table parsers have been reviewed as secondary MU-family references. Their TBL structures, sample-meta format and conversion constraints are documented in [CS1X_S_YXG50_SOFTWARE_REFERENCE.md](CS1X_S_YXG50_SOFTWARE_REFERENCE.md). The updated MU50 v1.05 extractor and exact nominal SWP00 read-footprint audit are described in [MU50_V105_TABLE_EXTRACTION.md](MU50_V105_TABLE_EXTRACTION.md). The 1,141-record MU50 footprint result is a format/reader cross-check only; it does not establish CS1x IC20/IC21 wiring or a production SWP00 address window.
+
+## 11. Sources
 
 - Yamaha CS1x Service Manual, June 1996, document 2.7K-454, DM circuit diagram 1/2, drawing 8811294, printed page 62.
   - https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf
