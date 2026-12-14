@@ -11,6 +11,7 @@ int main() {
     static_assert(Pinout::exactCs1xPinDiagramVerified);
     static_assert(Pinout::packagePinCount == 0);
     static_assert(Pinout::highestNumberedTerminalShown == 6);
+    static_assert(Pinout::cs1xManualLabelledTerminalCount == 5);
     static_assert(!Pinout::pin4FunctionKnown);
     static_assert(!Pinout::packageGeometryVerified);
     static_assert(!Pinout::boardNetConnectionsVerified);
