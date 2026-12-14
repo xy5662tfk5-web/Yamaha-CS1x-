@@ -41,6 +41,14 @@ A searchable Datasheet Archive OCR entry for the exact MSM534021B part identifie
 
 CRC32 is a file-integrity identifier, not proof that a dump is genuine or correctly wired. No original Yamaha ROM content is included in the tests; the tests generate synthetic patterns only to verify sizes and independent address spaces.
 
+## MU50 Wave ROM 1 reference candidate and read audit
+
+The uploaded MU50 Wave ROM pair, concatenated in MAME order, has the same 4 MiB size, CRC32 and SHA-1 as MAME's MU10 `xr709a0.ic11` reference. The CS1x IC20 uses the same Yamaha part number XR709A00 / MX23C3210MC-12, so this is a high-confidence IC20 **reference candidate**, not a direct read of the physical CS1x chip.
+
+The uploaded MU50 v1.05 firmware has 1,141 sample descriptors. The exact nominal SWP00 read-footprint audit for those MU50 records finds all read intervals within the 4 MiB reference image (minimum byte 0; maximum end-exclusive byte 4,192,496). The revised parser and its scope are documented in [MU50_V105_TABLE_EXTRACTION.md](MU50_V105_TABLE_EXTRACTION.md).
+
+The current reference bundle's second 512 KiB file is an all-`0xFF` placeholder, not a dump of CS1x IC21 / MSM534021B. No Wave ROM 2 content has been established by this comparison.
+
 ## SWP00 address-map and sample-map layer
 
 The repository now contains `Swp00WaveBusMap` and `Awm2SampleMap`. Neither installs a guessed CS1x chip-select mapping. Each physical window must be entered with explicit evidence, and the sample-map validator refuses a sample whose encoded byte span is not covered by eligible bus windows.
