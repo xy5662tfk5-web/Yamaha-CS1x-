@@ -58,3 +58,12 @@ https://gearspace.com/threads/yamaha-cs1x-firmware-dump.1469082/
 IC15 dump: not yet obtained. The store listing is a concrete route to a physical V1.05 replacement, but no firmware binary has been read or verified. No candidate should be loaded into the emulator until its origin, size and hashes are recorded.
 
 No binary firmware is included in this repository.
+## OEM chip photograph and version discrepancy
+
+A separate, ended Reverb sale for an original CS1x XR669 DM main board describes the included BIOS/OS EPROM as XR72500. Its low-resolution board photograph shows a large DIP-style ROM with a visible top marking that appears to read “©1996 YAMAHA XR72500”. This is useful corroboration for the physical OEM marking family, but the small image is not sufficient to establish every character or the chip's exact semiconductor type. Listing: https://reverb.com/en-fr/item/78987049-yamaha-cs1x-original-main-board-full-working-part-xr669-dm-eprom-bios-xr72500
+
+The manual's parts list continues to be the stronger document for the service identity: IC15 = XR725C00 / 272AV*** / ROM 8M (MAIN). The photographed XR72500 marking should be recorded as an observed top-marking variant, not silently substituted for XR725C00. It may be the corresponding Yamaha marking, but that equivalence needs a better image or direct board/chip inspection.
+
+A September 2026 Sequencer.de thread contains a participant's claim that OS v1.02 was the final version; the same post explicitly ends with “... says the AI”. The thread starter responds that they found two commercial V1.05 EPROM offers. Neither post provides a ROM dump, Yamaha release document or successful device-side V1.05 verification. Accordingly, V1.05 remains a seller-claimed version, and the claim that v1.02 was final remains unsupported forum speculation. Thread: https://www.sequencer.de/synthesizer/threads/firmware-fuer-yamaha-cs1x.179923/
+
+An original board photograph and the V1.05 sales listing are separate evidence: the former helps identify the factory ROM marking, while the latter claims to sell a programmed replacement. The replacement EPROM's top marking, package compatibility and data image still need direct confirmation.
