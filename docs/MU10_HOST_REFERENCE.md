@@ -69,3 +69,16 @@ That difference is decisive. A transplanted MU10 machine wrapper would route hos
 - MAME MU10 driver, H8/3002, memory map, SCI1 routing and Wave ROM hashes: https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymmu10.cpp
 - MAME MU50 driver, H8/3003 and different ROM layout: https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymmu50.cpp
 - Yamaha CS1x Service Manual (1996), H8/3002 and SWP00 pins/clock, Wave ROM IC20/IC21 and Main ROM: https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf
+
+
+## New MDK.CAB / MAME 0.289 cross-check (2026-12-15)
+
+MDK.CAB is a MAME ROM catalogue, not a CS1x firmware archive. Its MU10 entry exposes the MAME declaration for:
+- Main CPU ROM `xs289a0.ic07`, 512 KiB, CRC32 `6438c5a7`, SHA-1 `4c2bb0c53a756d64cf6315b85642cab3b86e39fc`; MAME labels it Ver0.05 (94-Nov-24) and loads it with `ROM_LOAD16_WORD_SWAP`.
+- SWP00 Wave ROM `xr709a0.ic11`, 4 MiB, CRC32 `4261c0bc`, SHA-1 `5286b933976f9e3a9ca82523b8d591b616cf9479`. The MAME comment states this groups the separate MU10 ROM data into one image.
+
+The MU10 MAME address map is confirmed in source: Main ROM `0x000000–0x07FFFF`, SWP00 registers `0x400000–0x4007FF`, 32-KiB work RAM `0x600000–0x607FFF`; the SWP00-local wave region is `0x000000–0x3FFFFF`. This remains a MU10 reference only, not a CS1x map.
+
+QS300 adds a second host comparison: its MAME source configures H8/3002 at 16 MHz, another H8/3002 for panel/control, one SWP00 and external MIDI on SCI0. Its two SWP00 ROMs are the same MU50 pair by CRC/SHA-1. This corroborates the H8/3002 + 16-MHz + SWP00 combination and SCI0 MIDI precedent, but QS300's dual-CPU/memory layout must not be copied into CS1x.
+
+See [MDK_CAB_MAME_YAMAHA_ROM_INDEX.md](MDK_CAB_MAME_YAMAHA_ROM_INDEX.md) for full ROM hashes, MU50 BIOS revisions, source links and non-transfer boundaries.
