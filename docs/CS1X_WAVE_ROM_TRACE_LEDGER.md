@@ -315,3 +315,20 @@ The physical worksheet now lists RA15/RA16 as readable candidates and RA17–RA1
 Sources:
 - Yamaha CS1x Service Manual, DM circuit diagram, printed p.62 / PDF page 52; searchable extraction near lines 7655–7671 shows RA16 and RA15 labels among the WA/WD and ROM pins: https://manualzz.com/doc/24225828/yamaha-cs1x-control-synthesizer-service-manual
 - Yamaha CS1x Service Manual, DM electrical parts list, printed p.60 / PDF page 60; resistor-array groupings RA1,5,6,21–26; RA2,14; RA27–30: https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf#page=60
+
+## Keep the four DM bus namespaces separate — 2026-12-14
+
+The structured extraction of DM Circuit Diagram 1/2 (printed p.62) exposes several similarly named but distinct bus groups. They must not be merged by name or width alone:
+
+| Schematic area | Labels visible in the DM sheet | Role established by location | What is not yet established |
+|---|---|---|---|
+| IC15 Main ROM / H8 host area | `A0–A19`, `D0–D15`, `RD`, `OE` | Separate 8-Mbit Main ROM block associated with host CPU | Physical IC15 pin numbering, byte/word organization, exact lane mapping |
+| SWP00 host/control interface | `CA0–CA10`, `CD0–CD7`, `RD`, `WR`, `RDN` and related control labels | Control/host-side SWP00 connections shown on the DM sheet | Exact equivalence to any Wave Row signal; do not call these MA/MD |
+| SWP00 external Wave memory interface | `MA0–MA23` outputs and `MD0–MD7` inputs from the LSI pin-description table | ASIC package-level waveform address/data interface | Which MA/MD pins reach each physical Wave ROM pin and through which intermediary parts |
+| Wave Row local memory section | `WA0–WA22`, `WD0–WD15` | Local bus labels at IC20/IC21 Wave ROM area | Bit-to-bit aliases, lane selection, address permutation, buffering and CE/OE sources |
+
+The DM page extraction separately describes IC15 as an 8-Mbit ROM with `A0–A19` / `D0–D15` / `RD` / `OE`, and IC20/IC21 as the lower WAVE ROW devices with `WA0–WA22` / `WD0–WD15`. These are different blocks. Do not use the Main ROM's CPU-side address or data nets as evidence for the SWP00 Wave ROM map.
+
+Likewise, the presence of both `WD0–WD15` in the local Wave Row and the 8-bit `MD0–MD7` at the SWP00 package interface is an unresolved topology clue, not permission to assume a simple lane mux or a 1:2 mapping. Keep the production bus map blocked until the intervening traces are legible or measured.
+
+Source: Yamaha CS1x Service Manual, DM circuit diagram, printed p.62 / PDF p.52; structured extraction lists the separate IC15 ROM block, SWP00 block, Wave Row block, and their respective signal groups: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=52
