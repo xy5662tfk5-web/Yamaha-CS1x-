@@ -94,3 +94,10 @@ For an authorized local reference comparison, add `--reference /path/to/referenc
 ## M27C800 compatibility check
 
 See [CS1X_IC15_EPROM_COMPATIBILITY.md](CS1X_IC15_EPROM_COMPATIBILITY.md) for the PDIP-42 pin table, word/byte mode, timing grades and the list of physical continuity checks still required. M27C800 is only a datasheet-backed candidate family; the V1.05 seller has not published the exact chip marking or package.
+
+
+### Seller product image check (2026-12-15)
+
+The Studio Supplies product page's displayed image does not show the replacement EPROM. Its image link resolves to the site's generic 2017 rack/patch-panel banner photo. Therefore the listing currently provides no visual evidence for the chip manufacturer, top marking, pin count, package type, speed suffix or programming label. Do not use the page image to infer any physical EPROM property.
+
+Image target linked from the product page: https://www.studio.supplies/wp-content/uploads/2017/09/Home-Slider-BG-B20-1920x1080.jpg
