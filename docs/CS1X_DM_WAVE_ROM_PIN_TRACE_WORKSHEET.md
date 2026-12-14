@@ -130,6 +130,23 @@ A separate OKI 1990/1991 Memory Data Book lists the related but distinct MSM5340
 
 Do not copy the MSM534001E pin 22 / pin 24 CE/OE assignment into this table. That is a comparison-part drawing only, not an exact MSM534021B pinout. The exact-target CE/OE physical pins and their polarity remain unresolved. The July 1999 OKI datasheet CD-ROM lists 32-pin packages for the related MSM534001E/MSM534031E 4-Mbit parts, but it does not list MSM534021B and therefore does not verify IC21's package or pin numbering.
 
+## IC22 component-level package endpoints
+
+The CS1x parts list identifies IC22 as SC7SU04FEL (X1348A00), a single inverter. A Yamaha service-manual component diagram for the same exact SC7SU04FEL marking gives the package endpoint assignment below. These are **component pins**, not traced CS1x DM net connections.
+
+| IC22 pin | Signal | Component role | DM net name | Destination / connected signal | Evidence / measurement |
+|---:|---|---|---|---|---|
+| 1 | NC | No connect | N/A | N/A | Same-marking Yamaha component diagram |
+| 2 | IN | Logic input | | | Same-marking Yamaha component diagram |
+| 3 | VSS | Ground | | | Same-marking Yamaha component diagram |
+| 4 | OUT | Inverted logic output | | | Same-marking Yamaha component diagram |
+| 5 | VDD | Positive supply | | | Same-marking Yamaha component diagram |
+
+Pin 2 and pin 4 are the two signal endpoints to trace next. The nearby position of IC22 in the WAVE ROW schematic does not prove that its input or output carries any particular WA/WD line, ROM CE/OE signal, or SWP00 MA/MD bit. Leave the DM net and destination fields blank until a legible pin-to-net schematic trace or continuity measurement on an identified DM revision is available.
+
+Source: Yamaha CS1x Service Manual, DM parts list/circuit sheet (IC22 = SC7SU04FEL, X1348A00); Yamaha CLP-120 Service Manual, printed p.22, same exact SC7SU04FEL marking and five-pin component drawing:
+https://www.lost-manuals.com/pdf/yamaha--clavinova-clp-120--service--ID14940.pdf#page=22
+
 ## Decoder placement note
 
 On the service manual's full DM sheet (printed p.62 / PDF page index 51), IC9 is drawn in the upper shift-register/control-decoder region and IC12 in the central H8/SRAM address-logic region. The SWP00 and IC20/IC21 Wave ROM blocks are drawn in the lower sound-memory region. This makes the decoder package locations easier to find, but neither IC9 nor IC12 is yet confirmed as the actual IC20/IC21 CE/OE source. The worksheet records both package pinouts so their nets can be investigated; do not assume either one is part of the Wave ROM select path until the physical CE/OE trace proves it.
