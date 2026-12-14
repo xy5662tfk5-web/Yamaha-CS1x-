@@ -15,11 +15,14 @@ The 2017 comment discussion contains reverse-engineering notes for the related Y
 - VEG's reply says the engine has separate function pointers for 8-bit and 16-bit readers, with two variants for each width, and a further post-processing function. VEG had not established which table-derived flags select those readers. These comments concern the YMF724 software path and are not a CS1x or SWP00 specification.
 - Wlad speculated that an MU100 wave-ROM dump found online might have been read in-circuit and could contain interference if multiple devices shared address/control wiring. The author explicitly framed this as a hypothesis, not a demonstrated diagnosis.
 
+The portable VSTi page also provides a useful **software-renderer reference pair**: `bi2_polkovnik.mid` and `bi2_polkovnik_syxg50.ogg`. VEG states that the portable patch does not alter the original synthesis code and that its output was tested as bit-identical to the original S-YXG50 under the same settings. This can be used as a baseline for reproducing the S-YXG50 software engine, not as a CS1x hardware reference.
+
 Treat these as historical reverse-engineering observations, not definitive specifications for CS1x, SWP00 or the MU50 physical ROM chips.
 
 Sources:
 - https://veg.by/ru/projects/syxg50/comment-page-9/
 - https://veg.by/ru/projects/syxg50/comment-page-8/
+- Reference render pair: https://veg.by/ru/projects/syxg50/ (files `bi2_polkovnik.mid` and `bi2_polkovnik_syxg50.ogg`).
 - https://veg.by/en/blog/2016/04/25/yamaha-midi-synth-history/
 
 ### Historical YMF724 flag caveat
