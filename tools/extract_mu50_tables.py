@@ -125,12 +125,64 @@ def parse_voices(b):
     return out
 
 
+def swp00_nominal_read_footprint(attack, loop, fmt):
+    """Return byte offsets [first, end_exclusive) read by MAME's SWP00 stream.
+
+    Offsets are relative to the 24-bit loop-anchor address. The model follows
+    SWP00 keyon() and read_16/read_12/read_8/read_8c() for the nominal integer
+    source-position sweep. It includes interpolation fetches, not arbitrary
+    pitch-modulation overshoot.
+    """
+    if fmt == 3:  # DPCM: read_8c consumes compressed bytes at m_pos + 1.
+        first = 1 - attack
+        count = attack + loop
+        if count == 0:
+            # With start=loop=0, keyon still primes one compressed byte.
+            count = 1
+        return first, first + count
+
+    if fmt == 2:  # PCM8: each step reads m_pos and m_pos + 1.
+        first = -attack if attack else 0
+        last_position = loop - 1 if loop else (-1 if attack else 0)
+        return first, last_position + 2
+
+    if fmt == 1:  # PCM12: mirror the word reads selected by m_pos & 3.
+        first_position = -attack if attack else 0
+        last_position = loop - 1 if loop else (-1 if attack else 1)
+        # For each m_pos phase: (lowest byte offset, end-exclusive offset)
+        # within its six-byte/four-sample packed group.
+        phase_reads = {
+            0: (0, 4),  # read words at group +0 and +2
+            1: (0, 6),  # read words at group +0, +2 and +4
+            2: (2, 6),  # read words at group +2 and +4
+            3: (4, 8),  # read words at group +4 and +6
+        }
+        first_byte = None
+        end_byte = None
+        for phase, (before, after) in phase_reads.items():
+            first_at_phase = first_position + ((phase - first_position) % 4)
+            if first_at_phase > last_position:
+                continue
+            last_at_phase = last_position - ((last_position - phase) % 4)
+            low = (first_at_phase // 4) * 6 + before
+            high = (last_at_phase // 4) * 6 + after
+            first_byte = low if first_byte is None else min(first_byte, low)
+            end_byte = high if end_byte is None else max(end_byte, high)
+        if first_byte is None or end_byte is None:
+            raise ExtractionError("empty PCM12 source-position footprint")
+        return first_byte, end_byte
+
+    # Format code 0 is reserved/unused in the supported MU50 firmware.
+    return None
+
+
 def parse_sample_descriptor(d, index, offset):
     """Decode one 16-byte MU50 v1.05 firmware sample descriptor.
 
     This is the MU50 IC7 program-ROM format documented by MUTable. It is
     deliberately not the S-YXG50 TBL byte-12 convention or the SWP00 stream
-    format-control register.
+    format-control register. Byte spans are calculated from the SWP00 reader,
+    not from a generic bits-per-sample approximation.
     """
     if len(d) != 16:
         raise ExtractionError("MU50 sample descriptor must be exactly 16 bytes")
@@ -140,33 +192,35 @@ def parse_sample_descriptor(d, index, offset):
     control = d[12] & 0x3F
     anchor = int.from_bytes(d[9:12], "big")
 
-    loop_fraction = None
-    pcm12_nibble_phase_required = (fmt == 1 and bool(attack & 1))
+    loop_phase_adjust = None
     dpcm_scale = None
     dpcm_offset_code = None
     dpcm_initial_offset = None
 
     if fmt == 1:
         encoding = "pcm12"
-        pre_bytes = (attack // 2) * 3
-        encoded_bytes = ((attack + loop + 4) // 2) * 3
-        loop_fraction = control
+        loop_phase_adjust = control
     elif fmt == 2:
         encoding = "pcm8"
-        pre_bytes = attack
-        encoded_bytes = attack + loop + 3
-        loop_fraction = control
+        loop_phase_adjust = control
     elif fmt == 3:
         encoding = "dpcm8"
-        pre_bytes = attack
-        encoded_bytes = attack + loop + 3
         dpcm_scale = (control >> 2) & 0x07
         dpcm_offset_code = control & 0x03
         dpcm_initial_offset = (-7, -6, -4, 0)[dpcm_offset_code]
     else:
         encoding = "reserved"
-        pre_bytes = attack
-        encoded_bytes = attack + loop + 3
+
+    footprint = swp00_nominal_read_footprint(attack, loop, fmt)
+    if footprint is None:
+        data_start = None
+        data_end = None
+        span = None
+    else:
+        first_offset, end_offset = footprint
+        data_start = anchor + first_offset
+        data_end = anchor + end_offset
+        span = end_offset - first_offset
 
     return {
         "index": index, "offset": offset, "attenuation": d[0],
@@ -174,14 +228,18 @@ def parse_sample_descriptor(d, index, offset):
         "attack_samples": attack, "loop_samples": loop,
         "loop_anchor": anchor, "format_code": fmt, "format": encoding,
         "format_byte": d[12], "format_parameter": control,
-        "loop_fraction_code": loop_fraction,
-        "pcm12_nibble_phase_required": pcm12_nibble_phase_required,
+        "loop_phase_adjust_code": loop_phase_adjust,
+        "loop_fraction_code": loop_phase_adjust,  # compatibility alias
         "dpcm_scale_exponent": dpcm_scale,
         "dpcm_offset_code": dpcm_offset_code,
         "dpcm_initial_offset": dpcm_initial_offset,
         "unknown_byte_13": d[13], "key_low": d[14], "key_high": d[15],
-        "data_start": anchor - pre_bytes,
-        "encoded_bytes_with_guard": encoded_bytes,
+        "data_start": data_start, "data_end_exclusive": data_end,
+        "nominal_read_span_bytes": span,
+        # Compatibility field: this is the actual nominal SWP00 read span,
+        # not a generic extra-guard estimate. DPCM uses m_pos + 1.
+        "encoded_bytes_with_guard": span,
+        "read_footprint_model": "MAME_SWP00_nominal_source_positions",
     }
 
 
@@ -266,17 +324,24 @@ def audit_wave1(report, path):
     data = pathlib.Path(path).read_bytes()
     if len(data) != 0x400000:
         raise ExtractionError("Wave ROM 1 must be exactly 4194304 bytes")
+    unsupported = [s["index"] for s in report["sample_descriptors"]
+                   if s["data_start"] is None or s["data_end_exclusive"] is None]
     bad = [s["index"] for s in report["sample_descriptors"]
-           if s["data_start"] < 0 or s["data_start"] + s["encoded_bytes_with_guard"] > len(data)]
-    nibble_review = [s["index"] for s in report["sample_descriptors"]
-                     if s.get("pcm12_nibble_phase_required")]
+           if s["data_start"] is not None and (
+               s["data_start"] < 0 or s["data_end_exclusive"] > len(data))]
     return {"source": str(path), "size_bytes": len(data),
             "crc32": "%08X" % (zlib.crc32(data) & 0xffffffff),
             "sha1": hashlib.sha1(data).hexdigest(),
             "sha256": hashlib.sha256(data).hexdigest(),
             "out_of_range_descriptors": bad,
-            "pcm12_odd_attack_nibble_review": nibble_review,
-            "all_ranges_in_bounds": not bad}
+            "unsupported_format_descriptors": unsupported,
+            "min_read_start_byte": min(
+                (s["data_start"] for s in report["sample_descriptors"]
+                 if s["data_start"] is not None), default=None),
+            "max_read_end_byte_exclusive": max(
+                (s["data_end_exclusive"] for s in report["sample_descriptors"]
+                 if s["data_end_exclusive"] is not None), default=None),
+            "all_ranges_in_bounds": not bad and not unsupported}
 
 
 def main():
