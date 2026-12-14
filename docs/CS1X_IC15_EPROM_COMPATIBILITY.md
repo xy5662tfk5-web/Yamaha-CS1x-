@@ -97,3 +97,15 @@ Studio Supplies' official Contact page exposes a contact form and lists `shop@st
 The Gearspace thread specifically requesting a CS1x IC15 8-Mbit firmware dump remains at **0 replies** when checked 2026-12-15. The request is dated 2026-09-26 and explicitly distinguishes IC15 main firmware from waveform ROMs. No public IC15 binary has been located in this check: https://gearspace.com/threads/yamaha-cs1x-firmware-dump.1469082/
 
 Next evidence action: ask the seller for the actual replacement chip's marking/package and an optional raw 1-MiB dump with checksum. Do not claim that a file exists or that the listing's V1.05 binary has been verified.
+
+## Part-number/package pinout distinction (important)
+
+The M27C800 PDIP-42 pin table above is correct for the **IC15 candidate EPROM**:
+- pin 32 = BYTE/VPP
+- pin 30 = Q15/A−1
+- pin 31 = VSS
+- pin 11 = /E, pin 13 = /G
+
+Do not confuse this with the separate fitted **IC20** Wave ROM, Macronix MX23C3210MC-12 in SOP-44. Its datasheet/package uses a different pin numbering; the CS1x wave-ROM trace note records IC20's pin 33 BYTE and pin 31 D15/A−1. Those IC20 numbers must never be copied to an M27C800 PDIP-42 or to IC15.
+
+The earlier investigation briefly conflated the two devices while discussing pin numbers. The M27C800 PDIP-42 table in this document itself was already consistent with the ST datasheet; the correction is to make the device boundary explicit.
