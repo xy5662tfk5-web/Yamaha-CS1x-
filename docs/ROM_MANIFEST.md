@@ -113,3 +113,16 @@ The manual's parts list continues to be the stronger document for the service id
 A September 2026 Sequencer.de thread contains a participant's claim that OS v1.02 was the final version; the same post explicitly ends with “... says the AI”. The thread starter responds that they found two commercial V1.05 EPROM offers. Neither post provides a ROM dump, Yamaha release document or successful device-side V1.05 verification. Accordingly, V1.05 remains a seller-claimed version, and the claim that v1.02 was final remains unsupported forum speculation. Thread: https://www.sequencer.de/synthesizer/threads/firmware-fuer-yamaha-cs1x.179923/
 
 An original board photograph and the V1.05 sales listing are separate evidence: the former helps identify the factory ROM marking, while the latter claims to sell a programmed replacement. The replacement EPROM's top marking, package compatibility and data image still need direct confirmation.
+## Replacement EPROM package/organization candidate
+
+The seller's listing still does not identify the replacement chip marking. A technically plausible candidate family is the 8-Mbit M27C800 class: the ST datasheet specifies a 42-pin DIP option, 1 Mbit × 8 or 512 Kbit × 16 organization, and explicitly describes it as pin-compatible with common 8-Mbit mask ROMs. The Yamaha service manual identifies IC15 as an 8-Mbit Main ROM on the H8/3002 CPU's D0–D15 data bus. The Reverb photograph of an original board shows a large DIP-style factory ROM, but its resolution is insufficient to prove the exact pin count or pin function assignments.
+
+Sources:
+- ST M27C800 datasheet, overview and package organization: https://arcarc.xmission.com/Tech/Datasheets/27C800.pdf
+- CS1x Service Manual: IC15 is 272AV*** / XR725C00, ROM 8M (MAIN); the CPU-side main-memory block uses A0–A19 and D0–D15: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf
+
+**Interpretation:** M27C800 / equivalent 8-Mbit 512K×16, 42-pin mask-ROM-compatible EPROM is a candidate to ask the seller about, not an identified part. Do not buy or program a generic M27C800 on this basis alone. The exact CS1x IC15 pinout, socket/board connections, access-time requirement, byte-mode strap and replacement EPROM part number must be confirmed from the actual replacement specification or board continuity.
+
+## Main ROM dump audit utility
+
+`tools/audit_cs1x_main_rom.py` accepts only a 1-MiB IC15 image and reports untouched CRC32/SHA-1/SHA-256, zero/0xFF byte counts, the first four reset-vector bytes and a candidate big-endian 32-bit decode. It also calculates a separate in-memory adjacent-byte swap diagnostic and can compare a supplied local reference in raw and transformed form. No image is rewritten. The reset-vector interpretation is diagnostic only and does not assert the board's H8 operating mode or ROM chip-select mapping. Unit tests are in `tools/test_audit_cs1x_main_rom.py` and run in the Python reverse-engineering CI matrix.
