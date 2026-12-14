@@ -240,7 +240,7 @@ The CS1x IC21 terminal table is now sourced from the model's own DM schematic, n
 
 
 
-The new candidate table records the related MSM534001E package signals: address A0..A18 on 19 pins, D0..D7 on eight pins, CE pin 22, OE pin 24, VSS pin 16 and VCC pin 32. It does not connect those pins to SWP00 MA/MD bits. The exact IC21 package option and suffix need an authoritative MSM534021B primary datasheet or physical package/continuity inspection.
+The CS1x schematic map records IC21: A0..A18, D0..D7, CE=22, OE=24, VSS=16 and VCC=32. The similar MSM534001E table is kept separately as comparison evidence only. Neither map identifies the board-level nets beyond the ROM terminals or the SWP00 MA/MD bit correspondence; those connections still require legible net tracing or physical continuity/logic capture.
 
 Related references:
 - OKI 1999 Memory Databook: https://en.wikichip.org/w/images/3/3e/OKI_Datasheet_%28July%2C_1999%29.pdf#page=62
