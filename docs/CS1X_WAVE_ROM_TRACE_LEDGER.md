@@ -215,22 +215,26 @@ Source:
 - Yamaha CS1x Service Manual, Circuit Diagram 1/2 (DM), printed p.62 / PDF p.52: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=52
 
 
-## IC22 component pinout recovered; board nets remain open — 2026-12-14
+## IC22 component pin numbering corrected from the CS1x manual — 2026-12-14
 
-The CS1x DM parts list identifies IC3 and IC22 as SC7SU04FEL (Yamaha X1348A00), inverter gates. A Yamaha CLP-120 service-manual component diagram names the same exact SC7SU04FEL marking and shows its five-terminal pin assignment:
+The CS1x Service Manual's own IC Block Diagram, printed p.18 / PDF page 16, is the controlling source for IC22. It identifies SC7SU04FEL (X1348A00) as a single inverter and labels the following numbered terminals:
 
-| IC22 pin | Component signal | Component-level role |
+| IC22 pin | Signal | Role |
 |---:|---|---|
 | 1 | NC | No connect |
 | 2 | IN | Logic input |
 | 3 | VSS | Ground |
-| 4 | OUT | Inverted logic output |
-| 5 | VDD | Positive supply |
+| 4 | **Not identified in the CS1x diagram** | Unresolved |
+| 5 | OUT | Inverted logic output |
+| 6 | VDD | Positive supply |
 
-This closes the **component-pin identification** task for IC22. The pin assignment is cross-checked from a Yamaha service manual for the same exact device marking; it is not a trace of the CS1x DM copper. In particular, no input or output is assigned to WA0–WA22, WD0–WD15, IC20/IC21 CE/OE, or SWP00 MA/MD. The new `include/cs1x/cs1x_ic22_pinout.hpp` and `tests/cs1x_ic22_pinout_test.cpp` preserve that boundary and keep `boardNetConnectionsVerified=false`.
+The diagram explicitly numbers the output as pin 5 and supply as pin 6. A separate CLP-120 Yamaha service-manual drawing for the same marking uses a different five-pin numbering (OUT=4, VDD=5). That drawing is **not** applied to the CS1x. Consequently the exact CS1x pin numbering is recorded, but the package outline / total pin count remains unknown and pin 4 is left unresolved. The earlier five-pin interpretation in this ledger has been superseded.
+
+The source establishes component terminals only. It does not connect IC22 pin 2 or pin 5 to any WAVE ROW label, ROM CE/OE, or SWP00 MA/MD signal. `cs1x_ic22_pinout.hpp` and its test use the CS1x numbering and keep `packageGeometryVerified=false` and `boardNetConnectionsVerified=false`.
 
 Sources:
-- Yamaha CS1x Service Manual, DM parts list: IC3,22 = SC7SU04FEL (X1348A00), inverter; circuit diagram 1/2 (DM), printed p.62 / PDF p.52: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=52
-- Yamaha CLP-120 Service Manual, IC Block Diagram, printed p.22: SC7SU04FEL (XI348A00) five-pin component diagram, NC/IN/VSS/OUT/VDD: https://www.lost-manuals.com/pdf/yamaha--clavinova-clp-120--service--ID14940.pdf#page=22
+- Yamaha CS1x Service Manual, IC Block Diagram, printed p.18 / PDF page 16: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=16
+- Yamaha CS1x Service Manual, DM parts list/circuit sheet identifying IC3,22 as SC7SU04FEL (X1348A00), inverter: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=53
+- Yamaha CLP-120 Service Manual, printed p.22, five-pin drawing for the same marking; comparison-only, not used for the CS1x pin numbering: https://www.lost-manuals.com/pdf/yamaha--clavinova-clp-120--service--ID14940.pdf#page=22
 
-Next trace action: on the CS1x DM board revision XR669C0, identify IC22 pin 2 and pin 4 by package orientation, then follow each physical net to its labels/destinations using a high-resolution crop or continuity capture. Do not convert this component pinout into a Wave ROM polarity or address transform before that trace is complete.
+Next trace action: establish IC22's actual package outline and pin-1 orientation on the specific DM board revision, then trace pin 2 and pin 5 to board nets. Do not assign pin 4, a package count, or a WA/WD/CE/OE function without the board evidence.
