@@ -121,7 +121,7 @@ Repository inspected: https://github.com/OnjLouis/syxg100-hybrid (public source,
 
 **Decision:** keep this repository as a secondary MIDI/XG compatibility reference only. Do not copy any bank map, sample address, loop, or converted waveform into the CS1x production catalog as hardware-confirmed data. The CS1x Wave ROM map remains empty-by-default until board-level traces or genuine ROM dumps establish it.
 
-## 10. Sources
+## 10. S-YXG50 software-table comparison\n\nThe VEG.BY discussion and the 2026 Madaha / SXG-Create software-table parsers have been reviewed as secondary MU-family references. Their TBL structures, sample-meta format and conversion constraints are documented separately in [CS1X_S_YXG50_SOFTWARE_REFERENCE.md](CS1X_S_YXG50_SOFTWARE_REFERENCE.md). These software tables do not establish CS1x IC20/IC21 wiring or a production SWP00 address window.\n\n## 11. Sources
 
 - Yamaha CS1x Service Manual, June 1996, document 2.7K-454, DM circuit diagram 1/2, drawing 8811294, printed page 62.
   - https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf
