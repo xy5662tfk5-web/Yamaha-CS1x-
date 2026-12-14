@@ -17,6 +17,9 @@ Last updated: 2026-12-15
 - A same-seller Reverb listing repeats the one-EPROM / V1.05 description. These are acquisition leads, not two independent firmware sources.
 - Neither sales page provides a downloadable BIN/HEX, checksum, replacement EPROM's exact manufacturer/device marking, package/pinout, read voltage or dump algorithm. Do not infer that the replacement chip is marked 272AV***; that is the service-manual OEM ROM marking.
 - CS1X-MAIN remains not dumped / not verified. The listing makes physical acquisition possible, but it does not provide the firmware image. See [CS1X_MAIN_ROM_IC15.md](CS1X_MAIN_ROM_IC15.md) and [ROM_MANIFEST.md](ROM_MANIFEST.md).
+
+- Additional evidence: an ended sale of an original CS1x XR669 DM main board says its included BIOS/OS EPROM is XR72500; the low-resolution photo appears to show a DIP ROM marked “©1996 YAMAHA XR72500”. This is a visual corroboration lead only. Keep the manual's formal IC15 identity XR725C00 / 272AV*** separate until a sharper photo or physical chip read reconciles the markings.
+- Version caveat: a September 2026 Sequencer.de discussion contains an unsupported claim that v1.02 was final, explicitly attributed by its author to AI output; the thread starter points to the commercial V1.05 listings. Neither side supplies a firmware dump or Yamaha release documentation. V1.05 must remain seller-claimed, not an independently established latest OS.
 - No C++ audio engine or AU source changed in this research update.
 
 ## 2026-12-14 hardware and ROM follow-up
