@@ -117,21 +117,53 @@ IC20 is the 44-pin SOP MX23C3210MC-12. In Byte Mode, BYTE must be LOW, D15/A-1 b
 | D6 | 29 | Data output | | | |
 | D7 | 30 | Data output | | | |
 
-## IC21 exact-target fields: leave package pins unresolved
+## IC21 CS1x schematic terminal map — package geometry still open
 
-The service manual and exact-marking OKI indexed datasheet excerpt establish IC21 logical organisation as 524,288 × 8, single 5.0-V supply, TTL-compatible, with asynchronous I/O requiring no external clock: 19 logical address bits and 8 data bits. The exact MSM534021B package type, pin count and top-view are still unconfirmed.
+The original CS1x DM circuit diagram (printed p.62 / PDF p.52) shows IC21 as a 32-terminal WAVE ROM symbol and prints the signal names against the numbered terminals. The terminal map below is transcribed from that CS1x-specific drawing. It is **schematic evidence**, not a manufacturer package drawing: the actual fitted body/lead geometry and pin-1 orientation still need a clear board photograph. The physical PCB nets beyond the component terminals also remain to be traced.
 
-A separate OKI 1990/1991 Memory Data Book lists the related but distinct MSM534001A as a 512K × 8, 32-pin, +5-V mask ROM. That older device's package count is family context only and does not prove the MSM534021B package. The 32-pin MSM534001E drawing below remains a comparison-part pinout, not an IC21 pinout.
+| IC21 schematic terminal | Signal | Function | DM net name / destination | Evidence |
+|---:|---|---|---|---|
+| 1 | NC | No connect | N/A | CS1x DM sheet |
+| 2 | A16 | Address input | | CS1x DM sheet |
+| 3 | A15 | Address input | | CS1x DM sheet |
+| 4 | A12 | Address input | | CS1x DM sheet |
+| 5 | A7 | Address input | | CS1x DM sheet |
+| 6 | A6 | Address input | | CS1x DM sheet |
+| 7 | A5 | Address input | | CS1x DM sheet |
+| 8 | A4 | Address input | | CS1x DM sheet |
+| 9 | A3 | Address input | | CS1x DM sheet |
+| 10 | A2 | Address input | | CS1x DM sheet |
+| 11 | A1 | Address input | | CS1x DM sheet |
+| 12 | A0 | Address input | | CS1x DM sheet |
+| 13 | D0 | Data output | | CS1x DM sheet |
+| 14 | D1 | Data output | | CS1x DM sheet |
+| 15 | D2 | Data output | | CS1x DM sheet |
+| 16 | VSS | Ground | | CS1x DM sheet |
+| 17 | D3 | Data output | | CS1x DM sheet |
+| 18 | D4 | Data output | | CS1x DM sheet |
+| 19 | D5 | Data output | | CS1x DM sheet |
+| 20 | D6 | Data output | | CS1x DM sheet |
+| 21 | D7 | Data output | | CS1x DM sheet |
+| 22 | CE | Chip enable | | CS1x DM sheet; active level not promoted here |
+| 23 | A10 | Address input | | CS1x DM sheet |
+| 24 | OE | Output enable | | CS1x DM sheet; active level not promoted here |
+| 25 | A11 | Address input | | CS1x DM sheet |
+| 26 | A9 | Address input | | CS1x DM sheet |
+| 27 | A8 | Address input | | CS1x DM sheet |
+| 28 | A13 | Address input | | CS1x DM sheet |
+| 29 | A14 | Address input | | CS1x DM sheet |
+| 30 | A17 | Address input | | CS1x DM sheet |
+| 31 | A18 | Address input | | CS1x DM sheet |
+| 32 | VCC | +5 V supply | | CS1x DM sheet |
 
-| Logical signal | IC21 physical pin | DM net name | SWP00 source | Evidence / measurement |
-|---|---:|---|---|---|
-| A0 … A18 | **UNRESOLVED** | | | |
-| D0 … D7 | **UNRESOLVED** | | | |
-| CE | **UNRESOLVED** | | | |
-| OE | **UNRESOLVED** | | | |
-| VCC / VSS | **UNRESOLVED** | | | |
+This directly establishes the model-specific schematic terminal names and numbers for A0–A18, D0–D7, CE, OE, VCC and VSS. It does **not** establish CE/OE active polarity, package vendor/outline, or the copper/net from each terminal into the WA/WD and SWP00 MA/MD circuitry.
 
-Do not copy the MSM534001E pin 22 / pin 24 CE/OE assignment into this table. That is a comparison-part drawing only, not an exact MSM534021B pinout. The exact-target CE/OE physical pins and their polarity remain unresolved. The July 1999 OKI datasheet CD-ROM lists 32-pin packages for the related MSM534001E/MSM534031E 4-Mbit parts, but it does not list MSM534021B and therefore does not verify IC21's package or pin numbering.
+The related MSM534001E comparison drawing also uses a 32-pin arrangement and similar signal numbering, but it remains comparison-only. Do not use its documented active-low CE/OE behavior as proof of the MSM534021B's polarity. The direct CS1x DM drawing is the source for the terminal map above.
+
+Sources:
+- Yamaha CS1x Service Manual, DM Circuit Diagram 1/2, printed p.62 / PDF p.52: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=52
+- Yamaha CS1x Service Manual parts list, printed p.60 / PDF p.60, IC21 = MSM534021B / XS291A00 / 4-Mbit WAVE2: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=60
+- Exact-marking OKI MSM534021B indexed organization description (524,288 × 8, +5-V, TTL-compatible, asynchronous I/O): https://www.datasheetarchive.com/?q=MSM534021B
 
 ## IC22 component-level package endpoints
 
