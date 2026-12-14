@@ -98,8 +98,6 @@ static_assert(cs1xIc22IdentifiedPinsAreUnique(),
 static_assert(cs1xIc22ComparisonPinsAreUnique(),
               "IC22 comparison package pins must be unique");
 
-} // namespace cs1x
-
 constexpr bool cs1xIc22ComparisonPinsAreUnique() noexcept {
     const auto& pins = Cs1xSc7su04felIc22Pinout::comparisonPins;
     for (std::size_t i = 0; i < pins.size(); ++i) {
@@ -109,3 +107,5 @@ constexpr bool cs1xIc22ComparisonPinsAreUnique() noexcept {
     }
     return true;
 }
+
+} // namespace cs1x
