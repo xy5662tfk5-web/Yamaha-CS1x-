@@ -88,3 +88,8 @@ prepared pitch word cannot be silently altered after preparation.
 ## Performance Mode Portamento mapping remains unresolved
 
 The parser currently decodes one Common Portamento Switch/Time pair from the nine-byte `0x60 00 50` control block. However, the CS1x Owner's Manual says Portamento Switch is per Layer while Time is shared across Layers. The 41-byte native Performance Layer payload map does not list a switch byte. Do not use the XG Multi Part `nn 67/68` offsets as a substitute. See [CS1X_PERFORMANCE_PORTAMENTO_GAP.md](CS1X_PERFORMANCE_PORTAMENTO_GAP.md).
+## Controlled evidence needed for Performance Portamento
+
+The Owner's Manual says the Portamento Switch is independently set per Layer, while the common Time applies to all Layers. The official Data List only documents a Common Controller block with Switch/Time at offsets `0x57/0x58`; the 41-byte Layer mapping contains no named Portamento field. The Reset All Controllers table separately sets CC65=On in Performance Mode and Off in Multi Mode.
+
+Do not infer a per-layer switch byte from this discrepancy. Use the raw `1Perf` capture procedure and diff tool in [CS1X_PERFORMANCE_PORTAMENTO_CAPTURE.md](CS1X_PERFORMANCE_PORTAMENTO_CAPTURE.md).
