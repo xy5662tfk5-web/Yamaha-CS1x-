@@ -9,7 +9,7 @@ int main() {
     using Pinout = cs1x::Cs1xSc7su04felIc22Pinout;
 
     static_assert(Pinout::exactCs1xPinDiagramVerified);
-    static_assert(Pinout::packagePinCount == 0);
+    static_assert(Pinout::packagePinCount == 6);
     static_assert(Pinout::highestNumberedPinShown == 6);
     static_assert(!Pinout::pin4FunctionKnown);
     static_assert(!Pinout::packageGeometryVerified);
