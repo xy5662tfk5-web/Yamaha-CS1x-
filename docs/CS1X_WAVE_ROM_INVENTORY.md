@@ -37,7 +37,7 @@ Source: Yamaha QY700 Service Manual, DM block diagram, DM circuit diagram and pa
 
 The CS1x Service Manual pin table confirms that the SWP00 exposes a 24-bit Wave Memory Address Bus (MA0–MA23) and an 8-bit Wave Memory Data Bus (MD0–MD7). The code now records these interface widths. This is a physical-ROM inventory and bounded byte-access layer, **not yet the SWP00 chip-select/address map**. It deliberately does not concatenate Wave ROM 1 and Wave ROM 2, choose a chip-select boundary, reorder bytes, or infer how the H8/SWP00 address lines reach the chips. Those transformations must be recovered from the detailed DM-board schematic, verified dumps and/or CPU firmware traces.
 
-The MSM534021B datasheet specifies a 524,288-word × 8-bit mask ROM, consistent with the service-manual 4-Mbit (512-KiB) Wave ROM 2 capacity. This confirms the chip organization, not the waveform content.
+A searchable Datasheet Archive OCR entry for the exact MSM534021B part identifies it as a 524,288-word × 8-bit mask ROM, consistent with the service-manual 4-Mbit (512-KiB) Wave ROM 2 capacity (https://www.datasheetarchive.com/?q=msm534021b288-wordb724240). This is sufficient to confirm the nominal organization, but not the board pin wiring or waveform content.
 
 CRC32 is a file-integrity identifier, not proof that a dump is genuine or correctly wired. No original Yamaha ROM content is included in the tests; the tests generate synthetic patterns only to verify sizes and independent address spaces.
 
@@ -67,6 +67,6 @@ SWP00 key-on initializes the sample position to `-start`. The address is the loo
 
 Source: https://github.com/mamedev/mame/blob/master/src/devices/sound/swp00.cpp#L103-L133 and #L167-L303.
 
-## Next reverse-engineering step
+## DM-board trace ledger\n\nThe latest schematic-based trace is recorded in [CS1X_DM_WAVE_ROM_TRACE.md](CS1X_DM_WAVE_ROM_TRACE.md). It separates confirmed device/bus facts from unresolved BYTE, CE/OE, chip-select and address-window wiring. The SWP00 production map remains empty until those connections are verified.\n\n## Next reverse-engineering step
 
 Once verified ROM dumps are available, record CRC32/SHA-1/SHA-256 for each physical chip. Compare the CS1x 4 MiB Wave ROM 1 against the MAME MU10 xr709a0.ic11 image (the exact Yamaha part-number match XR709A00, CRC32 4261c0bc, SHA-1 5286b933976f9e3a9ca82523b8d591b616cf9479). The MU50 two-chip region is a secondary cross-check. Only after a physical CS1x dump matches should this candidate be treated as a verified Wave ROM 1 image; then recover the additional 512 KiB Wave ROM 2 placement and the AWM2 sample directory. Only after that should the two byte spaces be mapped into the SWP00's 24-bit read interface.
