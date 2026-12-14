@@ -298,9 +298,9 @@ The worksheet therefore retains two columns of evidence:
 
 Neither is recorded as the actual fitted board package until IC22's top marking, package lead count and pin-1 orientation are photographed on the identified DM board. The pin-to-net destinations remain blank.
 
-## Wave Row resistor-array checks: RA15 and RA16 only
+## Wave Row resistor-array candidates: RA15–RA19 (presence unresolved)
 
-A second review of the DM sheet's searchable text supports **RA15 and RA16** as the two references visible in the WAVE ROW/SWP00 address/data area. The OCR does not reliably establish RA17, RA18 or RA19 in this block; those references have been removed from this checklist until a clearer original image or physical board marking confirms them.
+Two extractions of the DM sheet disagree about the complete range. The line-by-line searchable text around the WAVE ROW/SWP00 pins appears to show **RA15 and RA16**; a separate structured description of printed page 62 summarizes the resistor-network group as **RA15–RA19**. The full-sheet image is not sharp enough to read each reference individually. Treat RA15/RA16 as readable candidates and RA17/RA18/RA19 as tentative candidates, not as confirmed populated parts. Check the actual fitted DM board and record which designators are present.
 
 The electrical parts list separately identifies:
 - RA1, RA5, RA6, RA21–RA26 = 10K × 4 (RE047100);
@@ -322,7 +322,7 @@ For the actual board, first record the RA15/RA16 top marking, package and orient
 | RA16 | | 3 | | | | |
 | RA16 | | 4 | | | | |
 
-Do not infer series termination, pull-up/down or data-lane function from the RA designators. The current text extraction only supports the labels and their placement, not their circuit purpose.
+Do not infer series termination, pull-up/down or data-lane function from the RA designators. The current text extractions support a candidate group but do not settle every label, fitted population, or circuit purpose.
 
 Sources: Yamaha CS1x Service Manual DM circuit diagram, printed p.62; electrical parts list, printed p.60.
 
