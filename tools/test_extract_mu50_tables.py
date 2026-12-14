@@ -47,6 +47,18 @@ def fixture():
     return bytes(b)
 
 
+def descriptor_for_test(attack, loop, anchor, format_byte):
+    d = bytearray(16)
+    d[1] = 60
+    d[2] = 0xFE
+    d[4:6] = attack.to_bytes(2, "big")
+    d[7:9] = loop.to_bytes(2, "big")
+    d[9:12] = anchor.to_bytes(3, "big")
+    d[12] = format_byte
+    d[14:16] = bytes((0, 127))
+    return bytes(d)
+
+
 class Mu50TableExtractorTests(unittest.TestCase):
     def test_word_order_pair_swap(self):
         self.assertEqual(swap_words(bytes.fromhex("12345678")), bytes.fromhex("34127856"))
@@ -66,65 +78,80 @@ class Mu50TableExtractorTests(unittest.TestCase):
         self.assertEqual(r["program_maps"]["program_banks"][0]["programs"][0]["voice_index"], 0)
         self.assertEqual(r["program_maps"]["program_banks"][1]["programs"][0]["voice_index"], 1)
 
-    def test_mu50_sample_format_codes_and_encoded_spans(self):
-        # These are MU50 firmware descriptor codes, not S-YXG50 TBL or SWP00
-        # format flags. The sample body includes SWP00-style interpolation
-        # guard bytes as documented by the MU50 table reverse-engineering.
-        common = bytearray(16)
-        common[1] = 60
-        common[2] = 0xFE
-        common[9:12] = (0x200).to_bytes(3, "big")
-        common[14:16] = bytes((0, 127))
+    def test_mu50_sample_format_codes_and_exact_swp00_spans(self):
+        # These are MU50 firmware descriptor codes, not S-YXG50 TBL or
+        # SWP00 register values. Byte spans mirror the actual SWP00 reader:
+        # PCM8 reads m_pos and m_pos+1; DPCM consumes m_pos+1; PCM12 selects
+        # packed word accesses by m_pos&3.
+        def descriptor(attack, loop, anchor, format_byte):
+            d = bytearray(16)
+            d[1] = 60
+            d[2] = 0xFE
+            d[4:6] = attack.to_bytes(2, "big")
+            d[7:9] = loop.to_bytes(2, "big")
+            d[9:12] = anchor.to_bytes(3, "big")
+            d[12] = format_byte
+            d[14:16] = bytes((0, 127))
+            return bytes(d)
 
-        pcm12 = bytearray(common)
-        pcm12[4:6] = (10).to_bytes(2, "big")
-        pcm12[7:9] = (14).to_bytes(2, "big")
-        pcm12[12] = 0x40 | 0x15
-        r = parse_sample_descriptor(bytes(pcm12), 0, O["samples"])
-        self.assertEqual(r["format"], "pcm12")
-        self.assertEqual(r["loop_fraction_code"], 0x15)
-        self.assertIsNone(r["dpcm_scale_exponent"])
-        self.assertEqual(r["data_start"], 0x200 - 15)
-        self.assertFalse(r["pcm12_nibble_phase_required"])
-        self.assertEqual(r["encoded_bytes_with_guard"], 42)
+        pcm12 = parse_sample_descriptor(
+            descriptor(10, 14, 0x200, 0x40 | 0x15), 0, O["samples"])
+        self.assertEqual(pcm12["format"], "pcm12")
+        self.assertEqual(pcm12["loop_phase_adjust_code"], 0x15)
+        self.assertIsNone(pcm12["dpcm_scale_exponent"])
+        self.assertEqual(pcm12["data_start"], 0x200 - 16)
+        self.assertEqual(pcm12["data_end_exclusive"], 0x200 + 24)
+        self.assertEqual(pcm12["nominal_read_span_bytes"], 40)
 
-        # Odd pre-loop counts need a nibble-phase check against an actual
-        # descriptor/render; preserve that uncertainty explicitly.
-        pcm12[4:6] = (9).to_bytes(2, "big")
-        odd = parse_sample_descriptor(bytes(pcm12), 4, O["samples"] + 64)
-        self.assertTrue(odd["pcm12_nibble_phase_required"])
+        pcm8 = parse_sample_descriptor(
+            descriptor(9, 15, 0x200, 0x80 | 0x02), 1, O["samples"] + 16)
+        self.assertEqual(pcm8["format"], "pcm8")
+        self.assertEqual(pcm8["loop_phase_adjust_code"], 0x02)
+        self.assertEqual(pcm8["data_start"], 0x200 - 9)
+        self.assertEqual(pcm8["data_end_exclusive"], 0x200 + 16)
+        self.assertEqual(pcm8["nominal_read_span_bytes"], 25)
 
-        pcm8 = bytearray(common)
-        pcm8[4:6] = (9).to_bytes(2, "big")
-        pcm8[7:9] = (15).to_bytes(2, "big")
-        pcm8[12] = 0x80 | 0x02
-        r = parse_sample_descriptor(bytes(pcm8), 1, O["samples"] + 16)
-        self.assertEqual(r["format"], "pcm8")
-        self.assertEqual(r["loop_fraction_code"], 0x02)
-        self.assertEqual(r["data_start"], 0x200 - 9)
-        self.assertEqual(r["encoded_bytes_with_guard"], 27)
+        dpcm = parse_sample_descriptor(
+            descriptor(11, 17, 0x200, 0xC0 | 0x1A), 2, O["samples"] + 32)
+        self.assertEqual(dpcm["format"], "dpcm8")
+        self.assertIsNone(dpcm["loop_phase_adjust_code"])
+        self.assertEqual(dpcm["dpcm_scale_exponent"], 6)
+        self.assertEqual(dpcm["dpcm_offset_code"], 2)
+        self.assertEqual(dpcm["dpcm_initial_offset"], -4)
+        self.assertEqual(dpcm["data_start"], 0x200 - 10)
+        self.assertEqual(dpcm["data_end_exclusive"], 0x200 + 18)
+        self.assertEqual(dpcm["nominal_read_span_bytes"], 28)
 
-        dpcm = bytearray(common)
-        dpcm[4:6] = (11).to_bytes(2, "big")
-        dpcm[7:9] = (17).to_bytes(2, "big")
-        dpcm[12] = 0xC0 | 0x1A
-        r = parse_sample_descriptor(bytes(dpcm), 2, O["samples"] + 32)
-        self.assertEqual(r["format"], "dpcm8")
-        self.assertIsNone(r["loop_fraction_code"])
-        self.assertEqual(r["dpcm_scale_exponent"], 6)
-        self.assertEqual(r["dpcm_offset_code"], 2)
-        self.assertEqual(r["dpcm_initial_offset"], -4)
-        self.assertEqual(r["data_start"], 0x200 - 11)
-        self.assertEqual(r["encoded_bytes_with_guard"], 31)
+    def test_swp00_read_footprints_match_saved_mu50_audit_vectors(self):
+        # Reference vectors read from the saved MU50 v1.05 exact SWP00
+        # source-position audit. No proprietary ROM bytes are embedded.
+        cases = [
+            # index, attack, loop, anchor, format byte, read start, read end
+            (179, 16328, 16182, 0x242786, 0xCE, 0x23E7BF, 0x2466BD),
+            (180, 32808, 21038, 0x086FCC, 0xD2, 0x07EFA5, 0x08C1FB),
+            (191, 11023, 1805, 0x28ACEC, 0x40, 0x286C54, 0x28B782),
+            (192, 0, 441, 0x07ED0A, 0x40, 0x07ED0A, 0x07EFA2),
+        ]
+        for index, attack, loop, anchor, fmt, start, end in cases:
+            row = parse_sample_descriptor(
+                descriptor_for_test(attack, loop, anchor, fmt),
+                index, O["samples"] + index * 16)
+            self.assertEqual(row["data_start"], start)
+            self.assertEqual(row["data_end_exclusive"], end)
+            self.assertEqual(row["nominal_read_span_bytes"], end - start)
 
-        reserved = bytearray(common)
-        reserved[4:6] = (11).to_bytes(2, "big")
-        reserved[7:9] = (17).to_bytes(2, "big")
-        reserved[12] = 0x00
-        r = parse_sample_descriptor(bytes(reserved), 3, O["samples"] + 48)
+    def test_reserved_mu50_sample_format_has_no_invented_read_span(self):
+        d = bytearray(16)
+        d[4:6] = (11).to_bytes(2, "big")
+        d[7:9] = (17).to_bytes(2, "big")
+        d[9:12] = (0x200).to_bytes(3, "big")
+        d[12] = 0x00
+        r = parse_sample_descriptor(bytes(d), 3, O["samples"] + 48)
         self.assertEqual(r["format"], "reserved")
-        self.assertIsNone(r["loop_fraction_code"])
+        self.assertIsNone(r["loop_phase_adjust_code"])
         self.assertEqual(r["format_code"], 0)
+        self.assertIsNone(r["data_start"])
+        self.assertIsNone(r["nominal_read_span_bytes"])
 
     def test_sample_descriptor_rejects_wrong_record_size(self):
         with self.assertRaises(ExtractionError):
@@ -153,19 +180,16 @@ class Mu50TableExtractorTests(unittest.TestCase):
             with self.assertRaises(ExtractionError):
                 audit_wave1(r, path)
 
-    def test_wave_rom_audit_reports_odd_pcm12_nibble_phase(self):
+    def test_wave_rom_audit_marks_reserved_formats_unsupported(self):
         b = bytearray(fixture())
-        p = O["samples"]
-        b[p + 4:p + 6] = (9).to_bytes(2, "big")
-        b[p + 7:p + 9] = (20).to_bytes(2, "big")
-        b[p + 12] = 0x40  # MU50 12-bit PCM with an odd pre-loop count.
+        b[O["samples"] + 12] = 0x00
         r = parse_decoded(bytes(b))
         with tempfile.TemporaryDirectory() as d:
             path = pathlib.Path(d) / "wave1.bin"
             path.write_bytes(bytes(0x400000))
             audit = audit_wave1(r, path)
-            self.assertIn(0, audit["pcm12_odd_attack_nibble_review"])
-            self.assertTrue(audit["all_ranges_in_bounds"])
+            self.assertIn(0, audit["unsupported_format_descriptors"])
+            self.assertFalse(audit["all_ranges_in_bounds"])
 
     def test_unrecognised_rom_fingerprint_is_rejected(self):
         with tempfile.TemporaryDirectory() as d:
