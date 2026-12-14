@@ -55,6 +55,14 @@ MAME's streaming-block code documents pitch as a 16-bit signed-exponent/12-bit-m
 
 The pitch conversion is generic SWP00 math. It does not discover the correct root pitch for a CS1x voice. Real zones must supply root-pitch words recovered from the AWM2 directory or measured against CS1x behavior. The test value 0x0800 is only a synthetic unity-step fixture.
 
+## Separate MU50 reference read-footprint audit
+
+The CS1x repository's `tools/extract_mu50_tables.py` now has a separate MU50 v1.05 reference path that mirrors MAME's nominal SWP00 sample reader for the MU50 16-byte firmware descriptors. It calculates DPCM, PCM8 and packed PCM12 byte intervals from the actual read operations, including PCM12's `sample_pos & 3` packed-word phase.
+
+This MU50-derived audit is documented in [MU50_V105_TABLE_EXTRACTION.md](MU50_V105_TABLE_EXTRACTION.md). It was cross-checked against the saved 1,141-descriptor MU50 footprint report and the uploaded MU50 Wave ROM reference pair.
+
+**Do not treat that result as a CS1x sample directory or physical map.** The MU50 firmware descriptor offsets are not CS1x PRE Performance metadata, and a successful 4 MiB MU50 waveform read audit does not prove how CS1x IC20 or IC21 is selected or addressed. The production `Awm2SampleMap` still requires CS1x-specific records and calibrated pitch/control data; `Swp00WaveBusMap` remains empty by default.
+
 ## Current CS1x hardware knowledge
 
 The CS1x Service Manual pin description confirms MA0–MA23 (24 address bits) and MD0–MD7 (8 data bits) on SWP00. The DM board schematic places two Wave ROM devices on the same local sound section, but the precise chip-select / address-window connectivity has not yet been read with sufficient confidence to enter a production mapping. The new API therefore leaves the map empty until a schematic-verified or dump-verified window is supplied.
