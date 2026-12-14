@@ -45,6 +45,16 @@ MAME's MU50 driver places two 2 MiB mask ROMs in a 4 MiB SWP00 region:
 
 This 4 MiB image is a useful comparison candidate for the CS1x 4 MiB Wave ROM 1 and is hash-identical to the MAME MU10 `xr709a0.ic11` image. Do not label either MU50 chip as a direct CS1x physical dump.
 
+## S-YXG50 software TBL files (comparison assets; not physical CS1x ROMs)
+
+The original S-YXG50 pair `SXGBIN41.TBL` / `SXGWAVE4.TBL` is not present in the uploaded Library or in the current project repository. Known SXG-Create fingerprints:
+- 4.1-MiB decoded pair: voice table CRC32 `32919DF0`; waveform file CRC32 `10F63E24`.
+- 2.0-MiB encrypted pair: voice table CRC32 `B23C8878`; waveform file CRC32 `BC2AA577`.
+
+The portable S-YXG50 package says the decoded resources are embedded in `syxg50.dll`. If a legally obtained DLL becomes available, `spessasus/syxg2sfe/src/convert/extract_rom.py` can extract the two RCDATA resources: identify the voice-table resource by its 17-length header, then read the associated waveform resource name at offset `0x10`. The method and the unresolved `0x5C` decoder discrepancy are documented in `docs/CS1X_S_YXG50_TBL_FORMAT_REFERENCE.md`.
+
+These software assets must never be listed as physical CS1x IC20/IC21 dumps. They are only reference material for cross-checking MU-family voice/sample metadata and software decode paths.
+
 ## Required provenance fields for each physical dump
 
 - Product and PCB revision
