@@ -19,10 +19,10 @@ struct Cs1xSc7su04felIc22Pinout {
     static constexpr std::string_view partMarking = "SC7SU04FEL";
     static constexpr std::string_view yamahaPartNumber = "X1348A00";
 
-    // The CS1x diagram gives a highest numbered pin of 6, but does not
-    // resolve the package outline or show pin 4. Zero means package pin count
-    // is deliberately unknown rather than assumed from another product.
-    static constexpr std::uint8_t packagePinCount = 0;
+    // The CS1x/S80 service-manual symbol is a six-numbered-terminal diagram.
+    // It labels 1,2,3,5,6; pin 4's function is omitted. The fitted package
+    // outline and physical footprint are still not verified on the DM board.
+    static constexpr std::uint8_t packagePinCount = 6;
     static constexpr std::uint8_t highestNumberedPinShown = 6;
     static constexpr bool exactCs1xPinDiagramVerified = true;
     static constexpr bool pin4FunctionKnown = false;
@@ -61,7 +61,7 @@ constexpr bool cs1xIc22IdentifiedPinsAreUnique() noexcept {
 }
 
 static_assert(Cs1xSc7su04felIc22Pinout::exactCs1xPinDiagramVerified);
-static_assert(Cs1xSc7su04felIc22Pinout::packagePinCount == 0);
+static_assert(Cs1xSc7su04felIc22Pinout::packagePinCount == 6);
 static_assert(!Cs1xSc7su04felIc22Pinout::pin4FunctionKnown);
 static_assert(!Cs1xSc7su04felIc22Pinout::packageGeometryVerified);
 static_assert(!Cs1xSc7su04felIc22Pinout::boardNetConnectionsVerified);
