@@ -1,6 +1,6 @@
 # Research status
 
-Last updated: 2026-12-14
+Last updated: 2026-12-15
 
 ## Project target
 
@@ -9,6 +9,15 @@ Last updated: 2026-12-14
 - Planned deliverables: AU, VST3 and Standalone; Logic Pro is the primary host for validation.
 - Priority: original Performance behavior and sound-data fidelity, not UI work.
 - No Yamaha firmware or waveform ROM images are distributed in this repository.
+
+## 2026-12-15 CS1x Main OS ROM (IC15) acquisition lead
+
+- Confirmed from the CS1x Service Manual parts list: IC15 is Yamaha part XR725C00, marking 272AV***, described as ROM 8M (MAIN). The 8-Mbit capacity is 1 MiB. It belongs to the H8 CPU main-memory path and is separate from SWP00 waveform ROMs IC20/IC21.
+- Found a physical replacement listing from Studio Supplies for CS1x V1.05 OS EPROM. It is described as one EPROM; when checked on 2026-12-15, the seller page displayed $18.99 / In stock. The seller claims fixes for system/voice-allocation/file-compatibility/UI issues and improvements to patch import and MIDI SysEx/MIDI functionality. The page says to boot while holding [0], [-], [ENTER] to display the installed version.
+- A same-seller Reverb listing repeats the one-EPROM / V1.05 description. These are acquisition leads, not two independent firmware sources.
+- Neither sales page provides a downloadable BIN/HEX, checksum, replacement EPROM's exact manufacturer/device marking, package/pinout, read voltage or dump algorithm. Do not infer that the replacement chip is marked 272AV***; that is the service-manual OEM ROM marking.
+- CS1X-MAIN remains not dumped / not verified. The listing makes physical acquisition possible, but it does not provide the firmware image. See [CS1X_MAIN_ROM_IC15.md](CS1X_MAIN_ROM_IC15.md) and [ROM_MANIFEST.md](ROM_MANIFEST.md).
+- No C++ audio engine or AU source changed in this research update.
 
 ## 2026-12-14 hardware and ROM follow-up
 
