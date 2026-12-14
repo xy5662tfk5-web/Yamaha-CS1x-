@@ -56,6 +56,21 @@ The sample-meta parser documents a 16-byte record:
 - Sample-rate/format flag, reserved byte, key split information and last-record marker.
 - The declared byte range is `loop_start - start_point_offset` through `loop_start + loop_length`.
 
+The 16-byte S-YXG50 TBL sample record must not be mistaken for the 16-byte MU50 IC7 firmware descriptor parsed by `tools/extract_mu50_tables.py`. Although the records have the same size and both contain a 24-bit loop address, their byte-12 semantics differ:
+
+| Byte(s) | S-YXG50 TBL (Madaha) | MU50 IC7 firmware (MUTable / this project) |
+|---|---|---|
+| 0 | Velocity / attenuation field | Attenuation |
+| 1–2 | Base key, fine tone | Pitch coarse, pitch fine |
+| 3–5 | Pre-loop start offset | Unused at 3; attack count at 4–5 |
+| 6–8 | Loop length | Unused at 6; loop count at 7–8 |
+| 9–11 | 24-bit loop anchor | 24-bit loop-point address |
+| 12 | Sample-rate / reader-stride flag (Madaha interpretation) | Format code in bits 7–6: 1=12-bit PCM, 2=8-bit PCM, 3=DPCM/ADPCM; 0 is reserved/unused |
+| 13 | Reserved | Unknown |
+| 14–15 | Pitch/key-end fields | Key low/high |
+
+The common record size and matching loop-address position are not evidence that the two byte-12 fields or sample encodings are interchangeable.
+
 Madaha's current waveform reader uses a distinct path depending on the high bit of the sample-rate flag: when set, it reads individual bytes; when clear, it walks two-byte groups and selects the first byte (the source comments say the second byte is an SMID index and is not used by Madaha). This is a software-engine interpretation; it must not be equated with SWP00 PCM16/PCM12/DPCM formats.
 
 The current wave-table descrambler uses initial key `0x5D`, XORs each byte with the alternating key and byte index, swaps nibbles, and complements the key for the next byte. The source still carries a TODO saying this needs testing, so treat the transformation as a candidate pending validation against a known table.
