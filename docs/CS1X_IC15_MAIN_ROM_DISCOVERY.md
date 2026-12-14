@@ -137,3 +137,11 @@ The current separate EPROM listing describes one chip and provides a boot-time v
 Sources:
 - Historical CS1X main-board listing (states OS EPROM not included): https://reverb.com/item/70047773-yamaha-cs1x-main-board-xr669
 - Separate CS1X V1.05 EPROM listing (one EPROM; seller version-check guidance): https://reverb.com/item/70057367-yamaha-cs1x-v1-05-os-eprom
+
+### Additional public EPROM-directory check — 2026-12-14
+
+A current public EPROM catalogue maintained by Alex's Piano Service says it was updated 2026-05-30 and contains 435 ROM/EPROM files across several manufacturers. Its Yamaha section includes many unrelated instruments (for example RX5, RX11, SY35, SY55, SY77, SY85, SY99, TG-33, TG500, TX802, and others), but a direct search of the catalogue page returns no `CS1x` or `Yamaha CS1` entry. This is a separate directory-level negative check; it does not rule out an unindexed file, a differently named dump, or a private archive.
+
+Source: [Alex's Piano Service — EPROM BINs](https://www.alexanderpeppe.com/eprom-bins/) (updated 2026-05-30; Yamaha catalogue excerpt and no-match result).
+
+The directory provides a public contribution route, so a future verified CS1x IC15 read could be contributed after preserving the original raw file, device provenance and SHA-256. The existing project policy remains to store provenance and hashes, not redistribute Yamaha firmware bytes in this repository.
