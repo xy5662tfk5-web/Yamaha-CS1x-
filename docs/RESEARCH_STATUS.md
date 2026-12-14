@@ -23,6 +23,7 @@ Last updated: 2026-12-15
 
 - Hardware-class comparison: ST's M27C800 is an 8-Mbit EPROM in 42-pin DIP and supports 1M×8 or 512K×16; its datasheet calls out pin compatibility with common 8-Mbit mask ROMs. Since CS1x IC15 is an 8-Mbit Main ROM on the H8/3002 D0–D15 bus, this is a plausible replacement class to ask the seller about, but no evidence yet identifies the V1.05 product as M27C800 or confirms the exact IC15 socket pinout/timing.
 - Added `tools/audit_cs1x_main_rom.py` and unit tests. It requires exactly 1 MiB, preserves the source file, hashes the untouched image, decodes the first four reset-vector bytes as a diagnostic candidate and compares raw vs adjacent-byte-swapped candidate layouts when a local reference is supplied. No actual IC15 binary exists in the repo, so this is preparation tooling, not a ROM decode result.
+- Refined IC15 replacement analysis: ST M27C800 has a confirmed PDIP-42 datasheet pinout, 512K×16 word mode / 1M×8 byte mode, /E and /G control inputs, BYTE/VPP strap and multiple access-time grades. The CS1x service manual places IC15 on the H8/3002 16-bit main-memory interface, so this is a plausible candidate family only. Exact IC15 pin mapping, BYTE/VPP level, timing and the actual V1.05 seller's device type remain unknown. Added `docs/CS1X_IC15_EPROM_COMPATIBILITY.md` with a pin table and exact seller questions.
 - No C++ audio engine or AU source changed in this research update.
 
 ## 2026-12-14 hardware and ROM follow-up
