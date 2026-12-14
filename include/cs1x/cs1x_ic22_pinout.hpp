@@ -82,6 +82,16 @@ constexpr bool cs1xIc22IdentifiedPinsAreUnique() noexcept {
     return true;
 }
 
+constexpr bool cs1xIc22ComparisonPinsAreUnique() noexcept {
+    const auto& pins = Cs1xSc7su04felIc22Pinout::comparisonPins;
+    for (std::size_t i = 0; i < pins.size(); ++i) {
+        for (std::size_t j = i + 1; j < pins.size(); ++j) {
+            if (pins[i].number == pins[j].number) return false;
+        }
+    }
+    return true;
+}
+
 static_assert(Cs1xSc7su04felIc22Pinout::exactCs1xPinDiagramVerified);
 static_assert(Cs1xSc7su04felIc22Pinout::packagePinCount == 0);
 static_assert(Cs1xSc7su04felIc22Pinout::highestNumberedTerminalShown == 6);
@@ -97,15 +107,5 @@ static_assert(cs1xIc22IdentifiedPinsAreUnique(),
               "CS1x IC22 identified schematic terminals must be unique");
 static_assert(cs1xIc22ComparisonPinsAreUnique(),
               "IC22 comparison package pins must be unique");
-
-constexpr bool cs1xIc22ComparisonPinsAreUnique() noexcept {
-    const auto& pins = Cs1xSc7su04felIc22Pinout::comparisonPins;
-    for (std::size_t i = 0; i < pins.size(); ++i) {
-        for (std::size_t j = i + 1; j < pins.size(); ++j) {
-            if (pins[i].number == pins[j].number) return false;
-        }
-    }
-    return true;
-}
 
 } // namespace cs1x
