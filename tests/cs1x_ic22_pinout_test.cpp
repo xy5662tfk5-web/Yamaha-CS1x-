@@ -8,15 +8,18 @@
 int main() {
     using Pinout = cs1x::Cs1xSc7su04felIc22Pinout;
 
-    static_assert(Pinout::packagePinCount == 5);
-    static_assert(Pinout::exactMarkingComponentPinoutVerified);
+    static_assert(Pinout::exactCs1xPinDiagramVerified);
+    static_assert(Pinout::packagePinCount == 0);
+    static_assert(Pinout::highestNumberedPinShown == 6);
+    static_assert(!Pinout::pin4FunctionKnown);
+    static_assert(!Pinout::packageGeometryVerified);
     static_assert(!Pinout::boardNetConnectionsVerified);
     static_assert(Pinout::outputIsInvertedInput);
     static_assert(Pinout::ncPin == 1);
     static_assert(Pinout::inputPin == 2);
     static_assert(Pinout::groundPin == 3);
-    static_assert(Pinout::outputPin == 4);
-    static_assert(Pinout::supplyPin == 5);
+    static_assert(Pinout::outputPin == 5);
+    static_assert(Pinout::supplyPin == 6);
 
     assert(Pinout::referenceDesignator == "IC22");
     assert(Pinout::sharedCs1xReferences == "IC3, IC22");
@@ -27,9 +30,10 @@ int main() {
     const std::array<std::string_view, 5> expectedSignals{{
         "NC", "IN", "VSS", "OUT", "VDD"
     }};
+    const std::array<std::uint8_t, 5> expectedPins{{1, 2, 3, 5, 6}};
     for (std::size_t i = 0; i < expectedSignals.size(); ++i) {
-        assert(Pinout::pinsByNumber[i].signal == expectedSignals[i]);
-        assert(Pinout::pinsByNumber[i].number == i + 1);
+        assert(Pinout::identifiedPins[i].signal == expectedSignals[i]);
+        assert(Pinout::identifiedPins[i].number == expectedPins[i]);
     }
 
     return 0;
