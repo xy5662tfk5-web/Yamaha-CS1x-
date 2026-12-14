@@ -44,6 +44,7 @@ Primary source:
 | SWP00 MD0–MD7 | Exact SWP00 package pin and bus-bit assignments from the same LSI pin table; MD is the waveform data input | Which ROM D pin reaches each MD bit; any intermediate buffering or lane transformation | Same SWP00 package-pin table and test |
 | IC20 / MX23C3210MC-12 | Service-manual identity/capacity; exact 44-pin SOP component-datasheet pinout; Byte Mode has D0–D7 and logical address pins A-1, A0–A20 | DM-board pin-to-net trace; physical BYTE strap level; CE/OE control nets; exact MA-to-address mapping | `cs1x_wave_rom_pinout.hpp`; `exactComponentPinoutVerified=true`, `boardNetConnectionsVerified=false`, `byteModeBoardStrapVerified=false` |
 | IC21 / MSM534021B | Service-manual identity; exact-marking OKI indexed record confirms 524,288 × 8, single 5 V supply, TTL compatibility and asynchronous I/O (19 address bits + 8 data bits) | Exact target package type/count/top-view and physical pin assignment; every board address/data/CE/OE connection | `cs1x_ic21_pinout_candidate.hpp` separates exact-target electrical/organization facts from unverified package pins; MSM534001E pin table is explicitly comparison-only |
+| IC22 / SC7SU04FEL | CS1x parts list identifies IC3 and IC22 as SC7SU04FEL (X1348A00), inverter; same-marking Yamaha component diagram gives 5-pin NC/IN/VSS/OUT/VDD assignment | Which IC22 input/output pins connect to WA/WD or any ROM control; actual signal polarity at the destination and any intermediate nets | `cs1x_ic22_pinout.hpp` records component pins only; `boardNetConnectionsVerified=false` |
 | IC9 / TC74HC139AF-TP1 | DM parts list assigns IC9 and confirms device family; standard dual 2-to-4 package section pins are represented | Which section is used; input and active-low enable nets; selected output(s); ROM CE/OE destination | `cs1x_board_decoder.hpp`; `boardNetAssignmentsVerified=false` |
 | IC12 / SN74HC138NSR | DM parts list assigns IC12 and confirms device family; standard 3-to-8 package pins are represented | Select/enable nets and whether any output controls IC20/IC21 or related decode | `cs1x_board_decoder.hpp`; `boardNetAssignmentsVerified=false` |
 
@@ -212,3 +213,24 @@ Evidence effect: this is a higher-quality view of the original schematic and it 
 
 Source:
 - Yamaha CS1x Service Manual, Circuit Diagram 1/2 (DM), printed p.62 / PDF p.52: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=52
+
+
+## IC22 component pinout recovered; board nets remain open — 2026-12-14
+
+The CS1x DM parts list identifies IC3 and IC22 as SC7SU04FEL (Yamaha X1348A00), inverter gates. A Yamaha CLP-120 service-manual component diagram names the same exact SC7SU04FEL marking and shows its five-terminal pin assignment:
+
+| IC22 pin | Component signal | Component-level role |
+|---:|---|---|
+| 1 | NC | No connect |
+| 2 | IN | Logic input |
+| 3 | VSS | Ground |
+| 4 | OUT | Inverted logic output |
+| 5 | VDD | Positive supply |
+
+This closes the **component-pin identification** task for IC22. The pin assignment is cross-checked from a Yamaha service manual for the same exact device marking; it is not a trace of the CS1x DM copper. In particular, no input or output is assigned to WA0–WA22, WD0–WD15, IC20/IC21 CE/OE, or SWP00 MA/MD. The new `include/cs1x/cs1x_ic22_pinout.hpp` and `tests/cs1x_ic22_pinout_test.cpp` preserve that boundary and keep `boardNetConnectionsVerified=false`.
+
+Sources:
+- Yamaha CS1x Service Manual, DM parts list: IC3,22 = SC7SU04FEL (X1348A00), inverter; circuit diagram 1/2 (DM), printed p.62 / PDF p.52: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=52
+- Yamaha CLP-120 Service Manual, IC Block Diagram, printed p.22: SC7SU04FEL (XI348A00) five-pin component diagram, NC/IN/VSS/OUT/VDD: https://www.lost-manuals.com/pdf/yamaha--clavinova-clp-120--service--ID14940.pdf#page=22
+
+Next trace action: on the CS1x DM board revision XR669C0, identify IC22 pin 2 and pin 4 by package orientation, then follow each physical net to its labels/destinations using a high-resolution crop or continuity capture. Do not convert this component pinout into a Wave ROM polarity or address transform before that trace is complete.
