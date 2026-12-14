@@ -145,3 +145,21 @@ A current public EPROM catalogue maintained by Alex's Piano Service says it was 
 Source: [Alex's Piano Service — EPROM BINs](https://www.alexanderpeppe.com/eprom-bins/) (updated 2026-05-30; Yamaha catalogue excerpt and no-match result).
 
 The directory provides a public contribution route, so a future verified CS1x IC15 read could be contributed after preserving the original raw file, device provenance and SHA-256. The existing project policy remains to store provenance and hashes, not redistribute Yamaha firmware bytes in this repository.
+
+## Archived XR669 donor-board EPROM photo — 2026-12-14
+
+A second, historical Reverb donor-board listing contains a useful physical image and an explicit seller claim that the OS EPROM was included:
+
+- Listing: [Yamaha CS1X original main board XR669 DM EPROM BIOS XR72500](https://reverb.com/en-fr/item/78987049-yamaha-cs1x-original-main-board-full-working-part-xr669-dm-eprom-bios-xr72500).
+- The seller description explicitly states "INCLUYED OS EPROM BIOS XR72500".
+- The first listing photograph shows an installed socketed DIP device with a white label reading **"CS1X YAMAHA"** and a second line whose visible ending appears to be **"72500"**. The first characters are not sharp enough to transcribe reliably; this is not a verified photograph of the full `272AV***` top marking.
+- The same photograph shows the board silkscreen approximately `XR669 A0272 DM YAMAHA`, linking the labelled OS device to a physical XR669-family board. The board image is an overview, not a close-up of the EPROM pins, package marking or IC15 reference designator.
+- The listing is ended and the seller account is now removed. It is a historical evidence source, not a currently purchasable donor or a route to a verified dump.
+
+This is stronger physical evidence than a generic board overview: it supports the existence of a replaceable, labelled CS1x OS device described by its seller as `XR72500`. It does **not** prove the device's raw internal data, exact EPROM component, byte count, full Yamaha part number, OS version or hash. The service manual still defines IC15 as `272AV*** / XR725C00`, 8 Mbit. Preserve the difference between the seller's abbreviated `XR72500` string and Yamaha's service-manual part number; do not silently normalize them.
+
+Potential follow-up path is archival retrieval/contact with the previous board owner or another owner of an XR669 board whose OS EPROM is socketed. A read becomes useful to the project only after the physical device is identified and two stable 1-MiB reads are hashed with the existing `rom_audit.py --cs1x-chip main` profile.
+
+Sources:
+- [Reverb listing and seller's OS EPROM claim](https://reverb.com/en-fr/item/78987049-yamaha-cs1x-original-main-board-full-working-part-xr669-dm-eprom-bios-xr72500)
+- [Listing image 1 — labelled chip and XR669 A0272 board](https://rvb-img.reverb.com/i/s--Lyu6BsmD--/quality=medium-low,height=800,width=800,fit=contain/ltd3hj6qvkcbmnhvsmaa.jpg)
