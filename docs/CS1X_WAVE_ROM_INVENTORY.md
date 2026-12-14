@@ -10,7 +10,7 @@ The June 1996 Yamaha CS1x Service Manual lists two separate waveform ROM devices
 | Wave ROM 2 | IC21 | XS291A00 | MSM534021B | 4 Mbit | 524,288 (512 KiB) |
 | Total | — | — | — | 36 Mbit | 4,718,592 (4.5 MiB) |
 
-The Main ROM is separate and is not part of this Wave ROM set. The DM circuit diagram (ManualsLib page 52/61) labels these two Wave ROM blocks IC20 and IC21, respectively, and shows Decoder IC9 nearby. This designator identification does not reveal the full decoder truth table or the SWP00 bus address windows. The DM component list on printed page 63 identifies IC22 as NJM78L05UA / XJ598A00 regulator, not a waveform ROM. Earlier working notes that labelled Wave ROM 2 as IC22 were incorrect; the correct reference is IC21.
+The Main ROM is separate and is not part of this Wave ROM set. The DM circuit diagram (printed page 62 / PDF page index 51) labels the two Wave ROM blocks IC20 and IC21, respectively. Its adjacent inverter block identifies IC22; the DM component list (printed page 63 / PDF page index 52) groups IC3 and IC22 as SC7SU04FEL / Yamaha X1348A00 single inverters. This is also consistent with the CS1x IC Block Diagram (printed page 18 / PDF page index 16), which gives the CS1x-specific IC22 terminal labels. An earlier sentence in this inventory incorrectly assigned the NJM78L05UA / XJ598A00 regulator to IC22; that assignment is withdrawn. The regulator must be kept separate from IC22 until its own designator is confirmed from the DM list. The correct Wave ROM 2 reference remains IC21, not IC22.
 
 ## Decoder parts and DM reference designators
 
