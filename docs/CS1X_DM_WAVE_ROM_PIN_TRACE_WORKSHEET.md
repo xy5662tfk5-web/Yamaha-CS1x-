@@ -307,9 +307,9 @@ The electrical parts list separately identifies:
 - RA2 and RA14 = 100 Ω × 4 (RE045100);
 - RA27–RA30 = 47K × 4 (RE047470).
 
-It does not list RA15 or RA16. Their schematic labels alone therefore do not prove exact resistor-array part number, ohmic value, element count, package type, or even that they are the same service-listed array family. Do not borrow the values from the other array groups.
+It does not list RA15–RA19. Their schematic/structured-extraction labels alone therefore do not prove exact resistor-array part number, ohmic value, element count, package type, or even that all five references are populated in the fitted board. Do not borrow the values from the other array groups.
 
-For the actual board, first record the RA15/RA16 top marking, package and orientation. Then trace each physical element to its two board nets using continuity with power removed. The four rows below are placeholders only; confirm actual element count before populating them.
+For the actual board, first record which of the candidate references RA15–RA19 are populated, then record each top marking, package and orientation. Trace each physical element to its two board nets using continuity with power removed. The four rows per candidate below are placeholders only; confirm actual element count before populating them.
 
 | Reference | Top marking / package / orientation | Element | Terminal A net / destination | Terminal B net / destination | Measured value / mode | Evidence |
 |---|---|---:|---|---|---|---|
@@ -321,6 +321,18 @@ For the actual board, first record the RA15/RA16 top marking, package and orient
 | RA16 | | 2 | | | | |
 | RA16 | | 3 | | | | |
 | RA16 | | 4 | | | | |
+| RA17 (tentative) | | 1 | | | | |
+| RA17 (tentative) | | 2 | | | | |
+| RA17 (tentative) | | 3 | | | | |
+| RA17 (tentative) | | 4 | | | | |
+| RA18 (tentative) | | 1 | | | | |
+| RA18 (tentative) | | 2 | | | | |
+| RA18 (tentative) | | 3 | | | | |
+| RA18 (tentative) | | 4 | | | | |
+| RA19 (tentative) | | 1 | | | | |
+| RA19 (tentative) | | 2 | | | | |
+| RA19 (tentative) | | 3 | | | | |
+| RA19 (tentative) | | 4 | | | | |
 
 Do not infer series termination, pull-up/down or data-lane function from the RA designators. The current text extractions support a candidate group but do not settle every label, fitted population, or circuit purpose.
 
