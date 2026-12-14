@@ -142,6 +142,29 @@ def compare_streams(
         "ranges_truncated": ranges_truncated,
     }
 
+def swap_adjacent_bytes_in_16bit_words(data: bytes) -> bytes:
+    """Return a diagnostic copy with byte order reversed inside each 16-bit word.
+
+    This is a dump-layout hypothesis only. It does not change files on disk and
+    must not be interpreted as evidence of the ROM BYTE strap or board wiring.
+    """
+    if len(data) % 2:
+        raise ValueError("16-bit word-byte-swap requires an even-length image")
+    swapped = bytearray(len(data))
+    swapped[0::2] = data[1::2]
+    swapped[1::2] = data[0::2]
+    return bytes(swapped)
+
+
+def digest_bytes(data: bytes) -> dict[str, str | int]:
+    return {
+        "size_bytes": len(data),
+        "crc32": f"{zlib.crc32(data) & 0xFFFFFFFF:08X}",
+        "sha1": hashlib.sha1(data).hexdigest().upper(),
+        "sha256": hashlib.sha256(data).hexdigest().upper(),
+    }
+
+
 def audit_wave1(path: pathlib.Path, reference_path: pathlib.Path | None = None) -> dict[str, object]:
     if not path.is_file():
         raise FileNotFoundError(f"Wave ROM 1 dump not found: {path}")
@@ -157,6 +180,15 @@ def audit_wave1(path: pathlib.Path, reference_path: pathlib.Path | None = None) 
         actual["crc32"] == MU10_REFERENCE["crc32"]
         and actual["sha1"] == MU10_REFERENCE["sha1"]
     )
+    # Diagnostic only: some dump paths expose a 16-bit ROM word as a byte
+    # pair in the opposite order. Keep the untouched input as the authority;
+    # this candidate transform never modifies the source file.
+    raw_image = path.read_bytes()
+    swapped_digest = digest_bytes(swap_adjacent_bytes_in_16bit_words(raw_image))
+    swapped_known_hash_match = (
+        swapped_digest["crc32"] == MU10_REFERENCE["crc32"]
+        and swapped_digest["sha1"] == MU10_REFERENCE["sha1"]
+    )
     result: dict[str, object] = {
         "file": str(path),
         "chip": {
@@ -167,10 +199,29 @@ def audit_wave1(path: pathlib.Path, reference_path: pathlib.Path | None = None) 
         "actual": actual,
         "known_reference": MU10_REFERENCE,
         "matches_known_mu10_reference_hashes": known_hash_match,
+        "diagnostic_16bit_word_byte_swap": {
+            "digest": swapped_digest,
+            "matches_known_mu10_reference_hashes": swapped_known_hash_match,
+            "transform": "swap adjacent bytes inside every 16-bit word",
+            "interpretation": (
+                "candidate-matches-after-16-bit-word-byte-swap"
+                if swapped_known_hash_match and not known_hash_match
+                else "no-diagnostic-word-byte-swap-match"
+            ),
+            "caution": (
+                "A transformed hash match only identifies a possible dump byte-order "
+                "difference. It does not prove the CS1x IC20 BYTE strap, D15/A-1 "
+                "connection, CE/OE wiring or SWP00 address map."
+            ),
+        },
         "identity_status": (
             "exact-known-reference-hash-match"
             if known_hash_match
-            else "not-an-exact-known-reference-hash-match"
+            else (
+                "known-reference-match-after-diagnostic-16bit-word-byte-swap"
+                if swapped_known_hash_match
+                else "not-an-exact-known-reference-hash-match"
+            )
         ),
     }
 
@@ -183,8 +234,15 @@ def audit_wave1(path: pathlib.Path, reference_path: pathlib.Path | None = None) 
                 f"MU10 reference must be exactly 0x{WAVE1_SIZE:X} bytes; "
                 f"got {reference_digest['size_bytes']} bytes"
             )
-        with path.open("rb") as left, reference_path.open("rb") as right:
-            comparison = compare_streams(left, right)
+        reference_image = reference_path.read_bytes()
+        comparison = compare_streams(
+            __import__("io").BytesIO(raw_image),
+            __import__("io").BytesIO(reference_image),
+        )
+        swapped_comparison = compare_streams(
+            __import__("io").BytesIO(swap_adjacent_bytes_in_16bit_words(raw_image)),
+            __import__("io").BytesIO(reference_image),
+        )
         result["provided_reference"] = {
             "file": str(reference_path),
             "digest": reference_digest,
@@ -194,6 +252,7 @@ def audit_wave1(path: pathlib.Path, reference_path: pathlib.Path | None = None) 
             ),
         }
         result["byte_comparison"] = comparison
+        result["diagnostic_16bit_word_byte_swap_comparison"] = swapped_comparison
     return result
 
 
