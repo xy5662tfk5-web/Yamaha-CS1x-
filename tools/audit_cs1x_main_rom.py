@@ -14,9 +14,6 @@ import pathlib
 import zlib
 
 MAIN_ROM_SIZE = 0x100000
-CHUNK_SIZE = 1024 * 1024
-
-
 def digest_bytes(data: bytes) -> dict[str, str | int]:
     return {
         "size_bytes": len(data),
@@ -54,7 +51,7 @@ def decode_reset_vector(data: bytes) -> dict[str, object]:
         "big_endian_u32_candidate": f"0x{value:08X}",
         "low_20_bit_candidate": f"0x{low_20:05X}",
         "low_24_bit_candidate": f"0x{low_24:06X}",
-        "low_20_bit_value_falls_inside_1mib_range": low_20 < MAIN_ROM_SIZE,
+        "low_24_bit_value_falls_inside_1mib_range": low_24 < MAIN_ROM_SIZE,
         "caution": (
             "This is a vector-byte interpretation, not proof of the CS1x "
             "CPU operating mode, chip-select window or physical ROM offset."
@@ -121,12 +118,23 @@ def audit_main_rom(
                 f"Reference Main ROM must be exactly 0x{MAIN_ROM_SIZE:X} bytes; "
                 f"got {len(reference)} bytes"
             )
+        raw_match = image == reference
+        swapped_match = swapped == reference
         report["reference_comparison"] = {
             "file": str(reference_path),
             "digest": digest_bytes(reference),
-            "raw_byte_identical": image == reference,
-            "diagnostic_word_byte_swap_identical": swapped == reference,
+            "raw_byte_identical": raw_match,
+            "diagnostic_word_byte_swap_identical": swapped_match,
         }
+        report["identity_status"] = (
+            "exact-local-reference-byte-match"
+            if raw_match
+            else (
+                "matches-local-reference-after-diagnostic-word-byte-swap"
+                if swapped_match
+                else "differs-from-local-reference"
+            )
+        )
     return report
 
 
