@@ -153,6 +153,20 @@ class Mu50TableExtractorTests(unittest.TestCase):
             with self.assertRaises(ExtractionError):
                 audit_wave1(r, path)
 
+    def test_wave_rom_audit_reports_odd_pcm12_nibble_phase(self):
+        b = bytearray(fixture())
+        p = O["samples"]
+        b[p + 4:p + 6] = (9).to_bytes(2, "big")
+        b[p + 7:p + 9] = (20).to_bytes(2, "big")
+        b[p + 12] = 0x40  # MU50 12-bit PCM with an odd pre-loop count.
+        r = parse_decoded(bytes(b))
+        with tempfile.TemporaryDirectory() as d:
+            path = pathlib.Path(d) / "wave1.bin"
+            path.write_bytes(bytes(0x400000))
+            audit = audit_wave1(r, path)
+            self.assertIn(0, audit["pcm12_odd_attack_nibble_review"])
+            self.assertTrue(audit["all_ranges_in_bounds"])
+
     def test_unrecognised_rom_fingerprint_is_rejected(self):
         with tempfile.TemporaryDirectory() as d:
             path = pathlib.Path(d) / "wrong.bin"
