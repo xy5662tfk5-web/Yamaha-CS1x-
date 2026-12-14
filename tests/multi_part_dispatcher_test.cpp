@@ -706,6 +706,58 @@ int main() {
     assert(portamentoDispatcher.noteOffMultiPart(
         0, 60, releaseSpeeds).releasedVoiceCount == 1);
 
+    // CC65 Portamento Off cancels an active glide at its current pitch.
+    assert(portamentoDispatcher.dispatchMultiPartControlChange(
+        portamentoMulti, 0, 65, 127, releaseSpeeds).accepted());
+    assert(portamentoDispatcher.dispatchMultiPartControlChange(
+        portamentoMulti, 0, 84, 60, releaseSpeeds).accepted());
+    const auto switchOffSource = portamentoDispatcher.noteOnMultiPart(
+        portamentoMulti, 0, 60, 100, true);
+    const auto switchOffDestination = portamentoDispatcher.noteOnMultiPart(
+        portamentoMulti, 0, 64, 100, true);
+    assert(switchOffSource.status == Swp00NoteOnStatus::Started);
+    assert(switchOffDestination.status == Swp00NoteOnStatus::Started);
+    const auto switchOffChannel = switchOffDestination.layers[0].channel;
+    assert(portamentoDispatcher.advanceMultiPartPortamentoFrames(50) == 1);
+    assert(portamentoDispatcher.hasActiveMultiPartPortamento());
+    const auto pitchAtSwitchOff = readPortamentoPitch(switchOffChannel);
+    assert(portamentoDispatcher.dispatchMultiPartControlChange(
+        portamentoMulti, 0, 65, 0, releaseSpeeds).accepted());
+    assert(!portamentoDispatcher.hasActiveMultiPartPortamento());
+    assert(portamentoDispatcher.advanceMultiPartPortamentoFrames(100) == 0);
+    assert(readPortamentoPitch(switchOffChannel) == pitchAtSwitchOff);
+    assert(portamentoDispatcher.noteOffMultiPart(
+        0, 64, releaseSpeeds).releasedVoiceCount == 1);
+    assert(portamentoDispatcher.noteOffMultiPart(
+        0, 60, releaseSpeeds).releasedVoiceCount == 1);
+
+    // CC121 Reset All Controllers cancels the glide and restores the
+    // destination's canonical base pitch before the next output frame.
+    assert(portamentoDispatcher.dispatchMultiPartControlChange(
+        portamentoMulti, 0, 65, 127, releaseSpeeds).accepted());
+    assert(portamentoDispatcher.dispatchMultiPartControlChange(
+        portamentoMulti, 0, 84, 60, releaseSpeeds).accepted());
+    const auto resetGlideSource = portamentoDispatcher.noteOnMultiPart(
+        portamentoMulti, 0, 60, 100, true);
+    const auto resetGlideDestination = portamentoDispatcher.noteOnMultiPart(
+        portamentoMulti, 0, 64, 100, true);
+    assert(resetGlideSource.status == Swp00NoteOnStatus::Started);
+    assert(resetGlideDestination.status == Swp00NoteOnStatus::Started);
+    const auto resetGlideChannel = resetGlideDestination.layers[0].channel;
+    assert(portamentoDispatcher.advanceMultiPartPortamentoFrames(50) == 1);
+    assert(portamentoDispatcher.hasActiveMultiPartPortamento());
+    assert(readPortamentoPitch(resetGlideChannel) != *portamentoTarget);
+    assert(portamentoDispatcher.dispatchMultiPartControlChange(
+        portamentoMulti, 0, 121, 0, releaseSpeeds).accepted());
+    assert(!portamentoDispatcher.hasActiveMultiPartPortamento());
+    assert(readPortamentoPitch(resetGlideChannel) == *portamentoTarget);
+    assert(portamentoDispatcher.advanceMultiPartPortamentoFrames(100) == 0);
+    assert(readPortamentoPitch(resetGlideChannel) == *portamentoTarget);
+    assert(portamentoDispatcher.noteOffMultiPart(
+        0, 64, releaseSpeeds).releasedVoiceCount == 1);
+    assert(portamentoDispatcher.noteOffMultiPart(
+        0, 60, releaseSpeeds).releasedVoiceCount == 1);
+
     // Without a verified curve, the same Portamento controls remain stored
     // but the new voice starts at its destination pitch immediately.
     portamentoDispatcher.setPortamentoCalibration(nullptr);
