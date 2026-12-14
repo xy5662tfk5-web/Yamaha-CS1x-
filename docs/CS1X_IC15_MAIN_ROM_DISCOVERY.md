@@ -163,3 +163,15 @@ Potential follow-up path is archival retrieval/contact with the previous board o
 Sources:
 - [Reverb listing and seller's OS EPROM claim](https://reverb.com/en-fr/item/78987049-yamaha-cs1x-original-main-board-full-working-part-xr669-dm-eprom-bios-xr72500)
 - [Listing image 1 — labelled chip and XR669 A0272 board](https://rvb-img.reverb.com/i/s--Lyu6BsmD--/quality=medium-low,height=800,width=800,fit=contain/ltd3hj6qvkcbmnhvsmaa.jpg)
+
+## IC15 host-bus context from the DM sheet — 2026-12-14
+
+The structured extraction of the original DM circuit sheet (printed p.62) places **IC15** in a separate block labelled `ROM`, distinct from the lower `WAVE ROW` block. The IC15 block is identified as an 8-Mbit ROM and shows CPU-side address labels `A0–A19`, data labels `D0–D15`, and control labels `RD` / `OE`. The H8/3002 CPU (IC11) is shown in the same central host-logic region.
+
+This is useful for reading strategy, but it is **not a package pinout**: the `A` and `D` labels are circuit-net names around the ROM block, not IC15 physical terminal numbers. The service parts list remains the controlling evidence for physical designation `272AV*** / XR725C00` and 8-Mbit capacity (1 MiB). The extracted `D0–D15` host-bus labels do not, by themselves, prove whether the custom ROM is wired as a 16-bit word device, whether some bus lanes are multiplexed, or which physical ROM terminal corresponds to each net.
+
+Therefore, when a physical IC15 is obtained, preserve the raw programmer read exactly as emitted, record the programmer's device/organization setting and byte-order mode, and compare repeated reads. Do not assume 8-bit versus 16-bit programming organization from the external CPU bus labels alone. If a transformed byte-lane or word-swapped copy is needed later, keep it separate from the untouched raw dump and record the transform.
+
+The Wave Row `WA/WD` lines and the SWP00 `MA/MD` pins are a separate sound-sample memory path. Do not feed IC15 bytes into the SWP00 sample ROM set or treat its CPU-side `A/D` lines as Wave ROM address/data.
+
+Source: Yamaha CS1x Service Manual, Circuit Diagram 1/2 (DM), printed p.62 / PDF p.52; structured extraction describes separate IC15 ROM block and IC20/IC21 Wave Row block: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=52
