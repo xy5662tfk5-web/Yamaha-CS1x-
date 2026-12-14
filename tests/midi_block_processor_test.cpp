@@ -862,6 +862,111 @@ int main() {
     assert(!glideDispatcher.hasActiveMultiPartPortamento());
     assert(readGlidePitch(glideDestinationChannel) == *glideTargetWord);
 
+    // Cancellation is also sample-frame scheduled: CC65 Off freezes the
+    // current glide pitch; CC121 cancels and restores the destination base
+    // pitch before the renderer advances another frame.
+    const auto runGlideCancellationEvent = [&](std::uint8_t controller,
+                                                std::uint8_t value,
+                                                bool expectBasePitch) {
+        auto cancelSwp = std::make_unique<Swp00>();
+        std::vector<std::uint8_t> cancelRom(256, 0xff);
+        for (std::size_t sampleIndex = 0; sampleIndex < 128; ++sampleIndex) {
+            const std::int16_t sample = (sampleIndex & 8U) ? 12000 : -12000;
+            cancelRom[sampleIndex * 2] =
+                static_cast<std::uint8_t>(sample & 0xff);
+            cancelRom[sampleIndex * 2 + 1] = static_cast<std::uint8_t>(
+                (static_cast<std::uint16_t>(sample) >> 8) & 0xff);
+        }
+        cancelSwp->set_wave_rom(std::move(cancelRom));
+        cancelSwp->write_register(0x200 + 0xbe * 2, 0x00);
+        cancelSwp->write_register(0x200 + 0xbe * 2 + 1, 0x80);
+        cancelSwp->write_register(0x200 + 0x01 * 2, 0x00);
+        cancelSwp->write_register(0x200 + 0x01 * 2 + 1, 0x80);
+
+        Swp00VoiceDispatcher cancelDispatcher(
+            *cancelSwp, voices, samples, bus);
+        cancelDispatcher.setPortamentoCalibration(&glideCalibration);
+        Swp00MidiEventQueue cancelQueue;
+        MultiModeState cancelMulti;
+
+        const auto enqueueCancelCc = [&](std::uint64_t frame,
+                                         std::uint8_t cc,
+                                         std::uint8_t ccValue) {
+            Swp00ScheduledMidiEvent event{};
+            event.type = Swp00MidiEventType::ControlChange;
+            event.absoluteFrame = frame;
+            event.midiChannel = 0;
+            event.controller = cc;
+            event.value = ccValue;
+            event.releaseSpeedByPart = partRelease;
+            assert(cancelQueue.enqueue(event));
+        };
+        enqueueCancelCc(0, 0, 63);   // Bank MSB
+        Swp00ScheduledMidiEvent cancelProgram{};
+        cancelProgram.type = Swp00MidiEventType::ProgramChange;
+        cancelProgram.absoluteFrame = 1;
+        cancelProgram.midiChannel = 0;
+        cancelProgram.value = 1;
+        assert(cancelQueue.enqueue(cancelProgram));
+        enqueueCancelCc(2, 65, 127); // Portamento On
+        enqueueCancelCc(3, 5, 20);   // 200 output frames from test curve
+
+        Swp00ScheduledMidiEvent cancelSource{};
+        cancelSource.type = Swp00MidiEventType::NoteOn;
+        cancelSource.absoluteFrame = 4;
+        cancelSource.midiChannel = 0;
+        cancelSource.note = 60;
+        cancelSource.value = 100;
+        cancelSource.releaseSpeedByPart = partRelease;
+        assert(cancelQueue.enqueue(cancelSource));
+        enqueueCancelCc(5, 84, 60);  // Source key
+
+        Swp00ScheduledMidiEvent cancelDestination{};
+        cancelDestination.type = Swp00MidiEventType::NoteOn;
+        cancelDestination.absoluteFrame = 6;
+        cancelDestination.midiChannel = 0;
+        cancelDestination.note = 64;
+        cancelDestination.value = 100;
+        cancelDestination.releaseSpeedByPart = partRelease;
+        assert(cancelQueue.enqueue(cancelDestination));
+        enqueueCancelCc(25, controller, value);
+
+        std::array<float, 64> cancelLeft{};
+        std::array<float, 64> cancelRight{};
+        const auto rendered = renderSwp00MultiPartMidiBlock(
+            *cancelSwp, cancelDispatcher, cancelQueue, cancelMulti, 0,
+            cancelLeft.data(), cancelRight.data(), cancelLeft.size(), true);
+        assert(rendered.status == Swp00MidiBlockStatus::Rendered);
+        assert(rendered.eventsProcessed == 8);
+        assert(rendered.rejectedEvents == 0);
+        assert(cancelQueue.empty());
+        assert(!cancelDispatcher.hasActiveMultiPartPortamento());
+
+        constexpr std::uint8_t destinationChannel = 1;
+        const auto pitch = static_cast<std::uint16_t>(
+            (static_cast<std::uint16_t>(cancelSwp->read_register(
+                channelRegister(0x34, destinationChannel))) << 8U) |
+            cancelSwp->read_register(channelRegister(0x35, destinationChannel)));
+        if (expectBasePitch)
+            assert(pitch == *glideTargetWord);
+        else {
+            assert(pitch != 0x0f00);
+            assert(pitch != *glideTargetWord);
+        }
+        assert(cancelDispatcher.advanceMultiPartPortamentoFrames(100) == 0);
+        const auto stablePitch = static_cast<std::uint16_t>(
+            (static_cast<std::uint16_t>(cancelSwp->read_register(
+                channelRegister(0x34, destinationChannel))) << 8U) |
+            cancelSwp->read_register(channelRegister(0x35, destinationChannel)));
+        assert(stablePitch == pitch);
+        assert(cancelDispatcher.noteOffMultiPart(
+            0, 64, partRelease).releasedVoiceCount == 1);
+        assert(cancelDispatcher.noteOffMultiPart(
+            0, 60, partRelease).releasedVoiceCount == 1);
+    };
+    runGlideCancellationEvent(65, 0, false);  // Hold pitch at CC65 Off.
+    runGlideCancellationEvent(121, 0, true);  // Reset to destination base pitch.
+
     std::cout << "SWP00 MIDI block processor tests passed.\n";
     return 0;
 }
