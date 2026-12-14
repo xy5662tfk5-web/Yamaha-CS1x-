@@ -598,3 +598,12 @@ Next evidence action: ask the seller for the actual replacement chip's marking/p
 - SysexDB lists several CS1x single-patch SysEx files, but its FileProvider links redirect to login; no sample file was downloaded or decoded. Real hardware captures are still needed.
 - Python reverse-engineering CI passed on Python 3.11 and 3.12 at commit `47607e8322fc28b0e45038a112c898775794e630`: 68/68 tests in each job. Workflow: https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/49378345670.
 - No Performance voice/audio code was changed because no per-Layer Porta Switch storage has been verified. Multi frame-based Portamento and CC65/CC121 cancellation remain unchanged.
+
+### MDK.CAB / MAME Yamaha comparison pass (2026-12-15)
+
+- Identified MDK.CAB as a browsable MAME 0.289 ROM/machine catalogue. It indexes MU10, MU50 and QS300; it does not expose a CS1x-specific MAME machine entry or a CS1x IC15 dump in this pass.
+- MU10 MAME ROM metadata confirmed: `xs289a0.ic07` is a 512-KiB Main ROM (CRC32 `6438c5a7`, SHA-1 `4c2bb0c53a756d64cf6315b85642cab3b86e39fc`), labelled Ver0.05 94-Nov-24 and loaded `ROM_LOAD16_WORD_SWAP`; `xr709a0.ic11` is a 4-MiB SWP00 ROM (CRC32 `4261c0bc`, SHA-1 `5286b933976f9e3a9ca82523b8d591b616cf9479`).
+- MAME MU10 address map: Main ROM `000000–07FFFF`, SWP00 registers `400000–4007FF`, 32-KiB RAM `600000–607FFF`; SWP00-local wave region `000000–3FFFFF`. This is an emulator reference, not the CS1x physical map.
+- MAME MU50 source documents BIOS alternatives v1.05 (`xr174c0.ic7`, CRC32 `902520a4`), v1.04 (`yamaha_mu50.bin`, `507168ad`) and v1.02 (`xq332e0.bin`, `6fe5bdf5`), all 512 KiB. These are MU50 H8/3003 ROMs; **MU50 v1.05 is not CS1x V1.05 / IC15**.
+- QS300 MAME driver configures two H8/3002 CPUs at 16 MHz, one SWP00 and external MIDI through SCI0; its 4-MiB SWP00 region uses the same two 2-MiB ROMs as MU50, with exact CRC/SHA-1 matches. This is a second host/device comparison but the QS300 dual-CPU and memory map are not transferred to CS1x.
+- Full report: `docs/MDK_CAB_MAME_YAMAHA_ROM_INDEX.md`. No ROM binaries were downloaded or added; this pass records public metadata and source declarations only.
