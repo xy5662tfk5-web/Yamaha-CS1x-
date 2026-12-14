@@ -143,7 +143,34 @@ Useful links:
 - https://tat.midishow.com/t/topic/44439
 - https://gist.github.com/senseab/545ef2745a2c8cfbfd60540dd48ca343
 
-## 7. Boundaries for the CS1x reconstruction
+## 7. Resource extraction from the portable S-YXG50 DLL
+
+A second independent tool, [spessasus/syxg2sfe](https://github.com/spessasus/syxg2sfe), includes `src/convert/extract_rom.py`. It extracts the original two TBL resources from a user-supplied 32-bit `syxg50.dll` with PE resource parsing:
+
+1. Enumerate PE resource entries and read each resource's bytes.
+2. Identify the voice-table resource by checking that it is longer than `0x64` and that the sum of the 17 little-endian DWORD lengths at `0x20..0x63`, plus the 100-byte header, equals the resource length.
+3. Read the associated waveform-resource name from the voice-table header at `0x10..0x1F`.
+4. Extract both resources as `voice.tbl` and `wave.pcm`; record resource names and the loaded waveform resource base address in `resources.json`.
+
+The script comments that the original resources are named `SXGBIN41.TBL` / `SXGWAVE4.TBL`, while converted MU50 builds may name them `SXGMU50A1.TBL` / `SXGMU50A1.UPCM`. This is the most direct reproducible path for obtaining the exact original table pair once a legally obtained copy of the DLL is available. The repo does **not** include the DLL or either Yamaha resource.
+
+Source: https://github.com/spessasus/syxg2sfe/blob/master/src/convert/extract_rom.py
+
+## 8. Known CRC32 fingerprints
+
+SXG-Create's `utility/dataCRCs.py` records these reference fingerprints:
+
+| Variant | Voice table CRC32 | Wave file CRC32 | State |
+|---|---:|---:|---|
+| S-YXG50 2.0 MB | `B23C8878` | `BC2AA577` | Encrypted |
+| S-YXG50 4.1 MB | `32919DF0` | `10F63E24` | Decrypted |
+| Vampire.dll / BSM | `6D4930CC` | `8E49DE70` | Separate derivative format |
+
+These checksums are more reliable than filenames. When a candidate pair becomes available, calculate CRC32 for both files before attempting decoding or comparing sample addresses. A decrypted-looking file with the wrong checksum should not be silently accepted as the reference pair.
+
+Source: https://github.com/Soundshock/SXG-Create/blob/main/dataCRCs.py
+
+## 9. Boundaries for the CS1x reconstruction
 
 This evidence can support future software-side comparison of MU-family voices, sample zones, loop metadata and sample conversion. It cannot establish:
 - CS1x-specific PRE Performance voice records or layer control values.
