@@ -78,3 +78,13 @@ The separate CS1x project reference bundle contains a 4 MiB Wave ROM 1 candidate
 Do not use MU50 tables to mark CS1x Performance selectors such as LD_MegaHook as playable. Existing AWM2/SWP00 loaders must continue to reject missing sample, pitch or control calibration instead of inventing it. The production `Swp00WaveBusMap` remains empty until the CS1x physical chip-select/address windows are schematic-verified or dump-verified.
 
 No Yamaha ROM image, firmware binary, waveform bytes or extracted full table JSON is committed. Keep legally obtained images local; add only hashes and provenance to the ROM manifest.
+
+
+## MAME source verification of MU50 firmware versions (2026-12-15)
+
+The MAME MU50 driver independently declares three BIOS choices:
+- v1.05: `xr174c0.ic7`, 512 KiB, CRC32 `902520A4`, SHA-1 `9ca892920598f9fdf08544dac4c0e54e7d46ee3c`.
+- v1.04: `yamaha_mu50.bin`, 512 KiB, CRC32 `507168AD`, SHA-1 `58c41f10d292cac35ef0e8f93029fbc4685df586`.
+- v1.02: `xq332e0.bin`, 512 KiB, CRC32 `6FE5BDF5`, SHA-1 `74bb630f8cc575e059cc52cd43b3310e09f26a49`.
+
+These are **MU50** H8/3003 CPU ROM alternatives and are not CS1x IC15 firmware. The project parser remains explicitly MU50-v1.05-specific; do not infer that CS1x uses the same revision or binary. See [MDK_CAB_MAME_YAMAHA_ROM_INDEX.md](MDK_CAB_MAME_YAMAHA_ROM_INDEX.md).
