@@ -549,3 +549,12 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - Tests cover Poly Single same-note retrigger and FIFO Note Off consumption, Multi duplicate-key independent voices, and CC120 followed by both held Mono Note Offs without fallback resurrection.
 - Release CI: 15/15 CTest passed at commit 06e4acdfdabfca915001c7099b7c97282ea01f7e; workflow https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/46737430995 .
 - Portamento Switch/Time/Control CC state is already parsed and retained; continuous pitch glide is still not implemented. It remains separate from Mono and Same Note voice assignment.
+
+
+## Seller contact and public dump status (checked 2026-12-15)
+
+Studio Supplies' official Contact page exposes a contact form and lists `shop@studio.supplies` for order-update communication. Use the contact form or verify that address on the seller's website before sending product questions: https://www.studio.supplies/contact/
+
+The Gearspace thread specifically requesting a CS1x IC15 8-Mbit firmware dump remains at **0 replies** when checked 2026-12-15. The request is dated 2026-09-26 and explicitly distinguishes IC15 main firmware from waveform ROMs. No public IC15 binary has been located in this check: https://gearspace.com/threads/yamaha-cs1x-firmware-dump.1469082/
+
+Next evidence action: ask the seller for the actual replacement chip's marking/package and an optional raw 1-MiB dump with checksum. Do not claim that a file exists or that the listing's V1.05 binary has been verified.
