@@ -22,7 +22,10 @@ struct Cs1xSc7su04felIc22Pinout {
     // The CS1x/S80 schematic symbol uses terminal numbers up to 6 and labels
     // 1,2,3,5,6; terminal 4 is omitted. Other Yamaha manuals show a five-pin
     // variant with different numbering for the same text marking, so this
-    // diagram must not be treated as proof of the fitted physical package. Other Yamaha service manuals for the same SC7SU04FEL marking show the conventional five-pin assignment (OUT=4, VDD=5), and parts-catalogue records describe SOT-153/SOT-23. Keep that as an explicit comparison candidate until the fitted IC22 package and board revision are inspected.
+    // diagram must not be treated as proof of the fitted physical package.
+// Other Yamaha service manuals for the same SC7SU04FEL marking show the
+// conventional five-pin assignment (OUT=4, VDD=5). Keep it as a comparison
+// candidate until the fitted IC22 package and board revision are inspected.
     static constexpr std::uint8_t packagePinCount = 0; // not established
     static constexpr std::uint8_t highestNumberedTerminalShown = 6;
     static constexpr bool exactCs1xPinDiagramVerified = true;
@@ -60,6 +63,13 @@ struct Cs1xSc7su04felIc22Pinout {
     inline static constexpr std::array<Pin, 5> identifiedPins{{
         {"NC", 1}, {"IN", 2}, {"VSS", 3}, {"OUT", 5}, {"VDD", 6}
     }};
+
+    // Related Yamaha drawings' five-lead comparison pinout. This separate
+    // array prevents the candidate mapping from being confused with the
+    // CS1x schematic terminal labels above.
+    inline static constexpr std::array<Pin, 5> comparisonPins{{
+        {"NC", 1}, {"IN", 2}, {"VSS", 3}, {"OUT", 4}, {"VDD", 5}
+    }};
 };
 
 constexpr bool cs1xIc22IdentifiedPinsAreUnique() noexcept {
@@ -84,6 +94,18 @@ static_assert(!Cs1xSc7su04felIc22Pinout::pin4FunctionKnown);
 static_assert(!Cs1xSc7su04felIc22Pinout::packageGeometryVerified);
 static_assert(!Cs1xSc7su04felIc22Pinout::boardNetConnectionsVerified);
 static_assert(cs1xIc22IdentifiedPinsAreUnique(),
-              "CS1x IC22 identified package pins must be unique");
+              "CS1x IC22 identified schematic terminals must be unique");
+static_assert(cs1xIc22ComparisonPinsAreUnique(),
+              "IC22 comparison package pins must be unique");
 
 } // namespace cs1x
+
+constexpr bool cs1xIc22ComparisonPinsAreUnique() noexcept {
+    const auto& pins = Cs1xSc7su04felIc22Pinout::comparisonPins;
+    for (std::size_t i = 0; i < pins.size(); ++i) {
+        for (std::size_t j = i + 1; j < pins.size(); ++j) {
+            if (pins[i].number == pins[j].number) return false;
+        }
+    }
+    return true;
+}
