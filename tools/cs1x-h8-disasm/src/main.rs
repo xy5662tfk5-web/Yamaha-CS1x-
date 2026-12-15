@@ -166,8 +166,8 @@ fn parse_options() -> Result<Options, String> {
                 let value = args.next()
                     .ok_or_else(|| "--h8-mode requires 1, 2, 3 or 4".to_string())?;
                 let parsed = parse_number(&value)?;
-                if !(1..=4).contains(&parsed) {
-                    return Err("--h8-mode must be 1, 2, 3 or 4".to_string());
+                if parsed != 3 && parsed != 4 {
+                    return Err("--h8-mode must be 3 or 4 for the H8/300H Advanced-mode startup scan".to_string());
                 }
                 h8_mode = Some(parsed as u8);
             }
@@ -214,7 +214,7 @@ fn parse_options() -> Result<Options, String> {
         return Err("--cs1x-init-report cannot be combined with --range".to_string());
     }
     if cs1x_init_report && h8_mode.is_none() {
-        return Err("--cs1x-init-report requires --h8-mode 1|2|3|4 after the board mode is measured".to_string());
+        return Err("--cs1x-init-report requires --h8-mode 3|4 after the board mode is measured".to_string());
     }
     if h8_mode.is_some() && !cs1x_init_report {
         return Err("--h8-mode is only valid with --cs1x-init-report".to_string());
@@ -706,7 +706,7 @@ fn run() -> Result<(), String> {
         let disassembly = render_reachable(&image, entry, &header)?;
         if options.cs1x_init_report {
             let mode = options.h8_mode
-                .ok_or_else(|| "--cs1x-init-report requires --h8-mode 1|2|3|4".to_string())?;
+                .ok_or_else(|| "--cs1x-init-report requires --h8-mode 3|4".to_string())?;
             let register_report = render_cs1x_init_register_report(&image, entry, mode)?;
             format!("{disassembly}\n\n{register_report}")
         } else {
