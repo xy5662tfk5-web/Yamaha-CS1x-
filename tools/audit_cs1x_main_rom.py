@@ -30,6 +30,19 @@ H8_3002_RESET_CS_DIRECTION = {
     "CS3": "input",
 }
 
+# Physical pin numbers from the Yamaha CS1x service manual LSI pin table.
+# Mode codes below are conventionally written MD2:MD1:MD0; this map makes
+# the actual package-pin order explicit for bench measurements.
+H8_3002_PACKAGE_PINS = {
+    "MD0": {"pin": 75, "function": "mode_select_input", "bit_position": 0},
+    "MD1": {"pin": 76, "function": "mode_select_input", "bit_position": 1},
+    "MD2": {"pin": 77, "function": "mode_select_input", "bit_position": 2},
+    "A20": {"pin": 2, "function": "address_output"},
+    "A21": {"pin": 1, "function": "address_output"},
+    "A22": {"pin": 100, "function": "address_output"},
+    "A23": {"pin": 99, "function": "address_output"},
+}
+
 H8_3002_MODES = {
     1: {"md_pins": "001", "address_space_bytes": 0x100000,
         "area_size_bytes": 0x20000,
@@ -44,6 +57,24 @@ H8_3002_MODES = {
         "area_size_bytes": 0x200000,
         "initial_bus_width_bits": 16, "initial_abwcr": "0x00"},
 }
+
+
+def infer_h8_mode_from_md_pins(md0: int, md1: int, md2: int) -> int:
+    """Infer a documented external-memory H8/3002 mode from sampled pin levels.
+
+    Arguments follow the CS1x package-pin names, not the conventional printed
+    bit-string order: MD0 is IC11 pin 75, MD1 pin 76, MD2 pin 77.
+    """
+    levels = {"MD0": md0, "MD1": md1, "MD2": md2}
+    if any(value not in (0, 1) for value in levels.values()):
+        raise ValueError("MD0, MD1 and MD2 levels must each be 0 or 1")
+    code = f"{md2}{md1}{md0}"  # conventional MD2:MD1:MD0 order
+    for mode, spec in H8_3002_MODES.items():
+        if spec["md_pins"] == code:
+            return mode
+    raise ValueError(
+        f"MD2:MD1:MD0={code} is not one of the documented external-memory modes 1-4"
+    )
 
 
 def digest_bytes(data: bytes) -> dict[str, str | int]:
@@ -100,6 +131,10 @@ def describe_h8_areas(mode: int) -> list[dict[str, object]]:
 def decode_reset_vector(
     data: bytes,
     h8_mode: int | None = None,
+    *,
+    md0: int | None = None,
+    md1: int | None = None,
+    md2: int | None = None,
 ) -> dict[str, object]:
     """Report reset-vector interpretation for the four HD6413002 modes.
 
@@ -119,6 +154,26 @@ def decode_reset_vector(
     if h8_mode is not None and h8_mode not in H8_3002_MODES:
         raise ValueError("h8_mode must be one of 1, 2, 3 or 4")
 
+    supplied_md = (md0, md1, md2)
+    measured_md_pin_levels = None
+    if any(value is not None for value in supplied_md):
+        if not all(value is not None for value in supplied_md):
+            raise ValueError("provide all three measured strap levels: --md0, --md1 and --md2")
+        inferred_mode = infer_h8_mode_from_md_pins(md0, md1, md2)  # type: ignore[arg-type]
+        if h8_mode is not None and h8_mode != inferred_mode:
+            raise ValueError(
+                f"--h8-mode {h8_mode} conflicts with measured MD pin levels (Mode {inferred_mode})"
+            )
+        h8_mode = inferred_mode
+        measured_md_pin_levels = {
+            "MD0": {"package_pin": 75, "level": md0},
+            "MD1": {"package_pin": 76, "level": md1},
+            "MD2": {"package_pin": 77, "level": md2},
+            "conventional_code_md2_md1_md0": f"{md2}{md1}{md0}",
+            "derived_mode": inferred_mode,
+            "measurement_note": "Levels are supplied by the caller; this tool does not measure the hardware.",
+        }
+
     raw = data[:4]
     value = int.from_bytes(raw, byteorder="big", signed=False)
     low_20 = value & 0xFFFFF
@@ -127,6 +182,13 @@ def decode_reset_vector(
     mode_details: dict[str, object] = {}
     for mode, spec in H8_3002_MODES.items():
         details = dict(spec)
+        md2_level, md1_level, md0_level = (int(bit) for bit in spec["md_pins"])
+        details["md_pin_levels_at_ic11"] = {
+            "MD0": {"package_pin": 75, "level": md0_level},
+            "MD1": {"package_pin": 76, "level": md1_level},
+            "MD2": {"package_pin": 77, "level": md2_level},
+            "conventional_code_md2_md1_md0": spec["md_pins"],
+        }
         details["address_space_hex"] = f"0x{spec['address_space_bytes']:X}"
         details["area_windows"] = describe_h8_areas(mode)
         details["chip_select_outputs"] = ["CS0", "CS1", "CS2", "CS3"]
@@ -168,15 +230,21 @@ def decode_reset_vector(
 
     return {
         "raw_bytes_hex": raw.hex().upper(),
+        "h8_3002_package_pinout_cs1x": H8_3002_PACKAGE_PINS,
+        "measured_md_pin_levels": measured_md_pin_levels,
         "big_endian_u32_candidate": f"0x{value:08X}",
         "h8_24bit_pc_candidate": f"0x{low_24:06X}",
         "low_20_bit_candidate": f"0x{low_20:05X}",
         "all_h8_3002_modes": mode_details,
         "selected_h8_mode": selected_mode,
         "cs1x_mode_strap": (
-            f"Mode {h8_mode} selected by caller; must be verified against actual MD2-MD0 board straps."
-            if h8_mode is not None else
-            "Unknown; report all four possibilities and measure MD2-MD0 on the actual board."
+            f"Mode {h8_mode} derived from the caller-supplied MD0/MD1/MD2 pin levels."
+            if measured_md_pin_levels is not None else
+            (
+                f"Mode {h8_mode} selected by caller; must be verified against actual MD2-MD0 board straps."
+                if h8_mode is not None else
+                "Unknown; report all four possibilities and measure IC11 pins 75/76/77 (MD0/MD1/MD2)."
+            )
         ),
         "abwcr_note": (
             "Initial bus width follows the mode table. ABWCR can select 8-bit or 16-bit "
@@ -196,6 +264,9 @@ def audit_main_rom(
     path: pathlib.Path,
     reference_path: pathlib.Path | None = None,
     h8_mode: int | None = None,
+    md0: int | None = None,
+    md1: int | None = None,
+    md2: int | None = None,
 ) -> dict[str, object]:
     if not path.is_file():
         raise FileNotFoundError(f"CS1x IC15 dump not found: {path}")
@@ -229,10 +300,14 @@ def audit_main_rom(
             "ff_fraction": ff_count / len(image),
             "distinct_byte_values": len(set(image)),
         },
-        "h8_reset_vector": decode_reset_vector(image, h8_mode),
+        "h8_reset_vector": decode_reset_vector(
+            image, h8_mode, md0=md0, md1=md1, md2=md2
+        ),
         "diagnostic_16bit_word_byte_swap": {
             "digest": digest_bytes(swapped),
-            "reset_vector": decode_reset_vector(swapped, h8_mode),
+            "reset_vector": decode_reset_vector(
+                swapped, h8_mode, md0=md0, md1=md1, md2=md2
+            ),
             "transform": "swap each adjacent byte pair in memory only",
             "caution": (
                 "Diagnostic layout hypothesis only. It does not establish "
@@ -279,13 +354,22 @@ def main() -> int:
     parser.add_argument("--reference", type=pathlib.Path,
                         help="optional local 1 MiB reference image")
     parser.add_argument("--h8-mode", type=int, choices=(1, 2, 3, 4),
-                        help="measured HD6413002 mode strap; omit while MD2-MD0 are unknown")
+                        help="measured HD6413002 mode; omit while MD2-MD0 are unknown")
+    parser.add_argument("--md0", type=int, choices=(0, 1),
+                        help="measured logic level at IC11 pin 75 (MD0)")
+    parser.add_argument("--md1", type=int, choices=(0, 1),
+                        help="measured logic level at IC11 pin 76 (MD1)")
+    parser.add_argument("--md2", type=int, choices=(0, 1),
+                        help="measured logic level at IC11 pin 77 (MD2)")
     parser.add_argument("--json", type=pathlib.Path,
                         help="optional path to write the JSON report")
     args = parser.parse_args()
 
     try:
-        report = audit_main_rom(args.rom, args.reference, args.h8_mode)
+        report = audit_main_rom(
+            args.rom, args.reference, args.h8_mode,
+            md0=args.md0, md1=args.md1, md2=args.md2
+        )
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
 
