@@ -107,3 +107,11 @@ The CS1x v1.05 OS EPROM listing describes a **single physical EPROM** and docume
 The user's inspected uploaded archive audit also contains no CS1x IC15 image: its identified CPU firmware files are MU50 BIOS alternatives, not CS1x firmware. Do not use any of those MU50 BIOS images as the CS1x main ROM.
 
 Practical consequence: without a genuine IC15 dump, firmware-driven discovery of the H8 bus-controller registers and startup access sequence cannot be completed from the current files. The remaining route is either (a) obtain a readout from a real CS1x IC15 / v1.05 EPROM, or (b) finish a fully manual schematic net trace and keep uncertain H8 chip-select area boundaries provisional.
+
+## 11. H8/3002 operating-mode constraint
+
+The Renesas HD6413002 hardware manual confirms four external modes: Mode 1 = 1 MiB / 8-bit initial bus; Mode 2 = 1 MiB / 16-bit; Mode 3 = 16 MiB / 8-bit; Mode 4 = 16 MiB / 16-bit. The initial ABWCR values are FFh in Modes 1/3 and 00h in Modes 2/4. ABWCR can subsequently choose 8- or 16-bit access independently per area.
+
+This has a direct implication for memory-map hypotheses: **if** a physical trace proves SRAM at CPU address 0x200000 or SWP00 at 0x400000, Modes 1/2 cannot be used because they only expose a 1-MiB external address space. The CS1x would need Mode 3 or 4. Those candidate windows are not yet physically confirmed, so the mode itself remains unknown.
+
+The ROM audit tool now reports all four H8/3002 modes and accepts an optional measured `--h8-mode` flag. Do not select the flag until MD2-MD0 are measured on the actual CS1x board. Full analysis: [CS1x H8/3002 mode and reset analysis](CS1X_H8_3002_MODE_AND_RESET_ANALYSIS.md).
