@@ -14,6 +14,22 @@ import pathlib
 import zlib
 
 MAIN_ROM_SIZE = 0x100000
+
+# Port 8 multiplexed chip-select pins from the HD6413002 hardware manual.
+# Bit masks correspond to the P8DDR register, not to external address bits.
+H8_3002_CS_PINS = {
+    "CS0": {"port_pin": "P8_4", "p8ddr_mask": "0x10", "active_level": "low"},
+    "CS1": {"port_pin": "P8_3", "p8ddr_mask": "0x08", "active_level": "low"},
+    "CS2": {"port_pin": "P8_2", "p8ddr_mask": "0x04", "active_level": "low"},
+    "CS3": {"port_pin": "P8_1", "p8ddr_mask": "0x02", "active_level": "low"},
+}
+H8_3002_RESET_CS_DIRECTION = {
+    "CS0": "output",
+    "CS1": "input",
+    "CS2": "input",
+    "CS3": "input",
+}
+
 H8_3002_MODES = {
     1: {"md_pins": "001", "address_space_bytes": 0x100000,
         "area_size_bytes": 0x20000,
@@ -47,6 +63,21 @@ def swap_adjacent_bytes_in_16bit_words(data: bytes) -> bytes:
     result[0::2] = data[1::2]
     result[1::2] = data[0::2]
     return bytes(result)
+
+
+def describe_h8_chip_selects() -> dict[str, object]:
+    """Return the H8/3002 CS pin/DDR mapping and hardware reset direction."""
+    return {
+        name: {
+            **spec,
+            "direction_after_reset": H8_3002_RESET_CS_DIRECTION[name],
+            "enabled_after_reset": H8_3002_RESET_CS_DIRECTION[name] == "output",
+            "ddr_write_required_after_reset": (
+                H8_3002_RESET_CS_DIRECTION[name] != "output"
+            ),
+        }
+        for name, spec in H8_3002_CS_PINS.items()
+    }
 
 
 def describe_h8_areas(mode: int) -> list[dict[str, object]]:
@@ -99,6 +130,7 @@ def decode_reset_vector(
         details["address_space_hex"] = f"0x{spec['address_space_bytes']:X}"
         details["area_windows"] = describe_h8_areas(mode)
         details["chip_select_outputs"] = ["CS0", "CS1", "CS2", "CS3"]
+        details["chip_select_pin_and_reset_direction"] = describe_h8_chip_selects()
         details["main_rom_1mib_capacity_fits_one_cs0_area"] = (
             MAIN_ROM_SIZE <= spec["area_size_bytes"]
         )
@@ -122,6 +154,7 @@ def decode_reset_vector(
             "address_space_hex": f"0x{spec['address_space_bytes']:X}",
             "area_windows": describe_h8_areas(h8_mode),
             "chip_select_outputs": ["CS0", "CS1", "CS2", "CS3"],
+            "chip_select_pin_and_reset_direction": describe_h8_chip_selects(),
             "main_rom_1mib_capacity_fits_one_cs0_area": (
                 MAIN_ROM_SIZE <= spec["area_size_bytes"]
             ),
@@ -148,7 +181,8 @@ def decode_reset_vector(
         "abwcr_note": (
             "Initial bus width follows the mode table. ABWCR can select 8-bit or 16-bit "
             "access independently for each external area after reset. H8/3002 areas are "
-            "128 KiB in Modes 1/2 and 2 MiB in Modes 3/4; CS0-CS3 select Areas 0-3."
+            "128 KiB in Modes 1/2 and 2 MiB in Modes 3/4; CS0-CS3 select Areas 0-3. "
+            "CS0 is output after reset; CS1-CS3 require their Port 8 DDR bits to be set."
         ),
         "caution": (
             "The raw bytes and big-endian value are diagnostic candidates. This report "
