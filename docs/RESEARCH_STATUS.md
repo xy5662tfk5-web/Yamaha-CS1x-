@@ -607,3 +607,13 @@ Next evidence action: ask the seller for the actual replacement chip's marking/p
 - MAME MU50 source documents BIOS alternatives v1.05 (`xr174c0.ic7`, CRC32 `902520a4`), v1.04 (`yamaha_mu50.bin`, `507168ad`) and v1.02 (`xq332e0.bin`, `6fe5bdf5`), all 512 KiB. These are MU50 H8/3003 ROMs; **MU50 v1.05 is not CS1x V1.05 / IC15**.
 - QS300 MAME driver configures two H8/3002 CPUs at 16 MHz, one SWP00 and external MIDI through SCI0; its 4-MiB SWP00 region uses the same two 2-MiB ROMs as MU50, with exact CRC/SHA-1 matches. This is a second host/device comparison but the QS300 dual-CPU and memory map are not transferred to CS1x.
 - Full report: `docs/MDK_CAB_MAME_YAMAHA_ROM_INDEX.md`. No ROM binaries were downloaded or added; this pass records public metadata and source declarations only.
+
+
+### IC21 MSM534021B organization and Wave ROM 2 audit (2026-12-15)
+
+- CS1x Service Manual parts list confirms IC21 = Yamaha XS291A00 / OKI MSM534021B, ROM 4M (WAVE2), qty 1. The available OKI datasheet record describes MSM534021B as 524,288 words × 8 bits, single 5.0-V supply, TTL-compatible. This confirms the device's logical 512-KiB capacity and 8-bit width; exact package pin numbers are not yet verified.
+- Its 8-bit output organization is logically consistent with SWP00 MD0–MD7, but does not prove the physical data-lane wiring, MA0–MA18 order, decoder output or CE/OE polarity. IC21's SWP00 base and complete chip-select map remain unresolved.
+- Added docs/CS1X_WAVE2_MSM534021B_DOSSIER.md with evidence, open hardware questions and raw-dump workflow.
+- Extended tools/compare_cs1x_wave1_reference.py: IC21 audit now includes byte histogram, distinct-value count, Shannon entropy, zero/FF counts and a uniform-fill warning. All-0xFF/all-0x00 512-KiB images are tagged uniform-fill-pattern-placeholder-suspected instead of size-valid-content-not-yet-catalogued.
+- Added tests for all-0xFF placeholder detection and a non-uniform 256-value test image. This is a plausibility check only; it does not certify a non-uniform dump as genuine.
+- Primary evidence: CS1x service parts list https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=60 ; OKI datasheet record https://www.datasheetarchive.com/?q=msm534021b288-wordb724240 .
