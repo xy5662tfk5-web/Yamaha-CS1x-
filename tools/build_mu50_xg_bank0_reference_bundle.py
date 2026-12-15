@@ -225,10 +225,11 @@ def build(input_zip,output):
         f"wave_rom_2_crc32=0x{crc32(wave2):08X}\n"
         "performance=performance.syx\nwave_windows=wave_windows.psv\nsamples=samples.psv\nvoices=voices.psv\n"
         "release_by_layer=0x35,0x35,0x35,0x35\n"
-        "release_by_part="+",".join(["0x35"]*16)+"\n",encoding="utf-8")
-         "dsp_preview=hall_chorus\n"
-         "dsp_preview_mix=28\n"
-         "dsp_preview_provenance=software_preview_post_swp00_not_native_meg\n"
+        "release_by_part="+",".join(["0x35"]*16)+"\n"
+        "dsp_preview=hall_chorus\n"
+        "dsp_preview_mix=28\n"
+        "dsp_preview_provenance=software_preview_post_swp00_not_native_meg\n",
+        encoding="utf-8")
     (output/"wave_windows.psv").write_text(
         "# Hypothesis only; IC20 bus base/CE not traced.\n"
         "# chip|busBase|chipOffset|length|evidence|sourceNote\n"
