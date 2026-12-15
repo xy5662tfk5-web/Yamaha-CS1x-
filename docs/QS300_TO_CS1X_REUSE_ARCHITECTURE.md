@@ -139,3 +139,24 @@ These span different waveform groups and provide a good first regression suite. 
 6. Use CS1x captures and board-specific firmware to replace only the model-specific adapter layer.
 
 The design avoids two dead ends: copying the QS300 machine wholesale into CS1x, and continuing to use MU50 as the only source of voice/sample tables. QS300 is now the reference host and voice architecture; CS1x remains the product being built.
+
+
+## Implementation status — first data bridge now exists
+
+The first two QS300 data adapters are now in the repository:
+
+- `tools/extract_qs300_awm2_tables.py`: validates the QS300 SubCPU ROM, reads the 1,141 descriptors and 247 Wave Number pointers from QS300-specific offsets, and optionally compares both arrays with MU50 v1.05.
+- `tools/import_qs300_voice_catalog.py`: reads the QS300 voice workbook and checks every 392-byte SysEx frame, model ID, 381-byte block size and Yamaha checksum. It exports a metadata-only catalog with Common data and active Element selectors/splits.
+- `tools/build_qs300_voice_wave_crosswalk.py`: joins every active element to its Wave Number group and intersects element key limits with descriptor key limits. It fails closed on missing Wave Number groups or elements with no descriptor overlap.
+
+The local end-to-end pass over the supplied archives produced:
+- 1,088 voice records, 0 invalid;
+- 2,213 active elements;
+- 164 distinct Wave Numbers;
+- 0 elements with missing Wave Number groups;
+- 0 elements with no descriptor/key-zone intersection;
+- 12,167 element-to-descriptor overlaps.
+
+The workbook's legacy file is .xls. The importer accepts it when `xlrd 2.x` is installed; it also accepts an .xlsx conversion through openpyxl. The tool outputs metadata only; it does not write the ROM or full SysEx frames into the repository.
+
+The three parser/test pairs are included in both the portable Linux and Intel macOS CI jobs. This is now a repeatable data bridge, not just a proposed architecture.
