@@ -71,3 +71,28 @@ No exact subimage match would not prove the two chips contain unrelated material
 Do not load an all-`0xFF` placeholder as IC21 content. Do not concatenate IC20 and IC21 or assign a SWP00 base address before the DM sheet/board wiring is traced. Preserve the raw 512-KiB dump and record the physical chip marking, board revision, read method and hashes. Only after the IC21 image is verified and its bus window is grounded should AWM2 descriptors be mapped to this chip.
 
 No IC21 ROM bytes are included in this repository.
+## Exact-part datasheet evidence vs. related OKI family parts
+
+A Datasheet Archive indexed OCR record for the exact **OKI MSM534021B** identifies it as a high-speed silicon-gate CMOS mask ROM with **524,288 words × 8 bits**, one **5.0-V** supply and TTL-compatible I/O. This is the exact-part source for the logical capacity/data width statement above:
+https://www.datasheetarchive.com/?q=4031b
+
+Important cross-check: the publicly accessible **1990 OKI Memory Data Book** does not list the exact MSM534021B. It lists related devices:
+
+| OKI part in the 1990 book | Organization | Package count | Access time | Supply |
+|---|---:|---:|---:|---:|
+| MSM534001A | 524,288 × 8 | 32 pins | 150 ns | +5 V |
+| MSM534002A | 262,144 × 16 or 524,288 × 8 | 40 pins | 150 ns | +5 V |
+
+Source: 1990 OKI Memory Data Book, MROM line-up and characteristics, printed p.8, and MSM534001A/002A device entries: https://deramp.com/downloads/mfe_archive/050-Component%20Specifications/OKI/1990_OKI_Memory_Data_Book.pdf
+
+These are **family comparators only**. The 32-pin/150-ns specification belongs to MSM534001A, not to the CS1x's MSM534021B. Do not infer IC21's package, pin numbers, CE/OE assignment or speed grade from a similarly organized mask ROM. A distributor index lists the exact orderable string `MSM534021B-21`, but the suffix meaning has not been established.
+https://tradeelectronics.ru/ecomponents/29?page=1
+
+Therefore the IC21 profile is now stated with a sharper evidence split:
+- Exact part: 512K×8, 5.0 V, TTL-compatible (indexed OCR record).
+- Related family only: 32-pin DIP / 150 ns for MSM534001A (1990 databook).
+- IC21 exact package/pinout/access-time: still unknown.
+
+## C++ Wave ROM content profile
+
+`Cs1xWaveRomSet::audit()` now adds a lightweight byte profile for each loaded physical ROM: distinct byte-value count, number of `0x00` and `0xFF` bytes, and `uniformFillPatternSuspected` plus the fill value. This is a diagnostic warning only: a size-correct image is still loadable for inspection, but a wholly uniform file is no longer indistinguishable from a real ROM in the C++ inventory. It does not assert authenticity for non-uniform content.
