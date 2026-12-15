@@ -112,3 +112,6 @@ A new hardware dossier records the evidence boundary and dump procedure: [CS1X_W
 ### IC21 dump content integrity
 
 The Wave ROM audit now reports byte distribution, entropy and uniform-fill warnings for 512-KiB IC21 images. An all-0xFF or all-0x00 file is marked as a suspected placeholder; correct size alone is no longer enough to look like a plausible content dump. A non-uniform distribution still requires chip provenance and read verification.
+## IC21 exact-part vs family datasheet boundary
+
+The exact MSM534021B indexed datasheet record identifies 524,288×8, 5.0 V and TTL-compatible. The accessible 1990 OKI Memory Data Book does **not** list MSM534021B; its closest 512K×8 entry is MSM534001A (DIP-32, 150 ns, +5 V). Those package/timing facts belong only to MSM534001A and must not be assigned to IC21 without an exact MSM534021B drawing or physical inspection. See [CS1X_WAVE2_MSM534021B_DOSSIER.md](CS1X_WAVE2_MSM534021B_DOSSIER.md).
