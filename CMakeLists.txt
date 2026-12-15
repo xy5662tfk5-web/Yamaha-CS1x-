@@ -6,6 +6,7 @@ option(CS1X_BUILD_TESTS "Build the portable core tests" ON)
 add_library(cs1x_core STATIC
     src/rom_image.cpp
     src/cs1x_wave_rom_set.cpp
+    src/dsp_preview_processor.cpp
     src/swp00_wave_bus_map.cpp
     src/awm2_sample_map.cpp
     src/awm2_voice_map.cpp
@@ -56,6 +57,10 @@ if(CS1X_BUILD_TESTS)
     add_executable(cs1x_swp00_test tests/swp00_smoke_test.cpp)
     target_link_libraries(cs1x_swp00_test PRIVATE cs1x_core)
     add_test(NAME cs1x_swp00_test COMMAND cs1x_swp00_test)
+
+    add_executable(cs1x_dsp_preview_test tests/dsp_preview_processor_test.cpp)
+    target_link_libraries(cs1x_dsp_preview_test PRIVATE cs1x_core)
+    add_test(NAME cs1x_dsp_preview_test COMMAND cs1x_dsp_preview_test)
 
     add_executable(cs1x_swp00_host_bus_test tests/swp00_host_bus_test.cpp)
     target_link_libraries(cs1x_swp00_host_bus_test PRIVATE cs1x_core)
