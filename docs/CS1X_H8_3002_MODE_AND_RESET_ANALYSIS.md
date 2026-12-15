@@ -246,3 +246,25 @@ This corrects an easy emulator mistake: do not hard-wire /CS1, /CS2 and /CS3 as 
 
 Source: Renesas / Hitachi, HD6413002 Hardware Manual, §9.5 Port 8, Table 9-7, P8DDR bit description and Table 9-8 pin function selection: https://manuals.plus/m/f8c019dc08cc886f8870980ada947827a74c095cef554faf8bcdfc85c7695600
 
+
+
+## Full H8 internal-register addresses by operating mode (2026-12-15 correction)
+
+The register tables quote the low 16 address bits, but Figure 3-1 places the on-chip register block at the top of each H8/3002 address space. Therefore the full effective addresses differ by mode:
+
+| Register | Register-table low 16 bits | Modes 1/2 effective address | Modes 3/4 effective address |
+|---|---:|---:|---:|
+| P8DDR | 0xFFCD | 0x0FFFCD | 0xFFFFCD |
+| P8DR | 0xFFCF | 0x0FFFCF | 0xFFFFCF |
+| ABWCR | 0xFFEC | 0x0FFFEC | 0xFFFFEC |
+
+In Modes 3/4, H8 short absolute operands can reach these same registers:
+- P8DDR: an absolute-16 operand of 0xFFCD or absolute-8 operand 0xCD resolves to 0xFFFFCD.
+- ABWCR: an absolute-16 operand of 0xFFEC or absolute-8 operand 0xEC resolves to 0xFFFFEC.
+
+Thus the bytes embedded in an instruction may contain FFCD/FFEC even though the full 24-bit effective address is FFFFCD/FFFFEC. Do not confuse the encoded address field with the full external address. This distinction is important when searching IC15 machine code and when implementing H8 memory/register regions.
+
+The IC15 audit utility now emits both the low-16 value and the effective address for Modes 1/2 and Modes 3/4. The H8 firmware disassembler's new CS1x init report resolves absolute-8, absolute-16 and absolute-24 operand forms according to the selected H8 mode.
+
+Source: Renesas/Hitachi HD6413002 Hardware Manual, Figure 3-1 (address space and internal register placement), §9.5 (P8 registers), and §6.2.1 (ABWCR): https://manuals.plus/m/f8c019dc08cc886f8870980ada947827a74c095cef554faf8bcdfc85c7695600
+
