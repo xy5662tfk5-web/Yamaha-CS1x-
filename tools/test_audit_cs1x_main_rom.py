@@ -113,6 +113,57 @@ class MainRomAuditTests(unittest.TestCase):
         self.assertIsNotNone(mode1["selected_h8_mode"]["warning"])
         self.assertIsNone(mode3["selected_h8_mode"]["warning"])
 
+    def test_cs1x_physical_h8_package_pin_numbers(self) -> None:
+        pins = audit.H8_3002_PACKAGE_PINS
+        self.assertEqual(pins["MD0"]["pin"], 75)
+        self.assertEqual(pins["MD1"]["pin"], 76)
+        self.assertEqual(pins["MD2"]["pin"], 77)
+        self.assertEqual(pins["A20"]["pin"], 2)
+        self.assertEqual(pins["A21"]["pin"], 1)
+        self.assertEqual(pins["A22"]["pin"], 100)
+        self.assertEqual(pins["A23"]["pin"], 99)
+
+    def test_measured_cs1x_md_pins_infer_modes_three_and_four(self) -> None:
+        mode3 = audit.decode_reset_vector(
+            b"\x00\x00\x12\x34", md0=1, md1=1, md2=0
+        )
+        self.assertEqual(mode3["selected_h8_mode"]["mode"], 3)
+        self.assertEqual(
+            mode3["measured_md_pin_levels"]["conventional_code_md2_md1_md0"],
+            "011",
+        )
+        self.assertEqual(
+            mode3["measured_md_pin_levels"]["MD0"],
+            {"package_pin": 75, "level": 1},
+        )
+        self.assertEqual(mode3["selected_h8_mode"]["initial_bus_width_bits"], 8)
+
+        mode4 = audit.decode_reset_vector(
+            b"\x00\x00\x12\x34", md0=0, md1=0, md2=1
+        )
+        self.assertEqual(mode4["selected_h8_mode"]["mode"], 4)
+        self.assertEqual(
+            mode4["measured_md_pin_levels"]["conventional_code_md2_md1_md0"],
+            "100",
+        )
+        self.assertEqual(
+            mode4["measured_md_pin_levels"]["MD2"],
+            {"package_pin": 77, "level": 1},
+        )
+        self.assertEqual(mode4["selected_h8_mode"]["initial_bus_width_bits"], 16)
+
+    def test_partial_or_unsupported_md_pin_measurements_are_rejected(self) -> None:
+        with self.assertRaisesRegex(ValueError, "provide all three"):
+            audit.decode_reset_vector(b"\x00\x00\x00\x00", md0=1)
+        with self.assertRaisesRegex(ValueError, "not one of the documented"):
+            audit.decode_reset_vector(
+                b"\x00\x00\x00\x00", md0=0, md1=0, md2=0
+            )
+        with self.assertRaisesRegex(ValueError, "conflicts with measured"):
+            audit.decode_reset_vector(
+                b"\x00\x00\x00\x00", 3, md0=0, md1=0, md2=1
+            )
+
     def test_invalid_h8_mode_is_rejected(self) -> None:
         with self.assertRaisesRegex(ValueError, "one of 1, 2, 3 or 4"):
             audit.decode_reset_vector(b"\x00\x00\x00\x00", 0)
