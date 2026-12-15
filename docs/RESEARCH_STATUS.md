@@ -617,3 +617,6 @@ Next evidence action: ask the seller for the actual replacement chip's marking/p
 - Extended tools/compare_cs1x_wave1_reference.py: IC21 audit now includes byte histogram, distinct-value count, Shannon entropy, zero/FF counts and a uniform-fill warning. All-0xFF/all-0x00 512-KiB images are tagged uniform-fill-pattern-placeholder-suspected instead of size-valid-content-not-yet-catalogued.
 - Added tests for all-0xFF placeholder detection and a non-uniform 256-value test image. This is a plausibility check only; it does not certify a non-uniform dump as genuine.
 - Primary evidence: CS1x service parts list https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=60 ; OKI datasheet record https://www.datasheetarchive.com/?q=msm534021b288-wordb724240 .
+
+- CI validation for the IC21 profile change: Python reverse-engineering tools passed at run `49453156063` on both Python 3.11 and 3.12, with 70 tests in each job: https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/49453156063 .
+- C++ Core Build and Tests passed after the documentation/inventory updates at run `49453305173`; the build, full CTest suite and MU50 v1.05 metadata extractor step all completed successfully: https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/49453305173 .
