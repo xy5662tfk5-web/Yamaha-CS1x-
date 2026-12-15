@@ -177,3 +177,23 @@ Important behavior:
 The generated package is intended for the existing **experimental** RuntimeBundle loader only. It is a QS300 reference audition harness through the shared SWP00 core, not an authentic QS300 board emulator and not a CS1x factory PRE bank.
 
 See [QS300-to-CS1x reuse architecture](QS300_TO_CS1X_REUSE_ARCHITECTURE.md) for the complete data pipeline and run commands.
+
+
+## QS300 experimental reference package assembled (2026-12-16)
+
+A local-only package was generated from the supplied QS300 firmware, voice catalogue and Wave ROM archive:
+
+- 4-MiB ordered QS300 Wave ROM pair, CRC32 4261C0BC.
+- 1,141 firmware sample descriptors expanded into 1,481 descriptor + element Address Offset sample records.
+- 1,088 community voice records, 2,213 active elements and 12,167 RuntimeBundle V3 zones.
+- Nine 128-slot Performance transport banks; the 64 unused tail slots in bank 9 are muted.
+- 16-byte sample data, actual key-zone intersections and the element Address Offset adjustment are retained.
+- All 1,481 sample spans were checked against the exact SWP00 read-footprint formula for PCM16/PCM12/PCM8/DPCM and the 4-MiB Wave ROM bounds.
+- 12,167 voice zones have a valid sample ID; all 1,088 bank/program selectors have zones; zero same-element key/velocity-overlap conflicts were found.
+- All 1,152 synthetic seven-packet Performance records passed the CS1x transport checksum/length test.
+
+The zip package is named `QS300-Reference-Runtime-Experimental.zip`. It is for the Standalone's **Load Experimental Reference Runtime Bundle…** path or the AU's `CS1X_RUNTIME_BUNDLE` / per-user RuntimeBundle path. The app UI has been generalized so it no longer labels QS300 reference data as MU50.
+
+This package still carries explicit hypothesis tags for the 24-bit logical wave-bus window, root pitch baseline, 16 SWP00 control bytes and release speeds. Its 512-KiB Wave2 file is an unmapped all-FF placeholder. It is a diagnostic QS300 voice audition through the shared SWP00 core, not a verified QS300 machine emulation and not a CS1x factory PRE sound bank.
+
+The latest CI runs for the RuntimeBundle builder, the UI wording changes and the combined branch revision are queued; do not count these latest changes as CI-passed until those runs complete.
