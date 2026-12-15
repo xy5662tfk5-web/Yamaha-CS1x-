@@ -882,7 +882,9 @@ private:
         @"runtimeReady": @(_engine->runtimeReady()),
         @"banks": banks,
         @"currentBank": @(currentBank < 0 ? 0 : currentBank),
-        @"currentSlot": @(currentSlot < 0 ? 0 : currentSlot)
+        @"currentSlot": @(currentSlot < 0 ? 0 : currentSlot),
+        @"dspPreview": @(_engine->dspPreviewPreset()),
+        @"dspPreviewWetPercent": @(_engine->dspPreviewWetPercent())
     };
     NSError *jsonError = nil;
     NSData *jsonData = [NSJSONSerialization dataWithJSONObject:catalog
