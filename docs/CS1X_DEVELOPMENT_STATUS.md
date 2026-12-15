@@ -106,3 +106,12 @@ The QS300 is now being used as a concrete SWP00 host-programming reference, not 
 - [QS300 Voice and Sequencer Data Cross-Reference](QS300_VOICE_AND_SEQUENCER_DATA_CROSS_REFERENCE.md) now includes a full 1,088-record checksum/structure audit: 2,213 active elements and 164 named Wave Numbers.
 
 **Next sound task:** validate a small named-wave set (Grand, Saw, Square and Aah) against the MU50 descriptor groups using the shared Wave ROM bytes. Only after those matches are documented should the project build a QS300 reference voice bundle from those descriptors. QS300 AEG/FEG/PitchEG-to-SWP00 conversion is still model-specific; do not promote it to CS1x factory control profiles without a CS1x firmware trace or instrument capture.
+
+
+## QS300 MEG profile reference added (2026-12-16)
+
+- [QS300 SWP00 MEG initialization trace](QS300_SWP00_MEG_INITIALIZATION_TRACE.md) records how QS300 H8/3002 loads register-index lists into the SWP00 MEG offset and constant windows. A 79-entry profile targets constant indices 0x6D–0xBB, matching the approximate variation segment described in MAME's SWP00 model.
+- `tools/extract_qs300_meg_tables.py` extracts the read-only index maps from the verified QS300 SubCPU image and deliberately does not claim to recover the runtime 16-bit coefficient values, which are assembled from SubCPU RAM.
+- `tools/test_extract_qs300_meg_tables.py` adds regression coverage, and the portable CI workflow now runs it on Linux and Intel macOS.
+
+This improves the reference understanding of SWP00 effects initialization. It does not yet provide CS1x effects presets or justify loading QS300 MEG values into CS1x.
