@@ -93,3 +93,67 @@ Do not select Mode 3 or 4 solely from the candidate area map. The strap must be 
 The CS1x Service Manual DM sheet (printed p.62, drawing 8811294) explicitly connects IC15 Main ROM to CS0 and IC18 SWP00 to CS2; IC9 receives CS3/RD/A19. H8/3002 CS-area decode gives Areas 0–3 base addresses 0x000000, 0x200000, 0x400000 and 0x600000 in Modes 3/4, with each area 2 MiB. The 1-MiB IC15 therefore fits in CS0 Area 0, while SWP00 occupies CS2 Area 2. These connections strongly favour Modes 3/4 over Modes 1/2, where each CS area is only 128 KiB.
 
 The actual MD2/MD1/MD0 levels at IC11 (CPU pins 75/76/77 in the CS1x pin table) have not yet been established. The remaining choice between Mode 3 (8-bit reset bus) and Mode 4 (16-bit reset bus) must be resolved by tracing the strap and data-lane wiring on the real board. The A0–A19 names in the memory block are local address nets and do not, by themselves, rule out the H8 internal CS area decoding.
+
+## CS1x package-pin-level strap mapping (2026-12-15)
+
+The Yamaha CS1x Service Manual LSI pin table identifies the exact HD6413002FP16 package pins used for the mode inputs:
+
+| Signal | IC11 package pin | Role |
+|---|---:|---|
+| MD0 | 75 | Mode-select bit 0 |
+| MD1 | 76 | Mode-select bit 1 |
+| MD2 | 77 | Mode-select bit 2 |
+| A20 | 2 | Address output |
+| A21 | 1 | Address output |
+| A22 | 100 | Address output |
+| A23 | 99 | Address output |
+
+The mode table is conventionally written MD2:MD1:MD0. For direct measurements on the CS1x package, the same values are:
+
+| Mode | MD2, pin 77 | MD1, pin 76 | MD0, pin 75 | Initial address space | Initial bus |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 0 | 0 | 1 | 1 MiB | 8 bit |
+| 2 | 0 | 1 | 0 | 1 MiB | 16 bit |
+| 3 | 0 | 1 | 1 | 16 MiB | 8 bit |
+| 4 | 1 | 0 | 0 | 16 MiB | 16 bit |
+
+The manual's pin table establishes the pin numbers, but does not state the actual voltage strapped to each pin on the DM board. The physical mode remains unmeasured. The presence of A20–A23 on the processor package is now explicit; seeing only A0–A19 labels in the simplified memory-block transcription must not be treated as evidence that the CPU is operating in a 1-MiB mode.
+
+### IC15 organization is a separate unresolved discriminator
+
+The CS1x service manual lists IC15 as XR725C00 / 272AV***, 8-Mbit MAIN ROM. Its electrical parts list also includes DICF-42CS-E 42-pin IC sockets (quantity 3), but it does not explicitly associate each socket with an IC reference designator or publish the IC15 manufacturer's full ROM pinout.
+
+A representative 8-Mbit, 42-pin EPROM family, ST M27C800, supports either 1M × 8 byte-wide operation or 512K × 16 word-wide operation, selected by BYTEVPP. Its datasheet is useful as a *package-class comparison only*. It does **not** prove that the CS1x's custom 272AV*** mask ROM is an M27C800-compatible die, has the same BYTE pin, or is strapped in either organization.
+
+Consequently:
+- A confirmed 8-bit IC15 connection to the H8 upper byte lane and matching reset-vector bus cycles would support Mode 3.
+- A confirmed 16-bit IC15 connection to D0–D15 and matching word-wide reset-vector cycles would support Mode 4.
+- The 42-pin socket and 8-Mbit capacity alone do not distinguish these cases.
+- Do not choose Mode 3 or Mode 4 from a guessed EPROM equivalent.
+
+References:
+- Yamaha CS1x Service Manual, LSI pin table, DM circuit diagram (drawing 8811294, printed p.62), and electrical parts list: https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf
+- ST M27C800 datasheet, 8-Mbit byte-wide / word-wide reference family: https://arcarc.xmission.net/Tech/Datasheets/27C800.pdf
+
+### Bench verification procedure
+
+1. With the unit unpowered, identify IC11 orientation and confirm the pin-1 corner against the package marking. Do not infer pin numbers from a mirrored PCB view.
+2. On a powered, stable board, use a high-impedance probe to observe IC11 pins 75, 76 and 77 through reset release. Record each logic level as MD0, MD1 and MD2, not in reversed bit order.
+3. Interpret the measured values using the table above. The expected Mode 3 measurement is MD0=1, MD1=1, MD2=0; Mode 4 is MD0=0, MD1=0, MD2=1.
+4. Separately trace the IC15 socket's data connections and any byte/word organization strap. Do not assume the EPROM replacement pinout is identical to the mask ROM.
+5. If available, capture the first reset-vector cycles on AS/RD, address and both data lanes. Mode 3 performs four byte-wide fetches from the upper lane; Mode 4 performs two 16-bit word fetches.
+
+The board has not yet been measured, so all four straps remain diagnostically available and Modes 3/4 remain the leading address-map candidates, not a confirmed hardware setting.
+
+### Audit-tool change
+
+\`tools/audit_cs1x_main_rom.py\` now reports the CS1x H8 package pin numbers and the mode-specific MD pin levels. After measuring the actual board, the three physical pin levels can be passed directly:
+
+\`\`\`sh
+# Example only: use these values only if measured on IC11.
+python3 tools/audit_cs1x_main_rom.py --rom CS1x_IC15.bin \\
+  --md0 1 --md1 1 --md2 0 --json ic15-audit.json
+\`\`\`
+
+That example derives Mode 3 from MD0 pin 75 = 1, MD1 pin 76 = 1, MD2 pin 77 = 0. Mode 4 is entered as \`--md0 0 --md1 0 --md2 1\`. Partial measurements, unsupported codes and disagreement with an explicitly supplied \`--h8-mode\` are rejected rather than silently accepted.
+
