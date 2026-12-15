@@ -200,3 +200,6 @@ The VEG.BY discussion and the 2026 Madaha / SXG-Create software-table parsers ha
 The service-manual parts list identifies IC21 as Yamaha XS291A00 / OKI MSM534021B, ROM 4M (WAVE2). The OKI datasheet record describes MSM534021B as 524,288 words × 8 bits, single 5.0-V supply and TTL-compatible. Logically this is a 19-address-input / 8-data-output device. Its 8-bit width is consistent with SWP00's MD0–MD7 interface, but package pins and the actual board routes have not been traced. The exact physical IC21 package drawing and its CE/OE wiring remain unresolved.
 
 Do not equate this logical organization with a verified bus map. IC21's SWP00 base, MA0–MA18 endpoint order, decoder output, CE/OE polarity and data-lane connection still require the Wave Row schematic trace or continuity checks. The MU10 comparison contains no separate 512-KiB IC21-equivalent device.
+## IC21 exact MSM534021B datasheet boundary
+
+The exact-part indexed record supports 524,288×8, +5 V and TTL-compatible for MSM534021B. The 1990 OKI databook only lists related MSM534001A (512K×8, DIP-32, 150 ns) and MSM534002A (16-bit/8-bit selectable, DIP-40, 150 ns). Neither related device proves the exact CS1x IC21 package/pinout/time. Keep IC21 pin mapping open until an exact drawing or physical continuity is obtained.
