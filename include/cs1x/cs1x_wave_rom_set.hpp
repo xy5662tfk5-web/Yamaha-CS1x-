@@ -30,6 +30,11 @@ struct WaveRomChipAudit {
     bool loaded{};
     std::size_t actualBytes{};
     std::uint32_t crc32{};
+    std::uint16_t distinctByteValues{};
+    std::size_t zeroByteCount{};
+    std::size_t ffByteCount{};
+    bool uniformFillPatternSuspected{};
+    std::uint8_t uniformFillByte{};
 };
 
 class Cs1xWaveRomSet {
