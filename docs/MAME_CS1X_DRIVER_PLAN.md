@@ -114,11 +114,11 @@ Practical consequence: without a genuine IC15 dump, firmware-driven discovery of
 
 ## 11. H8/3002 operating-mode constraint
 
-The Renesas HD6413002 hardware manual confirms four external modes: Mode 1 = 1 MiB / 8-bit initial bus; Mode 2 = 1 MiB / 16-bit; Mode 3 = 16 MiB / 8-bit; Mode 4 = 16 MiB / 16-bit. The initial ABWCR values are FFh in Modes 1/3 and 00h in Modes 2/4. ABWCR can subsequently choose 8- or 16-bit access independently per area.
+The Renesas HD6413002 hardware manual confirms four external modes: Mode 1 = 1 MiB / 8-bit initial bus; Mode 2 = 1 MiB / 16-bit; Mode 3 = 16 MiB / 8-bit; Mode 4 = 16 MiB / 16-bit. A20–A23 are multiplexed with PA4–PA7 and become address outputs only in Modes 3/4. The initial ABWCR values are FFh in Modes 1/3 and 00h in Modes 2/4; ABWCR can subsequently select 8- or 16-bit access independently per area.
 
-This has a direct implication for memory-map hypotheses: **if** a physical trace proves SRAM at CPU address 0x200000 or SWP00 at 0x400000, Modes 1/2 cannot be used because they only expose a 1-MiB external address space. The CS1x would need Mode 3 or 4. Those candidate windows are not yet physically confirmed, so the mode itself remains unknown.
+The CS1x DM drawing explicitly shows A0–A19 in its CPU/main-memory section and A19 at IC9. It does not yet show the upper A20–A23 nets leaving the CPU. This is evidence to investigate Modes 1/2 first, but it does not establish the actual MD2–MD0 strap or whether PA4–PA7 are used as upper address lines elsewhere. Read the strap from the real board before selecting a mode.
 
-The ROM audit tool now reports all four H8/3002 modes and accepts an optional measured `--h8-mode` flag. Do not select the flag until MD2-MD0 are measured on the actual CS1x board. Full analysis: [CS1x H8/3002 mode and reset analysis](CS1X_H8_3002_MODE_AND_RESET_ANALYSIS.md).
+The earlier 0x200000 SRAM and 0x400000 SWP00 values have been withdrawn as CS1x hypotheses. The latter is the MAME MU10 window; neither value is supported by a CS1x pin-to-net trace. The ROM audit tool reports all four H8/3002 modes and accepts optional `--h8-mode` only after the actual straps are measured. Full analysis: [CS1x H8/3002 mode and reset analysis](CS1X_H8_3002_MODE_AND_RESET_ANALYSIS.md).
 
 
 ## 12. Corrected interpretation of external address pins
