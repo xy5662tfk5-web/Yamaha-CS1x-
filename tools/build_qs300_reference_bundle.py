@@ -333,6 +333,9 @@ def build_bundle(catalog: dict, directory: dict, qs300_zip: pathlib.Path,
         "voices=voices.psv\n"
         "release_by_layer=0x35,0x35,0x35,0x35\n"
         "release_by_part=" + ",".join(["0x35"] * 16) + "\n"
+        "dsp_preview=hall_chorus\n"
+        "dsp_preview_mix=28\n"
+        "dsp_preview_provenance=software_preview_post_swp00_not_native_meg\n"
     )
     (output / "runtime.ini").write_text(manifest, encoding="utf-8")
     (output / "wave_windows.psv").write_text(
@@ -365,6 +368,7 @@ def build_bundle(catalog: dict, directory: dict, qs300_zip: pathlib.Path,
             "QS300 Wave Number directory and the 4-MiB Wave ROM bytes are firmware-derived/reference-matched.",
             "Root pitch, 16 SWP00 channel-control bytes, release speeds and logical bus placement remain hypothesis-only.",
             "Unused slots in the final bank are muted transport records and intentionally have no voice zones.",
+            "Hall + Chorus are a clearly labelled software DSP audition preview after SWP00; not a native MEG coefficient image.",
             "Do not mix this reference bundle with an evidence-verified CS1x runtime bundle."
         ]
     }
@@ -380,6 +384,7 @@ def build_bundle(catalog: dict, directory: dict, qs300_zip: pathlib.Path,
         f"- {voice_summary['sample_record_count']} descriptor + Address Offset sample records\n"
         f"- {sample_report['summary']['descriptor_count']} QS300 firmware sample descriptors\n"
         "- 4-MiB QS300 Wave ROM pair, CRC32 4261C0BC\n"
+        "- Hall + Chorus software DSP preview after SWP00 (28% wet); not native SWP00 MEG coefficients.\n"
         "- Synthetic Performance records only route bank/program selectors.\n"
         "- Root pitch 0x0800, common 16-register profile, release speeds and SWP00 bus placement are provisional.\n"
         "- Wave ROM2 is an unmapped 512-KiB all-FF placeholder, not a dump.\n\n"
