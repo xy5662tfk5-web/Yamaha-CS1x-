@@ -116,6 +116,37 @@ class WaveRomAuditTests(unittest.TestCase):
             [6, 29],
         )
 
+    def test_wave2_flags_all_ff_uniform_placeholder(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "wave2-placeholder.bin"
+            path.write_bytes(bytes([0xFF]) * compare.WAVE2_SIZE)
+            report = compare.audit_wave2(path)
+            self.assertEqual(
+                report["identity_status"],
+                "uniform-fill-pattern-placeholder-suspected",
+            )
+            profile = report["content_profile"]
+            self.assertEqual(profile["distinct_byte_values"], 1)
+            self.assertEqual(profile["uniform_fill_byte"], "0xFF")
+            self.assertEqual(profile["ff_byte_count"], compare.WAVE2_SIZE)
+            self.assertEqual(profile["shannon_entropy_bits_per_byte"], 0.0)
+
+    def test_wave2_nonuniform_image_is_not_flagged_as_fill_placeholder(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "wave2-pattern.bin"
+            image = bytes(range(256)) * (compare.WAVE2_SIZE // 256)
+            self.assertEqual(len(image), compare.WAVE2_SIZE)
+            path.write_bytes(image)
+            report = compare.audit_wave2(path)
+            self.assertEqual(
+                report["identity_status"],
+                "size-valid-content-not-yet-catalogued",
+            )
+            profile = report["content_profile"]
+            self.assertEqual(profile["distinct_byte_values"], 256)
+            self.assertEqual(profile["shannon_entropy_bits_per_byte"], 8.0)
+            self.assertIsNone(profile["uniform_fill_byte"])
+
     def test_wave2_searches_inside_mu10_reference(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             base = pathlib.Path(tmp)
