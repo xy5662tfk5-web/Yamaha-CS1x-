@@ -98,3 +98,68 @@ The Yamaha CS1x service manual identifies IC15 as the 8-Mbit (1-MiB) main progra
 The generic profile checks the image length, even word alignment and 24-bit H8/300H decoder limit, and records its actual CRC32/SHA-1 in the disassembly header. The explicit `--generic-h8-3002` name identifies the CS1x host CPU; `--generic-h8-300h` remains a backwards-compatible alias for older scripts. It intentionally does not enforce a ROM fingerprint that has not yet been established. If the reset vector looks invalid, try `--word-order raw`; an explicit `--entry ADDRESS` or `--range START:END` can also be used for controlled experiments. Both word-order variants should be kept and compared before interpreting code.
 
 This is a decoder preparation step only: it has not been run against a physical CS1x IC15 image yet, and H8/300H advanced-mode decoding must still be confirmed against that dump.
+
+
+## CS1x startup register report
+
+The generic CS1x profile also has an optional startup-register scan. After the
+physical MD0/MD1/MD2 strap has been measured on IC11 and the actual H8 mode is
+known, run:
+
+    tools/cs1x-h8-disasm/target/release/cs1x-h8-firmware-disasm \
+      --firmware /path/to/CS1x_IC15.bin \
+      --generic-h8-3002 \
+      --word-order raw \
+      --cs1x-init-report \
+      --h8-mode 3 \
+      --output cs1x-ic15-init-report.asm
+
+Use --h8-mode 4 instead if the measured pins identify Mode 4. The example
+uses raw only illustratively; compare raw and word-swapped dumps with the
+reset-vector audit before trusting the disassembly. The report requires an
+explicit measured mode and cannot be combined with linear --range decoding.
+
+The scan starts at the reset vector (or --entry) and follows the reachable
+control-flow graph plus direct in-ROM call targets. It reports statically
+resolved absolute references to:
+- P8DDR (port direction / chip-select output enable),
+- P8DR (Port 8 data register),
+- ABWCR (per-area 8-bit/16-bit bus width).
+
+It records instruction address, register, access direction when recognized,
+raw absolute operand and any immediate value. MOV, common bit set/clear and
+read-modify-write forms are classified; unfamiliar operations are retained as
+unclassified references. It does not resolve computed pointers, indirect
+calls, DMA, or runtime data flow, and it does not claim that a statically
+reachable instruction necessarily executes on every boot.
+
+### Full addresses to interpret
+
+The H8/3002 register tables quote low 16-bit offsets. Figure 3-1 puts internal
+registers at the top of the address space, so the effective addresses are:
+
+| Register | Low 16-bit offset | Modes 1/2 | Modes 3/4 |
+|---|---:|---:|---:|
+| P8DDR | FFCD | 0FFFCD | FFFFCD |
+| P8DR | FFCF | 0FFFCF | FFFFCF |
+| ABWCR | FFEC | 0FFFEC | FFFFEC |
+
+In Modes 3/4, short absolute operands such as @FFCD:16 or @CD:8 can
+resolve to P8DDR at FFFFCD; @FFEC:16 or @EC:8 can resolve to ABWCR at
+FFFFEC. The report prints both the raw operand and the mode-resolved address.
+
+The hardware manual states P8DDR is a write-only register at low offset FFCD
+with reset value F0. Thus CS0 is enabled as an output at reset, while CS1,
+CS2 and CS3 start as inputs. Firmware must set P8DDR bits 3, 2 and 1 to enable
+the corresponding area-select outputs. The value FE is only a search signature
+if firmware enables CS1-CS3 together.
+
+ABWCR is at low offset FFEC. A zero selects 16-bit access; a one selects
+8-bit access for the corresponding area. If (and only if) the CS1x firmware
+uses a 16-bit SRAM pair on Area 1 and an 8-bit SWP00 host port on Area 2,
+the reset-relative search signatures are FF -> FD in Mode 3 and 00 -> 04 in
+Mode 4. These are hypotheses, not known CS1x firmware constants.
+
+The scan is ready for a genuine, verified IC15 image; no physical CS1x IC15
+dump is currently bundled with this repository.
+
