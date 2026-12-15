@@ -702,7 +702,15 @@ fn run() -> Result<(), String> {
                 image.len()
             ));
         }
-        render_reachable(&image, entry, &header)?
+        let disassembly = render_reachable(&image, entry, &header)?;
+        if options.cs1x_init_report {
+            let mode = options.h8_mode
+                .ok_or_else(|| "--cs1x-init-report requires --h8-mode 1|2|3|4".to_string())?;
+            let register_report = render_cs1x_init_register_report(&image, entry, mode)?;
+            format!("{disassembly}\n\n{register_report}")
+        } else {
+            disassembly
+        }
     };
 
     match options.output {
