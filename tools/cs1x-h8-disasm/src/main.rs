@@ -251,12 +251,12 @@ fn print_help() {
            cs1x-h8-firmware-disasm --firmware xr174c0.ic7 [--output reset.asm]\n\
            cs1x-h8-firmware-disasm --firmware xr174c0.ic7 --entry 0x8C7A\n\
          \n\
-         CS1x H8/3002 IC15 main ROM (generic 1-MiB H8/300H profile):\n\
+         Generic H8/3002 ROM image (default 1-MiB size for CS1x IC15):\n\
            cs1x-h8-firmware-disasm --firmware CS1x_IC15.bin --generic-h8-3002\n\
            cs1x-h8-firmware-disasm --firmware CS1x_IC15.bin --generic-h8-3002 --word-order raw\n\
          \n\
          Generic options:\n\
-           --expected-size 0x100000  expected image length (default: 1 MiB)\n\
+           --expected-size 0x100000  expected length (set 0x80000 for QS300 subCPU)\n\
            --word-order swap|raw     byte order inside each 16-bit word (default: swap)\n\
            --entry reset|ADDRESS     default follows the 24-bit reset vector\n\
            --range START:END         linear decode; can pass through embedded data\n\
@@ -674,7 +674,7 @@ fn run() -> Result<(), String> {
         };
         (
             decoded,
-            "Generic CS1x IC15 Main ROM profile (H8/3002; identity not verified)".to_string(),
+            "Generic H8/3002 ROM profile (identity not verified)".to_string(),
             if options.word_swap { "word-swapped" } else { "raw byte order" }
         )
     } else {
