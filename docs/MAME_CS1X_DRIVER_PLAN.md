@@ -220,3 +220,9 @@ The machine driver should model the P8DDR pin mux and the output enable state, n
 
 Source: Renesas HD6413002 Hardware Manual, §9.5 Port 8: https://manuals.plus/m/f8c019dc08cc886f8870980ada947827a74c095cef554faf8bcdfc85c7695600
 
+
+
+### Full address form for on-chip registers
+
+The P8DDR register's low-16 table address is FFCD, but the effective address in Modes 3/4 is FFFFCD (Mode 1/2: 0FFFCD). ABWCR's low-16 table address is FFEC, but its effective address in Modes 3/4 is FFFFEC (Mode 1/2: 0FFFEC). A short absolute instruction may encode FFCD/FFEC and rely on sign extension. The MAME program map must use the mode-correct effective address, not blindly map a 16-bit offset into the bottom of the 16-MiB address space.
+
