@@ -202,3 +202,21 @@ These values are not confirmed firmware constants. They are specific byte patter
 
 See [CS1x CPU SRAM and H8 Area Map](CS1X_CPU_SRAM_AND_H8_AREA_MAP.md) for the pin-level ledger and explicit unresolved connections.
 
+
+
+## 14. Port 8 reset state must be modeled before the external map is active
+
+The H8/3002 hardware manual identifies P8DDR at 0xFFCD with reset value 0xF0. This means P8_4 /CS0 is already an output after reset, but P8_3 /CS1, P8_2 /CS2 and P8_1 /CS3 start as inputs.
+
+For CS1x this yields a deterministic early-boot sequence:
+1. Fetch reset vector and initial instructions through IC15 /CS0. This path is live at reset.
+2. Firmware writes P8DDR to enable /CS1 before using the IC16/IC17 SRAM candidate.
+3. Firmware enables /CS2 before SWP00 host register accesses.
+4. Firmware enables /CS3 if its Area 3 decoder network is used.
+
+P8DDR is a write-only register at 0xFFCD; its reset value is 0xF0. If firmware enables all three additional chip-selects while leaving /CS0 on, 0xFE is a useful but unverified value to search for in the future IC15 ROM dump. A read from P8DDR cannot be used to recover the current setting because the register reads as all ones.
+
+The machine driver should model the P8DDR pin mux and the output enable state, not emit CS1-CS3 strobes from reset. The latest audit utility reports this reset state and the physical pins. See the CPU SRAM dossier for the pin table and tests.
+
+Source: Renesas HD6413002 Hardware Manual, §9.5 Port 8: https://manuals.plus/m/f8c019dc08cc886f8870980ada947827a74c095cef554faf8bcdfc85c7695600
+
