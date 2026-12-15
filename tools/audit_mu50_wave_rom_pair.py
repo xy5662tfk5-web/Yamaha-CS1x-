@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Audit the MU50 two-chip SWP00 waveform ROM pair against the MU10 reference.
+"""Audit Yamaha MU50/QS300 two-chip SWP00 waveform ROM pairs against MU10.
 
-The MAME MU50 driver maps xq057c0.ic18 at offset 0 and xq058c0.ic19
-at offset 0x200000 in the 4 MiB SWP00 region. Their ordered concatenation
-can be compared with the published MU10 xr709a0.ic11 digest.
+MAME uses xq057c0.ic18 + xq058c0.ic19 in MU50 and xq057c0.ic10 +
+xq058c0.ic11 in QS300/EOS B900. Both ordered pairs are placed at offsets
+0 and 0x200000 in a 4 MiB SWP00 region and can be checked against the
+published MU10 xr709a0.ic11 digest.
 
 This tool does not download, modify, or redistribute any archive input.
 """
@@ -28,12 +29,12 @@ MAME_MU10_REFERENCE = {
 }
 MEMBERS = (
     {
-        "filename": "xq057c0.ic18",
+        "filenames": ("xq057c0.ic18", "xq057c0.ic10"),
         "offset": 0x000000,
         "yamaha_reference": "XQ057C0",
     },
     {
-        "filename": "xq058c0.ic19",
+        "filenames": ("xq058c0.ic19", "xq058c0.ic11"),
         "offset": 0x200000,
         "yamaha_reference": "XQ058C0",
     },
@@ -49,19 +50,25 @@ def digest_bytes(data: bytes) -> dict[str, Any]:
     }
 
 
-def find_member(archive: zipfile.ZipFile, basename: str) -> zipfile.ZipInfo:
+def find_member(
+    archive: zipfile.ZipFile, accepted_basenames: tuple[str, ...]
+) -> zipfile.ZipInfo:
+    accepted = {name.lower() for name in accepted_basenames}
     matches = [
         info for info in archive.infolist()
-        if not info.is_dir() and pathlib.PurePosixPath(info.filename).name.lower() == basename.lower()
+        if not info.is_dir()
+        and pathlib.PurePosixPath(info.filename).name.lower() in accepted
     ]
     if not matches:
-        raise ValueError(f"MU50 archive does not contain {basename}")
+        choices = " or ".join(accepted_basenames)
+        raise ValueError(f"Yamaha SWP00 archive does not contain {choices}")
     if len(matches) != 1:
-        raise ValueError(f"MU50 archive contains multiple entries named {basename}")
+        names = ", ".join(info.filename for info in matches)
+        raise ValueError(f"Yamaha SWP00 archive contains ambiguous pair entries: {names}")
     info = matches[0]
     if info.file_size != CHIP_BYTES:
         raise ValueError(
-            f"{basename} must be exactly 0x{CHIP_BYTES:X} bytes; got {info.file_size}"
+            f"{info.filename} must be exactly 0x{CHIP_BYTES:X} bytes; got {info.file_size}"
         )
     return info
 
@@ -74,7 +81,7 @@ def audit_mu50_archive(
 ) -> dict[str, Any]:
     archive_path = archive_path.resolve()
     if not archive_path.is_file():
-        raise FileNotFoundError(f"MU50 ROM archive not found: {archive_path}")
+        raise FileNotFoundError(f"Yamaha SWP00 ROM archive not found: {archive_path}")
     if not zipfile.is_zipfile(archive_path):
         raise ValueError(f"Input is not a ZIP archive: {archive_path}")
 
@@ -92,12 +99,13 @@ def audit_mu50_archive(
     combined = bytearray()
     with zipfile.ZipFile(archive_path, "r") as archive:
         for member_spec in MEMBERS:
-            info = find_member(archive, member_spec["filename"])
+            info = find_member(archive, member_spec["filenames"])
             payload = archive.read(info)  # zipfile also verifies the member CRC.
             actual = digest_bytes(payload)
             combined.extend(payload)
             member_reports.append({
                 "archive_member": info.filename,
+                "accepted_mame_names": list(member_spec["filenames"]),
                 "offset": f"0x{member_spec['offset']:06x}",
                 "expected_bytes": CHIP_BYTES,
                 "actual": actual,
@@ -105,7 +113,7 @@ def audit_mu50_archive(
 
     if len(combined) != COMBINED_BYTES:
         raise ValueError(
-            f"Combined MU50 waveform data must be 0x{COMBINED_BYTES:X} bytes; "
+            f"Combined Yamaha SWP00 waveform data must be 0x{COMBINED_BYTES:X} bytes; "
             f"got {len(combined)}"
         )
 
@@ -120,9 +128,13 @@ def audit_mu50_archive(
         output_bin.write_bytes(combined)
 
     return {
-        "schema": "cs1x-mu50-wave-rom-pair-audit-v1",
+        "schema": "yamaha-swp00-wave-rom-pair-audit-v2",
         "input_archive": str(archive_path),
-        "mame_layout": "SWP00 region: xq057c0.ic18 at 0x000000, xq058c0.ic19 at 0x200000",
+        "accepted_machine_layouts": {
+            "MU50": ["xq057c0.ic18 at 0x000000", "xq058c0.ic19 at 0x200000"],
+            "QS300_EOS_B900": ["xq057c0.ic10 at 0x000000", "xq058c0.ic11 at 0x200000"],
+        },
+        "mame_layout": "4 MiB SWP00 region: first XQ057C0 2-MiB chip at 0x000000, second XQ058C0 2-MiB chip at 0x200000",
         "members": member_reports,
         "combined": combined_digest,
         "mame_mu10_reference": MAME_MU10_REFERENCE,
@@ -160,7 +172,7 @@ def audit_mu50_archive(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mu50_zip", type=pathlib.Path, help="MAME MU50 ZIP archive")
+    parser.add_argument("yamaha_zip", type=pathlib.Path, help="MAME Yamaha MU50 or QS300/EOS B900 ROM ZIP archive")
     parser.add_argument("--write-combined", type=pathlib.Path,
                         help="optional path to write the ordered 4 MiB SWP00 image")
     parser.add_argument("--force", action="store_true",
@@ -171,7 +183,7 @@ def main() -> int:
 
     try:
         report = audit_mu50_archive(
-            args.mu50_zip,
+            args.yamaha_zip,
             output_bin=args.write_combined,
             force=args.force,
         )
