@@ -1,0 +1,63 @@
+# CS1x development status
+
+Last verified: 2026-12-15
+
+## Active implementation branch
+
+The macOS AUv2 and Standalone implementation is maintained on `feature/cs1x-au-plugin`.
+
+- Source commit checked: `b342180842eaf1c7e703f368d7149f9634691c97` (2026-12-14).
+- GitHub Actions run: [macOS Intel Audio Unit](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/49301055073).
+- Result: passed. CMake configured an x86_64 build with macOS deployment target 12.0; core, AUv2, Cocoa editor and Standalone compiled; CTest passed; the standalone process passed its startup smoke test.
+- The workflow also passed two-instance AU checks with and without an experimental runtime bundle, and validated the 128-slot factory Performance bank in two AU instances.
+- This is a CI build result, not yet a report of a local Logic Pro or Monterey hardware-host session.
+
+Available build artifacts from that successful run:
+- [Intel AU component](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/49301055073/artifacts/16759664636)
+- [Intel Standalone app](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/49301055073/artifacts/16760019404)
+- [AU + LD_MegaHook installer](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/49301055073/artifacts/16760356799)
+
+## What is already implemented
+
+- Portable SWP00 AWM2/MEG renderer port and its core regression tests.
+- CS1x Performance, Multi, SysEx and MIDI state parsing/routing.
+- Performance library selection and per-instance AU bank/Program Change state.
+- Multi-element dispatch, grouped Note Off/Sustain handling and XG Element Reserve enforcement.
+- A native AUv2 host/editor and a Standalone host, both sharing `Cs1xRuntimeSession`.
+- Runtime bundle validation for separately supplied ROM images, wave windows, sample metadata, voice zones, pitch words and SWP00 channel profiles.
+- ROM audit tools and a generic H8/300H disassembler profile prepared for a future 1-MiB CS1x IC15 image.
+
+## Sound-fidelity blockers — do not conceal these
+
+The project is not yet a complete original-sound CS1x emulator. The AU and Standalone have a clearly labelled Audition Tone fallback unless an eligible runtime bundle is installed. No production factory PRE AWM2 map is populated.
+
+| Data required | CS1x hardware identity | Current evidence |
+|---|---|---|
+| IC15 Main ROM | XR725C00 / 272AV***, 1 MiB | No verified physical dump. A commercial V1.05 EPROM is only an acquisition lead until its device marking and readback are checked. |
+| IC20 Wave ROM 1 | XR709A00 / MX23C3210MC-12, 4 MiB | A same-part MU50/MU10 reference candidate matches published MAME hashes; no direct CS1x IC20 readback. |
+| IC21 Wave ROM 2 | XS291A00 / MSM534021B, 512 KiB | No verified dump. The CS1x schematic's 32-terminal signal map is recorded; package geometry and board nets remain open. |
+| SWP00-to-ROM address/select map | MA0–MA23 / MD0–MD7 plus WAVE ROW circuitry | No production chip-select equation or bus window is promoted. |
+| Factory PRE voice-to-element/sample map | PRE00–PRE03, 314 active layer-selector references in the 128-slot factory Performance bank | Selector catalogue and Performance parameters are decoded; Wave IDs, sample zones, root pitch words and factory register profiles are not recovered. |
+| Real instrument audio reference | CS1x line outputs | Capture procedure and WAV comparator exist; no calibrated real-unit capture is committed. |
+
+A 4-MiB candidate must never be presented as a verified physical IC20 dump. An all-`0xFF` IC21 placeholder must never be treated as the actual Wave ROM 2. MU50/S-YXG50 tables remain cross-model research data and are not promoted into the production CS1x PRE map.
+
+## Current research documents
+
+- [CS1x fidelity requirements](CS1X_FIDELITY_REQUIREMENTS.md) — model-specific requirements and prohibited substitutions.
+- [IC15 Main ROM identity and discovery](CS1X_MAIN_ROM_IC15.md) — host firmware identity, dump search and analysis route.
+- [IC15 EPROM compatibility dossier](CS1X_IC15_EPROM_COMPATIBILITY.md) — verifies the V1.05 EPROM seller lead before use.
+- [DM Wave ROM trace](CS1X_DM_WAVE_ROM_TRACE.md) — schematic topology and open signal paths.
+- [SWP00 Wave ROM bus trace](CS1X_WAVE_ROM_BUS_TRACE.md) — component pins versus unverified board connections.
+- [IC21 MSM534021B dossier](CS1X_WAVE2_MSM534021B_DOSSIER.md) — direct target-specific facts and remaining package questions.
+- [MAME CS1x driver plan](MAME_CS1X_DRIVER_PLAN.md) — separate CS1x H8/3002 + SWP00 machine plan; MU10's memory map must not be copied.
+
+## Next engineering gates
+
+1. Acquire or obtain a verified raw IC15 image and record its device marking, read mode, 1-MiB size and repeat-read hashes. Then exercise the existing generic H8/300H disassembler in both byte orders and identify the reset/interrupt/vector and candidate table regions.
+2. Obtain independent raw reads of IC20 and IC21; record hashes and provenance before any interpretation.
+3. Finish the DM-board pin-to-net trace for WA0–WA22, WD0–WD15, IC20 BYTE/CE/OE, IC21 CE/OE, IC22 inverter and the actual decoder outputs. Do not assign production bus addresses from capacity alone.
+4. Recover sample descriptors, element zones, root-pitch words and register curves from CS1x-specific evidence; compare against instrument-side MIDI/audio captures.
+5. Only then create a production CS1x runtime bundle and claim factory presets audible.
+
+The working build is preserved while the original sound path remains evidence-gated. No MU10 clone or synthetic factory map is treated as the finished CS1x.
