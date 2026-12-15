@@ -62,3 +62,39 @@ A temporary stub may be enough to test reset-vector execution, but it is not a f
 - MAME `src/mame/yamaha/yman1x.cpp`: H8/3002, 16-MHz clock, ROM/NVRAM skeleton and HD6305V0 auxiliary CPU example.
 - MAME `src/mame/yamaha/ymmu10.cpp`: closest H8/3002 + SWP00 machine reference.
 - MAME `src/mame/yamaha/ymmu50.cpp`: useful SWP00-family comparison, but uses the different H8/3003 host.
+
+
+## 7. Schematic trace update (DM sheet / printed page 62)
+
+The DM circuit diagram has now been inspected as a full-page schematic (service-manual PDF page corresponding to printed sheet 62). The following net relationships are supported by the drawing and its pin/parts tables:
+
+- IC15 MAIN ROM is on the H8 data/address bus and uses **CS0** plus read control.
+- IC16 and IC17 are separate SRAM byte lanes: IC16 is associated with **LWR**, IC17 with **HWR**, and both use the read path. Their CE/OE/WE wiring must be traced as separate nets; do not model them as two independent 32-KiB devices on separate address spaces.
+- IC18 SWP00 has **CS2**, **HWR**, **RD**, A0–A10 and D8–D15 on its host interface.
+- IC9 is the **TC74HC139 dual 2-to-4 decoder** (parts list); the schematic signal extraction identifies its relevant select inputs as **CS3, RD and A19**. It is not the panel decoder.
+- IC12 is the **SN74HC138 3-to-8 decoder** used for panel switch/control scanning. Do not assign IC12 a CPU memory-window role.
+- IC22 is an inverter in the Wave Row interface. The Wave Row ROM bus is distinct from the SWP00 host-register bus.
+
+The screenshot confirms the broad topology but not every individual IC9 output-to-CE/OE connection at sufficient resolution for a final Boolean decode. Therefore the exact address window and mirror behavior remain **unresolved** pending a pin-to-net trace of the decoder outputs and H8 bus-control configuration.
+
+## 8. MAME MU10 source comparison: exact code, not a CS1x map
+
+Current MAME `src/mame/yamaha/ymmu10.cpp` provides this MU10 map:
+
+- Main ROM: `0x000000-0x07ffff`
+- SWP00 host registers: `0x400000-0x4007ff`
+- Work RAM: `0x600000-0x607fff` (32 KiB)
+- H8/3002 clock: 12 MHz in that driver
+- SWP00 clock: device default 33.8688 MHz
+- SWP00 wave ROM window: `0x000000-0x3fffff`
+
+This is useful as a proven MAME integration pattern for the H8/3002 + SWP00 combination, but it is **not** a valid CS1x memory map: the CS1x service manual specifies a 16-MHz H8/3002, an 8-Mbit IC15 main ROM, and two 256-Kbit SRAMs. The MU10 512-KiB ROM, 32-KiB RAM and 12-MHz clock must not be copied into the CS1x driver.
+
+The MU10 source also confirms that MAME's SWP00 device can be mapped as an H8 sub-device and given a separate 24-bit Wave Row ROM address space. That device-level integration is reusable; only the CS1x host-side decode and its physical Wave Row population need to be established independently.
+
+## 9. Next evidence needed before writing the map
+
+1. Trace the two IC9 decoder sections pin-by-pin from CS3/RD/A19 to their output nets, then follow those nets to the CE/OE pins of IC16/IC17 and any other selected devices.
+2. Identify whether CS1 directly selects SRAM and whether CS3/IC9 selects peripheral or upper-address aliases.
+3. Read the H8/3002 bus-controller initialization from a genuine CS1x IC15 ROM dump (not the MU50/MU10 ROM) to establish the programmed CS area boundaries.
+4. Only then declare the CPU address map and add the corresponding MAME `address_map` entries.
