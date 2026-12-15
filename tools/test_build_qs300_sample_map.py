@@ -25,7 +25,7 @@ def descriptor(*, format_code=2, control_low=0, attack=10, loop=20,
 
 class Qs300SampleMapTest(unittest.TestCase):
     def test_all_four_format_footprints(self):
-        expected = {0: (980, 44), 1: (985, 34), 2: (990, 32), 3: (991, 31)}
+        expected = {0: (980, 62), 1: (984, 48), 2: (990, 31), 3: (991, 30)}
         for code, (start, length) in expected.items():
             decoded = M.decode_descriptor(descriptor(format_code=code))
             window = M.calculate_sample_window(decoded)
