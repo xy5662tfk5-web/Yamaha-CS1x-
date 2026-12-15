@@ -26,7 +26,7 @@ Available build artifacts from that successful run:
 - A native AUv2 host/editor and a Standalone host, both sharing `Cs1xRuntimeSession`.
 - Runtime bundle validation for separately supplied ROM images, wave windows, sample metadata, voice zones, pitch words and SWP00 channel profiles.
 - ROM audit tools and a generic H8/300H disassembler profile prepared for a future 1-MiB CS1x IC15 image.
-- A dedicated `tools/audit_cs1x_main_rom.py` checks the exact 1-MiB IC15 size, hashes the untouched image, derives H8 mode from measured IC11 MD0/MD1/MD2 strap levels, reports CS0-CS3 physical package pins, exports the evidence-gated IC15/SRAM/SWP00 CPU map candidate including the 64-KiB SRAM window, and records ABWCR area-width hypotheses. Its expanded 16-test suite passed in [ROM-audit workflow run 49595372606](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/49595372606).
+- A dedicated `tools/audit_cs1x_main_rom.py` checks the exact 1-MiB IC15 size, hashes the untouched image, derives H8 mode from measured IC11 MD0/MD1/MD2 strap levels, reports CS0-CS3 physical package pins, P8DDR reset value/address and CS1-CS3 enable bits, exports the evidence-gated IC15/SRAM/SWP00 CPU map candidate including the 64-KiB SRAM window, and records ABWCR area-width hypotheses. Its expanded 16-test suite passed in [ROM-audit workflow run 49596579459](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/49596579459).
 
 ## Sound-fidelity blockers — do not conceal these
 
@@ -49,7 +49,7 @@ The H8/3002 hardware manual defines eight external areas. In Modes 1/2 each area
 
 The actual MD2–MD0 strap is not yet measured, so Mode 3 versus Mode 4 remains unresolved. The Yamaha CS1x LSI pin table now anchors the physical inputs at IC11 pins 75/76/77 (MD0/MD1/MD2) and A20–A23 at pins 2/1/100/99. The audit utility reports the pin map and all four mode codes; after measurement it accepts `--md0`, `--md1` and `--md2` to derive the mode. It rejects partial or unsupported measurements. The IC15 8-Mbit ROM organization (byte-wide vs word-wide) remains unverified; a generic 42-pin M27C800 datasheet is only a package-class comparison, not proof of IC15 identity.
 
-The latest Area 1 cross-check is a strong match: two M5M5256CFP 32Kx8 SRAMs in the H8/3002 reference circuit use the even/odd byte lanes and map to 0x200000-0x20FFFF in Modes 3/4. CS1x IC16/17 have the same capacity and separate LWR/HWR paths. The physical /CS1 pin on IC11 is pin 92, but continuity from pin 92 to both SRAM /CS pins (pin 20) is not yet confirmed; the map remains candidate-only. IC16 is the /LWR-associated device and IC17 /HWR-associated; their DQ data-lane endpoints still need tracing.
+The latest Area 1 cross-check is a strong match: two M5M5256CFP 32Kx8 SRAMs in the H8/3002 reference circuit use the even/odd byte lanes and map to 0x200000-0x20FFFF in Modes 3/4. CS1x IC16/17 have the same capacity and separate LWR/HWR paths. The physical /CS1 pin on IC11 is pin 92, but continuity from pin 92 to both SRAM /CS pins (pin 20) is not yet confirmed; the map remains candidate-only. P8DDR is at 0xFFCD with reset value 0xF0, so /CS0 is active immediately but /CS1-/CS3 need firmware to set bits 3/2/1 respectively before those external devices are selected. IC16 is the /LWR-associated device and IC17 /HWR-associated; their DQ data-lane endpoints still need tracing.
 
 See [CS1x H8/3002 mode and reset analysis](CS1X_H8_3002_MODE_AND_RESET_ANALYSIS.md), [CS1x CPU SRAM and H8 Area Map](CS1X_CPU_SRAM_AND_H8_AREA_MAP.md), [DM Wave ROM trace](CS1X_DM_WAVE_ROM_TRACE.md) and the corrected [MAME driver plan](MAME_CS1X_DRIVER_PLAN.md).
 
@@ -58,7 +58,7 @@ See [CS1x H8/3002 mode and reset analysis](CS1X_H8_3002_MODE_AND_RESET_ANALYSIS.
 MAME's current H8/3002 device API exposes `set_mode_a20()` and `set_mode_a24()`; the H8H CPU default is 24-bit address width, and the CS1x MAME machine will call `set_mode_a24()` explicitly once the board's Mode 3/4 strap is confirmed. MAME SWP00 exposes a separate 0x000–0x7FF host register map and a 24-bit Wave ROM interface. The CS1x service-manual CS2 connection and H8 Area 2 mapping make 0x400000 the strong host-window base candidate. No Wave ROM address/CE map has been assigned yet.
 
 Latest automated checks:
-- CS1x IC15 ROM-audit workflow: 16 regression tests passed, including physical MD and CS package pins, Mode 3/4 inference, M5M5256CFP capacity/pinout, candidate Area 1 window, ABWCR Area 1/2 settings, and invalid/partial measurement rejection.
+- CS1x IC15 ROM-audit workflow: 16 regression tests passed, including physical MD and CS package pins, Mode 3/4 inference, M5M5256CFP capacity/pinout, candidate Area 1 window, ABWCR Area 1/2 settings, P8DDR=0xF0 reset state with /CS1-/CS3 gated until enabled, and invalid/partial measurement rejection.
 - C++ core build + CTest: passed on the latest H8 area-map update.
 - H8/3002 generic disassembler profile: Linux build and tests passed.
 - AU Intel and Standalone Intel jobs on the latest documentation-only commits remained queued at the last check; the earlier full AU/Standalone run 49301055073 succeeded.
