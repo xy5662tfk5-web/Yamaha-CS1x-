@@ -527,6 +527,7 @@ std::string defaultCs1xPerformanceLibraryDirectory() {
 
 Cs1xRuntimeSession::Cs1xRuntimeSession()
     : panel_(performance_, multi_),
+      dspPreview_(std::make_unique<DspPreviewProcessor>()),
       dispatcher_(swp_, voices_, samples_, busMap_) {
     panel_.attachVoiceDispatcher(&dispatcher_);
 }
@@ -904,7 +905,8 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
         host_.reset();
         return fail(error, "SWP00 dispatcher could not reserve its setup-time voice capacity");
     }
-    dspPreview_.configure(nextDspPreview, nextDspPreviewWet);
+    if (dspPreview_)
+        dspPreview_->configure(nextDspPreview, nextDspPreviewWet);
     ready_ = true;
     return true;
 }
@@ -1268,8 +1270,8 @@ Swp00MidiBlockResult Cs1xRuntimeSession::renderInterleaved(
     if (host_ && ready_) {
         applyPendingPerformanceSelection();
         auto result = host_->renderInterleaved(output, frameCount);
-        if (result.status == Swp00MidiBlockStatus::Rendered)
-            dspPreview_.processInterleaved(output, frameCount);
+        if (result.status == Swp00MidiBlockStatus::Rendered && dspPreview_)
+            dspPreview_->processInterleaved(output, frameCount);
         return result;
     }
     if (output != nullptr) std::fill_n(output, frameCount * 2, 0.0f);
