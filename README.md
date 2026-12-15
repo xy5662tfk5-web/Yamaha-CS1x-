@@ -67,7 +67,7 @@ The tool reports file size, CRC32, SHA-1 and SHA-256. CS1x profiles cover IC20 W
 For a deeper IC15-only report, use the dedicated H8/3002 reset-bus audit. It preserves and hashes the raw 1-MiB image, reports both documented H8 reset-fetch modes, and compares a diagnostic adjacent-byte swap without modifying the input:
 
 ```sh
-python3 tools/audit_cs1x_main_rom.py --rom /path/to/CS1x_IC15_Main.bin \\
+python3 tools/audit_cs1x_main_rom.py --rom /path/to/CS1x_IC15_Main.bin \
   --json /path/to/CS1x_IC15_audit.json
 ```
 
