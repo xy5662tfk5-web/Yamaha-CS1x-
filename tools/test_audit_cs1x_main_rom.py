@@ -42,6 +42,43 @@ class MainRomAuditTests(unittest.TestCase):
                          ["0x00000", "0x00002"])
         self.assertIn("ABWCR can select", result["abwcr_note"])
 
+    def test_chip_select_area_windows_follow_h8_mode(self) -> None:
+        result = audit.decode_reset_vector(b"\\x00\\x00\\x12\\x34")
+        modes = result["all_h8_3002_modes"]
+
+        # In 1-MiB modes each area is 128 KiB.
+        self.assertEqual(modes["1"]["area_size_bytes"], 0x20000)
+        self.assertEqual(modes["1"]["area_windows"][0]["start"], "0x000000")
+        self.assertEqual(modes["1"]["area_windows"][0]["end"], "0x01FFFF")
+        self.assertEqual(modes["1"]["area_windows"][1]["start"], "0x020000")
+        self.assertEqual(modes["1"]["area_windows"][2]["start"], "0x040000")
+        self.assertEqual(modes["1"]["area_windows"][2]["chip_select_output"], "CS2")
+        self.assertEqual(modes["1"]["area_windows"][4]["chip_select_output"], None)
+
+        # In 16-MiB modes each area is 2 MiB: CS1 and CS2 start at
+        # the common Yamaha-style 0x200000 and 0x400000 area boundaries.
+        self.assertEqual(modes["3"]["area_size_bytes"], 0x200000)
+        self.assertEqual(modes["3"]["area_windows"][0]["end"], "0x1FFFFF")
+        self.assertEqual(modes["3"]["area_windows"][1]["start"], "0x200000")
+        self.assertEqual(modes["3"]["area_windows"][1]["end"], "0x3FFFFF")
+        self.assertEqual(modes["3"]["area_windows"][1]["chip_select_output"], "CS1")
+        self.assertEqual(modes["3"]["area_windows"][2]["start"], "0x400000")
+        self.assertEqual(modes["3"]["area_windows"][2]["end"], "0x5FFFFF")
+        self.assertEqual(modes["3"]["area_windows"][2]["chip_select_output"], "CS2")
+        self.assertEqual(modes["3"]["area_windows"][3]["start"], "0x600000")
+        self.assertEqual(modes["3"]["area_windows"][3]["chip_select_output"], "CS3")
+
+        # A 1-MiB IC15 fits inside one 2-MiB CS0 area, but not one 128-KiB
+        # CS0 area. This favours Modes 3/4 when IC15 is selected solely by CS0.
+        self.assertFalse(modes["1"]["main_rom_1mib_capacity_fits_one_cs0_area"])
+        self.assertFalse(modes["2"]["main_rom_1mib_capacity_fits_one_cs0_area"])
+        self.assertTrue(modes["3"]["main_rom_1mib_capacity_fits_one_cs0_area"])
+        self.assertTrue(modes["4"]["main_rom_1mib_capacity_fits_one_cs0_area"])
+
+        selected = audit.decode_reset_vector(b"\\x00\\x00\\x12\\x34", 4)
+        self.assertEqual(selected["selected_h8_mode"]["area_windows"][2]["start"],
+                         "0x400000")
+
     def test_one_megabyte_modes_reject_pc_above_one_megabyte(self) -> None:
         # Reset vector candidate = 0x00123456; fits 16 MiB, not 1 MiB.
         vector = b"\x00\x12\x34\x56"
