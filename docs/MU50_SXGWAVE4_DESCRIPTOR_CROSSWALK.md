@@ -39,7 +39,23 @@ The TAT article's earlier partial structure labels bytes 4–5 as a 16-bit sampl
 | 13 | unknown_13 / conflicting output-rate interpretation | unknown_byte_13 | unknown |
 | 14–15 | keyStart/keyEnd | key_low/key_high | offsets match; bit-7 terminator semantics need to be preserved separately |
 
-The current MU50 extractor is pinned to the MU50 v1.05 program-ROM fingerprint and was built from its own documented table offsets. The crosswalk does not prove that its parser should be changed to the S-YXG50 interpretation. It does identify an audit target: compare the raw MU50 descriptor bytes and source firmware table definition to determine whether offsets 3 and 6 carry meaningful high bytes or are reserved/zero in that firmware revision.
+The current MU50 extractor is pinned to the MU50 v1.05 program-ROM fingerprint. This question was checked against the actual user-supplied `mu50.zip:xr174c0.ic7` image, after the extractor's 16-bit word byte-swap:
+
+- firmware identity matched exactly: 524,288 bytes, CRC32 `902520A4`, SHA-1 `9ca892920598f9fdf08544dac4c0e54e7d46ee3c`;
+- all 1,141 sample descriptors were scanned;
+- byte `+3` was `0x00` in all 1,141 descriptors;
+- byte `+6` was `0x00` in all 1,141 descriptors;
+- sample-format counts were 519 PCM12 (`0x40`), 254 signed PCM8 (`0x80`) and 368 DPCM8 (`0xC0`).
+
+Therefore the MU50 v1.05 source firmware really stores attack and loop lengths as 16-bit big-endian values at `+4..+5` and `+7..+8`. The S-YXG50 24-bit fields are a **target-table serialization/extension**, not evidence that the MU50 firmware parser missed high bytes.
+
+This is confirmed by the independent SXG-Create-NF implementation:
+- `utility/decBase.py::ProcessWaveData` reads the target table's pre-loop offset, loop length and loop address as three 24-bit big-endian values at `+3`, `+6` and `+9`;
+- `utility/makeSYXG50.py::WriteWaveData` writes the converted values into those 24-bit slots;
+- `utility/tableconvert.py::fromMU50` converts MU50 voice-element structure separately, while the common sample abstraction carries source sample counts into the target writer;
+- `docs/models-and-output.md` describes the classic S-YXG50 format as 24-bit sample addresses and a 24-bit loop-length extension. The writer's comment says the original DLL reads the three loop-length bytes but masks to 16 bits unless the Enhanced patch widens the masks.
+
+The MU50 parser must therefore remain unchanged: read the v1.05 source's 16-bit lengths, then widen them only when serializing to the S-YXG50 target table. The later Gist's 24-bit layout is consistent with the **converted TBL format**, not with the raw MU50 firmware table.
 
 ## Concrete TAT sample arithmetic
 
@@ -74,12 +90,14 @@ The same post reports a wave length of 0x2957, two bytes longer than the simple 
 
 1. Preserve all 16 raw bytes and source provenance.
 2. Keep SXGBIN41.TBL, MU50 v1.05 firmware descriptors and CS1x factory Performance selectors in separate namespaces.
-3. Do not copy S-YXG50 22,050-Hz unsigned mono PCM assumptions into the CS1x physical SWP00 ROM map.
-4. Audit bytes 3, 6, 12, 13 and keyEnd bit 7 before reusing any parser logic.
-5. Do not change the existing MU50 extractor's field widths until its own v1.05 raw table bytes independently validate the change.
+3. Treat the S-YXG50 24-bit descriptor fields as target-table fields; do not reinterpret the MU50 v1.05 source firmware's 16-bit fields as 24-bit.
+4. Do not copy S-YXG50 22,050-Hz unsigned mono PCM assumptions into the CS1x physical SWP00 ROM map.
+5. Preserve byte 12/13 and keyEnd semantics separately; do not infer their CS1x meaning from this conversion.
+
 
 ## Sources
 
 - TAT S-YXG50 reverse-engineering notes: https://tat.midishow.com/t/topic/44439 (dataSeg16 and SXGWAVE4 sections).
 - SenseAB Gist, especially WAVE_FIELDS and parse_wave_entry: https://gist.github.com/senseab/545ef2745a2c8cfbfd60540dd48ca343.
 - Repository MU50 v1.05 parser: tools/extract_mu50_tables.py and docs/MU50_V105_TABLE_EXTRACTION.md. Its input is MU50 v1.05 firmware, not CS1x IC15.
+- SXG-Create-NF converter source: https://github.com/NightFright2k19/SXG-Create-NF (utility/decBase.py, utility/makeSYXG50.py, utility/tableconvert.py; target-format documentation in docs/models-and-output.md).
