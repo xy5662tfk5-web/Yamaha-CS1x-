@@ -1,5 +1,7 @@
 #include "cs1x/cs1x_wave_rom_set.hpp"
 
+#include <algorithm>
+#include <array>
 #include <stdexcept>
 #include <utility>
 
@@ -108,6 +110,26 @@ WaveRomChipAudit Cs1xWaveRomSet::audit(WaveRomChip chip) const {
     if (result.loaded) {
         result.actualBytes = image->size();
         result.crc32 = image->crc32();
+
+        std::array<std::size_t, 256> histogram{};
+        for (const auto byte : image->bytes()) {
+            ++histogram[byte];
+        }
+        for (std::size_t count : histogram) {
+            if (count != 0)
+                ++result.distinctByteValues;
+        }
+        result.zeroByteCount = histogram[0x00];
+        result.ffByteCount = histogram[0xff];
+        result.uniformFillPatternSuspected =
+            result.distinctByteValues == 1 && result.actualBytes != 0;
+        if (result.uniformFillPatternSuspected) {
+            const auto it = std::find_if(
+                histogram.begin(), histogram.end(),
+                [](std::size_t count) { return count != 0; });
+            result.uniformFillByte = static_cast<std::uint8_t>(
+                std::distance(histogram.begin(), it));
+        }
     }
     return result;
 }
