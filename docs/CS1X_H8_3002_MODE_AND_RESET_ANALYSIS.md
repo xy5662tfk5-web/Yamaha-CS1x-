@@ -55,11 +55,11 @@ The earlier statement that the visible A0–A19 labels favoured Modes 1/2 was an
 `tools/audit_cs1x_main_rom.py` now:
 - reports all four mode strap possibilities by default;
 - reports the mode pin code, address-space size, initial bus width and reset-vector fetch pattern;
-- accepts optional `--h8-mode 1|2|3|4` to check a mode only after the actual board's MD2-MD0 straps have been measured;
+- accepts optional `--h8-mode 1|2|3|4` or all three measured inputs `--md0`, `--md1`, `--md2` to check/derive the mode after the actual board's strap levels are known;
 - distinguishes 1-MiB and 16-MiB reset-PC fit without silently truncating the candidate vector;
 - keeps raw ROM bytes unchanged and hashes the original image.
 
-Nine regression tests pass in GitHub Actions, including tests that a 0x123456 reset vector does not fit Modes 1/2 but does fit Modes 3/4.
+The expanded 13-test suite passed in GitHub Actions run [49588917659](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/49588917659), including physical MD0/MD1/MD2 pin mapping and Mode 3/4 inference tests.
 
 Example with unknown board straps (preferred until measured):
 
