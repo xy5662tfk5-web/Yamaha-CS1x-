@@ -82,3 +82,17 @@ MAME sources:
 - SWP00 register map, channel stride, Key On dispatch and streaming blocks: https://github.com/mamedev/mame/blob/master/src/devices/sound/swp00.cpp
 
 **Important:** the QS300 driver's MACHINE_NOT_WORKING status describes the incompleteness of that MAME machine driver. It does not mean that the standalone SWP00 device model or the static register sequences above are unusable as research references.
+
+
+## Direct AWM2 sample-to-channel register path
+
+The deeper static trace is now documented separately in [QS300 AWM2 sample → SWP00 stream trace](QS300_AWM2_SAMPLE_TO_SWP00_STREAM_TRACE.md).
+
+Key routines recovered from the same verified QS300 SubCPU image:
+- 0x005C82: Wave Number pointer lookup and descriptor key-range scan.
+- 0x00B81C: voice/element parameter orchestrator.
+- 0x00B8BC: copies descriptor loop count, format byte and 24-bit sample address into staging RAM; applies element Address Offset to the **pre-loop sample count** only.
+- 0x0097B6: writes the complete prepared AWM2 stream + voice-control register set to channelBase = 0x200000 + 2 × channel.
+- 0x00B94A / 0x00991C: pitch preparation and final pitch-word conversion. The high-level correction path is partly unresolved; do not treat the base cents accumulator as the final pitch formula.
+
+This resolves the main adapter contract: a QS300 host-specific preparation stage emits neutral sample/voice values, then the existing SWP00 device layer consumes the corresponding stream/control register writes. The CS1x board map and CS1x-specific parameter conversion remain separate.
