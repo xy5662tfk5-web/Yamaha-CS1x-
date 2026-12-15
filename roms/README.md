@@ -24,3 +24,9 @@ To search Wave ROM 2 as a possible exact subimage of the MU10 reference without 
     python3 tools/compare_cs1x_wave1_reference.py --wave2 /path/to/CS1x_Wave2.bin --reference /path/to/MU10_xr709a0.ic11
 
 The tool does not download or redistribute ROM data. It reports hashes and byte-difference ranges; it never modifies the original images.
+
+## Wave ROM 2 (IC21) profile check
+
+The audit also checks the content profile of a 512-KiB Wave ROM 2 image. It reports byte distribution, distinct values, Shannon entropy and common fill bytes. A file consisting entirely of 0xFF or 0x00 is marked as a suspected placeholder; size validity alone must not be treated as evidence of a real ROM read. A non-uniform image is not automatically verified—retain the chip marking, board revision, read method and independent hashes.
+
+The OKI MSM534021B is described by the available datasheet record as 524,288 × 8 bits, single 5.0-V supply and TTL-compatible. This confirms its logical width and capacity, but not the IC21 package pinout or CS1x board address wiring. See [CS1X_WAVE2_MSM534021B_DOSSIER.md](../docs/CS1X_WAVE2_MSM534021B_DOSSIER.md).
