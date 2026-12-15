@@ -98,3 +98,12 @@ The MU10 source also confirms that MAME's SWP00 device can be mapped as an H8 su
 2. Identify whether CS1 directly selects SRAM and whether CS3/IC9 selects peripheral or upper-address aliases.
 3. Read the H8/3002 bus-controller initialization from a genuine CS1x IC15 ROM dump (not the MU50/MU10 ROM) to establish the programmed CS area boundaries.
 4. Only then declare the CPU address map and add the corresponding MAME `address_map` entries.
+
+
+## 10. IC15 firmware availability check
+
+The CS1x v1.05 OS EPROM listing describes a **single physical EPROM** and documents the front-panel boot chord [0, -, ENTER] for displaying the installed OS version. It does not offer a downloadable BIN/HEX image. A public Gearspace thread dated 2026-09-26 specifically asks for any CS1x IC15 firmware dump and has zero replies in the page currently indexed. This is evidence that a public dump was not located in these checks, not proof that no dump exists elsewhere.
+
+The user's inspected uploaded archive audit also contains no CS1x IC15 image: its identified CPU firmware files are MU50 BIOS alternatives, not CS1x firmware. Do not use any of those MU50 BIOS images as the CS1x main ROM.
+
+Practical consequence: without a genuine IC15 dump, firmware-driven discovery of the H8 bus-controller registers and startup access sequence cannot be completed from the current files. The remaining route is either (a) obtain a readout from a real CS1x IC15 / v1.05 EPROM, or (b) finish a fully manual schematic net trace and keep uncertain H8 chip-select area boundaries provisional.
