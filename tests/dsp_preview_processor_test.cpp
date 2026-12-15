@@ -1,5 +1,6 @@
 #include "cs1x/dsp_preview_processor.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cmath>
