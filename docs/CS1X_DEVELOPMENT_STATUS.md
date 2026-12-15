@@ -47,7 +47,7 @@ A 4-MiB candidate must never be presented as a verified physical IC20 dump. An a
 
 The H8/3002 hardware manual defines eight external areas. In Modes 1/2 each area is 128 KiB; in Modes 3/4 each area is 2 MiB. The DM drawing shows IC15 Main ROM selected by CS0 and IC18 SWP00 selected by CS2. Therefore Modes 3/4 are strongly favoured: their CS0 Area 0 can contain the 1-MiB IC15, and their CS2 Area 2 starts at 0x400000. If IC16/IC17 SRAM CE is driven by CS1, their likely 64-KiB byte window begins at 0x200000. These are candidate area/local-device mappings; IC15 upper-area use, SRAM CE, SWP00 mirrors and IC9 downstream decoding still need tracing.
 
-The actual MD2–MD0 strap is not yet measured, so Mode 3 versus Mode 4 remains unresolved. The audit utility now reports all four modes and the corresponding CS area windows; do not supply `--h8-mode` until the hardware strap is known.
+The actual MD2–MD0 strap is not yet measured, so Mode 3 versus Mode 4 remains unresolved. The Yamaha CS1x LSI pin table now anchors the physical inputs at IC11 pins 75/76/77 (MD0/MD1/MD2) and A20–A23 at pins 2/1/100/99. The audit utility reports the pin map and all four mode codes; after measurement it accepts `--md0`, `--md1` and `--md2` to derive the mode. It rejects partial or unsupported measurements. The IC15 8-Mbit ROM organization (byte-wide vs word-wide) remains unverified; a generic 42-pin M27C800 datasheet is only a package-class comparison, not proof of IC15 identity.
 
 See [CS1x H8/3002 mode and reset analysis](CS1X_H8_3002_MODE_AND_RESET_ANALYSIS.md), [DM Wave ROM trace](CS1X_DM_WAVE_ROM_TRACE.md) and the corrected [MAME driver plan](MAME_CS1X_DRIVER_PLAN.md).
 
