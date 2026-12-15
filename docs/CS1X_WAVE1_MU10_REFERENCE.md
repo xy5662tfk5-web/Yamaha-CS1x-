@@ -17,7 +17,7 @@ MAME's MU10 driver (src/mame/yamaha/ymmu10.cpp) defines a single 4 MiB SWP00 ROM
 
 The MAME source comment says this image contains the same data as the MU10 ROMs grouped into one ROM. Its basename/part marking corresponds to Yamaha XR709A00, which is the exact Yamaha part number specified for CS1x Wave ROM 1.
 
-**Conclusion:** the MAME MU10 4 MiB ROM is now the primary direct reference candidate for CS1x Wave ROM 1. Because the Yamaha part number and physical ROM organization match, a CS1x Wave ROM 1 dump is expected to hash-identically to this reference unless there are undocumented mask revisions or board-specific variants. This is a strong part-identity match, but the actual CS1x physical dump has not yet been compared; therefore it is not yet recorded as a verified dump match.
+**Conclusion:** the MAME MU10 4 MiB ROM is now the primary direct reference candidate for CS1x Wave ROM 1. Because the Yamaha part number and physical ROM organization match, a CS1x Wave ROM 1 dump is expected to hash-identically to this reference unless there are undocumented mask revisions or board-specific variants. The user's candidate file is now confirmed byte-identical to the actual MU50 two-chip Wave ROM region and to the MU10 combined image. It is a high-confidence CS1x IC20 content candidate because the service manual gives IC20 the same XR709A00 marking. A physical CS1x IC20 readback has not yet been compared, so the final CS1x device identity remains unverified.
 
 ## MU50 connection
 
@@ -32,6 +32,14 @@ Run with your own lawful dumps:
       --reference /path/to/MAME_MU10_xr709a0.ic11 \
       --wave2 /path/to/CS1x_XS291A00.bin \
       --json wave-rom-comparison.json
+
+To reproduce the MU50 pair comparison from a local MAME MU50 ZIP, create a temporary combined reference in MAME ROM order (do not alter either source member):
+
+    unzip -p mu50.zip xq057c0.ic18 > /tmp/MU50_Wave1.bin
+    unzip -p mu50.zip xq058c0.ic19 >> /tmp/MU50_Wave1.bin
+    python3 tools/compare_cs1x_wave1_reference.py \\
+      --wave1 /path/to/CS1x_XR709A00_candidate.bin \\
+      --reference /tmp/MU50_Wave1.bin
 
 The script:
 - validates Wave ROM 1 is exactly 4 MiB and Wave ROM 2 is exactly 512 KiB;
@@ -50,4 +58,4 @@ No ROM image is downloaded, redistributed or embedded in the source repository.
 - Yamaha CS1x Service Manual, parts list (XR709A00 / MX23C3210MC-12): https://medias.audiofanzine.com/files/yamaha-cs1x-service-manual-477994.pdf
 - Yamaha QY700 Service Manual, parts list (same XR709A00 / MX23C3210MC-12): https://medias.audiofanzine.com/files/qy700-service-manual-481770.pdf
 - MAME MU10 driver and ROM hash: https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymmu10.cpp
-- MAME MU50 driver: https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymmu50.cpp
+- MAME MU50 driver and two Wave ROM hashes: https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymmu50.cpp
