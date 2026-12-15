@@ -31,7 +31,7 @@ Device/host facts from the MAME machine driver:
 | Main CPU | `xs289a0.ic07` | `0x80000` (512 KiB) | `6438C5A7` | `4c2bb0c53a756d64cf6315b85642cab3b86e39fc` | Source labels this image `Ver0.05 94-Nov-24`; loaded with `ROM_LOAD16_WORD_SWAP` |
 | SWP00 waveform region | `xr709a0.ic11` | `0x400000` (4 MiB) | `4261C0BC` | `5286b933976f9e3a9ca82523b8d591b616cf9479` | Source comment: same content as the MU10 ROMs, grouped into one ROM |
 
-The 4-MiB `xr709a0.ic11` fingerprint is already in the project as the leading CS1x Wave ROM 1 reference candidate because the CS1x parts list identifies IC20 as Yamaha XR709A00 / MX23C3210MC-12, also 32 Mbit / 4 MiB. The candidate is still **not a verified physical CS1x dump** until an actual CS1x IC20 read matches the raw bytes/hash.
+The 4-MiB `xr709a0.ic11` fingerprint is the leading CS1x Wave ROM 1 reference. The uploaded MU50 pair `xq057c0.ic18` + `xq058c0.ic19`, concatenated in MAME order, has been compared byte-for-byte with the user's `CS1x_WaveROM1_XR709A00_reference_candidate.bin`; the images are identical (CRC32 `4261C0BC`, SHA-1 `5286b933976f9e3a9ca82523b8d591b616cf9479`, SHA-256 `9756a9371d3c057b6fd7e1d6716c5e31fac9515356d056ab1ce651306a53ace9`). CS1x IC20 is specified as Yamaha XR709A00 / MX23C3210MC-12, also 32 Mbit / 4 MiB. This is a high-confidence IC20 content candidate, but it is still **not a verified physical CS1x dump** until an actual CS1x IC20 read matches the raw bytes/hash.
 
 ### MAME MU10 address-map reference (not the CS1x physical map)
 
