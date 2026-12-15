@@ -16,14 +16,14 @@ The later Gist parser's WAVE_FIELDS uses the following layout:
 | 3–5 | sampleNegOffset | 3 | 24-bit big-endian pre-start offset |
 | 6–8 | loopStart | 3 | 24-bit big-endian offset from base address to loop point |
 | 9–11 | sampleBaseAddr | 3 | 24-bit big-endian sample/loop anchor |
-| 12 | sampleFlags | 1 | parser uses bit 7 to select 8-bit vs 16-bit; low bits are only hypotheses |
+| 12 | sampleFlags | 1 | conflicting interpretations; see below |
 | 13 | unknown_13 | 1 | unknown |
 | 14 | keyStart | 1 | lower key bound |
-| 15 | keyEnd | 1 | upper key bound; bit 7 is used as “last entry in layer” |
+| 15 | keyEnd | 1 | upper key bound; parser uses bit 7 as “last entry in layer” |
 
 The TAT article's earlier partial structure labels bytes 4–5 as a 16-bit sampleNegOffset, byte 6 reserved, bytes 7–8 as a 16-bit loopEnd, bytes 9–11 as sampleBaseAddr, byte 12 as inputSampleRate and byte 13 as outputSampleRate. Its worked example has zero in bytes 3 and 6, so both the 16-bit and 24-bit offset readings produce the same values. The later Gist parser treats bytes 3–5 and 6–8 as full 24-bit values; this is the more general candidate, but it still needs validation against an original table and DLL behavior.
 
-Byte 12 is specifically unresolved: the TAT article calls 0x80 an input sample rate (22,050 Hz) and 0x00 an output sample rate (44,100 Hz), while the later Gist parser treats byte 12 as sampleFlags and maps bit 7 to 8-bit/16-bit depth. Do not collapse these interpretations into one confirmed field.
+**Byte 12 is internally inconsistent in the Gist:** its WAVE_FIELDS comment describes bit 0 as an 8/16-bit selector and bits 1/2 as possible loop/interpolation flags, while parse_wave_entry() actually tests bit 7 (0x80) to choose 8-bit versus 16-bit data. The older TAT article calls 0x80 an input sample rate (22,050 Hz) and 0x00 an output sample rate (44,100 Hz). These are competing interpretations, not a resolved field definition. Preserve the raw byte and do not activate a production bit mask from this evidence alone.
 
 ## MU50 v1.05 extractor crosswalk
 
