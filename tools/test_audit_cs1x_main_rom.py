@@ -210,11 +210,25 @@ class MainRomAuditTests(unittest.TestCase):
         self.assertEqual(ic15["physical_capacity_bytes"], 0x100000)
         self.assertIsNone(ic15["used_rom_offset_range"])
 
+        self.assertEqual(sram3["area_bus_width_required"], "16-bit candidate for the even/odd byte-lane pair")
+        self.assertEqual(sram3["abwcr_control"]["register_bit"], "ABW1")
+        self.assertEqual(sram3["abwcr_control"]["value_for_16bit_access"], 0)
+        self.assertTrue(sram3["abwcr_control"]["firmware_must_change_after_reset_in_mode3"])
+        self.assertFalse(sram4["abwcr_control"]["firmware_must_change_after_reset_in_mode4"])
+
         swp = mode3["devices"]["IC18_SWP00"]
         self.assertEqual(swp["candidate_register_start"], "0x400000")
         self.assertEqual(swp["candidate_register_end"], "0x4007FF")
         self.assertEqual(swp["host_address_inputs"], "A0-A10")
+        self.assertEqual(swp["data_bus_connection"], "H8 D8-D15 (upper byte lane)")
+        self.assertEqual(swp["abwcr_control_candidate"]["register_bit"], "ABW2")
+        self.assertEqual(swp["abwcr_control_candidate"]["value_for_8bit_access"], 1)
+        self.assertTrue(swp["abwcr_control_candidate"]["firmware_must_change_after_reset_in_mode4"])
         self.assertEqual(swp["schematic_paths"]["CS2"], "confirmed")
+
+        abwcr = mode3["abwcr_interpretation"]
+        self.assertEqual(abwcr["minimum_candidate_value_if_area1_is_16bit_and_area2_is_8bit"]["mode3"]["after_area1_clear"], "0xFD")
+        self.assertEqual(abwcr["minimum_candidate_value_if_area1_is_16bit_and_area2_is_8bit"]["mode4"]["after_area2_set"], "0x04")
 
         ic9 = mode3["devices"]["IC9_DECODER"]
         self.assertEqual(ic9["chip_select_input"], "CS3")
