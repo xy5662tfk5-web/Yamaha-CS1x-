@@ -18,10 +18,12 @@ MAIN_ROM_SIZE = 0x100000
 # Port 8 multiplexed chip-select pins from the HD6413002 hardware manual.
 # Bit masks correspond to the P8DDR register, not to external address bits.
 H8_3002_CS_PINS = {
-    "CS0": {"port_pin": "P8_4", "p8ddr_mask": "0x10", "active_level": "low"},
-    "CS1": {"port_pin": "P8_3", "p8ddr_mask": "0x08", "active_level": "low"},
-    "CS2": {"port_pin": "P8_2", "p8ddr_mask": "0x04", "active_level": "low"},
-    "CS3": {"port_pin": "P8_1", "p8ddr_mask": "0x02", "active_level": "low"},
+    # Package pin numbers are taken from the Yamaha CS1x IC11 LSI pin table,
+    # not from another H8 package variant.
+    "CS0": {"port_pin": "P8_4", "package_pin": 93, "p8ddr_mask": "0x10", "active_level": "low"},
+    "CS1": {"port_pin": "P8_3", "package_pin": 92, "p8ddr_mask": "0x08", "active_level": "low"},
+    "CS2": {"port_pin": "P8_2", "package_pin": 91, "p8ddr_mask": "0x04", "active_level": "low"},
+    "CS3": {"port_pin": "P8_1", "package_pin": 90, "p8ddr_mask": "0x02", "active_level": "low"},
 }
 H8_3002_RESET_CS_DIRECTION = {
     "CS0": "output",
@@ -41,6 +43,24 @@ H8_3002_PACKAGE_PINS = {
     "A21": {"pin": 1, "function": "address_output"},
     "A22": {"pin": 100, "function": "address_output"},
     "A23": {"pin": 99, "function": "address_output"},
+}
+
+# Exact Mitsubishi SRAM fitted as CS1x IC16/IC17, from the M5M5256CFP
+# family data sheet. Pin numbers below are 28-pin 450-mil SOP (CFP).
+CS1X_M5M5256CFP = {
+    "organization_words": 32768,
+    "organization_bits": 8,
+    "capacity_bytes": 0x8000,
+    "package": "28-pin 450-mil SOP",
+    "pins": {
+        "A14": 1, "A12": 2, "A7": 3, "A6": 4, "A5": 5, "A4": 6,
+        "A3": 7, "A2": 8, "A1": 9, "A0": 10,
+        "DQ1": 11, "DQ2": 12, "DQ3": 13, "GND": 14,
+        "DQ4": 15, "DQ5": 16, "DQ6": 17, "DQ7": 18, "DQ8": 19,
+        "CS": 20, "A10": 21, "OE": 22, "A11": 23, "A9": 24,
+        "A8": 25, "A13": 26, "WE": 27, "VCC": 28,
+    },
+    "control_active_levels": {"CS": "low", "OE": "low", "WE": "low"},
 }
 
 H8_3002_MODES = {
@@ -108,6 +128,91 @@ def describe_h8_chip_selects() -> dict[str, object]:
             ),
         }
         for name, spec in H8_3002_CS_PINS.items()
+    }
+
+
+def describe_cs1x_candidate_cpu_memory_map(mode: int) -> dict[str, object]:
+    """Describe the evidence-gated CS1x CPU map for H8/3002 Modes 3/4 only.
+
+    The SRAM address window follows the H8/3002 manufacturer's 32Kx8 even/odd
+    SRAM example and the CS1x fitted pair/capacities. CS1-to-SRAM CE is still a
+    continuity-trace hypothesis, so no production address map is asserted.
+    """
+    if mode not in (3, 4):
+        return {
+            "applicable": False,
+            "reason": "Modes 1/2 have 128-KiB CS areas; this 1-MiB IC15 / two-SRAM candidate does not fit the direct CS0/CS1 topology.",
+            "production_map_assigned": False,
+        }
+
+    area_size = H8_3002_MODES[mode]["area_size_bytes"]
+    sram_total = CS1X_M5M5256CFP["capacity_bytes"] * 2
+    sram_start = area_size  # Area 1 / CS1 begins at 0x200000 in Modes 3/4.
+    sram_end = sram_start + sram_total - 1
+    swp_start = 2 * area_size  # Area 2 / CS2 begins at 0x400000.
+    return {
+        "applicable": True,
+        "mode": mode,
+        "area_size_bytes": area_size,
+        "production_map_assigned": False,
+        "devices": {
+            "IC15_MAIN_ROM": {
+                "chip_select": "CS0",
+                "area": 0,
+                "area_start": "0x000000",
+                "area_end": "0x1FFFFF",
+                "physical_capacity_bytes": MAIN_ROM_SIZE,
+                "schematic_paths": {"CS0": "confirmed", "RD_or_OE": "confirmed"},
+                "used_rom_offset_range": None,
+                "status": "CS0/ROM relationship is CS1x-specific; exact ROM organization, offset window and unused half of Area 0 remain unresolved.",
+            },
+            "IC16_IC17_SRAM_PAIR": {
+                "chip_select_candidate": "CS1",
+                "area": 1,
+                "candidate_start": f"0x{sram_start:06X}",
+                "candidate_end": f"0x{sram_end:06X}",
+                "aggregate_capacity_bytes": sram_total,
+                "per_chip_capacity_bytes": CS1X_M5M5256CFP["capacity_bytes"],
+                "organization_per_chip": "32K x 8",
+                "address_bus_candidate": "CPU A1-A15 to each SRAM A0-A14; CPU A0 selects byte lane",
+                "read_enable_candidate": "RD to active-low SRAM OE",
+                "write_lane_from_cs1x_schematic": {
+                    "IC16": "LWR (lower byte lane; do not assign physical odd/even lane until DQ continuity is traced)",
+                    "IC17": "HWR (upper byte lane; do not assign physical odd/even lane until DQ continuity is traced)",
+                },
+                "chip_select_candidate": "CS1 common to both active-low SRAM CS inputs",
+                "cs1_ce_continuity_verified": False,
+                "h8_reference_topology": "H8/3002 hardware-manual Figure 6-17/6-18 uses two 32Kx8 SRAMs in Area 1 at 0x200000-0x20FFFF, one for even and one for odd byte addresses.",
+                "status": "Strong topology match, but CS1-to-IC16/IC17 pin-20 continuity and exact data-lane wiring are not yet confirmed on the CS1x DM board.",
+                "device_pinout": CS1X_M5M5256CFP,
+            },
+            "IC18_SWP00": {
+                "chip_select": "CS2",
+                "area": 2,
+                "candidate_register_start": f"0x{swp_start:06X}",
+                "candidate_register_end": f"0x{swp_start + 0x7FF:06X}",
+                "host_address_inputs": "A0-A10",
+                "schematic_paths": {"CS2": "confirmed", "HWR": "confirmed", "RD": "confirmed"},
+                "mirror_behavior": "unresolved",
+                "status": "CS1x-specific CS2 connection and 11 host address inputs support this first register-window candidate; do not assume MU10 decoding beyond it.",
+            },
+            "IC9_DECODER": {
+                "chip_select_input": "CS3",
+                "additional_inputs": ["RD", "A19"],
+                "area": 3,
+                "area_start": "0x600000",
+                "downstream_output_nets": "unresolved",
+                "status": "Decoder input relationship is recorded; do not assign its outputs to SRAM or peripherals without tracing.",
+            },
+        },
+        "candidate_only": True,
+        "required_confirmation": [
+            "Trace IC11 pin 92 (/CS1) to IC16 pin 20 and IC17 pin 20.",
+            "Trace IC16 pin 22 (/OE) and IC17 pin 22 (/OE) to the CPU read signal.",
+            "Trace IC16 pin 27 (/WE) to LWR and IC17 pin 27 (/WE) to HWR.",
+            "Trace each SRAM DQ1-DQ8 group to the actual H8 D0-D7 or D8-D15 lane.",
+            "Measure MD0-MD2 on IC11 before selecting Mode 3 or Mode 4.",
+        ],
     }
 
 
@@ -193,6 +298,11 @@ def decode_reset_vector(
         details["area_windows"] = describe_h8_areas(mode)
         details["chip_select_outputs"] = ["CS0", "CS1", "CS2", "CS3"]
         details["chip_select_pin_and_reset_direction"] = describe_h8_chip_selects()
+        details["cs1x_cpu_memory_map_candidate"] = (
+            describe_cs1x_candidate_cpu_memory_map(mode)
+            if mode in (3, 4) else
+            describe_cs1x_candidate_cpu_memory_map(mode)
+        )
         details["main_rom_1mib_capacity_fits_one_cs0_area"] = (
             MAIN_ROM_SIZE <= spec["area_size_bytes"]
         )
@@ -217,6 +327,7 @@ def decode_reset_vector(
             "area_windows": describe_h8_areas(h8_mode),
             "chip_select_outputs": ["CS0", "CS1", "CS2", "CS3"],
             "chip_select_pin_and_reset_direction": describe_h8_chip_selects(),
+            "cs1x_cpu_memory_map_candidate": describe_cs1x_candidate_cpu_memory_map(h8_mode),
             "main_rom_1mib_capacity_fits_one_cs0_area": (
                 MAIN_ROM_SIZE <= spec["area_size_bytes"]
             ),
