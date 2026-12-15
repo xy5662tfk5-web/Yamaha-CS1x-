@@ -20,12 +20,18 @@ class SxgWaveDecoderTests(unittest.TestCase):
         self.assertEqual(decode_sxgwave4(bytes([0xFF] * 8), 16).hex(), expected)
 
     def test_8_bit_index_wraps_at_256(self):
-        decoded = decode_sxgwave4(bytes(0x102), 8)
+        source = bytearray(0x102)
+        source[0] = source[0x100] = 0x5D
+        source[1] = source[0x101] = 0xA2
+        decoded = decode_sxgwave4(bytes(source), 8)
         self.assertEqual(decoded[0], decoded[0x100])
         self.assertEqual(decoded[1], decoded[0x101])
 
     def test_16_bit_index_does_not_wrap_at_256(self):
-        decoded = decode_sxgwave4(bytes(0x102), 16)
+        source = bytearray(0x102)
+        source[0] = source[0x100] = 0x5D
+        source[1] = source[0x101] = 0xA2
+        decoded = decode_sxgwave4(bytes(source), 16)
         self.assertNotEqual(decoded[0], decoded[0x100])
 
     def test_16_bit_index_wraps_at_65536(self):
