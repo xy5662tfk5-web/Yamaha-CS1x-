@@ -37,6 +37,7 @@ def minimal_sample_report():
             "data_address": 100, "encoded_byte_length": 32,
             "loop_anchor_address": 110, "pre_loop_samples": 10,
             "loop_samples": 20, "format_name": "pcm8",
+            "format_code": 2, "attack_samples": 10,
             "format_control": 0x80, "root_key": 60,
             "fine_tune_cents": 0, "key_low": 0, "key_high": 127,
             "sample_id": "qs300-sample-0000",
