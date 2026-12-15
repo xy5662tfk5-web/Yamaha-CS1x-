@@ -79,6 +79,26 @@ class MainRomAuditTests(unittest.TestCase):
         self.assertEqual(selected["selected_h8_mode"]["area_windows"][2]["start"],
                          "0x400000")
 
+    def test_chip_select_pins_are_gated_by_port8_ddr_after_reset(self) -> None:
+        result = audit.decode_reset_vector(b"\\x00\\x00\\x12\\x34")
+        modes = result["all_h8_3002_modes"]
+        expected = {
+            "CS0": ("P8_4", "0x10", "output", True, False),
+            "CS1": ("P8_3", "0x08", "input", False, True),
+            "CS2": ("P8_2", "0x04", "input", False, True),
+            "CS3": ("P8_1", "0x02", "input", False, True),
+        }
+        for mode in modes.values():
+            cs = mode["chip_select_pin_and_reset_direction"]
+            self.assertEqual(set(cs), set(expected))
+            for name, values in expected.items():
+                pin, ddr_mask, direction, enabled, ddr_write = values
+                self.assertEqual(cs[name]["port_pin"], pin)
+                self.assertEqual(cs[name]["p8ddr_mask"], ddr_mask)
+                self.assertEqual(cs[name]["direction_after_reset"], direction)
+                self.assertEqual(cs[name]["enabled_after_reset"], enabled)
+                self.assertEqual(cs[name]["ddr_write_required_after_reset"], ddr_write)
+
     def test_one_megabyte_modes_reject_pc_above_one_megabyte(self) -> None:
         # Reset vector candidate = 0x00123456; fits 16 MiB, not 1 MiB.
         vector = b"\x00\x12\x34\x56"
