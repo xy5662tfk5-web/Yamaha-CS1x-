@@ -180,3 +180,16 @@ The native AU and Standalone also scan the per-user directory:
 Place one checksum-valid User Performance file per .SYX/.SX file in this directory. Each complete seven-packet, page-0x70 SysEx is imported as a separate selectable bank entry while preserving its original slot number and decoded Common, Effect, Control and four Layer parameter blocks. This import does not require editing runtime.ini or copying files into the Runtime Bundle.
 
 A SysEx record whose layer bank/program selectors are absent from voices.psv is still selectable so its Performance parameters can be loaded. The UI and AU preset name explicitly mark it as **AWM2 MAP MISSING**; selecting it does not invent sample addresses, voice zones or sound. It remains silent until a matching, evidence-tagged AWM2 sample/voice map is supplied.
+
+
+## Optional DSP audition preview
+
+Experimental reference bundles may include these optional `runtime.ini` keys:
+
+```ini
+dsp_preview=hall_chorus
+dsp_preview_mix=28
+dsp_preview_provenance=software_preview_post_swp00_not_native_meg
+```
+
+Presets are `off`, `room`, `hall`, `chorus`, and `hall_chorus`; wet mix is an integer from 0 to 60 percent. The exact provenance token is mandatory for any enabled preview. This stage processes the stereo output **after** SWP00 and is clearly separate from native MEG register programming. Bundles without these optional keys preserve the existing dry behavior. See [DSP Preview versus native SWP00 MEG](DSP_PREVIEW_VS_NATIVE_MEG.md).
