@@ -197,3 +197,16 @@ The zip package is named `QS300-Reference-Runtime-Experimental.zip`. It is for t
 This package still carries explicit hypothesis tags for the 24-bit logical wave-bus window, root pitch baseline, 16 SWP00 control bytes and release speeds. Its 512-KiB Wave2 file is an unmapped all-FF placeholder. It is a diagnostic QS300 voice audition through the shared SWP00 core, not a verified QS300 machine emulation and not a CS1x factory PRE sound bank.
 
 The latest CI runs for the RuntimeBundle builder, the UI wording changes and the combined branch revision are queued; do not count these latest changes as CI-passed until those runs complete.
+
+
+## DSP effect audition milestone (2026-12-16)
+
+- Added `DspPreviewProcessor`, a fixed-buffer stereo 44.1-kHz software DSP stage after the SWP00 final output. It provides Off, Room, Hall, Chorus and Hall + Chorus presets with a bounded 0–60% wet mix.
+- Experimental QS300 and MU50 bundle generators now opt into Hall + Chorus at 28% wet using explicit `dsp_preview_provenance=software_preview_post_swp00_not_native_meg`.
+- Standalone toolbar includes a live DSP FX selector; the AU exposes an indexed `DSP Preview Effect` parameter.
+- `runtime.ini` optional keys are documented and old bundles remain unchanged/dry when no preview key is present.
+- Regression test covers output tail energy, stereo difference, finite output, peak bounds and Off bypass.
+
+**Fidelity boundary:** this is a software audition effect after the SWP00 output. It is not an SWP00 MEG image and does not establish the original CS1x/QS300 effect sound. The native MEG calibration loader remains DumpVerified-only; QS300 MEG offset/constant index maps are known, but the runtime 16-bit coefficient values still need to be recovered from the QS300 effect-parameter handlers or hardware traces.
+
+See [DSP Preview versus native SWP00 MEG](DSP_PREVIEW_VS_NATIVE_MEG.md).
