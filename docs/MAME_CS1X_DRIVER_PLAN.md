@@ -178,3 +178,27 @@ The snippet intentionally does not include a finalized `cs1x_map` or SWP00 Wave 
 - CS1-to-IC16/IC17 CE wiring remains unverified.
 - the CS2 register window's mirroring/gating and IC9 Area3 outputs remain to be traced.
 - IC20 BYTE/data-lane wiring, IC21 address/CE/OE wiring and IC22 signal inversion remain open.
+
+
+## 13. SRAM byte-lane and ABWCR initialization hypothesis (2026-12-15)
+
+The CS1x-specific H8 package pins are now recorded:
+- /CS0 = IC11 pin 93 / P8_4 / P8DDR bit 4
+- /CS1 = IC11 pin 92 / P8_3 / P8DDR bit 3
+- /CS2 = IC11 pin 91 / P8_2 / P8DDR bit 2
+- /CS3 = IC11 pin 90 / P8_1 / P8DDR bit 1
+
+H8/3002 reset leaves /CS0 as an output and /CS1-/CS3 as inputs. If IC16/IC17 use /CS1, the CPU must set P8DDR bit 3 before relying on their SRAM contents.
+
+IC16 and IC17 are each Mitsubishi M5M5256CFP-70LL, 32K x 8. The Yamaha DM sheet associates IC16's write input with /LWR and IC17's with /HWR; both are associated with /RD. The Renesas H8/3002 reference circuit shows two 32K x 8 chips as even/odd byte banks in Area 1 and maps the pair to 0x200000-0x20FFFF in Modes 3/4. This is now a strong candidate for the CS1x pair, but the actual /CS1-to-IC16/17 /CS-pin-20 and DQ-to-data-bus connections remain unverified.
+
+The candidate byte-lane arrangement requires a 16-bit Area 1 access setting: ABWCR bit ABW1 (bit 1) = 0. SWP00 is an 8-bit host interface connected to H8 D8-D15, making 8-bit Area 2 access (ABWCR ABW2, bit 2 = 1) a strong but still firmware-checkable hypothesis.
+
+ABWCR is at low address 0xFFEC. A zero selects 16-bit area access; a one selects 8-bit area access. Reset is FF in Modes 1/3 and 00 in Modes 2/4. If firmware changes only these two area bits, leaving all other bits at reset values, the expected search signatures are:
+- Mode 3: FF -> FD (clear ABW1; Area 2 remains 8-bit).
+- Mode 4: 00 -> 04 (Area 1 remains 16-bit; set ABW2 to 8-bit).
+
+These values are not confirmed firmware constants. They are specific byte patterns to look for when a genuine IC15 dump becomes available. Do not hard-code them into a MAME driver until the firmware or bus capture verifies the writes.
+
+See [CS1x CPU SRAM and H8 Area Map](CS1X_CPU_SRAM_AND_H8_AREA_MAP.md) for the pin-level ledger and explicit unresolved connections.
+
