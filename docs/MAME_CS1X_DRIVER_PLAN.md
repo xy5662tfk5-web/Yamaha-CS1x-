@@ -17,10 +17,14 @@ The CS1x service manual's DM parts list identifies:
 
 This means the Google suggestion's 512-KiB main-ROM size is inconsistent with the service-manual 8-Mbit part designation. Do not truncate an 8-Mbit ROM image to 512 KiB.
 
-Candidate CPU map for an initial MAME skeleton, still requiring confirmation against the DM schematic's CS0/CS1/CS2/CS3 and decoder logic:
-- `0x000000-0x0fffff`: 1-MiB main ROM (consistent with the 8-Mbit device and the nearby AN1x H8/3002 driver).
-- `0x200000-0x20ffff`: 64-KiB combined SRAM window is a plausible candidate from the two 32Kx8 devices, but the exact base, mirroring, and byte-lane wiring must be verified from the CS1x schematic before calling it final.
-- Do not substitute AN1x's `0x200000-0x23ffff` NVRAM window: AN1x has a different memory population (two 128Kx8 SRAMs).
+**No production CPU address map is assigned yet.** The CS1x DM schematic shows the CPU-side memory bus as A0–A19, with IC15 selected by CS0 and the SRAM byte lanes controlled by LWR/HWR plus RD. IC9 uses CS3, RD and A19 in its decode input set. Those observations do not identify the exact area boundaries, chip-enable equations, mirrors or the H8 operating mode.
+
+Do not use the Google-derived `0x200000-0x20ffff` SRAM window or MU10's `0x400000-0x4007ff` SWP00 window as CS1x candidates. Both numbers are unverified cross-model guesses. A0–A19 is consistent with a 1-MiB external address space, while H8/3002 modes 3/4 add A20–A23 address functions on pins that are ports in modes 1/2. The schematic transcription has not yet shown those upper address nets leaving the CPU. This favours investigating modes 1/2 first, but the actual MD2–MD0 strap must be read from the board before setting it.
+
+- IC15 is connected to the reset-address region through CS0/RD; base address zero is expected for reset-vector fetch, but the complete 1-MiB window/overlay behaviour remains unverified.
+- IC16 and IC17 are separate SRAM byte lanes (LWR and HWR) and must be decoded together; their CPU window and mirrors remain unknown.
+- IC18 SWP00 is selected by CS2 and uses HWR/RD plus A0–A10/D8–D15; its CPU-side base and mirrors remain unknown.
+- Do not copy AN1x's NVRAM window or MU10's SWP00 window.
 
 ## 3. SWP00 host interface
 
@@ -115,3 +119,15 @@ The Renesas HD6413002 hardware manual confirms four external modes: Mode 1 = 1 M
 This has a direct implication for memory-map hypotheses: **if** a physical trace proves SRAM at CPU address 0x200000 or SWP00 at 0x400000, Modes 1/2 cannot be used because they only expose a 1-MiB external address space. The CS1x would need Mode 3 or 4. Those candidate windows are not yet physically confirmed, so the mode itself remains unknown.
 
 The ROM audit tool now reports all four H8/3002 modes and accepts an optional measured `--h8-mode` flag. Do not select the flag until MD2-MD0 are measured on the actual CS1x board. Full analysis: [CS1x H8/3002 mode and reset analysis](CS1X_H8_3002_MODE_AND_RESET_ANALYSIS.md).
+
+
+## 12. Corrected interpretation of external address pins
+
+The CS1x service-manual CPU/memory section labels the external main memory bus A0–A19. The H8/3002 pin-mode table clarifies that A20, A21, A22 and A23 are multiplexed with PA7, PA6, PA5 and PA4 respectively, and become address outputs only in Modes 3/4. In Modes 1/2 those pins retain the PA port functions. The currently transcribed DM schematic has not shown A20–A23 as routed external address nets; it explicitly names A0–A19 for IC15/SRAM and uses A19 at IC9.
+
+This is positive evidence to investigate 1-MiB modes 1/2, not enough to conclude which of Mode 1 (8-bit reset bus) or Mode 2 (16-bit reset bus) is fitted. Trace MD0/MD1/MD2 and the CPU's A20–A23/PA4–PA7 pins on the actual board before determining the mode. The 0x200000 SRAM and 0x400000 SWP00 values are therefore removed from the CS1x map candidate list; they were not based on CS1x net evidence.
+
+References:
+- CS1x Service Manual, DM drawing 8811294 printed p.62: CPU/memory block labels A0–A19, IC15/IC16/IC17 and CS0/CS1/CS2/CS3; IC9 decode input set includes CS3/RD/A19.
+- HD6413002 Hardware Manual, Table 1-2, pin assignments: A23/A22/A21/A20 functions are multiplexed on PA4/PA5/PA6/PA7 and active as address signals in Modes 3/4.
+- HD6413002 Hardware Manual, Table 3-1: Modes 1/2 = 1 MiB; Modes 3/4 = 16 MiB.
