@@ -203,3 +203,15 @@ Do not equate this logical organization with a verified bus map. IC21's SWP00 ba
 ## IC21 exact MSM534021B datasheet boundary
 
 The exact-part indexed record supports 524,288×8, +5 V and TTL-compatible for MSM534021B. The 1990 OKI databook only lists related MSM534001A (512K×8, DIP-32, 150 ns) and MSM534002A (16-bit/8-bit selectable, DIP-40, 150 ns). Neither related device proves the exact CS1x IC21 package/pinout/time. Keep IC21 pin mapping open until an exact drawing or physical continuity is obtained.
+
+## 10. H8 external-address and mode cross-check
+
+The CS1x DM CPU/memory block explicitly labels the external address bus A0–A19 for IC15/IC16/IC17; IC9's select-input set includes CS3, RD and A19. Do not insert A20–A23 into the CS1x external address map without tracing their H8 pins. On the HD6413002, A20/A21/A22/A23 are multiplexed with PA7/PA6/PA5/PA4 and become address pins only in Modes 3/4; in Modes 1/2 they are port/timer functions.
+
+The CS1x mode strap pins are H8 IC11 MD0/MD1/MD2 (the CS1x service-manual pin table lists pins 75/76/77). The logic levels at these pins are not yet established from the drawing transcription. Modes 1/2 therefore deserve first inspection because the visible memory bus is A0–A19, but neither Mode 1 nor Mode 2 is confirmed.
+
+This also corrects earlier unverified address suggestions: SRAM at 0x200000 and SWP00 at 0x400000 are **not** established CS1x windows and are withdrawn from the candidate map. The latter came from MU10 MAME; it must not be copied. No exact CPU memory address map is declared until the MD straps, CS0–CS3 area configuration, IC9 outputs and IC15/IC16/IC17/IC18 enables are traced.
+
+Primary references:
+- Yamaha CS1x Service Manual, DM sheet printed p.62 / drawing 8811294 and IC11 pin table.
+- HD6413002 Hardware Manual, Table 1-2 (PA4–PA7/A23–A20 pin functions) and Table 3-1 (operating-mode address-space sizes).
