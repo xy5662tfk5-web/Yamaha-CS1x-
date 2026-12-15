@@ -95,3 +95,14 @@ The working build is preserved while the original sound path remains evidence-ga
 ## QS300 cross-model source (2026-12-16)
 
 The CS1x IC20 Wave ROM 1 candidate now has two independent archive sources: the MU50 pair (xq057c0.ic18 + xq058c0.ic19) and the QS300/EOS B900 pair (xq057c0.ic10 + xq058c0.ic11) have identical ordered 4-MiB hashes and match the MAME MU10 reference. This remains a same-content cross-model candidate, not a physical CS1x readback. The CS1x IC21 512-KiB Wave ROM 2 dump remains missing. The QS300 archive also includes a 512-KiB H8/3002 subCPU program that MAME maps to the SWP00 host-register window; this is a software comparison lead only, because QS300 has two H8 CPUs and a different board map.
+
+
+## QS300-derived sound-engine research update (2026-12-16)
+
+The QS300 is now being used as a concrete SWP00 host-programming reference, not as a substitute for CS1x firmware.
+
+- [QS300 SubCPU → SWP00 static register trace](QS300_SUBCPU_SWP00_REGISTER_TRACE.md) records H8/3002 routines for 32-channel initialization, four-register Key On mask commits, and byte/word writes through the QS300 SubCPU window. That window is 0x200000–0x2007FF in QS300 only; it is not copied to the CS1x candidate 0x400000 window.
+- [QS300 ↔ MU50 Wave ID crosswalk hypothesis](QS300_MU50_WAVE_ID_CROSSWALK_HYPOTHESIS.md) records the byte-identical 4-MiB QS300/MU50 Wave ROM pair and the promising numeric overlap between all 164 active QS300 Wave Numbers and MU50 Wave ID groups. The selector-number equivalence remains a hypothesis until named waveforms are checked against decoded sample material.
+- [QS300 Voice and Sequencer Data Cross-Reference](QS300_VOICE_AND_SEQUENCER_DATA_CROSS_REFERENCE.md) now includes a full 1,088-record checksum/structure audit: 2,213 active elements and 164 named Wave Numbers.
+
+**Next sound task:** validate a small named-wave set (Grand, Saw, Square and Aah) against the MU50 descriptor groups using the shared Wave ROM bytes. Only after those matches are documented should the project build a QS300 reference voice bundle from those descriptors. QS300 AEG/FEG/PitchEG-to-SWP00 conversion is still model-specific; do not promote it to CS1x factory control profiles without a CS1x firmware trace or instrument capture.
