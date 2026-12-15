@@ -294,6 +294,278 @@ fn report_header(image_label: &str, word_order: &str, image_len: usize,
     )
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct RegisterReference {
+    instruction_address: u32,
+    effective_address: u32,
+    register_name: &'static str,
+    access: &'static str,
+    raw_address_value: u32,
+    address_bits: u8,
+    immediate_value: Option<u32>,
+    assembly: String,
+}
+
+fn effective_absolute_address(raw: u32, bits: u8, h8_mode: u8) -> Option<u32> {
+    let extended = match bits {
+        8 => 0x00ff_ff00 | (raw & 0xff),
+        16 => {
+            let value = raw & 0xffff;
+            if value & 0x8000 != 0 {
+                0x00ff_0000 | value
+            } else {
+                value
+            }
+        }
+        24 => raw & 0x00ff_ffff,
+        _ => return None,
+    };
+
+    let address_mask = match h8_mode {
+        1 | 2 => 0x000f_ffff,
+        3 | 4 => 0x00ff_ffff,
+        _ => return None,
+    };
+    Some(extended & address_mask)
+}
+
+fn watched_register_name(address: u32) -> Option<&'static str> {
+    match address {
+        0x000f_ffcd | 0x00ff_ffcd => Some("P8DDR"),
+        0x000f_ffcf | 0x00ff_ffcf => Some("P8DR"),
+        0x000f_ffec | 0x00ff_ffec => Some("ABWCR"),
+        _ => None,
+    }
+}
+
+fn classify_register_access(mnemonic: &str, operand_index: usize) -> &'static str {
+    match mnemonic {
+        "MOV" => match operand_index {
+            0 => "read",
+            1 => "write",
+            _ => "unclassified",
+        },
+        "BSET" | "BCLR" | "BCHG" | "BAND" | "BOR" | "BXOR"
+        | "AND" | "OR" | "XOR" | "ADD" | "SUB" | "ADDS" | "SUBS" => {
+            if operand_index == 1 {
+                "read-modify-write"
+            } else {
+                "unclassified"
+            }
+        }
+        "INC" | "DEC" | "NOT" | "NEG" | "SHAL" | "SHAR" | "SHLL" | "SHLR"
+        | "ROTL" | "ROTR" | "ROTCL" | "ROTCR" | "ROTXL" | "ROTXR" => {
+            if operand_index == 0 {
+                "read-modify-write"
+            } else {
+                "unclassified"
+            }
+        }
+        "CMP" | "BTST" => "read",
+        _ => "unclassified",
+    }
+}
+
+fn register_references_for_instruction(
+    instruction_address: u32,
+    instruction: Insn,
+    h8_mode: u8,
+) -> Vec<RegisterReference> {
+    let mut references = Vec::new();
+    let assembly = isa::disassemble_insn(instruction, TARGET, MODE)
+        .unwrap_or_else(|_| format!("{instruction:?}"));
+
+    for (operand_index, operand) in instruction.operands.iter().enumerate() {
+        let (raw_address_value, address_bits) = match operand {
+            Operand::Address(Ea::Absolute { value, bits }) => (*value, *bits),
+            _ => continue,
+        };
+
+        let Some(effective_address) =
+            effective_absolute_address(raw_address_value, address_bits, h8_mode)
+        else {
+            continue;
+        };
+        let Some(register_name) = watched_register_name(effective_address) else {
+            continue;
+        };
+
+        let immediate_value = instruction.operands.iter().find_map(|candidate| {
+            if let Operand::Immediate { value, .. } = candidate {
+                Some(*value)
+            } else {
+                None
+            }
+        });
+
+        references.push(RegisterReference {
+            instruction_address,
+            effective_address,
+            register_name,
+            access: classify_register_access(instruction.mnemonic, operand_index),
+            raw_address_value,
+            address_bits,
+            immediate_value,
+            assembly: assembly.clone(),
+        });
+    }
+
+    references
+}
+
+fn reachable_addresses_with_direct_calls(
+    image: &[u8],
+    entry: u32,
+) -> Result<(Vec<u32>, usize, Vec<String>), String> {
+    const MAX_FUNCTIONS: usize = 4096;
+
+    let mut pending_functions = VecDeque::from([entry]);
+    let mut visited_functions = HashSet::new();
+    let mut instruction_addresses = BTreeSet::new();
+    let mut warnings = Vec::new();
+
+    while let Some(function_entry) = pending_functions.pop_front() {
+        if !visited_functions.insert(function_entry) {
+            continue;
+        }
+        if visited_functions.len() > MAX_FUNCTIONS {
+            return Err(format!(
+                "direct-call walk exceeded the safety limit of {MAX_FUNCTIONS} functions"
+            ));
+        }
+        if function_entry & 1 != 0 || function_entry as usize >= image.len() {
+            warnings.push(format!(
+                "skipped invalid/out-of-image call target 0x{function_entry:06X}"
+            ));
+            continue;
+        }
+
+        let reachable = analysis::reachable(image, function_entry, TARGET, MODE)
+            .map_err(|e| format!(
+                "control-flow walk failed at function 0x{function_entry:06X}: {e:?}"
+            ))?;
+
+        for address in reachable {
+            instruction_addresses.insert(address);
+            let at = address as usize;
+            let tail = image.get(at..)
+                .ok_or_else(|| format!("instruction 0x{address:06X} is outside the image"))?;
+            let decoded = isa::decode_insn(tail, TARGET, MODE)
+                .map_err(|e| format!("decode failed at 0x{address:06X}: {e:?}"))?;
+            let end = at + decoded.len;
+            if end > image.len() {
+                return Err(format!("instruction at 0x{address:06X} extends beyond the image"));
+            }
+
+            match analysis::xrefs(image, at..end, TARGET, MODE) {
+                Ok(references) => {
+                    for reference in references {
+                        if reference.kind != analysis::XrefKind::Call {
+                            continue;
+                        }
+                        if let Some(target) = reference.to {
+                            if target & 1 == 0 && (target as usize) < image.len() {
+                                if !visited_functions.contains(&target) {
+                                    pending_functions.push_back(target);
+                                }
+                            } else {
+                                warnings.push(format!(
+                                    "call at 0x{:06X} targets 0x{target:06X}, outside the supplied ROM or not word-aligned",
+                                    reference.from
+                                ));
+                            }
+                        } else {
+                            warnings.push(format!(
+                                "unresolved indirect/trap call at 0x{:06X}; callee not scanned",
+                                reference.from
+                            ));
+                        }
+                    }
+                }
+                Err(error) => warnings.push(format!(
+                    "could not inspect call references at 0x{address:06X}: {error:?}"
+                )),
+            }
+        }
+    }
+
+    Ok((
+        instruction_addresses.into_iter().collect(),
+        visited_functions.len(),
+        warnings,
+    ))
+}
+
+fn render_cs1x_init_register_report(
+    image: &[u8],
+    entry: u32,
+    h8_mode: u8,
+) -> Result<String, String> {
+    let (addresses, function_count, warnings) =
+        reachable_addresses_with_direct_calls(image, entry)?;
+    let mut references = Vec::new();
+
+    for address in &addresses {
+        let at = *address as usize;
+        let tail = image.get(at..)
+            .ok_or_else(|| format!("instruction 0x{address:06X} is outside the image"))?;
+        let decoded = isa::decode_insn(tail, TARGET, MODE)
+            .map_err(|e| format!("decode failed at 0x{address:06X}: {e:?}"))?;
+        references.extend(register_references_for_instruction(
+            *address, decoded.insn, h8_mode
+        ));
+    }
+
+    references.sort_by_key(|item| (item.instruction_address, item.register_name));
+
+    let (p8ddr, abwcr) = match h8_mode {
+        1 | 2 => ("0x0FFFCD", "0x0FFFEC"),
+        3 | 4 => ("0xFFFFCD", "0xFFFFEC"),
+        _ => unreachable!("validated H8 mode"),
+    };
+
+    let mut output = String::new();
+    output.push_str("; CS1x H8/3002 startup register-reference report\n");
+    output.push_str(&format!("; Assumed/measured H8 mode: {h8_mode}\n"));
+    output.push_str(&format!("; Reset entry: 0x{entry:06X}\n"));
+    output.push_str(&format!("; Direct-call functions scanned: {function_count}\n"));
+    output.push_str(&format!("; Reachable instruction starts scanned: {}\n", addresses.len()));
+    output.push_str(&format!("; P8DDR effective address: {p8ddr} (low 16 bits FFCD)\n"));
+    output.push_str(&format!("; ABWCR effective address: {abwcr} (low 16 bits FFEC)\n"));
+    output.push_str("; MOV source/destination and common read-modify-write forms are classified; other forms are marked unclassified.\n");
+    output.push_str("; Absolute references only: indirect/indexed accesses and dataflow through runtime pointers are not resolved.\n");
+    output.push_str("; This is a static reference report, not proof that every listed instruction executes.\n\n");
+
+    if references.is_empty() {
+        output.push_str("No direct absolute references to P8DDR, P8DR or ABWCR were found in the scanned reset/call paths.\n");
+    } else {
+        for item in references {
+            let immediate = item.immediate_value
+                .map(|value| format!(" immediate=0x{value:X}"))
+                .unwrap_or_default();
+            output.push_str(&format!(
+                "{:06X}: {:<7} {:<18} raw=@0x{:X}:{}{}  {}\n",
+                item.instruction_address,
+                item.register_name,
+                item.access,
+                item.raw_address_value,
+                item.address_bits,
+                immediate,
+                item.assembly
+            ));
+        }
+    }
+
+    if !warnings.is_empty() {
+        output.push_str("\n; Call-walk limitations:\n");
+        for warning in warnings {
+            output.push_str(&format!("; {warning}\n"));
+        }
+    }
+
+    Ok(output)
+}
+
 fn render_reachable(image: &[u8], entry: u32, header: &str) -> Result<String, String> {
     if entry & 1 != 0 {
         return Err(format!("H8 instruction entry 0x{entry:06X} is not word-aligned"));
