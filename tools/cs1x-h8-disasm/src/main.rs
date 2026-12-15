@@ -797,6 +797,92 @@ mod tests {
     }
 
     #[test]
+    fn absolute_short_addresses_resolve_to_mode_specific_internal_register_windows() {
+        assert_eq!(effective_absolute_address(0xffcd, 16, 1), Some(0x0fffcd));
+        assert_eq!(effective_absolute_address(0xffcd, 16, 3), Some(0xffffcd));
+        assert_eq!(effective_absolute_address(0x00cd, 8, 3), Some(0xffffcd));
+        assert_eq!(effective_absolute_address(0xffec, 16, 4), Some(0xffffec));
+        assert_eq!(effective_absolute_address(0x00ec, 8, 4), Some(0xffffec));
+        assert_eq!(effective_absolute_address(0x1234, 16, 3), Some(0x001234));
+        assert_eq!(effective_absolute_address(0x8000, 16, 3), Some(0xff8000));
+        assert_eq!(effective_absolute_address(0x1234, 12, 3), None);
+    }
+
+    #[test]
+    fn detects_immediate_mov_write_to_p8ddr_and_abwcr() {
+        let p8ddr_store = Insn::new(
+            "MOV",
+            Some(isa::insn::Size::Byte),
+            [
+                Operand::Immediate { value: 0xfe, bits: 8 },
+                Operand::Address(Ea::Absolute { value: 0xffcd, bits: 16 }),
+                Operand::None,
+            ],
+        );
+        let p8ddr_refs = register_references_for_instruction(0x120, p8ddr_store, 3);
+        assert_eq!(p8ddr_refs.len(), 1);
+        assert_eq!(p8ddr_refs[0].register_name, "P8DDR");
+        assert_eq!(p8ddr_refs[0].effective_address, 0xffffcd);
+        assert_eq!(p8ddr_refs[0].access, "write");
+        assert_eq!(p8ddr_refs[0].immediate_value, Some(0xfe));
+        assert_eq!(p8ddr_refs[0].raw_address_value, 0xffcd);
+        assert_eq!(p8ddr_refs[0].address_bits, 16);
+
+        let abwcr_store = Insn::new(
+            "MOV",
+            Some(isa::insn::Size::Byte),
+            [
+                Operand::Immediate { value: 0xfd, bits: 8 },
+                Operand::Address(Ea::Absolute { value: 0xffec, bits: 16 }),
+                Operand::None,
+            ],
+        );
+        let abwcr_refs = register_references_for_instruction(0x124, abwcr_store, 3);
+        assert_eq!(abwcr_refs.len(), 1);
+        assert_eq!(abwcr_refs[0].register_name, "ABWCR");
+        assert_eq!(abwcr_refs[0].effective_address, 0xffffec);
+        assert_eq!(abwcr_refs[0].access, "write");
+        assert_eq!(abwcr_refs[0].immediate_value, Some(0xfd));
+    }
+
+    #[test]
+    fn classifies_p8ddr_bit_update_as_read_modify_write() {
+        let set_cs1 = Insn::new(
+            "BSET",
+            None,
+            [
+                Operand::Immediate { value: 3, bits: 3 },
+                Operand::Address(Ea::Absolute { value: 0x00cd, bits: 8 }),
+                Operand::None,
+            ],
+        );
+        let references = register_references_for_instruction(0x200, set_cs1, 4);
+        assert_eq!(references.len(), 1);
+        assert_eq!(references[0].register_name, "P8DDR");
+        assert_eq!(references[0].effective_address, 0xffffcd);
+        assert_eq!(references[0].access, "read-modify-write");
+        assert_eq!(references[0].immediate_value, Some(3));
+    }
+
+    #[test]
+    fn detects_register_read_from_abwcr() {
+        let read_abwcr = Insn::new(
+            "MOV",
+            Some(isa::insn::Size::Byte),
+            [
+                Operand::Address(Ea::Absolute { value: 0xffec, bits: 16 }),
+                Operand::Register(isa::insn::Reg::Byte(0)),
+                Operand::None,
+            ],
+        );
+        let references = register_references_for_instruction(0x300, read_abwcr, 3);
+        assert_eq!(references.len(), 1);
+        assert_eq!(references[0].register_name, "ABWCR");
+        assert_eq!(references[0].access, "read");
+        assert_eq!(references[0].effective_address, 0xffffec);
+    }
+
+    #[test]
     fn linear_decode_rejects_odd_or_out_of_bounds_ranges() {
         let image = [0x00, 0x00, 0x54, 0x70];
         let header = report_header("test", "raw", image.len(), 0, "test");
