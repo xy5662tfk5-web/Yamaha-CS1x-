@@ -64,6 +64,16 @@ python3 tools/rom_audit.py /path/to/CS1x_IC15_Main.bin --cs1x-chip main
 
 The tool reports file size, CRC32, SHA-1 and SHA-256. CS1x profiles cover IC20 Wave ROM 1, IC21 Wave ROM 2 and IC15 Main ROM. A matching hash proves identity only against a known reference hash; a filename or chip label alone does not establish authenticity. See [CS1x IC15 Main ROM discovery](docs/CS1X_IC15_MAIN_ROM_DISCOVERY.md). For a cross-model example of disciplined black-box testing, bus analysis and hardware-vs-emulator validation, see [reverse-engineering method notes](docs/CS1X_REVERSE_ENGINEERING_METHODS.md).
 
+For a deeper IC15-only report, use the dedicated H8/3002 reset-bus audit. It preserves and hashes the raw 1-MiB image, reports both documented H8 reset-fetch modes, and compares a diagnostic adjacent-byte swap without modifying the input:
+
+```sh
+python3 tools/audit_cs1x_main_rom.py --rom /path/to/CS1x_IC15_Main.bin \\
+  --json /path/to/CS1x_IC15_audit.json
+```
+
+This is a diagnostic preparation tool; the CS1x board's MD2–MD0 mode straps and ROM data-lane wiring remain unverified. See [the IC15 Main ROM dossier](docs/CS1X_MAIN_ROM_IC15.md).
+
+
 For a native C++ check of the two physical Wave ROM capacities and chip identities, build and run:
 
 ```sh
