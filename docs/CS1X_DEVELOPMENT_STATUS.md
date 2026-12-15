@@ -75,6 +75,7 @@ Latest automated checks:
 - [MAME CS1x driver plan](MAME_CS1X_DRIVER_PLAN.md) — separate CS1x H8/3002 + SWP00 machine plan; MU10's memory map must not be copied.
 - [CS1x CPU SRAM and H8 Area Map](CS1X_CPU_SRAM_AND_H8_AREA_MAP.md) — exact IC16/IC17 M5M5256CFP pinout, CS package pins, and the candidate Area 1 window with remaining continuity checks.
 - [H8 disassembler README](../tools/cs1x-h8-disasm/README.md) — measured-mode startup register report and limits for static P8DDR/ABWCR reference scanning.
+- [QS300/EOS B900 cross-reference](QS300_EOS_B900_CROSS_REFERENCE.md) — hashes for all six QS300 ROMs, exact shared 4-MiB SWP00 image, and the 512-KiB subCPU H8/3002 firmware as a potential cross-model SWP00 software reference.
 
 ## Next engineering gates
 
@@ -85,3 +86,8 @@ Latest automated checks:
 5. Only then create a production CS1x runtime bundle and claim factory presets audible.
 
 The working build is preserved while the original sound path remains evidence-gated. No MU10 clone or synthetic factory map is treated as the finished CS1x.
+
+
+## QS300 cross-model source (2026-12-16)
+
+The CS1x IC20 Wave ROM 1 candidate now has two independent archive sources: the MU50 pair (xq057c0.ic18 + xq058c0.ic19) and the QS300/EOS B900 pair (xq057c0.ic10 + xq058c0.ic11) have identical ordered 4-MiB hashes and match the MAME MU10 reference. This remains a same-content cross-model candidate, not a physical CS1x readback. The CS1x IC21 512-KiB Wave ROM 2 dump remains missing. The QS300 archive also includes a 512-KiB H8/3002 subCPU program that MAME maps to the SWP00 host-register window; this is a software comparison lead only, because QS300 has two H8 CPUs and a different board map.
