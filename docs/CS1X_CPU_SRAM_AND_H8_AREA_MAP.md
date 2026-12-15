@@ -184,3 +184,9 @@ This startup detail changes the future machine-driver requirements: /CS1, /CS2 a
 
 Source: Renesas HD6413002 Hardware Manual, §9.5 Port 8, Tables 9-7 and 9-8: https://manuals.plus/m/f8c019dc08cc886f8870980ada947827a74c095cef554faf8bcdfc85c7695600
 
+
+
+### Full effective I/O-register addresses
+
+The P8DDR and P8DR register table values are low-16-bit offsets. In Modes 1/2 the effective register addresses are 0x0FFFCD and 0x0FFFCF. In Modes 3/4 they are 0xFFFFCD and 0xFFFFCF. ABWCR is 0x0FFFEC in Modes 1/2 and 0xFFFFEC in Modes 3/4. The instruction stream may carry the low-16 values FFCD/FFCF/FFEC as signed short-absolute operands; the CPU mode determines the full effective address.
+
