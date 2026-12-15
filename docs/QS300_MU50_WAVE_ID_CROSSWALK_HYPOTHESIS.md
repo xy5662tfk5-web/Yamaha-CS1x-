@@ -82,3 +82,22 @@ Sources:
 - Official Yamaha QS300 Sound Lists and MIDI Data: https://data.yamaha.com/files/download/other_assets/6/320956/QS300E2.pdf
 - MAME QS300 ROM region declaration: https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymqs300.cpp
 - MAME MU50 ROM region declaration: https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymmu50.cpp
+
+
+## 6. Direct firmware-table reuse audit (2026-12-16)
+
+The MU50 v1.05 normalized firmware tables were searched against both QS300 CPU firmware images supplied in qs300.zip:
+
+- QS300 SubCPU xq056e0.ic09: 512 KiB, word-swapped using MAME's ROM_LOAD16_WORD_SWAP order.
+- QS300 MainCPU xq055e0.ic04 + xq320e0.ic24: 2 MiB combined in MAME's declared region order, each 1-MiB member word-swapped.
+
+Results:
+- The complete MU50 1,141 × 16-byte sample-descriptor table is not present as one contiguous byte sequence in either QS300 CPU image.
+- The complete MU50 247-entry sample-set pointer table is not present as one contiguous byte sequence in either QS300 CPU image.
+- No complete MU50 normal-voice table is present as one contiguous byte sequence in either QS300 CPU image.
+- In the QS300 SubCPU image, 127 individual MU50 16-byte descriptor records had at least one exact byte match somewhere in the ROM (182 match instances counting repeated locations). Every matched 16-byte span is fully covered by instruction bytes emitted by the static H8 disassembly. These are executable-code byte coincidences/common instruction patterns, not a located QS300 sample-descriptor table.
+- In the 2-MiB QS300 MainCPU image, only five individual 16-byte records matched somewhere; no full descriptor or pointer table was found.
+
+This rules out the easy shortcut of copying the MU50 descriptor and Wave-ID pointer tables directly from QS300 ROM. It does **not** rule out a different QS300-specific directory format or runtime-computed sample descriptors. The current H8 direct-call walk is static and incomplete; indirect calls, computed tables and data references remain possible.
+
+**Consequence:** keep the numeric QS300 Wave Number → MU50 Wave ID relation as a hypothesis only. The next useful reverse-engineering target is the QS300 host code that consumes a voice element's Wave Number and its Address Offset, then prepares the SWP00 streaming registers (format, 24-bit sample address, pitch, loop and start). The 16-byte MU50 records are a reference model, not verified QS300 descriptors.
