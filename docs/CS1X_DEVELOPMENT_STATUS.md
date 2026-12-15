@@ -77,6 +77,7 @@ Latest automated checks:
 - [CS1x CPU SRAM and H8 Area Map](CS1X_CPU_SRAM_AND_H8_AREA_MAP.md) — exact IC16/IC17 M5M5256CFP pinout, CS package pins, and the candidate Area 1 window with remaining continuity checks.
 - [H8 disassembler README](../tools/cs1x-h8-disasm/README.md) — measured-mode startup register report and limits for static P8DDR/ABWCR reference scanning.
 - [QS300/EOS B900 cross-reference](QS300_EOS_B900_CROSS_REFERENCE.md) — hashes for all six QS300 ROMs, exact shared 4-MiB SWP00 image, and the 512-KiB subCPU H8/3002 firmware as a potential cross-model SWP00 software reference.
+- [QS300 voice and sequencer data cross-reference](QS300_VOICE_AND_SEQUENCER_DATA_CROSS_REFERENCE.md) — audit of the supplied 1,088-record voice SysEx database, Vintage/Factory MIDI banks, Q3V/Q3A containers and the checksum/page-offset anomaly. These are QS300 reference data, not CS1x ROMs.
 
 ## Next engineering gates
 
