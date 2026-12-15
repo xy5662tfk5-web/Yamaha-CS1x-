@@ -204,14 +204,34 @@ Do not equate this logical organization with a verified bus map. IC21's SWP00 ba
 
 The exact-part indexed record supports 524,288×8, +5 V and TTL-compatible for MSM534021B. The 1990 OKI databook only lists related MSM534001A (512K×8, DIP-32, 150 ns) and MSM534002A (16-bit/8-bit selectable, DIP-40, 150 ns). Neither related device proves the exact CS1x IC21 package/pinout/time. Keep IC21 pin mapping open until an exact drawing or physical continuity is obtained.
 
-## 10. H8 external-address and mode cross-check
+## 10. H8 external address labels and chip-select areas
 
-The CS1x DM CPU/memory block explicitly labels the external address bus A0–A19 for IC15/IC16/IC17; IC9's select-input set includes CS3, RD and A19. Do not insert A20–A23 into the CS1x external address map without tracing their H8 pins. On the HD6413002, A20/A21/A22/A23 are multiplexed with PA7/PA6/PA5/PA4 and become address pins only in Modes 3/4; in Modes 1/2 they are port/timer functions.
+The CS1x DM CPU/memory block labels local address lines A0–A19 for IC15/IC16/IC17; IC9's select-input set includes CS3, RD and A19. These local line labels alone do not establish the processor's operating mode or complete CPU map. The HD6413002 has an internal area decoder that generates CS0–CS3; the size of each area depends on the MD2–MD0 mode.
 
-The CS1x mode strap pins are H8 IC11 MD0/MD1/MD2 (the CS1x service-manual pin table lists pins 75/76/77). The logic levels at these pins are not yet established from the drawing transcription. Modes 1/2 therefore deserve first inspection because the visible memory bus is A0–A19, but neither Mode 1 nor Mode 2 is confirmed.
+The corrected Area 0–3 interpretation follows. The earlier claim that the visible A0–A19 labels favoured Modes 1/2 and that 0x200000/0x400000 must be withdrawn is superseded: the H8 area decoder and CS0/CS2 device connections make Modes 3/4 the stronger candidate. No exact address map is marked final until the mode strap and all CE paths have been checked.
 
-This also corrects earlier unverified address suggestions: SRAM at 0x200000 and SWP00 at 0x400000 are **not** established CS1x windows and are withdrawn from the candidate map. The latter came from MU10 MAME; it must not be copied. No exact CPU memory address map is declared until the MD straps, CS0–CS3 area configuration, IC9 outputs and IC15/IC16/IC17/IC18 enables are traced.
+## 11. H8 chip-select area decode — revised 2026-12-15
 
-Primary references:
-- Yamaha CS1x Service Manual, DM sheet printed p.62 / drawing 8811294 and IC11 pin table.
-- HD6413002 Hardware Manual, Table 1-2 (PA4–PA7/A23–A20 pin functions) and Table 3-1 (operating-mode address-space sizes).
+The HD6413002 hardware manual clarifies that CS0–CS3 are internal area-select outputs for Areas 0–3. Area sizes are 128 KiB in Modes 1/2 and 2 MiB in Modes 3/4. This is the relevant CPU-side decode layer for the CS1x DM board.
+
+| Signal | CS1x device connection | Modes 1/2 base | Modes 3/4 base |
+|---|---|---:|---:|
+| CS0 | IC15 Main ROM | 0x00000 | 0x000000 |
+| CS1 | possible IC16/IC17 SRAM CE path — not fully traced | 0x20000 | 0x200000 |
+| CS2 | IC18 SWP00 host chip-select | 0x40000 | 0x400000 |
+| CS3 | IC9 decoder input | 0x60000 | 0x600000 |
+
+### Why Modes 3/4 are strongly favoured
+
+- IC15 is 8 Mbit / 1 MiB and the DM drawing shows it selected by CS0. A single CS0 area in Modes 1/2 is only 128 KiB; Modes 3/4 give CS0 a 2-MiB area that can contain the 1-MiB ROM. No external multi-area combining logic has yet been identified for CS0.
+- IC18 SWP00 is directly selected by CS2. In Modes 3/4, CS2 selects Area 2 beginning at 0x400000. SWP00 receives local A0–A10, so 0x400000–0x4007FF is the first register-window candidate. Since only 11 local address bits are shown, the window may mirror across the larger 2-MiB CS2 area unless additional gating exists.
+- The two SRAM parts provide 64 KiB across LWR/HWR byte lanes. If their CE wiring is CS1, their likely byte-addressed window begins at 0x200000 and spans 0x200000–0x20FFFF. The CS1-to-CE path is still not directly confirmed.
+- IC9 receives CS3/RD/A19. In Modes 3/4, Area 3 starts at 0x600000; the exact IC9 output destinations and Boolean decode are still open.
+
+This is a strong **candidate Mode 3/4 CS1x map**, not yet a final production map. The mode straps MD2/MD1/MD0 at IC11 must be measured before choosing Mode 3 (8-bit initial bus) versus Mode 4 (16-bit initial bus). The H8's PA4–PA7 pins become A20–A23 in Modes 3/4; A21–A23 require BRCR bits 7–5 cleared before those upper address outputs are valid. Firmware BRCR setup must be inspected once a genuine IC15 dump is available.
+
+References:
+- Yamaha CS1x Service Manual DM drawing printed p.62: IC15/CS0, IC18/CS2, IC9 inputs CS3/RD/A19, SRAM byte lanes LWR/HWR.
+- Renesas HD6413002 Hardware Manual §6.3.1/Figure 6-2: area size and address boundaries.
+- Renesas HD6413002 Hardware Manual §6.3.2: CS0–CS3 area selection.
+- Renesas HD6413002 Hardware Manual §§3.4.3–3.4.4 and Table 3-3: A20–A23/BRCR behavior.
