@@ -31,6 +31,18 @@ H8_3002_RESET_CS_DIRECTION = {
     "CS2": "input",
     "CS3": "input",
 }
+H8_3002_PORT8 = {
+    "P8DDR_address": "0x00FFCD",
+    "P8DR_address": "0x00FFCF",
+    "P8DDR_reset_value": "0xF0",
+    "P8DR_reset_value": "0xE0",
+    "chip_select_enable_bits": {
+        "CS0": {"p8_pin": "P8_4", "bit": 4, "mask": "0x10"},
+        "CS1": {"p8_pin": "P8_3", "bit": 3, "mask": "0x08"},
+        "CS2": {"p8_pin": "P8_2", "bit": 2, "mask": "0x04"},
+        "CS3": {"p8_pin": "P8_1", "bit": 1, "mask": "0x02"},
+    },
+}
 
 # Physical pin numbers from the Yamaha CS1x service manual LSI pin table.
 # Mode codes below are conventionally written MD2:MD1:MD0; this map makes
@@ -126,6 +138,10 @@ def describe_h8_chip_selects() -> dict[str, object]:
             "ddr_write_required_after_reset": (
                 H8_3002_RESET_CS_DIRECTION[name] != "output"
             ),
+            "p8ddr_address": H8_3002_PORT8["P8DDR_address"],
+            "p8ddr_reset_value": H8_3002_PORT8["P8DDR_reset_value"],
+            "p8ddr_bit": H8_3002_PORT8["chip_select_enable_bits"][name]["bit"],
+            "enable_mask": H8_3002_PORT8["chip_select_enable_bits"][name]["mask"],
         }
         for name, spec in H8_3002_CS_PINS.items()
     }
@@ -193,6 +209,16 @@ def describe_cs1x_candidate_cpu_memory_map(mode: int) -> dict[str, object]:
                 },
                 "chip_select_candidate": "CS1",
                 "chip_select_topology_candidate": "one common active-low CS1 may select both SRAM chips",
+                "cs1_enable_control": {
+                    "p8ddr_address": H8_3002_PORT8["P8DDR_address"],
+                    "port_pin": "P8_3",
+                    "cpu_package_pin": 92,
+                    "p8ddr_bit": 3,
+                    "mask": "0x08",
+                    "reset_p8ddr_value": "0xF0",
+                    "reset_state": "input; /CS1 output not enabled",
+                    "required_action": "write P8DDR bit 3 = 1 before external SRAM access",
+                },
                 "cs1_ce_continuity_verified": False,
                 "h8_reference_topology": "H8/3002 hardware-manual Figure 6-17/6-18 uses two 32Kx8 SRAMs in Area 1 at 0x200000-0x20FFFF, one for even and one for odd byte addresses.",
                 "status": "Strong topology match, but CS1-to-IC16/IC17 pin-20 continuity and exact data-lane wiring are not yet confirmed on the CS1x DM board.",
@@ -217,6 +243,16 @@ def describe_cs1x_candidate_cpu_memory_map(mode: int) -> dict[str, object]:
                     "firmware_must_change_after_reset_in_mode4": True,
                     "status": "bus-width inference from 8-bit upper-lane wiring; confirm by reading IC15 firmware's ABWCR writes",
                 },
+                "cs2_enable_control": {
+                    "p8ddr_address": H8_3002_PORT8["P8DDR_address"],
+                    "port_pin": "P8_2",
+                    "cpu_package_pin": 91,
+                    "p8ddr_bit": 2,
+                    "mask": "0x04",
+                    "reset_p8ddr_value": "0xF0",
+                    "reset_state": "input; /CS2 output not enabled",
+                    "required_action": "write P8DDR bit 2 = 1 before external SWP00 access",
+                },
                 "schematic_paths": {"CS2": "confirmed", "HWR": "confirmed", "RD": "confirmed"},
                 "mirror_behavior": "unresolved",
                 "status": "CS1x-specific CS2 connection and 11 host address inputs support this first register-window candidate; do not assume MU10 decoding beyond it.",
@@ -229,6 +265,14 @@ def describe_cs1x_candidate_cpu_memory_map(mode: int) -> dict[str, object]:
                 "downstream_output_nets": "unresolved",
                 "status": "Decoder input relationship is recorded; do not assign its outputs to SRAM or peripherals without tracing.",
             },
+        },
+        "p8ddr_interpretation": {
+            "register_address_low16": "0xFFCD",
+            "reset_value": "0xF0",
+            "reset_outputs": ["CS0"],
+            "reset_inputs": ["CS1", "CS2", "CS3"],
+            "value_if_firmware_enables_cs1_cs2_cs3_and_leaves_cs0_enabled": "0xFE",
+            "assumption": "CS1/CS2/CS3 are enabled as outputs only if firmware writes the corresponding P8DDR bits; 0xFE is a search signature if all three are enabled together.",
         },
         "abwcr_interpretation": {
             "register_address_low16": "0xFFEC",
