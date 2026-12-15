@@ -96,3 +96,19 @@ The latest schematic-based trace is recorded in [CS1X_DM_WAVE_ROM_TRACE.md](CS1X
 ## Next reverse-engineering step
 
 Once verified ROM dumps are available, record CRC32/SHA-1/SHA-256 for each physical chip. Compare the CS1x 4 MiB Wave ROM 1 against the MAME MU10 xr709a0.ic11 image (the exact Yamaha part-number match XR709A00, CRC32 4261c0bc, SHA-1 5286b933976f9e3a9ca82523b8d591b616cf9479). The MU50 two-chip region is a secondary cross-check. Only after a physical CS1x dump matches should this candidate be treated as a verified Wave ROM 1 image; then recover the additional 512 KiB Wave ROM 2 placement and the AWM2 sample directory. Only after that should the two byte spaces be mapped into the SWP00's 24-bit read interface.
+
+
+## IC21 device organization: OKI MSM534021B
+
+The CS1x parts list identifies IC21 as Yamaha XS291A00 / OKI MSM534021B, described as ROM 4M (WAVE2), one device. The available OKI datasheet record identifies MSM534021B as a 524,288-word × 8-bit mask ROM, using a single 5.0-V supply and TTL-compatible I/O. This confirms the nominal 512-KiB physical capacity and 8-bit device data width. It implies 19 logical address inputs (2^19 words) and eight data outputs, but the exact MSM534021B package drawing and pin numbers have not yet been verified.
+
+CS1x Service Manual parts list: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=60
+OKI MSM534021B datasheet record: https://www.datasheetarchive.com/?q=msm534021b288-wordb724240
+
+The 8-bit output organization is logically consistent with SWP00 MD0–MD7, but it does not prove the physical IC21 data-lane connection. IC21 CE/OE polarity, MA0–MA18 wiring, any decoder logic and its SWP00 logical base remain unresolved. Do not infer the address window from MU10: MAME MU10 has only the 4-MiB XR709A00 reference Wave ROM and no separate IC21-equivalent 512-KiB chip.
+
+A new hardware dossier records the evidence boundary and dump procedure: [CS1X_WAVE2_MSM534021B_DOSSIER.md](CS1X_WAVE2_MSM534021B_DOSSIER.md).
+
+### IC21 dump content integrity
+
+The Wave ROM audit now reports byte distribution, entropy and uniform-fill warnings for 512-KiB IC21 images. An all-0xFF or all-0x00 file is marked as a suspected placeholder; correct size alone is no longer enough to look like a plausible content dump. A non-uniform distribution still requires chip provenance and read verification.
