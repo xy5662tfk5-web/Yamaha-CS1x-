@@ -26,6 +26,7 @@ add_library(cs1x_core STATIC
     src/multi.cpp
     src/voice_map.cpp
     src/swp00.cpp
+    src/swp00_host_bus.cpp
 )
 target_include_directories(cs1x_core PUBLIC include)
 target_compile_features(cs1x_core PUBLIC cxx_std_17)
@@ -55,6 +56,10 @@ if(CS1X_BUILD_TESTS)
     add_executable(cs1x_swp00_test tests/swp00_smoke_test.cpp)
     target_link_libraries(cs1x_swp00_test PRIVATE cs1x_core)
     add_test(NAME cs1x_swp00_test COMMAND cs1x_swp00_test)
+
+    add_executable(cs1x_swp00_host_bus_test tests/swp00_host_bus_test.cpp)
+    target_link_libraries(cs1x_swp00_host_bus_test PRIVATE cs1x_core)
+    add_test(NAME cs1x_swp00_host_bus_test COMMAND cs1x_swp00_host_bus_test)
 
     add_executable(cs1x_performance_test tests/performance_test.cpp)
     target_link_libraries(cs1x_performance_test PRIVATE cs1x_core)
