@@ -79,6 +79,7 @@ Latest automated checks:
 - [QS300/EOS B900 cross-reference](QS300_EOS_B900_CROSS_REFERENCE.md) — hashes for all six QS300 ROMs, exact shared 4-MiB SWP00 image, and the 512-KiB subCPU H8/3002 firmware as a potential cross-model SWP00 software reference.
 - [QS300 voice and sequencer data cross-reference](QS300_VOICE_AND_SEQUENCER_DATA_CROSS_REFERENCE.md) — audit of the supplied 1,088-record voice SysEx database, Vintage/Factory MIDI banks, Q3V/Q3A containers and the checksum/page-offset anomaly. These are QS300 reference data, not CS1x ROMs.
 - [QS300/MU50/S-YXG50 claims audit](QS300_MU50_SYXG50_CLAIMS_AUDIT.md) — verifies the six-file QS300 MAME set, machine status, shared 4-MiB QS300/MU50/DB50XG wave ROM, MU50 maturity and S-YXG50 limitations against current sources.
+- [QS300-derived SWP00 host architecture](QS300_DERIVED_SWP00_HOST_ARCHITECTURE.md) — adds a separate QS300 subCPU SWP00 register-window adapter (`0x200000–0x2007ff`) and a gated CS1x main-CPU candidate (`0x400000–0x4007ff`), with CMake test coverage.
 
 ## Next engineering gates
 
