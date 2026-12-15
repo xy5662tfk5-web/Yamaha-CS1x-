@@ -4,6 +4,12 @@ An independent research and development project for a software instrument inspir
 
 **Current status: portable SWP00 sound core ported; CS1x instrument integration is still in progress.** No Yamaha firmware or waveform ROM images are included. The project deliberately does not replace missing ROM content with unrelated samples or claim that placeholder DSP is authentic AWM2. See the [DM Wave ROM pin-to-net worksheet](docs/CS1X_DM_WAVE_ROM_PIN_TRACE_WORKSHEET.md) for the recorded IC18/IC20/IC21/IC9/IC12 endpoints, and [IC15 Main ROM discovery](docs/CS1X_IC15_MAIN_ROM_DISCOVERY.md) for the host-firmware dump status. The CS1x uses the SWP00 family shared with the MU50, but its physical Wave ROM organization differs; the MU50 ROM image is treated only as a comparison candidate.
 
+## Current build and fidelity status
+
+The Intel AUv2 and Standalone targets passed the [2026-12-15 macOS CI run](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/49301055073), including core tests, AU multi-instance checks, and a Standalone startup smoke test. The packaged [AU component](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/49301055073/artifacts/16759664636) and [Standalone app](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/49301055073/artifacts/16760019404) are available as workflow artifacts. This confirms the host/build path, not the original factory sound map.
+
+The original CS1x sound path still requires a verified IC15 Main ROM, direct physical IC20/IC21 Wave ROM reads, the DM-board WAVE ROW address/chip-select trace, factory PRE AWM2 element/sample descriptors, calibrated pitch/register profiles, and real-instrument audio comparison. A same-part-number MU50/MU10 Wave ROM is a reference candidate only. See [current development status](docs/CS1X_DEVELOPMENT_STATUS.md) and [CS1x fidelity requirements](docs/CS1X_FIDELITY_REQUIREMENTS.md).
+
 ## Uploaded reference archive audit
 
 The supplied `mu50.zip` contains a two-chip SWP00 waveform image whose ordered concatenation matches the MAME MU10 `xr709a0.ic11` reference by CRC32 and SHA-1. The comparison and the Google architecture fact-check are documented in [Uploaded Archives and Architecture Audit](docs/CS1X_UPLOADED_ARCHIVES_AND_ARCHITECTURE_AUDIT.md). The derived data remains a reference candidate, not a direct dump of a physical CS1x IC20. The supplied `CS1xEdit.zip` contains editor software/help only, and `mulcd.zip` is an LCD device archive.
