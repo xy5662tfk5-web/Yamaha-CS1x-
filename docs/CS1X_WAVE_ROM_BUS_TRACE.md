@@ -64,7 +64,13 @@ Do not substitute the MU10 `xs289a0.ic07` merely because it is also a 512 KiB im
 - The remaining address space and any upper-bit bank/select logic must be explained by the actual IC20/IC21 CE/OE wiring and IC22 inverter path. A contiguous 4.5 MiB concatenation is not yet justified.
 - The SWP00's DRAM pins are a separate interface; do not merge IC28 DRAM addresses with the mask-ROM address map.
 
-## 5. Next verification gate
+## 5. Optional physical-board check from the service manual
+
+If a working CS1x is available, the service manual provides a built-in **T8 WAVE ROM TEST**. Enter the test program by powering on while pressing `0`, then hold `-` and press `ENTER`. Use `PROGRAM+` / `PROGRAM-` to select test 08 and press `ENTER`; the display reports `08: WAVE ROM / OK` or `NG`.
+
+This is a useful end-to-end read test of the WAVE ROM subsystem. It does **not** identify which physical chip failed, reveal the IC20/IC21 address windows, or provide a dump/hash. A passing T8 result supports that the installed Wave ROM path is readable; a failing result would justify checking IC20/IC21, IC22 and their select/address wiring before interpreting any software sample map.
+
+## 6. Next verification gate
 
 1. Obtain a readable DM circuit-diagram image or a physical DM-board photograph showing IC20, IC21, IC22 and the traces/pin numbers.
 2. Trace SWP00 MA0–MA23 to the address pins of each ROM; note any swapped, omitted or inverted lines.
