@@ -11,21 +11,23 @@ Two public reverse-engineering snippets publish the same key/XOR/shift/output tr
 - intermediate: ((index ^ key ^ input_byte) << 4) & 0xFFFF;
 - output: ((intermediate | (intermediate >> 8)) ^ 0x5C) & 0xFF.
 
-**Gist/decompiled-code variant (8-bit index):**
+**Gist/decompiled-code variant (8-bit index candidate):**
 - key starts at 0x5D and is complemented after every byte;
 - middleValue is declared char, initialized to zero, and incremented after every byte;
-- on a conventional 8-bit char target, middleValue wraps after 255;
+- the apparent machine-level interpretation is an 8-bit rolling byte index that wraps after 255;
 - the remaining XOR, shift, byte-fold and 0x5C operation is the same.
 
 Sources:
 - TAT article: https://tat.midishow.com/t/topic/44439 (decodeSxgWaveTblData, section SXGWAVE4.TBL).
 - Separate decompiled-code Gist: https://gist.github.com/senseab/545ef2745a2c8cfbfd60540dd48ca343.
 
-The utility tools/decode_syxg50_wave.py now requires an explicit --index-bits 8 or --index-bits 16. It never chooses a variant automatically. The Python tests distinguish the variants after byte 255.
+The utility tools/decode_syxg50_wave.py requires an explicit --index-bits 8 or --index-bits 16. It never chooses a variant automatically. The Python tests distinguish the variants after byte 255.
 
 ## Important implementation caveats
 
-The Gist's char middleValue suggests an 8-bit rolling index, while the TAT article's rewritten code explicitly uses uint16_t(i & 0xFFFF). This conflict is unresolved until compared with an original Yamaha DLL resource or known-good decoded SXGWAVE file.
+The Gist declares middleValue and key as C char. If plain char is signed, integer promotion after values exceed 0x7F can sign-extend; signed-char increment overflow is also not a portable C operation. The Python 8-bit option models byte-register wrap (unsigned 8-bit arithmetic), not every possible C compiler's interpretation of the decompiled pseudocode. The original machine code or output comparison must decide whether the index is byte-wide and how it is extended before XOR.
+
+The TAT article's rewritten code explicitly uses uint16_t(i & 0xFFFF), so it represents a different 16-bit candidate. The conflict is unresolved until compared with an original Yamaha DLL resource or known-good decoded SXGWAVE file.
 
 Both snippets use C char for the alternating key. On platforms where char is signed, 0xA2 promotes to a negative integer before XOR and left shift; that can make the expression implementation-dependent or undefined in C/C++. The Python implementation deliberately models the apparent bytewise intent with an unsigned 8-bit key.
 
@@ -34,7 +36,7 @@ The TAT article describes the function's return value as a success flag, but its
 ## Evidence and limits
 
 - The TAT post describes the waveform data as unsigned 8-bit mono at 22,050 Hz. That sample format and transform belong to S-YXG50's TBL resource, not automatically to CS1x physical AWM2 ROM.
-- The post's 16-byte dataSeg16 descriptor includes base key, pre-loop offset, loop length, 24-bit sample anchor, input/output sample-rate fields and key range. It is comparative material, not a CS1x descriptor definition.
+- The post's 16-byte dataSeg16 descriptor includes base key, pre-loop offset, loop length, 24-bit sample anchor, input/output sample-rate fields and key range. The later Gist parser proposes a different 24-bit field layout; see docs/MU50_SXGWAVE4_DESCRIPTOR_CROSSWALK.md.
 - No actual SXGWAVE4.TBL file or original Yamaha DLL resource was available in this repository during this pass. Test vectors verify deterministic arithmetic only; they do not prove either variant against a genuine file.
 - Do not apply this decoder to IC20 XR709A00 or IC21 XS291A00. Those are separate physical mask ROM devices on the CS1x SWP00 bus.
 
