@@ -68,6 +68,7 @@ For a deeper IC15-only report, use the dedicated H8/3002 reset-bus audit. It pre
 
 ```sh
 python3 tools/audit_cs1x_main_rom.py --rom /path/to/CS1x_IC15_Main.bin \
+  --h8-mode 3 \
   --json /path/to/CS1x_IC15_audit.json
 ```
 
