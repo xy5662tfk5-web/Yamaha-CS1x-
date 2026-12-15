@@ -61,6 +61,8 @@ Using the uploaded MU50 v1.05 firmware and the two uploaded MU50 waveform ROMs:
 - 61 descriptors require one PCM loop-phase guard sample because their lower-six-bit loop adjustment is nonzero.
 - All 1,141 nominal read intervals, including those loop-phase guard samples, fit inside the 4 MiB concatenated MU50 Wave ROM pair.
 - Minimum read start: byte 0. Maximum read end (exclusive): byte 4,192,496.
+- The 519 PCM12 descriptors include 73 odd `attack` counts and 208 odd `loop` counts. The audit therefore uses MAME's `sample_pos & 3` packed-word read phases; a naive `samples × 1.5` byte conversion or truncating `count / 2 * 3` would misplace some boundaries.
+- Re-running the nominal-footprint calculation against the actual uploaded MU50 v1.05 firmware and combined Wave ROM image produced 1,141 checked descriptors and zero out-of-range intervals.
 - Wave ID 37, referenced by the MU50 Grand Piano voice, resolves to 14 consecutive descriptor zones (179–192).
 
 The descriptor tables and Wave ID pointer tables are byte-identical across the three uploaded MU50 main-firmware alternatives (v1.02, v1.04 and v1.05). The v1.05 parser remains restricted to v1.05 because its known table offsets and fingerprint are explicit.
