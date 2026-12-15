@@ -38,6 +38,7 @@ Last updated: 2026-12-15
 - Concatenated the two actual MU50 Wave ROM files in MAME order (`xq057c0.ic18` + `xq058c0.ic19`) and compared them directly with the user's `CS1x_WaveROM1_XR709A00_reference_candidate.bin`. They are byte-identical: 4,194,304 bytes; CRC32 `4261C0BC`; SHA-1 `5286b933976f9e3a9ca82523b8d591b616cf9479`; SHA-256 `9756a9371d3c057b6fd7e1d6716c5e31fac9515356d056ab1ce651306a53ace9`.
 - MAME's MU10 single-ROM `xr709a0.ic11` has the same image hash. With CS1x IC20 independently identified as XR709A00 / MX23C3210MC-12, this upgrades the candidate from a mere same-size/CRC lead to an exact MU50 Wave ROM pair match and a high-confidence IC20 content candidate. It is still not a physical CS1x chip readback.
 - Added `docs/CS1X_WAVE_ROM_BUS_TRACE.md` and updated the MU50/S-YXG50 crosswalk. IC21 XS291A00 remains the missing 512 KiB Wave2 dump; no CE/OE or address-window guess was added to production code.
+- Added the service-manual T8 hardware check: enter test mode by powering on with `0`, then hold `-` and press `ENTER`; select `08: WAVE ROM` and run it for an OK/NG result. This verifies the Wave ROM read subsystem as a whole, not the separate IC20/IC21 identities or chip-select map.
 
 ## 2026-12-14 hardware and ROM follow-up
 
