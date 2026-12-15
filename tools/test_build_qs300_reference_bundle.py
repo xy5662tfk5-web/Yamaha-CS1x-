@@ -11,18 +11,21 @@ MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
 
+def element(*, wave=37, address_offset=4, key=(0, 127), velocity=(1, 127)):
+    return {
+        "element": 1, "wave_number": wave,
+        "key_low": key[0], "key_high": key[1],
+        "velocity_low": velocity[0], "velocity_high": velocity[1],
+        "note_shift_raw": 64, "detune_raw": 64,
+        "address_offset_raw": address_offset,
+    }
+
+
 def minimal_catalog():
     return {
         "schema": "qs300_voice_catalog_v1",
         "summary": {"active_element_count": 1, "wave_number_count": 1},
-        "voices": [{
-            "name": "GrandTest", "elements": [{
-                "element": 1, "wave_number": 37,
-                "key_low": 0, "key_high": 127,
-                "velocity_low": 1, "velocity_high": 127,
-                "note_shift_raw": 64, "detune_raw": 64
-            }]
-        }]
+        "voices": [{"name": "GrandTest", "elements": [element()]}],
     }
 
 
@@ -36,20 +39,9 @@ def minimal_sample_report():
             "loop_samples": 20, "format_name": "pcm8",
             "format_control": 0x80, "root_key": 60,
             "fine_tune_cents": 0, "key_low": 0, "key_high": 127,
-            "sample_id": "qs300-sample-0000"
-        }]
-    }
-
-
-def minimal_directory():
-    return {
-        "wave_groups": [{
-            "wave_number": 37,
-            "descriptors": [{
-                "descriptor_index": 0, "key_low": 0, "key_high": 127,
-                "raw_hex": "003c0000000a00001400006e800000ff"
-            }]
-        }]
+            "sample_id": "qs300-sample-0000",
+        }],
+        "wave_groups_by_number": {"37": [0]},
     }
 
 
@@ -60,31 +52,57 @@ class Qs300ReferenceBundleTest(unittest.TestCase):
         self.assertEqual(record[0], 0xF0)
         self.assertEqual(record[-1], 0xF7)
 
-    def test_bank_lsb_is_encoded_into_layer_selector(self):
+    def test_bank_and_program_selectors_are_encoded_in_first_layer(self):
         record = MODULE.make_performance_record("GrandTest", 3, 4)
-        # Seventh packet is the first layer packet; its address precedes data.
-        self.assertEqual(record[57 + 32 + 20 + 5 + 2], 3)
+        first_layer_start = 57 + 32 + 20
+        self.assertEqual(record[first_layer_start + 9 + 1], 3)  # Bank LSB
+        self.assertEqual(record[first_layer_start + 9 + 2], 4)  # Program slot
 
-    def test_voice_map_uses_nine_column_model_transport_fields_and_marks_hypothesis(self):
+    def test_inactive_tail_slot_is_muted(self):
+        record = MODULE.make_performance_record("Empty", 8, 127, active=False)
+        first_layer_start = 57 + 32 + 20
+        self.assertEqual(record[first_layer_start + 9 + 22], 0)
+        self.assertEqual(record[first_layer_start + 9 + 2], 0)
+
+    def test_address_offset_adjusts_preloop_not_sample_address(self):
+        samples, voices, summary = MODULE.build_voice_and_sample_maps(
+            minimal_catalog(), minimal_sample_report(), 0x400000
+        )
+        sample_row = next(line for line in samples.splitlines()
+                          if line and not line.startswith("#"))
+        fields = sample_row.split("|")
+        self.assertEqual(fields[0], "qs300-sample-0000-ao0004")
+        self.assertEqual(int(fields[2], 0), 104)  # anchor 110 - six pre-loop samples
+        self.assertEqual(int(fields[4], 0), 110)  # loop anchor remains unchanged
+        self.assertEqual(int(fields[5]), 6)       # 10 descriptor samples - Address Offset 4
+        self.assertEqual(summary["zone_count"], 1)
+        voice_row = next(line for line in voices.splitlines()
+                         if line and not line.startswith("#"))
+        self.assertEqual(len(voice_row.split("|")), 33)
+
+    def test_missing_wave_group_fails_closed(self):
         catalog = minimal_catalog()
         report = minimal_sample_report()
-        report["wave_groups_by_number"] = {"37": [0]}
-        text, summary = MODULE.build_voice_map(catalog, report)
-        self.assertEqual(summary["zone_count"], 1)
-        row = next(line for line in text.splitlines() if line and not line.startswith("#"))
-        fields = row.split("|")
-        self.assertEqual(len(fields), 33)
-        self.assertEqual(fields[2:4], ["0", "1"])
-        self.assertEqual(fields[10], "0x0800")
-        self.assertEqual(fields[12], "hypothesis")
-        self.assertEqual(fields[-1], "0")
+        report["wave_groups_by_number"] = {}
+        with self.assertRaisesRegex(MODULE.BundleBuildError, "no Wave Number group"):
+            MODULE.build_voice_and_sample_maps(catalog, report, 0x400000)
+
+    def test_missing_key_zone_fails_closed(self):
+        catalog = minimal_catalog()
+        catalog["voices"][0]["elements"][0]["key_low"] = 120
+        report = minimal_sample_report()
+        report["descriptors"][0]["key_high"] = 119
+        with self.assertRaisesRegex(MODULE.BundleBuildError, "no descriptor/key-zone overlap"):
+            MODULE.build_voice_and_sample_maps(catalog, report, 0x400000)
 
     def test_bundle_build_requires_full_source_rom_pair(self):
         with tempfile.TemporaryDirectory() as temp:
             output = pathlib.Path(temp) / "out"
             with self.assertRaises(Exception):
-                MODULE.build_bundle(minimal_catalog(), minimal_directory(),
-                                    pathlib.Path(temp) / "missing.zip", output)
+                MODULE.build_bundle(
+                    minimal_catalog(), {"wave_groups": []},
+                    pathlib.Path(temp) / "missing.zip", output
+                )
 
 
 if __name__ == "__main__":
