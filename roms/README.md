@@ -15,7 +15,7 @@ of identity. Preserve original raw dumps; perform byte swapping/deinterleaving o
 
 ## Wave ROM 1 reference comparison
 
-CS1x Wave ROM 1 is Yamaha part XR709A00. The MAME MU10 image xr709a0.ic11 is a 4 MiB reference candidate with CRC32 4261c0bc and SHA-1 5286b933976f9e3a9ca82523b8d591b616cf9479. Use the comparison utility after creating your own local dump:
+CS1x Wave ROM 1 is Yamaha part XR709A00. The candidate file in the Library is byte-identical to the two MAME MU50 Wave ROM members concatenated in order (`xq057c0.ic18` + `xq058c0.ic19`) and to the 4 MiB MAME MU10 `xr709a0.ic11` image: CRC32 `4261C0BC`, SHA-1 `5286b933976f9e3a9ca82523b8d591b616cf9479`, SHA-256 `9756a9371d3c057b6fd7e1d6716c5e31fac9515356d056ab1ce651306a53ace9`. This is a high-confidence IC20 content candidate, not a physical CS1x IC20 readback. Use the comparison utility after creating your own local dump:
 
     python3 tools/compare_cs1x_wave1_reference.py --wave1 /path/to/CS1x_Wave1.bin --reference /path/to/MU10_xr709a0.ic11 --wave2 /path/to/CS1x_Wave2.bin
 
