@@ -32,8 +32,14 @@ H8_3002_RESET_CS_DIRECTION = {
     "CS3": "input",
 }
 H8_3002_PORT8 = {
-    "P8DDR_address": "0x00FFCD",
-    "P8DR_address": "0x00FFCF",
+    # Register tables quote the low 16 address bits. In H8/3002 modes 3/4,
+    # signed @aa:16 and @aa:8 absolute forms reach the upper 24-bit register map.
+    "P8DDR_address_low16": "0xFFCD",
+    "P8DDR_address_mode1_2": "0x0FFFCD",
+    "P8DDR_address_mode3_4": "0xFFFFCD",
+    "P8DR_address_low16": "0xFFCF",
+    "P8DR_address_mode1_2": "0x0FFFCF",
+    "P8DR_address_mode3_4": "0xFFFFCF",
     "P8DDR_reset_value": "0xF0",
     "P8DR_reset_value": "0xE0",
     "chip_select_enable_bits": {
@@ -138,7 +144,9 @@ def describe_h8_chip_selects() -> dict[str, object]:
             "ddr_write_required_after_reset": (
                 H8_3002_RESET_CS_DIRECTION[name] != "output"
             ),
-            "p8ddr_address": H8_3002_PORT8["P8DDR_address"],
+            "p8ddr_address_low16": H8_3002_PORT8["P8DDR_address_low16"],
+            "p8ddr_address_mode1_2": H8_3002_PORT8["P8DDR_address_mode1_2"],
+            "p8ddr_address_mode3_4": H8_3002_PORT8["P8DDR_address_mode3_4"],
             "p8ddr_reset_value": H8_3002_PORT8["P8DDR_reset_value"],
             "p8ddr_bit": H8_3002_PORT8["chip_select_enable_bits"][name]["bit"],
             "enable_mask": H8_3002_PORT8["chip_select_enable_bits"][name]["mask"],
@@ -210,7 +218,8 @@ def describe_cs1x_candidate_cpu_memory_map(mode: int) -> dict[str, object]:
                 "chip_select_candidate": "CS1",
                 "chip_select_topology_candidate": "one common active-low CS1 may select both SRAM chips",
                 "cs1_enable_control": {
-                    "p8ddr_address": H8_3002_PORT8["P8DDR_address"],
+                    "p8ddr_address_low16": H8_3002_PORT8["P8DDR_address_low16"],
+                    "p8ddr_address_mode3_4": H8_3002_PORT8["P8DDR_address_mode3_4"],
                     "port_pin": "P8_3",
                     "cpu_package_pin": 92,
                     "p8ddr_bit": 3,
@@ -244,7 +253,8 @@ def describe_cs1x_candidate_cpu_memory_map(mode: int) -> dict[str, object]:
                     "status": "bus-width inference from 8-bit upper-lane wiring; confirm by reading IC15 firmware's ABWCR writes",
                 },
                 "cs2_enable_control": {
-                    "p8ddr_address": H8_3002_PORT8["P8DDR_address"],
+                    "p8ddr_address_low16": H8_3002_PORT8["P8DDR_address_low16"],
+                    "p8ddr_address_mode3_4": H8_3002_PORT8["P8DDR_address_mode3_4"],
                     "port_pin": "P8_2",
                     "cpu_package_pin": 91,
                     "p8ddr_bit": 2,
@@ -267,7 +277,10 @@ def describe_cs1x_candidate_cpu_memory_map(mode: int) -> dict[str, object]:
             },
         },
         "p8ddr_interpretation": {
-            "register_address_low16": "0xFFCD",
+            "register_address_low16": H8_3002_PORT8["P8DDR_address_low16"],
+            "register_address_mode1_2": H8_3002_PORT8["P8DDR_address_mode1_2"],
+            "register_address_mode3_4": H8_3002_PORT8["P8DDR_address_mode3_4"],
+            "absolute_operand_values_that_reach_mode3_4_register": ["@0xFFCD:16", "@0xCD:8"],
             "reset_value": "0xF0",
             "reset_outputs": ["CS0"],
             "reset_inputs": ["CS1", "CS2", "CS3"],
@@ -276,6 +289,9 @@ def describe_cs1x_candidate_cpu_memory_map(mode: int) -> dict[str, object]:
         },
         "abwcr_interpretation": {
             "register_address_low16": "0xFFEC",
+            "register_address_mode1_2": "0x0FFFEC",
+            "register_address_mode3_4": "0xFFFFEC",
+            "absolute_operand_values_that_reach_mode3_4_register": ["@0xFFEC:16", "@0xEC:8"],
             "bit_order": "ABW7..ABW0 correspond to Areas 7..0",
             "value_0": "16-bit access for the corresponding area",
             "value_1": "8-bit access for the corresponding area",
