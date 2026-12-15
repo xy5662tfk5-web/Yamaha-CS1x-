@@ -115,3 +115,28 @@ The QS300 is now being used as a concrete SWP00 host-programming reference, not 
 - `tools/test_extract_qs300_meg_tables.py` adds regression coverage, and the portable CI workflow now runs it on Linux and Intel macOS.
 
 This improves the reference understanding of SWP00 effects initialization. It does not yet provide CS1x effects presets or justify loading QS300 MEG values into CS1x.
+
+
+## Confirmed QS300 AWM2 directory extraction (2026-12-16)
+
+The QS300 SubCPU lookup path and directory have now been recovered directly from the normalized xq056e0.ic09 image:
+
+- Wave Number lookup table: 0x43E98, 247 16-bit offsets including terminal sentinel.
+- Descriptor array: 0x3F748, 1,141 records × 16 bytes.
+- H8/3002 routine 0x005C82 constructs the 14-bit Wave Number from the element's two bytes, reads the pointer table, adds the descriptor base, and scans descriptor key ranges.
+- The full QS300 arrays compare byte-for-byte against MU50 v1.05 at normalized offsets 0x74F36 and 0x707E6 respectively. Both table SHA-256 fingerprints match exactly.
+- The checked-in extractor is tools/extract_qs300_awm2_tables.py; its tests are included in both portable Linux and Intel macOS CMake workflow jobs.
+
+This supersedes the earlier negative search that looked for MU50 table offsets in the QS300 image. The tables were present at QS300-specific addresses. See [QS300 ↔ MU50 AWM2 directory crosswalk](QS300_MU50_WAVE_ID_CROSSWALK_HYPOTHESIS.md).
+
+## QS300 architecture reuse plan
+
+[QS300-to-CS1x reuse architecture](QS300_TO_CS1X_REUSE_ARCHITECTURE.md) defines the implementation boundary:
+
+- Reuse the SWP00 device core, sample decoder, sample-read-footprint validation and generic AWM2 directory schema.
+- Build a separate QS300 voice importer: QS300 Voice SysEx → Elements → Wave Number → descriptor group → sample zones.
+- Use the QS300 host firmware to trace model-specific sample/pitch/AEG/FEG/LFO/mixer register programming.
+- Keep the QS300 dual-H8 CPU map and mailbox isolated from the CS1x's single-H8 + MKS2 board model.
+- Do not reuse QS300 voice/effect conversion numbers as CS1x PRE parameters without CS1x-specific evidence.
+
+The immediate next implementation is a QS300 Voice SysEx importer and a small reference runtime for Grand, Saw, Square and Aah, driven through the existing SWP00 core. This is a cross-model diagnostic harness, not a new CS1x factory bank.
