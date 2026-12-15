@@ -135,7 +135,7 @@ fn parse_options() -> Result<Options, String> {
                 let value = args.next().ok_or_else(|| format!("{arg} requires a path"))?;
                 firmware = Some(PathBuf::from(value));
             }
-            "--generic-h8-300h" => {
+            "--generic-h8-300h" | "--generic-h8-3002" => {
                 generic_h8_300h = true;
             }
             "--expected-size" => {
@@ -220,8 +220,8 @@ fn print_help() {
            cs1x-h8-firmware-disasm --firmware xr174c0.ic7 --entry 0x8C7A\n\
          \n\
          CS1x H8/3002 IC15 main ROM (generic 1-MiB H8/300H profile):\n\
-           cs1x-h8-firmware-disasm --firmware CS1x_IC15.bin --generic-h8-300h\n\
-           cs1x-h8-firmware-disasm --firmware CS1x_IC15.bin --generic-h8-300h --word-order raw\n\
+           cs1x-h8-firmware-disasm --firmware CS1x_IC15.bin --generic-h8-3002\n\
+           cs1x-h8-firmware-disasm --firmware CS1x_IC15.bin --generic-h8-3002 --word-order raw\n\
          \n\
          Generic options:\n\
            --expected-size 0x100000  expected image length (default: 1 MiB)\n\
