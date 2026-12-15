@@ -620,3 +620,11 @@ Next evidence action: ask the seller for the actual replacement chip's marking/p
 
 - CI validation for the IC21 profile change: Python reverse-engineering tools passed at run `49453156063` on both Python 3.11 and 3.12, with 70 tests in each job: https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/49453156063 .
 - C++ Core Build and Tests passed after the documentation/inventory updates at run `49453305173`; the build, full CTest suite and MU50 v1.05 metadata extractor step all completed successfully: https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/49453305173 .
+
+### IC21 exact part vs OKI family data book (2026-12-15)
+
+- Found an indexed OCR record for the exact OKI MSM534021B: 524,288-word × 8-bit CMOS mask ROM, single 5.0-V supply and TTL-compatible. This is the source supporting IC21 logical organization.
+- Cross-checked the accessible 1990 OKI Memory Data Book: it does not list MSM534021B. It lists related MSM534001A (512K×8, 32 pins, 150 ns, +5 V) and MSM534002A (262K×16 / 524K×8, 40 pins, 150 ns, +5 V). These details must not be transferred to IC21; its exact package, pinout and access time remain unknown.
+- C++ `WaveRomChipAudit` now reports `distinctByteValues`, `zeroByteCount`, `ffByteCount`, `uniformFillPatternSuspected` and `uniformFillByte`. The loader still allows uniform files for diagnostics, but the C++ inventory no longer silently reports an all-FF placeholder as an ordinary loaded image.
+- Added a regression test loading a 512-KiB all-FF Wave ROM 2 placeholder and checking that the audit flags it while preserving the loaded data. Non-uniform synthetic ROM tests check that normal test images are not flagged.
+- Exact-part indexed source: https://www.datasheetarchive.com/?q=4031b ; family-comparator source: https://deramp.com/downloads/mfe_archive/050-Component%20Specifications/OKI/1990_OKI_Memory_Data_Book.pdf ; CS1x part identity: Yamaha service-manual parts list.
