@@ -79,6 +79,26 @@ int main() {
     assert(audit[0].spec.yamahaPartNumber == "XR709A00");
     assert(audit[1].spec.partMarking == "MSM534021B");
     assert(audit[1].spec.yamahaPartNumber == "XS291A00");
+    assert(!audit[0].uniformFillPatternSuspected);
+    assert(!audit[1].uniformFillPatternSuspected);
+    assert(audit[0].distinctByteValues == 3);
+    assert(audit[1].distinctByteValues == 3);
+    assert(audit[0].zeroByteCount == 0);
+    assert(audit[1].ffByteCount == 0);
+
+    // A size-correct all-FF Wave ROM 2 placeholder stays loadable for
+    // diagnostics/tests, but the C++ inventory must flag its uniform content.
+    Cs1xWaveRomSet placeholderSet;
+    placeholderSet.setWaveRom2(RomImage::fromBytes(
+        filled(Cs1xWaveRomSet::waveRom2Bytes, 0xff)));
+    const auto placeholderAudit = placeholderSet.audit(WaveRomChip::WaveRom2_4Mbit);
+    assert(placeholderAudit.loaded);
+    assert(placeholderAudit.actualBytes == Cs1xWaveRomSet::waveRom2Bytes);
+    assert(placeholderAudit.uniformFillPatternSuspected);
+    assert(placeholderAudit.uniformFillByte == 0xff);
+    assert(placeholderAudit.distinctByteValues == 1);
+    assert(placeholderAudit.ffByteCount == Cs1xWaveRomSet::waveRom2Bytes);
+    assert(placeholderAudit.zeroByteCount == 0);
 
     set.clear();
     assert(!set.complete());
