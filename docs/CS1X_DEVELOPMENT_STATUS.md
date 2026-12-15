@@ -26,7 +26,7 @@ Available build artifacts from that successful run:
 - A native AUv2 host/editor and a Standalone host, both sharing `Cs1xRuntimeSession`.
 - Runtime bundle validation for separately supplied ROM images, wave windows, sample metadata, voice zones, pitch words and SWP00 channel profiles.
 - ROM audit tools and a generic H8/300H disassembler profile prepared for a future 1-MiB CS1x IC15 image.
-- A dedicated `tools/audit_cs1x_main_rom.py` checks the exact 1-MiB IC15 size, hashes the untouched image, derives H8 mode from measured IC11 MD0/MD1/MD2 strap levels, reports CS0-CS3 physical package pins, and exports the evidence-gated IC15/SRAM/SWP00 CPU map candidate including the 64-KiB SRAM window. The new SRAM and package-pin tests are now included in the ROM-audit workflow; latest result is pending.
+- A dedicated `tools/audit_cs1x_main_rom.py` checks the exact 1-MiB IC15 size, hashes the untouched image, derives H8 mode from measured IC11 MD0/MD1/MD2 strap levels, reports CS0-CS3 physical package pins, exports the evidence-gated IC15/SRAM/SWP00 CPU map candidate including the 64-KiB SRAM window, and records ABWCR area-width hypotheses. Its expanded 16-test suite passed in [ROM-audit workflow run 49595372606](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/49595372606).
 
 ## Sound-fidelity blockers — do not conceal these
 
@@ -56,7 +56,7 @@ The latest Area 1 cross-check is a strong match: two M5M5256CFP 32Kx8 SRAMs in t
 MAME's current H8/3002 device API exposes `set_mode_a20()` and `set_mode_a24()`; the H8H CPU default is 24-bit address width, and the CS1x MAME machine will call `set_mode_a24()` explicitly once the board's Mode 3/4 strap is confirmed. MAME SWP00 exposes a separate 0x000–0x7FF host register map and a 24-bit Wave ROM interface. The CS1x service-manual CS2 connection and H8 Area 2 mapping make 0x400000 the strong host-window base candidate. No Wave ROM address/CE map has been assigned yet.
 
 Latest automated checks:
-- CS1x IC15 ROM-audit workflow: 13 regression tests passed, including physical MD strap pin mapping, Mode 3/4 inference, and invalid/partial measurement rejection.
+- CS1x IC15 ROM-audit workflow: 16 regression tests passed, including physical MD and CS package pins, Mode 3/4 inference, M5M5256CFP capacity/pinout, candidate Area 1 window, ABWCR Area 1/2 settings, and invalid/partial measurement rejection.
 - C++ core build + CTest: passed on the latest H8 area-map update.
 - H8/3002 generic disassembler profile: Linux build and tests passed.
 - AU Intel and Standalone Intel jobs on the latest documentation-only commits remained queued at the last check; the earlier full AU/Standalone run 49301055073 succeeded.
@@ -74,7 +74,7 @@ Latest automated checks:
 
 ## Next engineering gates
 
-1. Acquire or obtain a verified raw IC15 image and record its device marking, read mode, 1-MiB size and repeat-read hashes. Then exercise the existing generic H8/300H disassembler in both byte orders and identify the reset/interrupt/vector and candidate table regions.
+1. Acquire or obtain a verified raw IC15 image and record its device marking, read mode, 1-MiB size and repeat-read hashes. Then exercise the existing generic H8/300H disassembler in both byte orders and identify the reset/interrupt/vector and candidate table regions, especially writes to ABWCR at 0xFFEC and candidate values 0xFD (Mode 3) / 0x04 (Mode 4) if Area 1 is 16-bit and Area 2 8-bit.
 2. Obtain independent raw reads of IC20 and IC21; record hashes and provenance before any interpretation.
 3. Finish the DM-board pin-to-net trace for WA0–WA22, WD0–WD15, IC20 BYTE/CE/OE, IC21 CE/OE, IC22 inverter and the actual decoder outputs. Do not assign production bus addresses from capacity alone.
 4. Recover sample descriptors, element zones, root-pitch words and register curves from CS1x-specific evidence; compare against instrument-side MIDI/audio captures.
