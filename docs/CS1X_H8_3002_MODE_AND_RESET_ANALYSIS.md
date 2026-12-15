@@ -24,15 +24,31 @@ Primary reference: Renesas / Hitachi, *Microcomputer H8/3002 HD6413002 Hardware 
 
 ## What this means for the CS1x address-map investigation
 
-The service manual identifies IC15 as an 8-Mbit / 1-MiB MAIN ROM. The CS1x DM drawing and the service-manual CPU/memory description label the board's external memory buses as A0–A19; IC9 uses A19 in its decoder inputs. They do not establish numeric chip windows or mirrors.
+The service manual identifies IC15 as an 8-Mbit / 1-MiB MAIN ROM. The CS1x DM drawing directly shows IC15 selected by CS0 and IC18 SWP00 selected by CS2. The H8/3002 manual defines eight external address areas, and its CS0–CS3 outputs select Areas 0–3.
 
-Earlier Google-derived guesses included SRAM at 0x200000-0x20FFFF and SWP00 at 0x400000-0x4007FF. **Both are withdrawn as CS1x map candidates.** The 0x400000 value is taken from MAME MU10; the SRAM value has no verified CS1x net trace. Neither should appear in the CS1x MAME address map.
+| Mode | Area size | CS0 / Area 0 | CS1 / Area 1 | CS2 / Area 2 | CS3 / Area 3 |
+|---|---:|---|---|---|---|
+| 1 or 2 | 128 KiB | 0x00000–0x1FFFF | 0x20000–0x3FFFF | 0x40000–0x5FFFF | 0x60000–0x7FFFF |
+| 3 or 4 | 2 MiB | 0x000000–0x1FFFFF | 0x200000–0x3FFFFF | 0x400000–0x5FFFFF | 0x600000–0x7FFFFF |
 
-The H8/3002 hardware manual's Table 1-2 states that A20/A21/A22/A23 are multiplexed with PA7/PA6/PA5/PA4 and are address outputs only in Modes 3/4. In Modes 1/2 those pins are PA ports, and the external address space is 1 MiB. Since the CS1x schematic transcription names A0–A19 in the CPU memory block but has not shown A20–A23 leaving the CPU, **Modes 1/2 are now the first modes to investigate**. This is not yet a confirmed strap result; inspect the actual MD2/MD1/MD0 levels and the A20–A23/PA pin connections on the DM board.
+### Candidate CS1x map in Modes 3/4
 
-IC15 is selected by CS0 and must be readable at the reset-vector address. Its exact range/area configuration and whether the full 1-MiB capacity is directly visible remain to be established from the H8 chip-select and ABWCR initialization. IC16/IC17 form separate LWR/HWR byte lanes with RD; their base and mirrors are still unknown. IC18 SWP00 is selected through CS2 with HWR/RD and A0–A10/D8–D15; its CPU host-register base is also unknown.
+- **IC15 Main ROM / CS0:** a 1-MiB ROM fits inside the 2-MiB CS0 Area 0. The reset-vector region begins at address 0. The exact upper half of Area 0 and any mirror/alias remain untraced.
+- **IC16/IC17 SRAM / possible CS1:** the pair of 256-Kbit devices provides 64 KiB across the two byte lanes. If their CE path is CS1, the likely local window begins at 0x200000 and spans 0x200000–0x20FFFF. The exact CS1-to-CE wiring must still be confirmed.
+- **IC18 SWP00 / CS2:** CS2 selects Area 2. In Modes 3/4 its base is 0x400000. SWP00 receives local A0–A10, so 0x400000–0x4007FF is the strong first-register-window candidate. Any mirrors or extra gating in the 2-MiB area remain unresolved.
+- **IC9 / CS3:** IC9 receives CS3, RD and A19. In Modes 3/4 CS3 selects Area 3 beginning at 0x600000; the downstream output-to-device nets are not yet fully traced.
 
-The fact that CS1x has two 256-Kbit SRAM devices does not determine Mode 1 vs Mode 2. Their lane wiring and later ABWCR configuration are separate from the reset strap.
+### Why Modes 3/4 are now strongly favoured
+
+A single CS0 area is only 128 KiB in Modes 1/2. The 1-MiB IC15 Main ROM cannot fit in that area if it is selected directly by CS0, as the DM schematic indicates, unless external logic combines additional areas. No such multi-area combine has been identified in the current schematic trace.
+
+In Modes 3/4 the CS0 area is 2 MiB and comfortably contains the 1-MiB IC15. The direct CS2-to-SWP00 path also naturally places SWP00 in Area 2 at 0x400000. This is a much stronger, CS1x-specific basis for the 0x200000/0x400000 candidate windows than the earlier generic comparison with MU10.
+
+Therefore **Modes 3/4 are strongly favoured but not confirmed**. The actual MD2–MD0 logic levels on IC11 must still be traced before selecting the mode. Mode 3 begins with an 8-bit bus (ABWCR FFh); Mode 4 begins with a 16-bit bus (ABWCR 00h). The SRAM LWR/HWR byte lanes and D0–D15 bus suggest 16-bit-capable wiring, but do not alone prove the reset strap: firmware may change ABWCR after reset.
+
+In Modes 3/4, A20 is an address output. A21–A23 become valid when BRCR bits 7–5 are cleared. Capture the firmware's BRCR setup when an IC15 dump becomes available. The H8 internal area decoder generates the CSn strobes; the upper address-pin functions and CS-area decoding must not be conflated.
+
+The earlier statement that the visible A0–A19 names favoured Modes 1/2 was an over-interpretation. A0–A19 are the local external memory address lines shown in the service-manual transcription; the H8's internal area decoder and CS output mapping provide additional high-order area selection.
 
 ## Repository tool changes
 
@@ -43,7 +59,7 @@ The fact that CS1x has two 256-Kbit SRAM devices does not determine Mode 1 vs Mo
 - distinguishes 1-MiB and 16-MiB reset-PC fit without silently truncating the candidate vector;
 - keeps raw ROM bytes unchanged and hashes the original image.
 
-Eight regression tests pass in GitHub Actions, including tests that a 0x123456 reset vector does not fit Modes 1/2 but does fit Modes 3/4.
+Nine regression tests pass in GitHub Actions, including tests that a 0x123456 reset vector does not fit Modes 1/2 but does fit Modes 3/4.
 
 Example with unknown board straps (preferred until measured):
 
@@ -61,13 +77,15 @@ The Rust H8 firmware disassembler continues to use the H8/300H Advanced decoder,
 
 ## Board measurement still required
 
-1. Establish MD2, MD1 and MD0 logic levels at reset on the actual DM board, or trace their pull-up/pull-down straps from the schematic.
-2. Identify the selected 1-MiB vs 16-MiB address mode.
-3. Trace IC15 data outputs to H8 D15-D8 or D15-D0 and determine whether the raw EPROM read is lane-ordered or needs diagnostic byte-pair swapping.
-4. Trace CS0 and IC15 CE/OE, then IC16/IC17 SRAM selects and SWP00 CS2 through the actual decoder outputs.
-5. Only after those checks, record the CS1x CPU address map and use it in MAME `ymcs1x.cpp`.
+1. Trace MD2, MD1 and MD0 logic levels at reset on the actual DM board, or the corresponding pull-up/pull-down straps, to distinguish Mode 3 from Mode 4.
+2. Trace CS0 from IC11 to IC15 CE and determine whether the full IC15 1-MiB image occupies the low half of Area 0 or uses a different alias/decode.
+3. Trace CS1 to the CE pins of IC16/IC17 to confirm or reject the 0x200000 SRAM window.
+4. Trace CS2 and the A0–A10 local address lines at IC18 to confirm the 0x400000–0x4007FF SWP00 register window and any aliases.
+5. Trace CS3/RD/A19 through IC9 and identify every decoded downstream select.
+6. Trace IC15 data lanes and any BYTE/word-mode pin to determine the reset bus width and raw dump lane ordering.
+7. Record BRCR configuration for A21–A23 if/when the IC15 image is available, then freeze the verified map for MAME `ymcs1x.cpp`.
 
-Do not set `--h8-mode 3` merely because a MU10 address or an unverified CS1x map uses a 0x2xxxxx/0x4xxxxx address. The strap must be a measured CS1x fact.
+Do not choose Mode 3 or Mode 4 based only on a borrowed MU10 map. The 2-MiB H8 area mapping plus the CS1x IC15/CS2 connections makes these modes much more likely, but the physical MD pins remain the final proof.
 
 
 ## CS1x-specific schematic cross-check (2026-12-15)
