@@ -32,8 +32,8 @@ The TAT article's earlier partial structure labels bytes 4–5 as a 16-bit sampl
 | 0 | velocity | attenuation | related scalar; exact transfer not proven |
 | 1 | baseKey | signed root_key | strong offset/meaning match |
 | 2 | tone | signed fine_tune | plausible match |
-| 3–5 | 24-bit sampleNegOffset | parser currently reads bytes 4–5 as attack_samples | parser may be missing the high byte at offset 3; do not silently change MU50 extraction without validating firmware layout |
-| 6–8 | 24-bit loopStart | parser currently reads bytes 7–8 as loop_samples | parser may be missing the high byte at offset 6 |
+| 3–5 | 24-bit target-table sampleNegOffset | source firmware: byte 3 is zero; bytes 4–5 are 16-bit attack_samples | confirmed 16-bit source field widened to 24-bit in target serialization |
+| 6–8 | 24-bit target-table loop length | source firmware: byte 6 is zero; bytes 7–8 are 16-bit loop_samples | confirmed 16-bit source field widened to 24-bit in target serialization |
 | 9–11 | sampleBaseAddr | loop_anchor | strong offset match |
 | 12 | sampleFlags / conflicting rate interpretation | format_code = byte >> 6; low six bits retained | semantic conflict; preserve raw byte |
 | 13 | unknown_13 / conflicting output-rate interpretation | unknown_byte_13 | unknown |
