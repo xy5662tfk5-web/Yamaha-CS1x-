@@ -160,3 +160,30 @@ The local end-to-end pass over the supplied archives produced:
 The workbook's legacy file is .xls. The importer accepts it when `xlrd 2.x` is installed; it also accepts an .xlsx conversion through openpyxl. The tool outputs metadata only; it does not write the ROM or full SysEx frames into the repository.
 
 The three parser/test pairs are included in both the portable Linux and Intel macOS CI jobs. This is now a repeatable data bridge, not just a proposed architecture.
+
+
+## 9. Sample stream transfer is now traced through the QS300 H8
+
+The direct SubCPU path has progressed beyond the descriptor crosswalk:
+
+- 0x005C82 selects the note-matching 16-byte sample descriptor from the Wave Number group.
+- 0x00B8BC converts the descriptor into SWP00 stream staging: attack/pre-loop samples, loop count, format control and 24-bit address.
+- Element Address Offset is subtracted from the pre-loop sample count (floored at zero); it is **not** added to the physical sample address.
+- 0x0097B6 commits the staging block to the full per-channel SWP00 register set: stream start/format/address/loop, pitch, AEG, filter, LFO and mixer registers.
+- 0x00B94A plus 0x00991C prepare pitch. The starting note/root/fine accumulator is visible, while several final correction helpers remain to be decoded.
+
+This aligns directly with the project's neutral C++ APIs:
+- `Awm2SampleRecord` ↔ descriptor address/format/pre-loop/loop and encoded read span;
+- `encodeSwp00SampleRegisterWrites()` ↔ the eight streaming-register writes from QS300's 0x00B8BC + 0x0097B6 path;
+- `Awm2VoiceZone` ↔ element key/velocity range, note shift/detune, selected sample and model-tagged 16-register control block;
+- `Swp00VoiceDispatcher` ↔ channel allocation, Key On and Note Off lifecycle.
+
+A new metadata-only converter, `tools/build_qs300_sample_map.py`, emits the existing 11-column samples.psv format after checking every computed SWP00 read footprint against the actual ordered 4-MiB QS300 Wave ROM pair. It keeps the evidence tag as hypothesis for CS1x use; QS300 firmware evidence does not establish the CS1x board's physical bus mapping. Linux and Intel macOS CI now run its regression tests.
+
+### Immediate next implementation
+
+1. Run the converter on the supplied QS300 ROM/descriptor directory and retain the 1,141-record sample map as an audit artefact.
+2. Finish tracing the QS300 voice-control writers behind 0x00B81C and 0x00B19A, prioritising pitch (0x00B94A/0x00991C), AEG, filter and mixer.
+3. Add a QS300-specific voice/profile adapter that fills the existing neutral AWM2 types; do not fork the SWP00 DSP or channel dispatcher.
+4. Test the compact Grand/Saw/Square/Aah reference set through the shared renderer.
+5. Only then wire CS1x PRE/XG voice selectors into that neutral directory, gated on CS1x-specific wave-bus and calibration evidence.
