@@ -261,7 +261,8 @@ fn print_help() {
            --entry reset|ADDRESS     default follows the 24-bit reset vector\n\
            --range START:END         linear decode; can pass through embedded data\n\
          \n\
-         Generic mode does not claim a known firmware identity or behavior. The report\n\
+         --cs1x-init-report scans the reset path/direct callees for P8DDR/ABWCR; --h8-mode 1|2|3|4 is required after measuring the board.\n\
+          Generic mode does not claim a known firmware identity or behavior. The report\n\
          records the actual CRC32/SHA-1; inspect both byte orders if the reset vector\n\
          does not land in the expected ROM range. No firmware or waveform ROM bytes\n\
          are written, patched, or redistributed."
