@@ -156,3 +156,31 @@ These are **search signatures, not asserted CS1x firmware constants**. In the 1-
 
 The updated audit tool includes these values under its ABWCR interpretation block, and the tests assert the Area 1 and Area 2 bit requirements.
 
+
+
+## 9. P8DDR is the gate that enables CS1/CS2/CS3
+
+The H8/3002 Port 8 register block is a key part of this CPU map:
+
+| Register | Low 16-bit address | Reset value | Access |
+|---|---:|---:|---|
+| P8DDR | 0xFFCD | 0xF0 | Write-only |
+| P8DR | 0xFFCF | 0xE0 | Read/write |
+
+P8DDR bits 4..0 correspond to P8_4..P8_0. Setting bit 4 selects /CS0 output; bit 3 selects /CS1; bit 2 selects /CS2; bit 1 selects /CS3. The reset value 0xF0 means:
+- /CS0 (IC11 pin 93) is already enabled as an output, allowing reset-vector fetches from IC15.
+- /CS1 (IC11 pin 92) is still an input.
+- /CS2 (IC11 pin 91) is still an input.
+- /CS3 (IC11 pin 90) is still an input.
+
+The candidate memory topology therefore predicts explicit startup configuration:
+- Before IC16/IC17 accesses, set P8DDR bit 3 (mask 0x08).
+- Before SWP00 register accesses, set P8DDR bit 2 (mask 0x04).
+- If the IC9/Area 3 decode is used as a select, set P8DDR bit 1 (mask 0x02).
+
+If all three chip-selects are enabled and /CS0 remains enabled, the expected P8DDR value is 0xFE. Treat 0xFE as an optional firmware search signature only, not a recovered constant. P8DDR is write-only and reads as all ones, so a real program should use a direct write or a maintained software shadow rather than rely on reading the register back.
+
+This startup detail changes the future machine-driver requirements: /CS1, /CS2 and /CS3 must not be driven as area strobes until their P8DDR direction bits are programmed. /CS0 is enabled from reset.
+
+Source: Renesas HD6413002 Hardware Manual, §9.5 Port 8, Tables 9-7 and 9-8: https://manuals.plus/m/f8c019dc08cc886f8870980ada947827a74c095cef554faf8bcdfc85c7695600
+
