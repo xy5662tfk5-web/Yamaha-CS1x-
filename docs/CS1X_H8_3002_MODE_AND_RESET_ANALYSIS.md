@@ -200,3 +200,26 @@ Sources:
 
 Detailed pin and map ledger: [CS1x CPU SRAM and H8 Area Map](CS1X_CPU_SRAM_AND_H8_AREA_MAP.md). The new tools/audit_cs1x_main_rom.py report includes this topology as candidate-only data and explicitly leaves cs1_ce_continuity_verified false.
 
+
+
+### ABWCR signatures to look for in the future IC15 firmware dump
+
+The H8/3002 hardware manual defines ABWCR at low address 0xFFEC. ABW7..ABW0 correspond to Areas 7..0; a bit value of 0 selects 16-bit access for that area and 1 selects 8-bit access. Reset values are FF in Modes 1/3 and 00 in Modes 2/4.
+
+For the candidate CS1x topology:
+- The IC16/IC17 pair is a two-byte-lane SRAM bank, so Area 1 is expected to need 16-bit access: ABW1 = 0.
+- SWP00 exposes an 8-bit host interface connected to H8 D8-D15, so Area 2 is an 8-bit upper-lane candidate: ABW2 = 1. This needs confirmation from firmware or bus traces.
+
+If firmware changes only these two bits and leaves all other ABWCR bits at their reset values, the resulting byte signatures are:
+
+| Mode | ABWCR after reset | Area 1 SRAM setting | Area 2 SWP00 candidate | Candidate ABWCR |
+|---:|---:|---|---|---:|
+| 3 | 0xFF | Clear ABW1 | ABW2 remains 1 | 0xFD |
+| 4 | 0x00 | ABW1 already 0 | Set ABW2 | 0x04 |
+
+These values are **search signatures only**, not recovered CS1x firmware settings. A firmware write of 0xFD or 0x04 near the beginning of the IC15 program would support the two-area width hypothesis, but must be interpreted in execution order and checked against any later ABWCR writes.
+
+The H8 manual also says the ABWCR change takes effect from the next bus cycle. The CPU can therefore execute the instruction that programs ABWCR from the currently configured Area 0 and then access the newly configured Area 1/2 on subsequent cycles.
+
+Source: Renesas HD6413002 Hardware Manual, §6.2.1, ABWCR register table and bit definitions: https://www.renesas.com/en/document/mah/microcomputer-h83002-hd6413002-hardware-manual
+
