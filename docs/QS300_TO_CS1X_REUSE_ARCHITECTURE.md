@@ -1,0 +1,141 @@
+# How QS300 data and architecture will be reused in the CS1x project
+
+## Executive decision
+
+Use QS300 as a **reference implementation and data source for the shared SWP00/AWM2 layer**, not as the CS1x machine model. Reuse the hardware-independent pieces; isolate every QS300 host/voice/effect assumption behind an explicit QS300 profile. Keep the CS1x host CPU, Performance model, voice selection and board memory map separate.
+
+This lets the project make real progress on voice/sample resolution and SWP00 register programming without waiting for a physical IC15/IC21 dump. It does not claim that QS300 firmware is the CS1x firmware.
+
+## The architecture to build
+
+```text
+                    MODEL-SPECIFIC HOST SIDE
+       ┌───────────────────────┐   ┌────────────────────────┐
+       │ QS300 reference host  │   │ CS1x target host       │
+       │ 2 × H8/3002           │   │ H8/3002 + MKS2         │
+       │ QS300 voice SysEx     │   │ CS1x Performance/Multi │
+       │ QS300 bus + mailbox   │   │ CS1x bus/Performance   │
+       └───────────┬───────────┘   └───────────┬────────────┘
+                   │                           │
+                   └──────────────┬────────────┘
+                                  ▼
+                     NEUTRAL AWM2 REPRESENTATION
+                 Voice → Element → Wave Number/ID
+                      → key/velocity zone
+                       → sample descriptor
+                                  │
+                                  ▼
+                       COMMON SWP00 ENGINE
+               sample stream / pitch / AEG / FEG / LFO
+                      32 channels / Key On / release
+                       MEG effects / stereo output
+                                  │
+                                  ▼
+                      MODEL-SPECIFIC WAVE BUS
+             QS300 4-MiB image / CS1x IC20 + IC21 map
+```
+
+The neutral AWM2 representation is the key boundary. A host model selects elements and calculates control values; the common SWP00 engine receives already-resolved sample addresses, pitch, envelope/filter/mixer values and Key On/Off commands.
+
+## What QS300 gives us now
+
+### 1. A real Wave Number directory, confirmed against MU50
+
+QS300 SubCPU image `xq056e0.ic09` contains:
+- descriptor array at normalized offset `0x3F748`;
+- Wave Number pointer table at `0x43E98`;
+- 1,141 sample descriptors of 16 bytes;
+- 246 Wave Number groups and 247 pointers including the terminal value.
+
+The QS300 H8 lookup routine at `0x005C82` calculates the 14-bit Wave Number from an element's two bytes, looks up its descriptor group and walks the descriptor key ranges. Those QS300 arrays compare byte-for-byte with the MU50 v1.05 descriptor and Wave ID tables at different offsets. This is now a confirmed numeric Wave Number ↔ Wave ID directory match for these two firmware images.
+
+QS300 and MU50 also use the same 4-MiB Wave ROM bytes. This gives a reliable route for building a reference AWM2 sample directory and testing SWP00 sample reads.
+
+### 2. Voice format and element-selection fixtures
+
+The supplied `qs300Voices.zip` contains 1,088 valid QS300 SysEx voice records. The format has:
+- 61-byte Voice Common block;
+- four 80-byte element blocks;
+- element enable bits;
+- per-element Wave Number;
+- key/velocity splits;
+- Note Shift and Detune;
+- filter, pitch and amplitude-envelope parameter bytes.
+
+The first parser milestone is a separate QS300 voice importer. It will produce a model-neutral voice object; it will not reinterpret a QS300 voice dump as a CS1x Performance dump.
+
+### 3. Host-to-SWP00 programming patterns
+
+The QS300 SubCPU ROM provides direct code examples for:
+- 32-channel initialization;
+- two-byte per-channel register addressing;
+- byte and high/low word writes;
+- four global Key On mask registers, each covering eight channels;
+- separate AWM2 voice control and MEG DSP register windows.
+
+The QS300 host register window is `0x200000–0x2007FF` in the QS300 SubCPU address space. The CS1x candidate window is `0x400000–0x4007FF` in the CS1x main CPU address space. Share the register-level SWP00 adapter, but do not copy the CPU address map or the QS300 dual-CPU mailbox.
+
+### 4. MEG/effect initialization patterns
+
+QS300 firmware has an MEG profile dispatcher and ROM tables of offset/constant register indices. The 16-bit coefficient values are loaded/calculated from QS300 runtime RAM. This tells us how the host initializes the effect DSP and gives us anchors to trace; it does not provide ready-to-use CS1x effect values.
+
+## What gets reused directly in code
+
+| Existing or new component | Reuse decision |
+|---|---|
+| `Swp00` DSP/rompler implementation | Common engine. Do not fork by host model. |
+| SWP00 register names and channel layout | Common device-level definitions. |
+| 32-channel allocator / Key On and release helper | Common SWP00 mechanism; allocation policy may be model-specific. |
+| `Awm2SampleMap` footprint validation | Reuse after converting source descriptors to the neutral format. |
+| PCM16/PCM12/PCM8/DPCM readers | Common SWP00 sample decoders. |
+| Pitch word encoder/decoder | Common SWP00 math; root pitch still comes from model-specific descriptors/calibration. |
+| QS300 H8/SubCPU address map and mailbox | QS300 test harness only. Never install into CS1x. |
+| QS300 Voice SysEx decoder | Separate QS300 importer and regression fixtures. |
+| QS300→MU50 directory tables | Reuse the shared descriptor schema and numeric selector directory. |
+| QS300 AEG/FEG/LFO/pitch/mixer conversions | Keep in a QS300 profile until each routine/value is traced and tested. |
+| QS300 MEG coefficient profiles | Research-only until runtime RAM coefficient assembly is understood. |
+| CS1x Performance/SysEx/parser/host wrapper | Remains CS1x-specific. |
+
+## Runtime data pipeline
+
+The first end-to-end QS300 reference runtime should be built in this order:
+
+1. **Load and verify ROMs.** Verify `xq056e0.ic09` by size/CRC/SHA-1 and normalize word order; verify the ordered 4-MiB Wave ROM pair separately.
+2. **Extract the AWM2 directory.** Read all 246 Wave Number groups and the 1,141 × 16-byte descriptor records. Cross-check their hashes against MU50 v1.05.
+3. **Parse voice dumps.** Decode Common and four element blocks. Retain raw element bytes and source address; validate checksum before accepting a record.
+4. **Resolve zones.** For each enabled element, resolve its Wave Number to descriptor records; walk descriptors by key range; intersect descriptor key range with the element key range; preserve the element velocity range.
+5. **Build sample records.** Decode address, attack, loop, format, root, fine tuning and exact SWP00 read footprint using the existing sample-map validator. Keep the ROM bus window as an explicit profile value.
+6. **Translate voice controls.** Trace QS300 code for pitch, filter, LFO, AEG, level, pan and effect sends. Keep raw fields and generated values side by side. Do not copy MU50 conversion formulas into a QS300 profile without comparison.
+7. **Render through the existing SWP00 core.** Send resolved stream registers, voice-control registers and Key On/Off commands. Capture logs for chosen QS300 reference voices.
+8. **Only then create a CS1x adapter.** Keep CS1x PRE/XG bank selectors and Performance layers as input. Replace the QS300-specific voice-selection step with CS1x-specific voice/Performance resolution; use the neutral sample directory only after the CS1x relation is independently confirmed.
+
+## First proof voices
+
+Start with a compact named set rather than all 1,088 patches:
+- Grand, Wave Number 37 (`0x25`), 14 sample descriptors, indices 179–192;
+- Saw, Wave Number 95 (`0x5F`);
+- Square, Wave Number 94 (`0x5E`);
+- Aah, Wave Number 53 (`0x35`).
+
+These span different waveform groups and provide a good first regression suite. After the sample mapping passes, expand to the community voice set and 128-slot banks.
+
+## Fidelity and evidence rules
+
+- QS300/MU50 Wave ROM identity is proven for the supplied pair.
+- QS300/MU50 descriptor and pointer arrays are proven byte-identical at their model-specific ROM offsets.
+- The QS300 Wave Number lookup behavior is supported by H8/3002 disassembly at `0x005C82`.
+- QS300 voice SysEx records are valid source examples, but the 1,088-voice workbook is community-collected, not a complete Yamaha factory bank.
+- QS300's CPU topology, host map, voice parameter conversion and effect state are not automatically CS1x behavior.
+- CS1x IC21 remains missing; the CS1x IC20 reference is not a physical CS1x dump; the exact CS1x CE/OE/address wiring is not yet promoted to production.
+- CS1x factory PRE AWM2 mapping still needs CS1x-specific evidence. The QS300 directory is a powerful candidate, not permission to label QS300 voice data as CS1x factory sounds.
+
+## Immediate implementation commits
+
+1. Keep the QS300 directory extractor and regression tests in CI.
+2. Add a QS300 Voice SysEx importer for all 1,088 source rows.
+3. Add a neutral AWM2 directory/zone representation, then a QS300 reference bundle generator.
+4. Trace the QS300 sample-register preparation path through to SWP00 format/address/pitch/loop writes.
+5. Feed the resolved sample/voice plans into the same SWP00 engine used by CS1x.
+6. Use CS1x captures and board-specific firmware to replace only the model-specific adapter layer.
+
+The design avoids two dead ends: copying the QS300 machine wholesale into CS1x, and continuing to use MU50 as the only source of voice/sample tables. QS300 is now the reference host and voice architecture; CS1x remains the product being built.
