@@ -150,3 +150,31 @@ References:
 - HD6413002 Hardware Manual, Section 6.3.1/Figure 6-2: area sizes 128 KiB in Modes 1/2 and 2 MiB in Modes 3/4.
 - HD6413002 Hardware Manual, Section 6.3.2: CS0–CS3 select Areas 0–3.
 - HD6413002 Hardware Manual, Sections 3.4.3–3.4.4 and Table 3-3: upper address pins and BRCR behavior in Modes 3/4.
+
+
+## 13. MAME H8/3002 and SWP00 API cross-check (MAME master, 2026-12-15)
+
+The current MAME source was inspected directly:
+
+- `src/devices/cpu/h8/h83002.h` exposes `set_mode_a20()` and `set_mode_a24()`.
+- `src/devices/cpu/h8/h8.cpp` sets advanced H8 mode for H8H-derived CPUs and defaults `m_mode_a20 = false`; this yields a 24-bit program address space. The H8/3002 constructor can explicitly call `set_mode_a24()` to make the intended Mode 3/4 address width clear in the CS1x driver. `set_mode_a20()` would instead restrict the program space to 20 bits and must not be used for the current Mode 3/4 candidate.
+- `src/devices/sound/swp00.h` defines `swp00_device` as a 24-bit Wave ROM interface and provides `map(address_map &map)` for the 11-bit host register interface.
+- `src/devices/sound/swp00.cpp` maps the host register block as `0x000-0x7ff`; the Wave ROM address space is the separate 24-bit `device_rom_interface`.
+- MAME `src/mame/yamaha/ymmu10.cpp` maps SWP00 host registers to 0x400000-0x4007FF. The H8 area decoder explains why that base is Area 2 in Modes 3/4. This remains a code-level comparator; the CS1x gets its own Area2/CS2 connection from its service-manual DM drawing.
+- MAME `src/mame/yamaha/yman1x.cpp` uses `H83002(config, ..., 16_MHz_XTAL)`, confirming the correct CPU device type and clock pattern for the CS1x. Its own memory population/map is different and must not be copied.
+
+Recommended CS1x machine-config pattern once the physical strap is confirmed:
+```cpp
+H83002(config, m_maincpu, 16_MHz_XTAL);
+m_maincpu->set_mode_a24(); // H8/3002 Modes 3/4: 24-bit external area map
+m_maincpu->set_addrmap(AS_PROGRAM, &cs1x_state::cs1x_map);
+
+SWP00(config, m_swp00);
+m_swp00->set_addrmap(0, &cs1x_state::swp00_wave_map);
+```
+
+The snippet intentionally does not include a finalized `cs1x_map` or SWP00 Wave ROM map. The current evidence favours 24-bit Modes 3/4 and the CS2 Area 2 base, but:
+- MD2–MD0 still must establish Mode3 vs Mode4.
+- CS1-to-IC16/IC17 CE wiring remains unverified.
+- the CS2 register window's mirroring/gating and IC9 Area3 outputs remain to be traced.
+- IC20 BYTE/data-lane wiring, IC21 address/CE/OE wiring and IC22 signal inversion remain open.
