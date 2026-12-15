@@ -31,8 +31,8 @@ int main() {
     Swp00 swp;
     Swp00HostBus bus(swp);
     // The QS300 host window is usable without relaxing evidence gates.
-    assert(!bus.write8(Swp00HostProfile::Qs300SubCpuMame,
-                       0x00200000U, 0x00U, false) == false);
+    assert(bus.write8(Swp00HostProfile::Qs300SubCpuMame,
+                      0x00200000U, 0x00U, false));
     // The CS1x candidate remains opt-in until physical decode is confirmed.
     assert(!bus.write8(Swp00HostProfile::Cs1xMainCpuHypothesis,
                        0x00400000U, 0x00U, false));
