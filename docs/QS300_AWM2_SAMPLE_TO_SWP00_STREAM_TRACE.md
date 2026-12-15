@@ -146,3 +146,20 @@ The common SWP00 mechanism is reused; QS300's model-specific pitch/AEG/FEG/LFO/m
 - MAME QS300 main/sub CPU map and ROM declarations: https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymqs300.cpp
 - MAME SWP00 register decoder and sample streaming block: https://github.com/mamedev/mame/blob/master/src/devices/sound/swp00.cpp
 - Official Yamaha QS300 Sound Lists and MIDI Data: https://data.yamaha.com/files/download/other_assets/6/320956/QS300E2.pdf
+
+
+### Pitch curve table decoded at 0x2D99A
+
+The QS300 SubCPU uses a 1,201-word big-endian table at normalized ROM address 0x2D99A inside its 0x009B14 cents-to-pitch conversion. The table has:
+- 1,201 entries for fractional octave positions 0–1,200 cents;
+- first word 0x0800 and final word 0x0400;
+- 999 distinct values;
+- SHA-256 827a7952c5ae7f22cdcd0c6e2c8ee6be13ad1ca68014796f257d8d1a4a60cac8.
+
+A complete value-by-value audit against the normalized QS300 SubCPU ROM finds that every entry is exactly:
+
+`round(2048 × 2^(-index / 1200))`
+
+Thus the lookup's mantissa curve can be reproduced mathematically without embedding or redistributing the ROM table. Routine 0x009B14 divides the signed cents input into octave quotient and 0–1,200-cent remainder, obtains the matching mantissa, applies the firmware's exponent normalization and mode-dependent positive-octave bound, and packs the result into the 16-bit SWP00 pitch word.
+
+This recovers the mathematical cents-to-mantissa curve. It does not eliminate the model-specific voice/part tuning additions performed before 0x009B14, nor does this note claim that CS1x uses the same host-side calibration path.
