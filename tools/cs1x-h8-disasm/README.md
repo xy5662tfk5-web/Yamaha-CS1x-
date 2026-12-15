@@ -90,11 +90,11 @@ The Yamaha CS1x service manual identifies IC15 as the 8-Mbit (1-MiB) main progra
 
     tools/cs1x-h8-disasm/target/release/cs1x-h8-firmware-disasm \
       --firmware /path/to/CS1x_IC15.bin \
-      --generic-h8-300h \
+      --generic-h8-3002 \
       --expected-size 0x100000 \
       --word-order swap \
       --output cs1x-ic15-main.asm
 
-The generic profile checks the image length, even word alignment and 24-bit H8 address-space limit, and records its actual CRC32/SHA-1 in the disassembly header. It intentionally does not enforce a ROM fingerprint that has not yet been established. If the reset vector looks invalid, try `--word-order raw`; an explicit `--entry ADDRESS` or `--range START:END` can also be used for controlled experiments. Both word-order variants should be kept and compared before interpreting code.
+The generic profile checks the image length, even word alignment and 24-bit H8/300H decoder limit, and records its actual CRC32/SHA-1 in the disassembly header. The explicit `--generic-h8-3002` name identifies the CS1x host CPU; `--generic-h8-300h` remains a backwards-compatible alias for older scripts. It intentionally does not enforce a ROM fingerprint that has not yet been established. If the reset vector looks invalid, try `--word-order raw`; an explicit `--entry ADDRESS` or `--range START:END` can also be used for controlled experiments. Both word-order variants should be kept and compared before interpreting code.
 
 This is a decoder preparation step only: it has not been run against a physical CS1x IC15 image yet, and H8/300H advanced-mode decoding must still be confirmed against that dump.
