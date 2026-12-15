@@ -24,14 +24,15 @@ Primary reference: Renesas / Hitachi, *Microcomputer H8/3002 HD6413002 Hardware 
 
 ## What this means for the CS1x address-map investigation
 
-The service manual identifies IC15 as an 8-Mbit / 1-MiB MAIN ROM. Earlier Google-derived candidate windows included:
-- IC15: 0x000000-0x0FFFFF (candidate, capacity-aligned; exact decode still needs CS0 trace).
-- IC16/IC17 SRAM: 0x200000-0x20FFFF (unconfirmed candidate).
-- SWP00: 0x400000-0x4007FF is the MU10 MAME window, **not** a confirmed CS1x address.
+The service manual identifies IC15 as an 8-Mbit / 1-MiB MAIN ROM. The CS1x DM drawing and the service-manual CPU/memory description label the board's external memory buses as A0–A19; IC9 uses A19 in its decoder inputs. They do not establish numeric chip windows or mirrors.
 
-A conditional deduction follows: if a CS1x schematic trace proves that SRAM really occupies CPU addresses beginning at 0x200000, or SWP00 really occupies 0x400000, H8/3002 modes 1 and 2 are impossible because they expose only a 1-MiB external address space. The CPU would have to be in mode 3 or 4. This is not yet proof that CS1x uses either candidate address window; address overlays, decoder aliases or a different mapping must be excluded first.
+Earlier Google-derived guesses included SRAM at 0x200000-0x20FFFF and SWP00 at 0x400000-0x4007FF. **Both are withdrawn as CS1x map candidates.** The 0x400000 value is taken from MAME MU10; the SRAM value has no verified CS1x net trace. Neither should appear in the CS1x MAME address map.
 
-The fact that CS1x has two 256-Kbit SRAM devices does not alone determine Mode 2 or 4. Those devices may form 8-bit byte lanes or an area whose width is configured by ABWCR after reset.
+The H8/3002 hardware manual's Table 1-2 states that A20/A21/A22/A23 are multiplexed with PA7/PA6/PA5/PA4 and are address outputs only in Modes 3/4. In Modes 1/2 those pins are PA ports, and the external address space is 1 MiB. Since the CS1x schematic transcription names A0–A19 in the CPU memory block but has not shown A20–A23 leaving the CPU, **Modes 1/2 are now the first modes to investigate**. This is not yet a confirmed strap result; inspect the actual MD2/MD1/MD0 levels and the A20–A23/PA pin connections on the DM board.
+
+IC15 is selected by CS0 and must be readable at the reset-vector address. Its exact range/area configuration and whether the full 1-MiB capacity is directly visible remain to be established from the H8 chip-select and ABWCR initialization. IC16/IC17 form separate LWR/HWR byte lanes with RD; their base and mirrors are still unknown. IC18 SWP00 is selected through CS2 with HWR/RD and A0–A10/D8–D15; its CPU host-register base is also unknown.
+
+The fact that CS1x has two 256-Kbit SRAM devices does not determine Mode 1 vs Mode 2. Their lane wiring and later ABWCR configuration are separate from the reset strap.
 
 ## Repository tool changes
 
@@ -67,3 +68,17 @@ The Rust H8 firmware disassembler continues to use the H8/300H Advanced decoder,
 5. Only after those checks, record the CS1x CPU address map and use it in MAME `ymcs1x.cpp`.
 
 Do not set `--h8-mode 3` merely because a MU10 address or an unverified CS1x map uses a 0x2xxxxx/0x4xxxxx address. The strap must be a measured CS1x fact.
+
+
+## CS1x-specific schematic cross-check (2026-12-15)
+
+The CS1x Service Manual DM sheet (printed p.62, drawing 8811294) explicitly names the H8/3002 memory address bus A0–A19 in the CPU/ROM/SRAM block. The ROM/SRAM section identifies CS0, LWR, HWR and RD; the SWP00 host block identifies CS2, HWR, RD, A0–A10 and D8–D15; IC9 receives CS3/RD/A19. The manual's CPU pin table also shows MD0/MD1/MD2 as mode-select inputs (CPU pins 75/76/77 in its CS1x pin table). The actual levels at these strap pins have not been transcribed from the schematic.
+
+H8/3002 Table 1-2 (Renesas hardware manual) shows:
+- Mode 1/2: PA4–PA7 remain port/timer functions; the externally available address bus is A0–A19.
+- Mode 3/4: PA4–PA7 become A23–A20.
+- Modes 1/2 provide 1 MiB external address space; Modes 3/4 provide 16 MiB.
+
+Thus the visible CS1x A0–A19 bus is consistent with Modes 1/2 and gives us no evidence to invent >1-MiB windows. The correct next measurement is to trace MD2, MD1 and MD0 to pull-ups/pull-downs and also inspect CPU pins carrying PA4–PA7/A20–A23. Do not select an H8 mode in audit output until this has been measured.
+
+The earlier conditional statement about a proven 0x2xxxxx/0x4xxxxx address window remains mathematically true, but those windows are now explicitly rejected as CS1x hypotheses because they were not found in the CS1x schematic.
