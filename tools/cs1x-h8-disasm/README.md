@@ -163,3 +163,39 @@ Mode 4. These are hypotheses, not known CS1x firmware constants.
 The scan is ready for a genuine, verified IC15 image; no physical CS1x IC15
 dump is currently bundled with this repository.
 
+
+
+## Cross-model H8/3002 reference: Yamaha QS300 subCPU
+
+The user-supplied MAME QS300/EOS B900 ROM archive contains xq056e0.ic09,
+a 512-KiB program image loaded by MAME into the QS300 subcpu region with
+ROM_LOAD16_WORD_SWAP. MAME maps that subCPU's SWP00 host register interface
+at 0x200000-0x2007FF. The QS300 is a dual-H8 product: its main H8/3002 does not
+own the SWP00 map in the current MAME driver; the second H8/3002 does.
+
+The generic H8/3002 profile can inspect this file without treating it as CS1x
+firmware:
+
+    tools/cs1x-h8-disasm/target/release/cs1x-h8-firmware-disasm \
+      --firmware /path/to/xq056e0.ic09 \
+      --generic-h8-3002 \
+      --expected-size 0x80000 \
+      --word-order swap \
+      --output qs300-subcpu.asm
+
+The uploaded archive's raw first four bytes are 00 00 16 01. With the MAME
+16-bit word-swap load convention, the candidate decoded reset vector is
+0x000116. This is a plausible in-image entry for the 512-KiB ROM; it should
+still be checked by the disassembly and control-flow output before conclusions
+are drawn.
+
+Use this as a comparison lead for Yamaha SWP00 host-register routines,
+initialization ordering and H8/3002 coding patterns. Do not copy its memory
+map into CS1x: QS300 maps SWP00 on its second H8 CPU at 0x200000, while the
+CS1x board has one H8/3002 host and the current CS1x candidate places SWP00
+in its own Area 2 window at 0x400000. The QS300 firmware is not the CS1x IC15
+image and is not the firmware of the CS1x MKS2 keyboard controller.
+
+MAME source: https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymqs300.cpp
+QS300 archive ROM metadata: https://data.spludlow.co.uk/mame/machine/eosb900
+
