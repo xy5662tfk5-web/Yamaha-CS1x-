@@ -3,29 +3,30 @@
 
 This is a diagnostic cross-model harness, not a native CS1x preset bank.
 It reuses the existing RuntimeBundle, AWM2 sample/voice maps and SWP00 renderer.
-Sample data comes from QS300 firmware/Wave ROM; root pitch and 16 channel
-control bytes remain explicitly hypothesis-only until the QS300 parameter
-conversion path has been completely ported and verified.
+Sample data comes from QS300 firmware/Wave ROM. Root pitch, 16 channel control
+bytes, release speeds and CS1x logical bus placement remain explicitly
+hypothesis-only until the QS300 parameter path and CS1x board decode are proven.
 """
 from __future__ import annotations
+
 import argparse
-import hashlib
 import json
 import pathlib
-import shutil
 import zipfile
 import zlib
 
 from build_qs300_sample_map import (
     SampleBuildError,
     build_sample_map,
+    calculate_sample_window,
     load_wave_rom_pair,
 )
 
-PROFILE = (0x27, 0xFF, 0x00, 0x00, 0x80, 0x00, 0xFF, 0x00,
-           0x03, 0x10, 0xFF, 0x00, 0xFF, 0xFF, 0x00, 0x00)
+PROFILE = (
+    0x27, 0xFF, 0x00, 0x00, 0x80, 0x00, 0xFF, 0x00,
+    0x03, 0x10, 0xFF, 0x00, 0xFF, 0xFF, 0x00, 0x00,
+)
 BANK_SIZE = 128
-PROGRAM_COUNT = 128
 
 
 class BundleBuildError(ValueError):
@@ -43,11 +44,13 @@ def packet(data: list[int], high: int, middle: int, low: int) -> bytes:
     return bytes([0xF0, 0x43, 0x00, 0x4B, 0x00]) + body + bytes([checksum(body), 0xF7])
 
 
-def make_performance_record(name: str, bank_lsb: int, program_slot: int) -> bytes:
+def make_performance_record(
+    name: str, bank_lsb: int, program_slot: int, *, active: bool = True
+) -> bytes:
     """Make one seven-packet CS1x Performance selector wrapper.
 
-    The wrapper is only an AU/Standalone transport mechanism. The synthetic
-    1-based bank/program selectors resolve to QS300 community voice rows.
+    The wrapper is only a transport mechanism. Synthetic bank/program selectors
+    resolve to QS300 community voice rows; they are not QS300 native MIDI banks.
     """
     safe_name = ("Q" + name)[:8].encode("ascii", "replace")[:8].ljust(8, b" ")
     common = [0x40] * 0x2E
@@ -72,10 +75,10 @@ def make_performance_record(name: str, bank_lsb: int, program_slot: int) -> byte
     for layer in range(4):
         data = [0x40] * 0x29
         data[0:8] = [
-            0, bank_lsb, program_slot if layer == 0 else 0,
+            0, bank_lsb, program_slot if layer == 0 and active else 0,
             1, 0x40, 0x08, 0, 0x64
         ]
-        data[22] = 1 if layer == 0 else 0
+        data[22] = 1 if layer == 0 and active else 0
         data[27:32] = [1, 0x7F, 0x40, 0x40, 3]
         data[35] = 0x40
         data[40] = 0x40
@@ -86,9 +89,21 @@ def make_performance_record(name: str, bank_lsb: int, program_slot: int) -> byte
     return bytes(result)
 
 
-def build_voice_map(catalog: dict, sample_report: dict) -> tuple[str, dict]:
+def build_voice_and_sample_maps(
+    catalog: dict,
+    sample_report: dict,
+    wave_rom_size: int,
+) -> tuple[str, str, dict]:
+    """Create evidence-tagged samples.psv and voices.psv.
+
+    QS300 element Address Offset is applied to the descriptor's pre-loop count,
+    not to the physical sample byte address. Sample rows are deduplicated by
+    (descriptor index, Address Offset) because two elements can use the same
+    sample with different attack/pre-loop positions.
+    """
     if catalog.get("schema") != "qs300_voice_catalog_v1":
         raise BundleBuildError("Voice catalogue must use qs300_voice_catalog_v1")
+
     descriptors = {
         int(d["descriptor_index"]): d
         for d in sample_report.get("descriptors", [])
@@ -96,18 +111,27 @@ def build_voice_map(catalog: dict, sample_report: dict) -> tuple[str, dict]:
     if not descriptors:
         raise BundleBuildError("Sample map contains no decoded descriptors")
 
-    lines = [
+    groups = sample_report.get("wave_groups_by_number", {})
+    sample_rows: dict[str, str] = {}
+    zone_lines = [
         "# QS300 community voice database mapped to the shared AWM2 RuntimeBundle schema.",
-        "# Synthetic bank/program values are transport selectors, not Yamaha QS300 MIDI bank claims.",
-        "# Root pitch 0x0800 and the common SWP00 profile are provisional, hypothesis-only.",
+        "# Synthetic bank/program selectors are an experimental transport mapping.",
+        "# Root pitch 0x0800 and the 16-register profile are provisional hypotheses.",
         "# V3: id|bankMSB|bankLSB|program|keyLow|keyHigh|velLow|velHigh|rootKey|fineTuneCents|rootPitchWord|sampleId|evidence|source|controlEvidence|controlSource|r0..r15|elementIndex",
     ]
-    zone_count = 0
-    missing = []
-    sample_ids = set()
+    used_sample_ids: set[str] = set()
+    missing_groups = []
+    missing_descriptors = []
+    no_key_overlap = []
     profiles = [f"0x{x:02X}" for x in PROFILE]
+    zone_count = 0
+    active_elements = 0
 
-    for voice_index, voice in enumerate(catalog.get("voices", [])):
+    voices = catalog.get("voices", [])
+    if not voices:
+        raise BundleBuildError("Voice catalogue is empty")
+
+    for voice_index, voice in enumerate(voices):
         bank_index = voice_index // BANK_SIZE
         slot = voice_index % BANK_SIZE
         if bank_index > 0x7F:
@@ -115,88 +139,165 @@ def build_voice_map(catalog: dict, sample_report: dict) -> tuple[str, dict]:
         program_number = slot + 1
 
         for element in voice.get("elements", []):
+            active_elements += 1
             wave_number = int(element["wave_number"])
-            group = sample_report.get("wave_groups_by_number", {}).get(str(wave_number))
-            if group is None:
-                # The compact sample report stores descriptor IDs; build
-                # the group lookup from the raw descriptor-to-Wave Number map.
-                group = None
-            # Wave Number groups are reattached by descriptor wave_number in
-            # the descriptor report, which is generated by this script below.
-            if group is None:
+            descriptor_indices = groups.get(str(wave_number))
+            if descriptor_indices is None:
+                missing_groups.append({
+                    "voice": voice.get("name"),
+                    "element": element.get("element"),
+                    "wave_number": wave_number,
+                })
                 continue
 
-            for descriptor_index in group:
-                sample = descriptors.get(int(descriptor_index))
+            element_address_offset = int(element.get("address_offset_raw", 0))
+            for descriptor_index in descriptor_indices:
+                descriptor_index = int(descriptor_index)
+                sample = descriptors.get(descriptor_index)
                 if sample is None:
-                    missing.append({
+                    missing_descriptors.append({
                         "voice": voice.get("name"),
                         "wave_number": wave_number,
-                        "descriptor_index": int(descriptor_index),
-                        "reason": "descriptor absent from sample report",
+                        "descriptor_index": descriptor_index,
                     })
                     continue
+
                 low = max(int(element["key_low"]), int(sample["key_low"]))
                 high = min(int(element["key_high"]), int(sample["key_high"]))
                 if low > high:
                     continue
-                sid = str(sample["sample_id"])
-                sample_ids.add(sid)
+
+                # QS300 routine 0x00B8BC subtracts the element Address Offset
+                # from the pre-loop sample count, flooring it at zero.
+                adjusted_preloop = max(
+                    0, int(sample["pre_loop_samples"]) - element_address_offset
+                )
+                descriptor_for_window = dict(sample)
+                descriptor_for_window["attack_samples"] = adjusted_preloop
+                window = calculate_sample_window(descriptor_for_window)
+                start = int(window["data_address"])
+                end = start + int(window["encoded_byte_length"])
+                if start < 0 or end > wave_rom_size:
+                    raise BundleBuildError(
+                        f"QS300 descriptor {descriptor_index} + element Address Offset "
+                        f"0x{element_address_offset:X} produces out-of-ROM span "
+                        f"[0x{start:X},0x{end:X})"
+                    )
+
+                sample_id = (
+                    f"qs300-sample-{descriptor_index:04d}-ao{element_address_offset:04X}"
+                )
+                if sample_id not in sample_rows:
+                    sample_source = (
+                        f"QS300 xq056e0.ic09 descriptor {descriptor_index}, Wave Number "
+                        f"{wave_number}; element Address Offset 0x{element_address_offset:X}; "
+                        "descriptor format/address decoded from QS300 firmware; CS1x bus is hypothesis"
+                    )
+                    sample_rows[sample_id] = "|".join([
+                        sample_id,
+                        f"QS300 WN{wave_number:03d} desc {descriptor_index:04d} AO {element_address_offset:04X}",
+                        f"0x{start:06X}",
+                        f"0x{int(window['encoded_byte_length']):X}",
+                        f"0x{int(window['loop_anchor_address']):06X}",
+                        str(adjusted_preloop),
+                        str(int(sample["loop_samples"])),
+                        str(sample["format_name"]),
+                        f"0x{int(sample['format_control']):02X}",
+                        "hypothesis",
+                        sample_source,
+                    ])
+                used_sample_ids.add(sample_id)
+
                 note_shift = int(element["note_shift_raw"]) - 64
                 detune = int(element["detune_raw"]) - 64
                 root = max(0, min(127, int(sample["root_key"]) - note_shift))
                 fine = int(sample["fine_tune_cents"]) + detune
                 zone_id = (
                     f"qs300-b{bank_index:02d}-p{program_number:03d}-"
-                    f"e{int(element['element']) - 1}-s{int(descriptor_index):04d}"
+                    f"e{int(element['element']) - 1}-s{descriptor_index:04d}-"
+                    f"ao{element_address_offset:04X}"
                 )
-                name = str(voice.get("name", "QS300 voice")).replace("|", "/")
+                voice_name = str(voice.get("name", "QS300 voice")).replace("|", "/")
                 zone_source = (
-                    f"QS300 community voice {name}; Element {element['element']}; "
+                    f"QS300 community voice {voice_name}; Element {element['element']}; "
                     f"Wave Number {wave_number}; descriptor {descriptor_index}; "
-                    "firmware directory confirmed, pitch/control profile provisional"
+                    "QS300 sample directory confirmed; root pitch/control profile provisional"
                 )
                 fields = [
                     zone_id, "0", str(bank_index), str(program_number),
                     str(low), str(high),
                     str(int(element["velocity_low"])), str(int(element["velocity_high"])),
-                    str(root), str(fine), "0x0800", sid,
+                    str(root), str(fine), "0x0800", sample_id,
                     "hypothesis", zone_source,
-                    "hypothesis", "QS300 host-control conversion not fully ported; provisional dry profile",
+                    "hypothesis", "QS300 voice-control conversion not fully ported; provisional dry profile",
                     *profiles, str(int(element["element"]) - 1)
                 ]
                 if len(fields) != 33:
-                    raise BundleBuildError(f"Voice zone has {len(fields)} fields, expected 33")
-                lines.append("|".join(fields))
+                    raise BundleBuildError(
+                        f"Voice zone has {len(fields)} fields, expected 33"
+                    )
+                zone_lines.append("|".join(fields))
                 zone_count += 1
 
-    if missing:
-        raise BundleBuildError(f"{len(missing)} missing sample descriptor references")
-    return "\n".join(lines) + "\n", {
-        "voice_count": len(catalog.get("voices", [])),
+            if not any(
+                max(int(element["key_low"]), int(descriptors[int(di)]["key_low"]))
+                <= min(int(element["key_high"]), int(descriptors[int(di)]["key_high"]))
+                for di in descriptor_indices if int(di) in descriptors
+            ):
+                no_key_overlap.append({
+                    "voice": voice.get("name"),
+                    "element": element.get("element"),
+                    "wave_number": wave_number,
+                })
+
+    if missing_groups:
+        raise BundleBuildError(f"{len(missing_groups)} active elements have no Wave Number group")
+    if missing_descriptors:
+        raise BundleBuildError(f"{len(missing_descriptors)} directory pointers have no sample descriptor")
+    if no_key_overlap:
+        raise BundleBuildError(f"{len(no_key_overlap)} active elements have no descriptor/key-zone overlap")
+    if not zone_count or not sample_rows:
+        raise BundleBuildError("No playable voice zones were produced")
+
+    sample_lines = [
+        "# QS300 AWM2 descriptor-derived SWP00 sample records.",
+        "# Address Offset variants are separate records; all evidence is hypothesis for CS1x bus use.",
+        "# id|name|dataAddress|encodedByteLength|loopAnchorAddress|preLoopSamples|loopSamples|format|formatControl|evidence|sourceNote",
+        *sample_rows.values(),
+    ]
+    return "\n".join(sample_lines) + "\n", "\n".join(zone_lines) + "\n", {
+        "voice_count": len(voices),
+        "active_element_count": active_elements,
         "zone_count": zone_count,
-        "sample_ids_referenced": len(sample_ids),
-        "transport_banks": (len(catalog.get("voices", [])) + BANK_SIZE - 1) // BANK_SIZE,
-        "missing_descriptor_references": 0,
+        "sample_record_count": len(sample_rows),
+        "sample_ids_referenced": len(used_sample_ids),
+        "transport_banks": (len(voices) + BANK_SIZE - 1) // BANK_SIZE,
+        "missing_wave_groups": 0,
+        "missing_descriptor_records": 0,
+        "elements_without_key_overlap": 0,
     }
 
 
 def build_bundle(catalog: dict, directory: dict, qs300_zip: pathlib.Path,
                  output: pathlib.Path) -> dict:
     wave_rom, wave_meta = load_wave_rom_pair(qs300_zip)
-    samples_psv, sample_report = build_sample_map(directory, wave_rom)
-    groups = {
+    _, sample_report = build_sample_map(directory, wave_rom)
+    sample_report["wave_groups_by_number"] = {
         str(int(group["wave_number"])): [
             int(d["descriptor_index"]) for d in group.get("descriptors", [])
         ]
         for group in directory.get("wave_groups", [])
     }
-    sample_report["wave_groups_by_number"] = groups
-    # The JSON report used by the voice-map builder is local metadata only.
-    voices_psv, voice_summary = build_voice_map(catalog, sample_report)
+    samples_psv, voices_psv, voice_summary = build_voice_and_sample_maps(
+        catalog, sample_report, len(wave_rom)
+    )
 
     output.mkdir(parents=True, exist_ok=True)
-    (output / "banks").mkdir(parents=True, exist_ok=True)
+    banks_dir = output / "banks"
+    banks_dir.mkdir(parents=True, exist_ok=True)
+    for stale in banks_dir.glob("*.bank"):
+        stale.unlink()
+
     (output / "wave1.bin").write_bytes(wave_rom)
     wave2 = b"\xFF" * 0x80000
     (output / "wave2-not-dumped-placeholder.bin").write_bytes(wave2)
@@ -209,12 +310,15 @@ def build_bundle(catalog: dict, directory: dict, qs300_zip: pathlib.Path,
         bank_bytes = bytearray()
         for slot in range(BANK_SIZE):
             voice_index = bank_index * BANK_SIZE + slot
-            voice_name = str(voices[voice_index].get("name", "Empty")) if voice_index < len(voices) else "Empty"
-            bank_bytes.extend(make_performance_record(voice_name, bank_index, slot))
+            active = voice_index < len(voices)
+            voice_name = str(voices[voice_index].get("name", "Empty")) if active else "Empty"
+            bank_bytes.extend(
+                make_performance_record(voice_name, bank_index, slot, active=active)
+            )
         if len(bank_bytes) != BANK_SIZE * 317:
             raise BundleBuildError("Generated Performance bank is not 128 × 317 bytes")
         bank_name = f"{bank_index + 1:02d}_QS300_Reference_{bank_index + 1:02d}.bank"
-        (output / "banks" / bank_name).write_bytes(bank_bytes)
+        (banks_dir / bank_name).write_bytes(bank_bytes)
 
     wave2_crc = zlib.crc32(wave2) & 0xFFFFFFFF
     manifest = (
@@ -249,36 +353,41 @@ def build_bundle(catalog: dict, directory: dict, qs300_zip: pathlib.Path,
         "sample_map": sample_report["summary"],
         "voice_map": voice_summary,
         "performance_banks": bank_count,
-        "performance_slots": bank_count * BANK_SIZE,
+        "performance_slots": len(voices),
         "unused_wave2": "512-KiB all-FF placeholder; not a dump and not mapped",
         "bus_map": "hypothesis: Wave ROM1 at SWP00 0x000000; CS1x chip-select/address decode not confirmed",
-        "root_pitch": "0x0800 baseline; sample/element root/fine/shift applied; hypothesis until QS300 pitch conversion is fully ported",
-        "voice_controls": "shared provisional dry profile; QS300 H8 parameter conversion still being traced",
-        "selector_transport": "synthetic CS1x Performance bank pages; CC0 selects sorted archive bank 0..N-1, Program Change 0..127 selects slots 1..128",
+        "root_pitch": "0x0800 baseline; sample/element root/fine/shift applied; provisional QS300 diagnostic",
+        "voice_controls": "shared provisional dry profile; QS300 H8 control conversion still being traced",
+        "selector_transport": "synthetic Performance banks; CC0 selects archive bank index, Program Change 0..127 selects slots 1..128",
         "warnings": [
             "This is not a CS1x factory PRE bank or an authentic QS300 machine emulator.",
             "Voice SysEx records are community-collected QS300 sounds, not Yamaha factory voice ROM.",
-            "QS300 Wave Number and sample directory are firmware-derived; sample descriptors and Wave ROM bytes match the supplied QS300 model reference.",
-            "Root pitch and 16 SWP00 control bytes are provisional/hypothesis-only.",
+            "QS300 Wave Number directory and the 4-MiB Wave ROM bytes are firmware-derived/reference-matched.",
+            "Root pitch, 16 SWP00 channel-control bytes, release speeds and logical bus placement remain hypothesis-only.",
+            "Unused slots in the final bank are muted transport records and intentionally have no voice zones.",
             "Do not mix this reference bundle with an evidence-verified CS1x runtime bundle."
         ]
     }
-    (output / "bundle-manifest.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    (output / "bundle-manifest.json").write_text(
+        json.dumps(summary, indent=2) + "\n", encoding="utf-8"
+    )
     (output / "README.txt").write_text(
         "# QS300 Reference Runtime Bundle — experimental\n\n"
-        "This bundle uses the existing CS1x/AWM2 RuntimeSession only as a transport/host for an experimental QS300 voice audition. "
-        "The common SWP00 renderer is unchanged.\n\n"
+        "This bundle uses the existing AWM2 RuntimeSession and SWP00 renderer as a diagnostic host for QS300 voice data. "
+        "It is not a native QS300 machine emulation and is not a CS1x factory bank.\n\n"
         f"- {len(voices)} QS300 community voice records\n"
-        f"- {voice_summary['zone_count']} note/velocity zones across {bank_count} selectable banks\n"
+        f"- {voice_summary['zone_count']} note/velocity/element zones\n"
+        f"- {voice_summary['sample_record_count']} descriptor + Address Offset sample records\n"
         f"- {sample_report['summary']['descriptor_count']} QS300 firmware sample descriptors\n"
         "- 4-MiB QS300 Wave ROM pair, CRC32 4261C0BC\n"
-        "- One-layer synthetic Performance records only route the bank/program selector. They are not CS1x factory sounds.\n"
-        "- Root pitch 0x0800 and a shared dry voice profile remain provisional/hypothesis-only.\n"
-        "- Wave ROM2 is an unmapped 512-KiB placeholder, not a physical dump.\n\n"
-        "Standalone: File -> Load MU50 Wave ROM1 Reference Bundle... and select this directory (the menu is the current experimental-bundle loader).\n"
-        "AU: set CS1X_RUNTIME_BUNDLE to this directory or install its contents in ~/Library/Application Support/Yamaha CS1x/RuntimeBundle/ and restart Logic.\n\n"
-        "MIDI: CC0 values 0..8 select the sorted bank folder index; Program Change 0..127 selects slot 1..128.\n"
-        "Use only as a QS300 diagnostic reference; it does not make the CS1x factory PRE sound map complete.\n",
+        "- Synthetic Performance records only route bank/program selectors.\n"
+        "- Root pitch 0x0800, common 16-register profile, release speeds and SWP00 bus placement are provisional.\n"
+        "- Wave ROM2 is an unmapped 512-KiB all-FF placeholder, not a dump.\n\n"
+        "Standalone: use the experimental RuntimeBundle loader and select this directory.\n"
+        "AU: set CS1X_RUNTIME_BUNDLE to this directory or install its contents in "
+        "~/Library/Application Support/Yamaha CS1x/RuntimeBundle/ and restart Logic.\n"
+        "MIDI: CC0 0..N-1 selects the sorted bank file; Program Change 0..127 selects slots 1..128.\n\n"
+        "Do not mix this package with an evidence-verified CS1x runtime.\n",
         encoding="utf-8",
     )
     return summary
@@ -295,7 +404,8 @@ def main() -> int:
         catalog = json.loads(args.voice_catalog.read_text(encoding="utf-8"))
         directory = json.loads(args.awm2_directory.read_text(encoding="utf-8"))
         summary = build_bundle(catalog, directory, args.qs300_zip, args.output)
-    except (OSError, json.JSONDecodeError, zipfile.BadZipFile, SampleBuildError, BundleBuildError) as exc:
+    except (OSError, json.JSONDecodeError, zipfile.BadZipFile,
+            SampleBuildError, BundleBuildError) as exc:
         parser.error(str(exc))
     print(json.dumps(summary, indent=2))
     return 0
