@@ -1,5 +1,7 @@
 use h8_asm::{analysis, isa, Mode, Target};
+use h8_asm::isa::insn::{Ea, Insn, Operand};
 use sha1::{Digest, Sha1};
+use std::collections::{BTreeSet, HashSet, VecDeque};
 use std::env;
 use std::fs;
 use std::io::{self, Write};
@@ -22,6 +24,8 @@ struct Options {
     generic_h8_300h: bool,
     expected_size: Option<usize>,
     word_swap: bool,
+    cs1x_init_report: bool,
+    h8_mode: Option<u8>,
 }
 
 fn crc32(bytes: &[u8]) -> u32 {
@@ -128,6 +132,8 @@ fn parse_options() -> Result<Options, String> {
     let mut expected_size: Option<usize> = None;
     let mut word_swap = true;
     let mut word_order_was_set = false;
+    let mut cs1x_init_report = false;
+    let mut h8_mode: Option<u8> = None;
 
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -152,6 +158,18 @@ fn parse_options() -> Result<Options, String> {
                     "raw" => false,
                     _ => return Err("--word-order must be 'swap' or 'raw'".to_string()),
                 };
+            }
+            "--cs1x-init-report" => {
+                cs1x_init_report = true;
+            }
+            "--h8-mode" => {
+                let value = args.next()
+                    .ok_or_else(|| "--h8-mode requires 1, 2, 3 or 4".to_string())?;
+                let parsed = parse_number(&value)?;
+                if !(1..=4).contains(&parsed) {
+                    return Err("--h8-mode must be 1, 2, 3 or 4".to_string());
+                }
+                h8_mode = Some(parsed as u8);
             }
             "--entry" => {
                 let value = args.next()
@@ -189,6 +207,19 @@ fn parse_options() -> Result<Options, String> {
     if range.is_some() && entry_was_set {
         return Err("--entry cannot be combined with --range".to_string());
     }
+    if cs1x_init_report && !generic_h8_300h {
+        return Err("--cs1x-init-report is only valid with --generic-h8-3002".to_string());
+    }
+    if cs1x_init_report && range.is_some() {
+        return Err("--cs1x-init-report cannot be combined with --range".to_string());
+    }
+    if cs1x_init_report && h8_mode.is_none() {
+        return Err("--cs1x-init-report requires --h8-mode 1|2|3|4 after the board mode is measured".to_string());
+    }
+    if h8_mode.is_some() && !cs1x_init_report {
+        return Err("--h8-mode is only valid with --cs1x-init-report".to_string());
+    }
+
     if generic_h8_300h {
         if expected_size.is_none() {
             expected_size = Some(CS1X_IC15_ROM_BYTES);
@@ -207,7 +238,8 @@ fn parse_options() -> Result<Options, String> {
     }
 
     Ok(Options {
-        firmware, entry, range, output, generic_h8_300h, expected_size, word_swap
+        firmware, entry, range, output, generic_h8_300h, expected_size, word_swap,
+        cs1x_init_report, h8_mode
     })
 }
 
