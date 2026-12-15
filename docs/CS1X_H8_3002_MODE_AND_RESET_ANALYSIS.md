@@ -157,3 +157,46 @@ python3 tools/audit_cs1x_main_rom.py --rom CS1x_IC15.bin \\
 
 That example derives Mode 3 from MD0 pin 75 = 1, MD1 pin 76 = 1, MD2 pin 77 = 0. Mode 4 is entered as \`--md0 0 --md1 0 --md2 1\`. Partial measurements, unsupported codes and disagreement with an explicitly supplied \`--h8-mode\` are rejected rather than silently accepted.
 
+
+
+## H8 chip-select package pins and CS1x SRAM-pair cross-reference (2026-12-15)
+
+The CS1x-specific IC11 pin table gives the physical package pins for the four active-low area-select outputs:
+
+| Signal | IC11 package pin | Port 8 function | P8DDR bit |
+|---|---:|---|---:|
+| /CS0 | 93 | P8_4 | 4 |
+| /CS1 | 92 | P8_3 | 3 |
+| /CS2 | 91 | P8_2 | 2 |
+| /CS3 | 90 | P8_1 | 1 |
+
+The H8/3002 hardware manual states that /CS0 is already configured as an output after reset; /CS1-/CS3 start as inputs and become chip-select outputs only after the corresponding Port 8 DDR bit is set. For the CS1x SRAM hypothesis this matters: software must enable P8DDR bit 3 before reading or writing SRAM through /CS1.
+
+### New Area 1 cross-reference
+
+The H8/3002 manual's own 16-MiB-mode external-memory example connects two 32K x 8 SRAM chips as even- and odd-byte banks on Area 1. Its example memory map places their combined 64-KiB window at 0x200000-0x20FFFF. This is now a strong topology reference for CS1x because the Yamaha parts list identifies IC16 and IC17 as exactly two M5M5256CFP-70LL 32K x 8 devices and the CS1x DM sheet associates their writes with separate /LWR and /HWR strobes.
+
+The CS1x-specific service-manual transcription additionally gives:
+- IC16 /WE path: /LWR.
+- IC17 /WE path: /HWR.
+- Both SRAMs have a read-enable path associated with /RD.
+- The physical M5M5256CFP package has /CS at pin 20, /OE at pin 22, /WE at pin 27, A0-A14, and DQ1-DQ8.
+
+This produces the following candidate mapping for Modes 3/4:
+
+| Device | Candidate H8 area | Candidate byte-address window | Confidence |
+|---|---:|---|---|
+| IC15 Main ROM | Area 0 / /CS0 | Within 0x000000-0x1FFFFF | CS0 and 1-MiB capacity confirmed; exact ROM organization/offset unresolved |
+| IC16 + IC17 SRAM | Area 1 / /CS1 | 0x200000-0x20FFFF | Very strong topology match; /CS1-to-CE continuity still unverified |
+| IC18 SWP00 | Area 2 / /CS2 | First register candidate 0x400000-0x4007FF | CS2 and A0-A10 host interface confirmed; aliasing unresolved |
+| IC9 downstream decode | Area 3 / /CS3 | 0x600000 area base | Inputs CS3/RD/A19 recorded; output destinations unresolved |
+
+Do not assign IC16 to odd or even byte addresses based on its reference number. The schematic's /LWR versus /HWR association predicts lower-byte versus upper-byte operation; direct DQ-to-D0-D15 continuity is still needed to confirm physical lane identity.
+
+Sources:
+- Yamaha CS1x Service Manual, IC11 LSI pin table and DM drawing 8811294: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf
+- Renesas HD6413002 Hardware Manual, §6.3.2, §6.3.6, Figures 6-17 and 6-18: https://www.renesas.com/en/document/mah/microcomputer-h83002-hd6413002-hardware-manual
+- Mitsubishi Memories SRAM Data Book, M5M5256CP/FP family, pp. 2-27/2-28: https://www.bitsavers.org/components/mitsubishi/_dataBooks/1996_Mitsubishi_Memories_SRAM.pdf
+
+Detailed pin and map ledger: [CS1x CPU SRAM and H8 Area Map](CS1X_CPU_SRAM_AND_H8_AREA_MAP.md). The new tools/audit_cs1x_main_rom.py report includes this topology as candidate-only data and explicitly leaves cs1_ce_continuity_verified false.
+
