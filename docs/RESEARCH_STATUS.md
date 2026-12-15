@@ -31,6 +31,14 @@ Last updated: 2026-12-15
 - Product-page image check: the Studio Supplies product image link resolves to a generic 2017 rack/patch-panel banner, not a photo of the EPROM. The listing therefore provides no visual evidence of package, pin count, manufacturer or chip marking.
 - No C++ audio engine or AU source changed in this research update.
 
+## 2026-12-15 MU50 sample-footprint and CS1x IC20 content cross-check
+
+- Recomputed the MU50 v1.05 nominal SWP00 read footprints from the actual uploaded `mu50.zip` firmware and Wave ROM pair. All 1,141 descriptors were checked; zero intervals fall outside the 4 MiB Wave ROM image. The first read is byte 0 and the maximum exclusive end is byte 4,192,496.
+- Among the 519 packed-PCM12 descriptors, 73 have odd pre-loop counts and 208 have odd loop counts. The current extractor correctly mirrors MAME's phase-specific `sample_pos & 3` packed-word accesses; simple `count * 1.5` or truncating `count / 2 * 3` arithmetic is not safe for every descriptor.
+- Concatenated the two actual MU50 Wave ROM files in MAME order (`xq057c0.ic18` + `xq058c0.ic19`) and compared them directly with the user's `CS1x_WaveROM1_XR709A00_reference_candidate.bin`. They are byte-identical: 4,194,304 bytes; CRC32 `4261C0BC`; SHA-1 `5286b933976f9e3a9ca82523b8d591b616cf9479`; SHA-256 `9756a9371d3c057b6fd7e1d6716c5e31fac9515356d056ab1ce651306a53ace9`.
+- MAME's MU10 single-ROM `xr709a0.ic11` has the same image hash. With CS1x IC20 independently identified as XR709A00 / MX23C3210MC-12, this upgrades the candidate from a mere same-size/CRC lead to an exact MU50 Wave ROM pair match and a high-confidence IC20 content candidate. It is still not a physical CS1x chip readback.
+- Added `docs/CS1X_WAVE_ROM_BUS_TRACE.md` and updated the MU50/S-YXG50 crosswalk. IC21 XS291A00 remains the missing 512 KiB Wave2 dump; no CE/OE or address-window guess was added to production code.
+
 ## 2026-12-14 hardware and ROM follow-up
 
 ### CS1x DM Wave Row trace
