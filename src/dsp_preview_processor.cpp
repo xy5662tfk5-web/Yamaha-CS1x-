@@ -224,8 +224,6 @@ void DspPreviewProcessor::processInterleaved(
             dryRight * dryGain + effectRight * activeWet_);
     }
 
-    // Prevent subnormal filter tails from slowing older Intel CPUs.
-    if (activeWet_ < tiny) activeWet_ = 0.0f;
 }
 
 } // namespace cs1x
