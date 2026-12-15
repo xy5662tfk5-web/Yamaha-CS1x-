@@ -99,7 +99,9 @@ class MainRomAuditTests(unittest.TestCase):
                 self.assertEqual(cs[name]["direction_after_reset"], direction)
                 self.assertEqual(cs[name]["enabled_after_reset"], enabled)
                 self.assertEqual(cs[name]["ddr_write_required_after_reset"], ddr_write)
-                self.assertEqual(cs[name]["p8ddr_address"], "0x00FFCD")
+                self.assertEqual(cs[name]["p8ddr_address_low16"], "0xFFCD")
+                self.assertEqual(cs[name]["p8ddr_address_mode1_2"], "0x0FFFCD")
+                self.assertEqual(cs[name]["p8ddr_address_mode3_4"], "0xFFFFCD")
                 self.assertEqual(cs[name]["p8ddr_reset_value"], "0xF0")
                 expected_bit = {"CS0": 4, "CS1": 3, "CS2": 2, "CS3": 1}[name]
                 expected_mask = {"CS0": "0x10", "CS1": "0x08", "CS2": "0x04", "CS3": "0x02"}[name]
@@ -234,6 +236,10 @@ class MainRomAuditTests(unittest.TestCase):
 
         p8ddr = mode3["p8ddr_interpretation"]
         self.assertEqual(p8ddr["register_address_low16"], "0xFFCD")
+        self.assertEqual(p8ddr["register_address_mode1_2"], "0x0FFFCD")
+        self.assertEqual(p8ddr["register_address_mode3_4"], "0xFFFFCD")
+        self.assertEqual(p8ddr["absolute_operand_values_that_reach_mode3_4_register"],
+                         ["@0xFFCD:16", "@0xCD:8"])
         self.assertEqual(p8ddr["reset_value"], "0xF0")
         self.assertEqual(p8ddr["reset_outputs"], ["CS0"])
         self.assertEqual(p8ddr["reset_inputs"], ["CS1", "CS2", "CS3"])
@@ -242,6 +248,7 @@ class MainRomAuditTests(unittest.TestCase):
             "0xFE",
         )
         self.assertEqual(sram3["cs1_enable_control"]["cpu_package_pin"], 92)
+        self.assertEqual(sram3["cs1_enable_control"]["p8ddr_address_mode3_4"], "0xFFFFCD")
         self.assertEqual(sram3["cs1_enable_control"]["required_action"],
                          "write P8DDR bit 3 = 1 before external SRAM access")
         self.assertEqual(swp["cs2_enable_control"]["cpu_package_pin"], 91)
@@ -249,6 +256,11 @@ class MainRomAuditTests(unittest.TestCase):
                          "write P8DDR bit 2 = 1 before external SWP00 access")
 
         abwcr = mode3["abwcr_interpretation"]
+        self.assertEqual(abwcr["register_address_low16"], "0xFFEC")
+        self.assertEqual(abwcr["register_address_mode1_2"], "0x0FFFEC")
+        self.assertEqual(abwcr["register_address_mode3_4"], "0xFFFFEC")
+        self.assertEqual(abwcr["absolute_operand_values_that_reach_mode3_4_register"],
+                         ["@0xFFEC:16", "@0xEC:8"])
         self.assertEqual(abwcr["minimum_candidate_value_if_area1_is_16bit_and_area2_is_8bit"]["mode3"]["after_area1_clear"], "0xFD")
         self.assertEqual(abwcr["minimum_candidate_value_if_area1_is_16bit_and_area2_is_8bit"]["mode4"]["after_area2_set"], "0x04")
 
