@@ -26,6 +26,7 @@ Available build artifacts from that successful run:
 - A native AUv2 host/editor and a Standalone host, both sharing `Cs1xRuntimeSession`.
 - Runtime bundle validation for separately supplied ROM images, wave windows, sample metadata, voice zones, pitch words and SWP00 channel profiles.
 - ROM audit tools and a generic H8/300H disassembler profile prepared for a future 1-MiB CS1x IC15 image.
+- The Rust H8 disassembler now has an experimental CS1x startup-register report: it follows reachable code and direct in-ROM calls and reports static absolute references to P8DDR, P8DR and ABWCR, including mode-resolved full addresses and immediate values. It requires a measured Mode 3/4; indirect pointer accesses are explicitly outside scope. The new Rust build/test workflow is queued, so this feature is not yet marked CI-verified.
 - A dedicated `tools/audit_cs1x_main_rom.py` checks the exact 1-MiB IC15 size, hashes the untouched image, derives H8 mode from measured IC11 MD0/MD1/MD2 strap levels, reports CS0-CS3 physical package pins, P8DDR reset value/address and CS1-CS3 enable bits, exports the evidence-gated IC15/SRAM/SWP00 CPU map candidate including the 64-KiB SRAM window, and records ABWCR area-width hypotheses. Its expanded 16-test suite passed in [ROM-audit workflow run 49596579459](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/49596579459).
 
 ## Sound-fidelity blockers — do not conceal these
@@ -60,7 +61,7 @@ MAME's current H8/3002 device API exposes `set_mode_a20()` and `set_mode_a24()`;
 Latest automated checks:
 - CS1x IC15 ROM-audit workflow: 16 regression tests passed, including physical MD and CS package pins, Mode 3/4 inference, M5M5256CFP capacity/pinout, candidate Area 1 window, ABWCR Area 1/2 settings, P8DDR=0xF0 reset state with /CS1-/CS3 gated until enabled, and invalid/partial measurement rejection.
 - C++ core build + CTest: passed on the latest H8 area-map update.
-- H8/3002 generic disassembler profile: Linux build and tests passed.
+- H8/3002 generic disassembler profile: the existing build/tests passed previously; the new CS1x P8DDR/ABWCR register-report code is in the current source tree and its C++ Core/Rust test workflow is queued in run [49600000934](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/49600000934).
 - AU Intel and Standalone Intel jobs on the latest documentation-only commits remained queued at the last check; the earlier full AU/Standalone run 49301055073 succeeded.
 
 ## Current research documents
@@ -73,6 +74,7 @@ Latest automated checks:
 - [IC21 MSM534021B dossier](CS1X_WAVE2_MSM534021B_DOSSIER.md) — direct target-specific facts and remaining package questions.
 - [MAME CS1x driver plan](MAME_CS1X_DRIVER_PLAN.md) — separate CS1x H8/3002 + SWP00 machine plan; MU10's memory map must not be copied.
 - [CS1x CPU SRAM and H8 Area Map](CS1X_CPU_SRAM_AND_H8_AREA_MAP.md) — exact IC16/IC17 M5M5256CFP pinout, CS package pins, and the candidate Area 1 window with remaining continuity checks.
+- [H8 disassembler README](../tools/cs1x-h8-disasm/README.md) — measured-mode startup register report and limits for static P8DDR/ABWCR reference scanning.
 
 ## Next engineering gates
 
