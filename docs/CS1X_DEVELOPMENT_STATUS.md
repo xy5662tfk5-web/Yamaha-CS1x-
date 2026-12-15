@@ -60,6 +60,7 @@ MAME's current H8/3002 device API exposes `set_mode_a20()` and `set_mode_a24()`;
 
 Latest automated checks:
 - CS1x IC15 ROM-audit workflow: 16 regression tests passed, including physical MD and CS package pins, Mode 3/4 inference, M5M5256CFP capacity/pinout, candidate Area 1 window, ABWCR Area 1/2 settings, P8DDR=0xF0 reset state, /CS1-/CS3 gating, and full internal-register address resolution for 1-MiB versus 16-MiB modes.
+- Yamaha SWP00 pair audit: 9 tests passed in [workflow run 49602941336](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/49602941336), including the QS300/EOS B900 xq057c0.ic10 + xq058c0.ic11 filename layout. The uploaded QS300 archive's actual pair hashes were independently calculated and match the known 4-MiB MU10/MU50 reference.
 - C++ core build + CTest: passed on the latest H8 area-map update.
 - H8/3002 generic disassembler profile: the existing build/tests passed previously; the new CS1x P8DDR/ABWCR register-report code is in the current source tree and its C++ Core/Rust test workflow is queued in run [49600000934](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/49600000934).
 - AU Intel and Standalone Intel jobs on the latest documentation-only commits remained queued at the last check; the earlier full AU/Standalone run 49301055073 succeeded.
@@ -80,7 +81,7 @@ Latest automated checks:
 ## Next engineering gates
 
 1. Acquire or obtain a verified raw IC15 image and record its device marking, read mode, 1-MiB size and repeat-read hashes. Then exercise the existing generic H8/300H disassembler in both byte orders and identify the reset/interrupt/vector and candidate table regions, especially writes to ABWCR at 0xFFEC and candidate values 0xFD (Mode 3) / 0x04 (Mode 4) if Area 1 is 16-bit and Area 2 8-bit.
-2. Obtain independent raw reads of IC20 and IC21; record hashes and provenance before any interpretation.
+2. Analyze the QS300 subCPU file xq056e0.ic09 as a cross-model H8/3002/SWP00 software reference, keeping its two-H8 board architecture and 0x200000 SWP00 map separate from CS1x. Then obtain independent raw reads of CS1x IC20 and IC21; record hashes and provenance before any interpretation.
 3. Finish the DM-board pin-to-net trace for WA0–WA22, WD0–WD15, IC20 BYTE/CE/OE, IC21 CE/OE, IC22 inverter and the actual decoder outputs. Do not assign production bus addresses from capacity alone.
 4. Recover sample descriptors, element zones, root-pitch words and register curves from CS1x-specific evidence; compare against instrument-side MIDI/audio captures.
 5. Only then create a production CS1x runtime bundle and claim factory presets audible.
