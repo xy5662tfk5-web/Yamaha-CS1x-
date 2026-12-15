@@ -100,3 +100,8 @@ QS300's program ROMs are not CS1x firmware: its main CPU region is 2 MiB (`xq055
 - MAME 0.289 MU50 machine metadata with offsets/SHA-1: https://data.spludlow.co.uk/mame/machine/mu50
 
 No ROM binaries are included or redistributed by this document. It records public catalogue/source fingerprints for local comparison against lawful physical dumps.
+## IC21 / MSM534021B — why MU10 cannot answer Wave ROM 2
+
+The CS1x service manual identifies a second physical Wave ROM at IC21, Yamaha XS291A00 / OKI MSM534021B, 4 Mbit = 512 KiB. An OKI datasheet record describes MSM534021B as 524,288 × 8 bits, 5.0-V single supply and TTL-compatible. MU10's MAME ROM declaration provides a single 4-MiB XR709A00 Wave ROM and does not list a separate 512-KiB MSM534021B-equivalent. Therefore the MU10 reference is useful for IC20/Wave ROM 1 only; it cannot supply the IC21 content or its SWP00 chip-select wiring.
+
+The new [CS1X_WAVE2_MSM534021B_DOSSIER.md](CS1X_WAVE2_MSM534021B_DOSSIER.md) records the confirmed organization and unresolved physical map. The Wave ROM audit tool now flags uniform-fill placeholders instead of treating a size-correct all-0xFF image as an ordinary unidentified dump.
