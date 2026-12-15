@@ -103,3 +103,34 @@ The three Vintage 1 page-2 exceptions are slots 6–8 of that 32-message file, n
 4. Keep the CS1x sound engine gated on CS1x-specific evidence: IC15 firmware, direct IC20/IC21 readbacks, IC9/IC12 CE/OE decode and measured CS1x SWP00 transactions.
 
 No copyrighted ROM or voice-bank payload has been copied into this repository. Only the inventory, derived metadata and analysis conclusions are recorded here.
+
+
+## 7. Direct audit of all 1,088 voice records (2026-12-16)
+
+The supplied workbook was re-read from its original SysEx hex strings and checked against the official QS300 bulk-dump rule. The result is:
+
+| Check | Result |
+|---|---:|
+| Voice records | 1,088 |
+| Complete message length | 392 bytes each, including F0 and F7 |
+| Data block | 381 bytes (0x17D) |
+| Common + element layout | 61 + (4 × 80) bytes |
+| Records with one complete F0…F7 frame | 1,088 / 1,088 |
+| Valid Yamaha checksum | 1,088 / 1,088 |
+| Active element records | 2,213 |
+| Distinct active Wave Numbers | 164 |
+| Active Wave Numbers with a workbook name | 164 / 164 |
+
+The active element-count distribution is 361 voices with one active element, 438 with two, 180 with three, and 109 with four. The Common Element Switch byte at payload offset 0x0B uses bits 0–3 for Elements 1–4, as listed in the official Yamaha QS300 data table.
+
+The key/velocity selectors are not all full-range defaults: 200 of the 2,213 active element records have a non-default key range, and 59 have a non-default velocity range. This is useful evidence that the parser/test model must preserve per-element splits rather than treating a voice as one sample per whole keyboard.
+
+The official element parameter table labels the two-byte field at address 0x4D as Address Offset. In this workbook audit, 190 active elements have a non-zero value there (58 distinct non-zero values). Preserve this field as Address Offset; there is no evidence here that it is a physical SWP00 sample byte address or a Wave ROM base.
+
+The workbook ReadMe identifies the entries as a user-collected collection of QS300 voices downloaded from the web, originally circulated in September 1999. It explicitly invites adding/removing community voices. These 1,088 records are therefore a broad QS300 voice test corpus, not a 1,088-entry Yamaha factory voice ROM dump.
+
+The 14-bit Wave Number is assembled from the two element bytes documented by Yamaha (first byte bits 13..7, second byte bits 6..0). This audit feeds the separate, explicitly unproven numeric crosswalk described in [QS300 ↔ MU50 Wave ID crosswalk hypothesis](QS300_MU50_WAVE_ID_CROSSWALK_HYPOTHESIS.md). The host firmware sample-set lookup is not inferred from the workbook labels alone.
+
+Official Yamaha reference:
+- QS300 Sound Lists and MIDI Data, QS300 native bulk dump and 0x17D byte count: https://data.yamaha.com/files/download/other_assets/6/320956/QS300E2.pdf
+- Element Switch, Wave Num, key/velocity limits, Note Shift, Detune and Address Offset are listed in the same document's Normal Voice Common / Normal Voice Element parameter tables.
