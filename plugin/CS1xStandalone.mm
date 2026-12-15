@@ -251,6 +251,7 @@ public:
     StandaloneEngine() {
         const float defaults[9] = {96,12,48,0,64,0,64,64,0};
         for (std::size_t i=0;i<9;++i) parameters_[i].store(defaults[i]);
+        parameters_[9].store(3.0f);
 
         const auto bundleDirectory = cs1x::defaultCs1xRuntimeBundleDirectory();
         if (!bundleDirectory.empty()) {
@@ -354,6 +355,13 @@ public:
         return runtimeReady() ? runtime_->stolenReleaseTailCount() : 0U;
     }
 
+    cs1x::DspPreviewPreset dspPreviewPreset() const noexcept {
+        return runtimeReady() ? runtime_->dspPreviewPreset() : cs1x::DspPreviewPreset::Off;
+    }
+    std::uint8_t dspPreviewWetPercent() const noexcept {
+        return runtimeReady() ? runtime_->dspPreviewWetPercent() : 0U;
+    }
+
     bool selectPerformancePreset(std::size_t bank,
                                  std::size_t slot) noexcept {
         return runtimeReady() &&
@@ -372,6 +380,10 @@ public:
             case 5: (void)runtime_->enqueuePanelControl("resonance", panelValue); break;
             case 6: (void)runtime_->enqueuePanelControl("assign1", panelValue); break;
             case 7: (void)runtime_->enqueuePanelControl("assign2", panelValue); break;
+            case 9: runtime_->setDspPreview(
+                        static_cast<cs1x::DspPreviewPreset>(
+                            std::clamp<int>(static_cast<int>(std::lround(clamped)), 0, 4)),
+                        runtime_->dspPreviewWetPercent()); break;
             default: break; // Assign parameter selector is not mapped to a DSP register yet.
             }
         }
@@ -463,7 +475,7 @@ private:
     }
     std::unique_ptr<cs1x::Cs1xRuntimeSession> runtime_;
     bool referenceRuntimeMode_{};
-    std::array<std::atomic<float>,9> parameters_{};
+    std::array<std::atomic<float>,10> parameters_{};
     std::atomic<std::uint64_t> droppedMidiEvents_{0};
     std::atomic<std::uint64_t> rejectedMidiEvents_{0};
     std::array<MidiEvent,kQueueSize> queue_{};
