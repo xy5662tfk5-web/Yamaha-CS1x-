@@ -16,12 +16,16 @@ import zlib
 MAIN_ROM_SIZE = 0x100000
 H8_3002_MODES = {
     1: {"md_pins": "001", "address_space_bytes": 0x100000,
+        "area_size_bytes": 0x20000,
         "initial_bus_width_bits": 8, "initial_abwcr": "0xFF"},
     2: {"md_pins": "010", "address_space_bytes": 0x100000,
+        "area_size_bytes": 0x20000,
         "initial_bus_width_bits": 16, "initial_abwcr": "0x00"},
     3: {"md_pins": "011", "address_space_bytes": 0x1000000,
+        "area_size_bytes": 0x200000,
         "initial_bus_width_bits": 8, "initial_abwcr": "0xFF"},
     4: {"md_pins": "100", "address_space_bytes": 0x1000000,
+        "area_size_bytes": 0x200000,
         "initial_bus_width_bits": 16, "initial_abwcr": "0x00"},
 }
 
@@ -45,6 +49,23 @@ def swap_adjacent_bytes_in_16bit_words(data: bytes) -> bytes:
     return bytes(result)
 
 
+def describe_h8_areas(mode: int) -> list[dict[str, object]]:
+    """Describe H8/3002 area boundaries and the four external CS outputs."""
+    spec = H8_3002_MODES[mode]
+    area_size = spec["area_size_bytes"]
+    windows: list[dict[str, object]] = []
+    for area in range(8):
+        start = area * area_size
+        end = start + area_size - 1
+        windows.append({
+            "area": area,
+            "start": f"0x{start:06X}",
+            "end": f"0x{end:06X}",
+            "chip_select_output": f"CS{area}" if area < 4 else None,
+        })
+    return windows
+
+
 def decode_reset_vector(
     data: bytes,
     h8_mode: int | None = None,
@@ -57,6 +78,10 @@ def decode_reset_vector(
 
     ABWCR can later select 8- or 16-bit accesses independently per area, so
     the initial bus width is not a permanent bus-width limitation.
+
+    Each area is 128 KiB in Modes 1/2 and 2 MiB in Modes 3/4. CS0-CS3
+    are the hardware chip-select outputs for Areas 0-3. This is important
+    when checking whether the CS1x 1-MiB IC15 can occupy a single CS0 area.
     """
     if len(data) < 4:
         raise ValueError("image is too short to contain the H8 reset vector")
@@ -72,6 +97,11 @@ def decode_reset_vector(
     for mode, spec in H8_3002_MODES.items():
         details = dict(spec)
         details["address_space_hex"] = f"0x{spec['address_space_bytes']:X}"
+        details["area_windows"] = describe_h8_areas(mode)
+        details["chip_select_outputs"] = ["CS0", "CS1", "CS2", "CS3"]
+        details["main_rom_1mib_capacity_fits_one_cs0_area"] = (
+            MAIN_ROM_SIZE <= spec["area_size_bytes"]
+        )
         details["reset_pc_fits_address_space"] = low_24 < spec["address_space_bytes"]
         details["reset_vector_fetch_addresses"] = (
             ["0x00000", "0x00001", "0x00002", "0x00003"]
@@ -90,6 +120,11 @@ def decode_reset_vector(
             "mode": h8_mode,
             **spec,
             "address_space_hex": f"0x{spec['address_space_bytes']:X}",
+            "area_windows": describe_h8_areas(h8_mode),
+            "chip_select_outputs": ["CS0", "CS1", "CS2", "CS3"],
+            "main_rom_1mib_capacity_fits_one_cs0_area": (
+                MAIN_ROM_SIZE <= spec["area_size_bytes"]
+            ),
             "reset_pc_fits_address_space": low_24 < spec["address_space_bytes"],
             "warning": (
                 None if low_24 < spec["address_space_bytes"] else
@@ -112,7 +147,8 @@ def decode_reset_vector(
         ),
         "abwcr_note": (
             "Initial bus width follows the mode table. ABWCR can select 8-bit or 16-bit "
-            "access independently for each external area after reset."
+            "access independently for each external area after reset. H8/3002 areas are "
+            "128 KiB in Modes 1/2 and 2 MiB in Modes 3/4; CS0-CS3 select Areas 0-3."
         ),
         "caution": (
             "The raw bytes and big-endian value are diagnostic candidates. This report "
