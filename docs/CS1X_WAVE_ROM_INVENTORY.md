@@ -43,9 +43,9 @@ CRC32 is a file-integrity identifier, not proof that a dump is genuine or correc
 
 ## MU50 Wave ROM 1 reference candidate and read audit
 
-The uploaded MU50 Wave ROM pair, concatenated in MAME order, has the same 4 MiB size, CRC32 and SHA-1 as MAME's MU10 `xr709a0.ic11` reference. The CS1x IC20 uses the same Yamaha part number XR709A00 / MX23C3210MC-12, so this is a high-confidence IC20 **reference candidate**, not a direct read of the physical CS1x chip.
+The uploaded MU50 Wave ROM pair, concatenated in MAME order (`xq057c0.ic18` + `xq058c0.ic19`), is byte-identical to the user's 4 MiB `CS1x_WaveROM1_XR709A00_reference_candidate.bin` and MAME's MU10 `xr709a0.ic11`. Verified hashes: CRC32 `4261C0BC`, SHA-1 `5286b933976f9e3a9ca82523b8d591b616cf9479`, SHA-256 `9756a9371d3c057b6fd7e1d6716c5e31fac9515356d056ab1ce651306a53ace9`. Since CS1x IC20 uses the same Yamaha part number XR709A00 / MX23C3210MC-12, this is a high-confidence IC20 **content candidate**, not a physical readback of the CS1x chip.
 
-The uploaded MU50 v1.05 firmware has 1,141 sample descriptors. The exact nominal SWP00 read-footprint audit for those MU50 records finds all read intervals within the 4 MiB reference image (minimum byte 0; maximum end-exclusive byte 4,192,496). The revised parser and its scope are documented in [MU50_V105_TABLE_EXTRACTION.md](MU50_V105_TABLE_EXTRACTION.md).
+The uploaded MU50 v1.05 firmware has 1,141 sample descriptors. The exact nominal SWP00 read-footprint audit for those MU50 records finds all read intervals within the 4 MiB reference image (minimum byte 0; maximum end-exclusive byte 4,192,496). Of 519 PCM12 descriptors, 73 have odd attack counts and 208 have odd loop counts; the parser handles these through MAME's phase-specific packed-word read pattern rather than simple 1.5-byte arithmetic. The revised parser and its scope are documented in [MU50_V105_TABLE_EXTRACTION.md](MU50_V105_TABLE_EXTRACTION.md).
 
 The current reference bundle's second 512 KiB file is an all-`0xFF` placeholder, not a dump of CS1x IC21 / MSM534021B. No Wave ROM 2 content has been established by this comparison.
 
