@@ -140,3 +140,23 @@ This supersedes the earlier negative search that looked for MU50 table offsets i
 - Do not reuse QS300 voice/effect conversion numbers as CS1x PRE parameters without CS1x-specific evidence.
 
 The immediate next implementation is a QS300 Voice SysEx importer and a small reference runtime for Grand, Saw, Square and Aah, driven through the existing SWP00 core. This is a cross-model diagnostic harness, not a new CS1x factory bank.
+
+
+## QS300 voice-to-AWM2 data bridge implemented (2026-12-16)
+
+The QS300 reference pipeline now has three repeatable metadata-only tools:
+
+1. `tools/extract_qs300_awm2_tables.py` — extracts the QS300 Wave Number pointer table and 1,141 sample descriptors from the verified SubCPU ROM, checks the MU50 v1.05 byte-identical arrays, and validates pointer structure.
+2. `tools/import_qs300_voice_catalog.py` — validates QS300 Voice SysEx frames and extracts active element Wave Numbers, key/velocity splits, raw Note Shift/Detune values and the separate Address Offset field.
+3. `tools/build_qs300_voice_wave_crosswalk.py` — joins each element to descriptor groups and validates key-range overlap.
+
+Local verification against the supplied source data:
+- 1,088 voice records imported; 0 checksum/structure failures.
+- 2,213 active elements and 164 distinct Wave Numbers.
+- 0 missing Wave Number groups.
+- 0 elements without a descriptor/key-zone overlap.
+- 12,167 element-to-descriptor overlap records.
+
+The associated regression tests run in both Linux and Intel macOS core workflows. See [QS300-to-CS1x reuse architecture](QS300_TO_CS1X_REUSE_ARCHITECTURE.md) and [QS300 AWM2 directory crosswalk](QS300_MU50_WAVE_ID_CROSSWALK_HYPOTHESIS.md).
+
+**Next sound-engine task:** turn these normalized voice/descriptor matches into a QS300 reference runtime that programs the existing SWP00 core. Trace the QS300 firmware's descriptor-to-stream-register and parameter-to-voice-register routines first; keep its register values model-specific. Once that reference path is reproducible, compare CS1x PRE/XG selectors and CS1x-specific host behavior against the neutral directory layer.
