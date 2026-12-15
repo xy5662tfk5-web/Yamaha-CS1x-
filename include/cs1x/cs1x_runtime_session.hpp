@@ -3,6 +3,7 @@
 #include "cs1x/awm2_sample_map.hpp"
 #include "cs1x/awm2_voice_map.hpp"
 #include "cs1x/cs1x_wave_rom_set.hpp"
+#include "cs1x/dsp_preview_processor.hpp"
 #include "cs1x/panel_binding.hpp"
 #include "cs1x/performance.hpp"
 #include "cs1x/swp00.hpp"
@@ -50,6 +51,13 @@ public:
                                          std::string* error = nullptr);
 
     bool ready() const noexcept { return ready_; }
+    // Optional software DSP audition effects. This is a post-SWP00 preview
+    // stage, not an authentic native SWP00 MEG coefficient image.
+    void setDspPreview(DspPreviewPreset preset, std::uint8_t wetPercent = 28) noexcept {
+        dspPreview_.configure(preset, wetPercent);
+    }
+    DspPreviewPreset dspPreviewPreset() const noexcept { return dspPreview_.preset(); }
+    std::uint8_t dspPreviewWetPercent() const noexcept { return dspPreview_.wetPercent(); }
 
     // True when any loaded physical bus window, sample, voice zone or control
     // profile relies on unverified/hypothesis-only evidence. Hosts should
@@ -141,6 +149,7 @@ private:
     DecodedPerformance performance_{};
     MultiModeState multi_{};
     Cs1xPanelBinding panel_;
+    DspPreviewProcessor dspPreview_;
     Swp00VoiceDispatcher dispatcher_;
     std::array<std::uint8_t, 4> releaseByLayer_{};
     std::array<std::uint8_t, 16> releaseByPart_{};
