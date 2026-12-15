@@ -26,6 +26,7 @@ Available build artifacts from that successful run:
 - A native AUv2 host/editor and a Standalone host, both sharing `Cs1xRuntimeSession`.
 - Runtime bundle validation for separately supplied ROM images, wave windows, sample metadata, voice zones, pitch words and SWP00 channel profiles.
 - ROM audit tools and a generic H8/300H disassembler profile prepared for a future 1-MiB CS1x IC15 image.
+- A dedicated `tools/audit_cs1x_main_rom.py` now checks the exact 1-MiB IC15 size, hashes the untouched image, reports H8/3002 8-bit and 16-bit reset-fetch patterns, and creates a non-destructive adjacent-byte-swap comparison. Its six regression tests pass locally and are registered in the ROM-audit workflow.
 
 ## Sound-fidelity blockers — do not conceal these
 
