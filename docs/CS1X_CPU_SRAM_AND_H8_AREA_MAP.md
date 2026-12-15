@@ -1,0 +1,137 @@
+# CS1x CPU SRAM pair and H8/3002 Area 1 investigation
+
+**Date:** 2026-12-15  
+**Scope:** Yamaha CS1x DM board, CPU IC11 (HD6413002FP16), Main ROM IC15, SRAM IC16/IC17 and SWP00 IC18.  
+**Status:** strong candidate map with one critical CE continuity gap. This document is not a claim that the production memory map is fully proven.
+
+## 1. CS1x-specific devices and bus signals
+
+The CS1x service manual identifies:
+
+| Reference | Fitted part | Organization | Role |
+|---|---|---:|---|
+| IC11 | HD6413002FP16 | H8/3002, 16 MHz | Main CPU |
+| IC15 | Yamaha XR725C00 / 272AV*** | 8 Mbit = 1 MiB | Main OS ROM |
+| IC16 | Mitsubishi M5M5256CFP-70LL | 32K x 8 = 32 KiB | SRAM byte lane |
+| IC17 | Mitsubishi M5M5256CFP-70LL | 32K x 8 = 32 KiB | SRAM byte lane |
+| IC18 | TC170C1205F-003 | SWP00 | Tone generator |
+
+The DM schematic extraction records the CPU memory signals as CS0, LWR, HWR, RD, A0-A19 and D0-D15. IC15 uses CS0 and RD/OE. IC16 is associated with LWR and RD; IC17 is associated with HWR and RD. IC18 is selected by CS2 and uses HWR/RD on its 8-bit host interface.
+
+Sources:
+- Yamaha CS1x Service Manual, LSI pin table, DM sheet drawing 8811294 (printed p.62), IC parts list: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf
+- Text-indexed DM circuit summary: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=52
+
+## 2. Exact CPU chip-select package pins
+
+The Yamaha CS1x LSI pin table gives these physical IC11 pins:
+
+| Signal | IC11 pin | Port function | P8DDR bit |
+|---|---:|---|---:|
+| /CS0 | 93 | P8_4 | bit 4 |
+| /CS1 | 92 | P8_3 | bit 3 |
+| /CS2 | 91 | P8_2 | bit 2 |
+| /CS3 | 90 | P8_1 | bit 1 |
+
+These are the CS1x package pins and should take precedence over pin numbers copied from a different H8/3002 package table. H8/3002 documentation states that each CSn is active low; after reset CS0 is already an output, while CS1-CS3 remain inputs until their corresponding Port 8 DDR bits are set to one.
+
+This has a firmware consequence: even if IC16/IC17 are connected to /CS1, their chip-select signal is not actively driven by the CPU immediately after reset. A booting firmware must configure P8DDR bit 3 before depending on that external SRAM pair. The reset vector and initial code can still execute from IC15/CS0.
+
+Sources:
+- Yamaha CS1x Service Manual, IC11 LSI pin table (printed p.16): https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf
+- Renesas HD6413002 Hardware Manual, §6.3.2 and §9 Port 8: https://www.renesas.com/en/document/mah/microcomputer-h83002-hd6413002-hardware-manual
+
+## 3. Exact M5M5256CFP device facts
+
+The Mitsubishi M5M5256CFP family data book identifies the fitted CFP part family as a 28-pin 450-mil SOP SRAM organized as 32,768 words × 8 bits. Each device stores 32,768 bytes (0x8000). IC16 + IC17 therefore store 65,536 bytes (0x10000) in total.
+
+The relevant 28-pin CFP pinout is:
+
+| Pin | Signal | Pin | Signal |
+|---:|---|---:|---|
+| 1 | A14 | 15 | DQ4 |
+| 2 | A12 | 16 | DQ5 |
+| 3 | A7 | 17 | DQ6 |
+| 4 | A6 | 18 | DQ7 |
+| 5 | A5 | 19 | DQ8 |
+| 6 | A4 | 20 | /CS |
+| 7 | A3 | 21 | A10 |
+| 8 | A2 | 22 | /OE |
+| 9 | A1 | 23 | A11 |
+| 10 | A0 | 24 | A9 |
+| 11 | DQ1 | 25 | A8 |
+| 12 | DQ2 | 26 | A13 |
+| 13 | DQ3 | 27 | /WE |
+| 14 | GND | 28 | VCC |
+
+The device function table confirms active-low chip select, output enable and write enable. A read uses /CS low, /WE high and /OE low. A write occurs when /CS and /WE are both low; /OE controls the output stage.
+
+This is device-level confirmation of the endpoints that should be checked on the CS1x board:
+- IC16 pin 20 and IC17 pin 20: /CS.
+- IC16 pin 22 and IC17 pin 22: /OE.
+- IC16 pin 27 and IC17 pin 27: /WE.
+
+Source: Mitsubishi Memories SRAM Data Book, M5M5256CP/FP/KP/VP/RV-55LL/-55XL/-70LL/-70XL, pp. 2-27 to 2-28: https://www.bitsavers.org/components/mitsubishi/_dataBooks/1996_Mitsubishi_Memories_SRAM.pdf
+
+## 4. Why Area 1 is now a strong CS1x candidate
+
+The Renesas H8/3002 Hardware Manual includes a worked 16-MiB-mode interconnection example:
+- a 16-bit EPROM in Area 0;
+- two 32K x 8 SRAMs in Area 1, one servicing even byte addresses and one servicing odd byte addresses;
+- the two SRAM devices use the 16-bit CPU data bus as two byte lanes;
+- the example memory map places the pair at 0x200000-0x20FFFF;
+- Area 1 begins at 0x200000 and its remaining address space is unused.
+
+The CS1x has the same key device topology: two 32K x 8 SRAMs, separate low/high byte write strobes, common CPU read control and the H8/3002. In Modes 3/4, Area 1 is 2 MiB and starts at 0x200000. A 64-KiB pair therefore fits at the same candidate byte window:
+
+| Candidate item | Address / signal |
+|---|---|
+| Area 1 start | 0x200000 |
+| SRAM pair capacity | 0x10000 bytes |
+| Candidate used window | 0x200000-0x20FFFF |
+| Remaining Area 1 region | 0x210000-0x3FFFFF |
+| Candidate chip select | /CS1 (IC11 pin 92) |
+| Candidate shared read enable | /RD to both /OE pins |
+| IC16 write control in CS1x schematic | /LWR |
+| IC17 write control in CS1x schematic | /HWR |
+
+The H8 reference schematic's even/odd labeling is a topology reference, not direct evidence of which CS1x chip is physically wired to the even or odd lane. Because the CS1x schematic associates IC16 with /LWR and IC17 with /HWR, the expected byte-lane interpretation is lower-byte / odd-address traffic for IC16 and upper-byte / even-address traffic for IC17, subject to direct DQ-to-D-bus continuity verification.
+
+Sources:
+- Renesas HD6413002 Hardware Manual, §6.3.6, Figures 6-17 and 6-18: https://www.renesas.com/en/document/mah/microcomputer-h83002-hd6413002-hardware-manual
+- Yamaha CS1x Service Manual, DM sheet and IC11 pin table: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf
+
+## 5. Candidate CS1x CPU map for Modes 3/4
+
+| Device | H8 area | Candidate base | Candidate extent | Evidence state |
+|---|---:|---:|---:|---|
+| IC15 Main ROM | Area 0 / /CS0 | 0x000000 | Physical 1 MiB inside 2-MiB area | CS0 connection and capacity confirmed; ROM organization and exact address offset unresolved |
+| IC16/IC17 SRAM | Area 1 / /CS1 | 0x200000 | 0x200000-0x20FFFF | Strong topology match; /CS1-to-chip pin-20 continuity not yet confirmed |
+| IC18 SWP00 | Area 2 / /CS2 | 0x400000 | 0x400000-0x4007FF first window | CS2 and 11 host address inputs shown; mirror behavior unresolved |
+| IC9 decode network | Area 3 / /CS3 | 0x600000 | Entire 2-MiB Area 3 before downstream decode | CS3/RD/A19 inputs recorded; decoder output destinations unresolved |
+
+This is deliberately a candidate map. It may guide instrumented bring-up, but it must not be registered as a verified MAME address map until the /CS1-to-CE wires, SRAM lane data nets, MD2-MD0 straps and IC15 organization are checked.
+
+Modes 1/2 have only 128-KiB CS areas. They do not naturally accommodate the CS1x 1-MiB IC15 and the paired SRAM layout under direct CS0/CS1 area selection. Modes 3/4 remain substantially better aligned with the board topology, but the physical straps are still unmeasured.
+
+## 6. Exact next pin-to-net checks
+
+1. Confirm IC11 orientation and check IC11 pin 92 (/CS1) to IC16 pin 20 and IC17 pin 20.
+2. Check IC11 /RD to IC16 pin 22 and IC17 pin 22.
+3. Check IC11 pin 74 (/LWR) to IC16 pin 27 (/WE), and IC11 pin 73 (/HWR) to IC17 pin 27 (/WE).
+4. Check each memory DQ1-DQ8 bank to the CPU D0-D7 or D8-D15 group. This will resolve the lane identity without inferring it from component numbers.
+5. Check CPU A1-A15 to each SRAM A0-A14; confirm there is no address-bit swap or extra gate.
+6. Measure IC11 pins 75/76/77 (MD0/MD1/MD2) during reset release to distinguish Mode 3 from Mode 4.
+
+Do not power-probe an unknown pin by trial and error. Use the package orientation and manufacturer pinout, and use a high-impedance logic probe or oscilloscope.
+
+## 7. Repository tooling
+
+The IC15 audit script now reports:
+- physical IC11 package pin numbers for /CS0-/CS3 (pins 93/92/91/90);
+- P8DDR masks and reset output/input states;
+- the exact 28-pin M5M5256CFP device organization and control pinout;
+- a Mode 3/4 candidate CPU map including the 0x200000-0x20FFFF SRAM window;
+- explicit cs1_ce_continuity_verified = false and other unresolved trace fields.
+
+The report never promotes this candidate to a production address map. Tests cover the SRAM capacity/pinout, candidate boundaries, lane write strobes, exact CS1x package pin numbers and the fact that Modes 1/2 do not use this candidate topology.
