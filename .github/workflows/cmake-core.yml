@@ -46,6 +46,8 @@ jobs:
         run: python3 -m unittest discover -s tools -p 'test_build_qs300_voice_wave_crosswalk.py' -v
       - name: Test QS300 sample descriptors to SWP00 stream map
         run: python3 -m unittest discover -s tools -p 'test_build_qs300_sample_map.py' -v
+      - name: Test QS300 reference RuntimeBundle generator
+        run: python3 -m unittest discover -s tools -p 'test_build_qs300_reference_bundle.py' -v
       - name: Test CS1x factory PRE layer voice catalogue verifier
         run: python3 -m unittest discover -s tools -p 'test_verify_cs1x_factory_preset_bank.py' -v
       - name: Test CS1x Performance dump differential analyser
@@ -89,6 +91,8 @@ jobs:
         run: python3 -m unittest discover -s tools -p 'test_build_qs300_voice_wave_crosswalk.py' -v
       - name: Test QS300 sample descriptors to SWP00 stream map
         run: python3 -m unittest discover -s tools -p 'test_build_qs300_sample_map.py' -v
+      - name: Test QS300 reference RuntimeBundle generator
+        run: python3 -m unittest discover -s tools -p 'test_build_qs300_reference_bundle.py' -v
 
       - name: Test CS1x factory PRE layer voice catalogue verifier
         run: python3 -m unittest discover -s tools -p 'test_verify_cs1x_factory_preset_bank.py' -v
