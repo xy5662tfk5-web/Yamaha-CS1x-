@@ -41,9 +41,12 @@ The user's Library file `CS1x_WaveROM1_XR709A00_reference_candidate.bin` was fin
 
 - size: 4,194,304 bytes;
 - CRC32: `4261C0BC`;
-- SHA-1: `5286b933976f9e3a9ca82523b8d591b616cf9479`.
+- SHA-1: `5286b933976f9e3a9ca82523b8d591b616cf9479`;
+- SHA-256: `9756a9371d3c057b6fd7e1d6716c5e31fac9515356d056ab1ce651306a53ace9`.
 
-The MAME MU10 ROM catalogue lists `xr709a0.ic11` at 4 MiB with CRC32 `4261C0BC`. The candidate therefore matches that MU10 ROM byte-for-byte by CRC32 (and is exactly the same length). This is a strong source for the IC20 reference image because the CS1x service manual independently identifies IC20 as Yamaha XR709A00 / Macronix MX23C3210MC-12.
+I then concatenated the two actual MU50 Wave ROM files from the user's `mu50.zip` in MAME order (`xq057c0.ic18` followed by `xq058c0.ic19`). The resulting 4 MiB image is **byte-identical** to the CS1x candidate: same length, CRC32, SHA-1 and SHA-256, and a direct byte-for-byte equality check returned true. MAME's MU10 driver independently lists `xr709a0.ic11` with the same CRC/SHA-1 and describes it as the same MU10 wave data grouped into one ROM. This is no longer merely a CRC match against MU10: the candidate is verified to be exactly the uploaded MU50 4 MiB Wave ROM pair.
+
+Because the CS1x service manual independently identifies IC20 as Yamaha XR709A00 / Macronix MX23C3210MC-12, the candidate is now a **high-confidence IC20 content candidate**. It remains not a physical readback of a CS1x IC20; only that final device-level identity is still unverified.
 
 However, it is still a **reference candidate**, not a physical dump read from a CS1x board. A matching Yamaha part code and ROM CRC are strong corroboration, but they do not prove that every CS1x revision used an identical mask image.
 
@@ -73,4 +76,4 @@ Do not substitute the MU10 `xs289a0.ic07` merely because it is also a 512 KiB im
 
 - Yamaha CS1x Service Manual, SWP00 pin description, DM circuit diagram and parts list: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf
 - Macronix MX23C3210 datasheet: https://www.alldatasheet.com/datasheet-pdf/pdf/74423/MCNIX/MX23C3210MC-12.html
-- MAME MU10 ROM catalogue (`xr709a0.ic11`, CRC32 `4261C0BC`): https://www.planetemu.net/en/rom/mame-roms-merged/mu10
+- MAME MU10/MU50 driver declarations and ROM hashes: https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymmu10.cpp and https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymmu50.cpp
