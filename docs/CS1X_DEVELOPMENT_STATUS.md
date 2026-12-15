@@ -45,9 +45,11 @@ A 4-MiB candidate must never be presented as a verified physical IC20 dump. An a
 
 ## Latest CS1x host-bus finding (2026-12-15)
 
-The service-manual DM drawing labels the H8/3002 CPU/main-memory bus A0–A19, with IC15 selected by CS0, IC16/IC17 byte lanes controlled by LWR/HWR and RD, and IC9 using CS3/RD/A19. H8/3002 pins A20–A23 are multiplexed with PA4–PA7 and become address outputs only in Modes 3/4. The visible CS1x drawing has not yet established those upper-address nets or the MD2–MD0 strap. Modes 1/2 are therefore the first to investigate, not a confirmed setting. The previously suggested SRAM 0x200000 and SWP00 0x400000 windows are withdrawn as CS1x guesses; no numeric CPU map is committed.
+The H8/3002 hardware manual defines eight external areas. In Modes 1/2 each area is 128 KiB; in Modes 3/4 each area is 2 MiB. The DM drawing shows IC15 Main ROM selected by CS0 and IC18 SWP00 selected by CS2. Therefore Modes 3/4 are strongly favoured: their CS0 Area 0 can contain the 1-MiB IC15, and their CS2 Area 2 starts at 0x400000. If IC16/IC17 SRAM CE is driven by CS1, their likely 64-KiB byte window begins at 0x200000. These are candidate area/local-device mappings; IC15 upper-area use, SRAM CE, SWP00 mirrors and IC9 downstream decoding still need tracing.
 
-See [CS1x H8/3002 mode and reset analysis](CS1X_H8_3002_MODE_AND_RESET_ANALYSIS.md) and the corrected [MAME driver plan](MAME_CS1X_DRIVER_PLAN.md).
+The actual MD2–MD0 strap is not yet measured, so Mode 3 versus Mode 4 remains unresolved. The audit utility now reports all four modes and the corresponding CS area windows; do not supply `--h8-mode` until the hardware strap is known.
+
+See [CS1x H8/3002 mode and reset analysis](CS1X_H8_3002_MODE_AND_RESET_ANALYSIS.md), [DM Wave ROM trace](CS1X_DM_WAVE_ROM_TRACE.md) and the corrected [MAME driver plan](MAME_CS1X_DRIVER_PLAN.md).
 
 ## Current research documents
 
