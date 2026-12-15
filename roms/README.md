@@ -30,3 +30,6 @@ The tool does not download or redistribute ROM data. It reports hashes and byte-
 The audit also checks the content profile of a 512-KiB Wave ROM 2 image. It reports byte distribution, distinct values, Shannon entropy and common fill bytes. A file consisting entirely of 0xFF or 0x00 is marked as a suspected placeholder; size validity alone must not be treated as evidence of a real ROM read. A non-uniform image is not automatically verified—retain the chip marking, board revision, read method and independent hashes.
 
 The OKI MSM534021B is described by the available datasheet record as 524,288 × 8 bits, single 5.0-V supply and TTL-compatible. This confirms its logical width and capacity, but not the IC21 package pinout or CS1x board address wiring. See [CS1X_WAVE2_MSM534021B_DOSSIER.md](../docs/CS1X_WAVE2_MSM534021B_DOSSIER.md).
+## C++ ROM inventory warning
+
+The C++ `Cs1xWaveRomSet::audit()` now reports distinct byte values, zero/FF counts and a uniform-fill placeholder warning for each loaded physical ROM. This warning does not prevent loading, because raw images may still need diagnosis; it prevents a size-correct all-FF file from looking like an ordinary ROM inventory entry.
