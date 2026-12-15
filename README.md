@@ -68,11 +68,10 @@ For a deeper IC15-only report, use the dedicated H8/3002 reset-bus audit. It pre
 
 ```sh
 python3 tools/audit_cs1x_main_rom.py --rom /path/to/CS1x_IC15_Main.bin \
-  --h8-mode 3 \
   --json /path/to/CS1x_IC15_audit.json
 ```
 
-This is a diagnostic preparation tool; the CS1x board's MD2–MD0 mode straps and ROM data-lane wiring remain unverified. See [the IC15 Main ROM dossier](docs/CS1X_MAIN_ROM_IC15.md). See [the H8/3002 mode and reset analysis](docs/CS1X_H8_3002_MODE_AND_RESET_ANALYSIS.md) for the four strap modes and the conditional address-map implications.
+This is a diagnostic preparation tool; the CS1x board's MD2–MD0 mode straps and ROM data-lane wiring remain unverified. Leave `--h8-mode` unspecified until MD2-MD0 have been measured on the actual instrument. See [the IC15 Main ROM dossier](docs/CS1X_MAIN_ROM_IC15.md). See [the H8/3002 mode and reset analysis](docs/CS1X_H8_3002_MODE_AND_RESET_ANALYSIS.md) for the four strap modes and the conditional address-map implications.
 
 
 For a native C++ check of the two physical Wave ROM capacities and chip identities, build and run:
