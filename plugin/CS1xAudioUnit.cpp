@@ -121,10 +121,10 @@ public:
             if (!bundleDirectory.empty()) {
                 auto session = std::make_unique<cs1x::Cs1xRuntimeSession>();
                 std::string loadError;
-                // The AU intentionally accepts the MU50 Wave1 reference bundle as well as
-                // evidence-verified CS1x bundles. The reference mapping is experimental:
-                // Wave ROM1 is real MU50 data, while the CS1x bus/voice profile remains
-                // a hypothesis and is clearly identified in the supplied bundle README.
+                // The AU intentionally accepts hypothesis-only cross-model reference
+                // bundles as well as evidence-verified CS1x bundles. Keep their ROM, bus,
+                // sample, root-pitch and voice-control provenance in the bundle itself;
+                // an experimental bundle is not an authenticated CS1x factory map.
                 if (session->loadBundleDirectory(bundleDirectory, true, &loadError)) {
                     runtimeSession_ = std::move(session);
                     const auto userPerformanceDirectory =
