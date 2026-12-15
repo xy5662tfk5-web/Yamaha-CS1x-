@@ -129,6 +129,10 @@ public:
                 // an experimental bundle is not an authenticated CS1x factory map.
                 if (session->loadBundleDirectory(bundleDirectory, true, &loadError)) {
                     runtimeSession_ = std::move(session);
+                    Globals()->SetParameter(
+                        kDspPreview,
+                        static_cast<AudioUnitParameterValue>(
+                            runtimeSession_->dspPreviewPreset()));
                     const auto userPerformanceDirectory =
                         cs1x::defaultCs1xPerformanceLibraryDirectory();
                     std::string importError;
