@@ -187,3 +187,44 @@ A new metadata-only converter, `tools/build_qs300_sample_map.py`, emits the exis
 3. Add a QS300-specific voice/profile adapter that fills the existing neutral AWM2 types; do not fork the SWP00 DSP or channel dispatcher.
 4. Test the compact Grand/Saw/Square/Aah reference set through the shared renderer.
 5. Only then wire CS1x PRE/XG voice selectors into that neutral directory, gated on CS1x-specific wave-bus and calibration evidence.
+
+
+## 10. Experimental RuntimeBundle generator added
+
+The repository now includes `tools/build_qs300_reference_bundle.py`. It packages the validated QS300 data into the existing neutral RuntimeBundle layout, without changing or forking the SWP00 C++ audio core.
+
+The generated package contains:
+- the ordered 4-MiB QS300 Wave ROM pair as `wave1.bin`;
+- the unmapped 512-KiB all-FF IC21 placeholder, clearly named and not treated as a dump;
+- the QS300 descriptor-derived `samples.psv`;
+- the 33-column V3 `voices.psv`;
+- nine synthetic 128-slot Performance transport banks for the 1,088 supplied community voices;
+- a single hypothesis-only Wave ROM bus window, so it can load only through the experimental runtime policy.
+
+One important model-specific detail is now implemented in the generator: each voice element's Address Offset is subtracted from the descriptor's pre-loop sample count, as QS300 routine 0x00B8BC does. The physical sample byte address is not changed. Because the same Wave Number descriptor can be used with different Address Offset values, the generator creates distinct sample records keyed by descriptor + Address Offset.
+
+The 64 unused slots in the ninth bank are generated as muted transport entries; they do not claim a missing voice map. The voice importer and sample-map tools remain metadata-only and keep original ROM/SysEx payloads out of Git.
+
+The generator's regression tests cover:
+- seven-packet / 317-byte Performance transport records;
+- bank LSB and Program Change selectors;
+- muted empty slots;
+- 33-field V3 voice rows;
+- Address Offset changing pre-loop count but not loop anchor;
+- fail-closed behavior when a Wave Number group or a descriptor/key zone is missing.
+
+Run:
+
+```sh
+python3 tools/build_qs300_awm2_tables.py /path/to/qs300.zip \
+  --json-out qs300-awm2-directory.json
+python3 tools/import_qs300_voice_catalog.py /path/to/qs300Voices.zip \
+  --json-out qs300-voices.json
+python3 tools/build_qs300_reference_bundle.py \
+  qs300-voices.json qs300-awm2-directory.json /path/to/qs300.zip \
+  --output ./QS300-Reference-Runtime
+```
+
+The builder and regression test are now included in both Linux and Intel macOS core workflows. CI is still queued on the latest branch revision, so do not treat the current source changes as CI-passed until the corresponding run completes.
+
+This is an experimental reference bundle. Its common 16-register profile, 0x0800 root-pitch baseline, release-speed values and logical Wave ROM bus placement remain hypotheses; it is not a certified QS300 runtime or a CS1x factory bank.
