@@ -160,3 +160,20 @@ Local verification against the supplied source data:
 The associated regression tests run in both Linux and Intel macOS core workflows. See [QS300-to-CS1x reuse architecture](QS300_TO_CS1X_REUSE_ARCHITECTURE.md) and [QS300 AWM2 directory crosswalk](QS300_MU50_WAVE_ID_CROSSWALK_HYPOTHESIS.md).
 
 **Next sound-engine task:** turn these normalized voice/descriptor matches into a QS300 reference runtime that programs the existing SWP00 core. Trace the QS300 firmware's descriptor-to-stream-register and parameter-to-voice-register routines first; keep its register values model-specific. Once that reference path is reproducible, compare CS1x PRE/XG selectors and CS1x-specific host behavior against the neutral directory layer.
+
+
+## QS300 reference RuntimeBundle generator (2026-12-16)
+
+A new tool, `tools/build_qs300_reference_bundle.py`, now packages the QS300 directory and community voice catalogue into the existing neutral RuntimeBundle format. It does not fork the SWP00 DSP core.
+
+Important behavior:
+- Creates nine synthetic 128-slot Performance transport banks for the 1,088 voice records; the 64 unused tail slots are muted.
+- Applies the QS300 element Address Offset by subtracting it from the sample descriptor's pre-loop count (floor at zero); it never adds Address Offset to the 24-bit sample byte address.
+- Creates distinct sample records for each descriptor + Address Offset pair.
+- Writes all voice rows as RuntimeBundle V3 with separate element indices.
+- Keeps Wave ROM1 mapping, root pitch 0x0800, generic dry control profile and release values hypothesis-only. Wave ROM2 remains an unmapped placeholder.
+- Adds regression tests to both Linux and Intel macOS CI jobs for transport selectors, empty tail slots, Address Offset handling and fail-closed mapping.
+
+The generated package is intended for the existing **experimental** RuntimeBundle loader only. It is a QS300 reference audition harness through the shared SWP00 core, not an authentic QS300 board emulator and not a CS1x factory PRE bank.
+
+See [QS300-to-CS1x reuse architecture](QS300_TO_CS1X_REUSE_ARCHITECTURE.md) for the complete data pipeline and run commands.
