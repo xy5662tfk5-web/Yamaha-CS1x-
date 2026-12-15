@@ -51,6 +51,16 @@ The actual MD2–MD0 strap is not yet measured, so Mode 3 versus Mode 4 remains 
 
 See [CS1x H8/3002 mode and reset analysis](CS1X_H8_3002_MODE_AND_RESET_ANALYSIS.md), [DM Wave ROM trace](CS1X_DM_WAVE_ROM_TRACE.md) and the corrected [MAME driver plan](MAME_CS1X_DRIVER_PLAN.md).
 
+## Current MAME implementation findings
+
+MAME's current H8/3002 device API exposes `set_mode_a20()` and `set_mode_a24()`; the H8H CPU default is 24-bit address width, and the CS1x MAME machine will call `set_mode_a24()` explicitly once the board's Mode 3/4 strap is confirmed. MAME SWP00 exposes a separate 0x000–0x7FF host register map and a 24-bit Wave ROM interface. The CS1x service-manual CS2 connection and H8 Area 2 mapping make 0x400000 the strong host-window base candidate. No Wave ROM address/CE map has been assigned yet.
+
+Latest automated checks:
+- CS1x IC15 ROM-audit workflow: 9 regression tests passed.
+- C++ core build + CTest: passed on the latest H8 area-map update.
+- H8/3002 generic disassembler profile: Linux build and tests passed.
+- AU Intel and Standalone Intel jobs on the latest documentation-only commits remained queued at the last check; the earlier full AU/Standalone run 49301055073 succeeded.
+
 ## Current research documents
 
 - [CS1x fidelity requirements](CS1X_FIDELITY_REQUIREMENTS.md) — model-specific requirements and prohibited substitutions.
