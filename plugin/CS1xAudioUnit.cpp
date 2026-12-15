@@ -35,7 +35,8 @@ constexpr AudioUnitParameterID kResonance = 5;
 constexpr AudioUnitParameterID kAssign1 = 6;
 constexpr AudioUnitParameterID kAssign2 = 7;
 constexpr AudioUnitParameterID kAssignSelector = 8;
-constexpr AudioUnitParameterID kParameterCount = 9;
+constexpr AudioUnitParameterID kDspPreview = 9;
+constexpr AudioUnitParameterID kParameterCount = 10;
 constexpr std::size_t kMaxVoices = 32;
 constexpr double kTau = 6.28318530717958647692;
 
@@ -103,6 +104,7 @@ public:
         Globals()->SetParameter(kAssign1, 64.0f);
         Globals()->SetParameter(kAssign2, 64.0f);
         Globals()->SetParameter(kAssignSelector, 0.0f);
+        Globals()->SetParameter(kDspPreview, 0.0f);
 
     }
 
@@ -238,13 +240,14 @@ public:
         std::memset(&info, 0, sizeof(info));
         info.flags = kAudioUnitParameterFlag_IsReadable |
                      kAudioUnitParameterFlag_IsWritable;
-        if (parameter == kWaveform)
+        if (parameter == kWaveform || parameter == kDspPreview)
             info.flags |= kAudioUnitParameterFlag_ValuesHaveStrings;
-        info.unit = parameter == kWaveform
+        info.unit = (parameter == kWaveform || parameter == kDspPreview)
             ? kAudioUnitParameterUnit_Indexed
             : kAudioUnitParameterUnit_Generic;
         info.minValue = 0.0f;
-        info.maxValue = parameter == kWaveform ? 2.0f : 127.0f;
+        info.maxValue = parameter == kWaveform ? 2.0f :
+                        parameter == kDspPreview ? 4.0f : 127.0f;
         info.defaultValue = parameter == kMasterLevel ? 96.0f :
                             parameter == kAttack ? 12.0f :
                             parameter == kRelease ? 48.0f :
@@ -260,6 +263,7 @@ public:
                            parameter == kResonance ? "Filter Resonance" :
                            parameter == kAssign1 ? "Assign 1" :
                            parameter == kAssign2 ? "Assign 2" :
+                           parameter == kDspPreview ? "DSP Preview Effect" :
                            "Assign Selector";
         std::strncpy(info.name, name, sizeof(info.name) - 1);
         return noErr;
@@ -275,6 +279,14 @@ public:
         if (scope != kAudioUnitScope_Global || element != 0 ||
             !runtimeSession_ || !runtimeSession_->ready())
             return noErr;
+
+        if (parameter == kDspPreview) {
+            const auto preset = static_cast<cs1x::DspPreviewPreset>(
+                std::clamp<long>(std::lround(value), 0, 4));
+            runtimeSession_->setDspPreview(
+                preset, runtimeSession_->dspPreviewWetPercent());
+            return noErr;
+        }
 
         const char* panelControl = nullptr;
         switch (parameter) {
@@ -299,10 +311,19 @@ public:
     OSStatus GetParameterValueStrings(
         AudioUnitScope scope, AudioUnitParameterID parameter,
         CFArrayRef* outStrings) override {
-        if (scope != kAudioUnitScope_Global || parameter != kWaveform ||
-            outStrings == nullptr)
+        if (scope != kAudioUnitScope_Global || outStrings == nullptr)
             return Base::GetParameterValueStrings(scope, parameter, outStrings);
-
+        if (parameter == kDspPreview) {
+            const void* labels[] = {CFSTR("Off"), CFSTR("Room Preview"),
+                                    CFSTR("Hall Preview"),
+                                    CFSTR("Hall + Chorus Preview"),
+                                    CFSTR("Chorus Preview")};
+            *outStrings = CFArrayCreate(
+                kCFAllocatorDefault, labels, 5, &kCFTypeArrayCallBacks);
+            return *outStrings != nullptr ? noErr : kAudioUnitErr_InvalidPropertyValue;
+        }
+        if (parameter != kWaveform)
+            return Base::GetParameterValueStrings(scope, parameter, outStrings);
         const void* labels[] = {CFSTR("Sine"), CFSTR("Saw"), CFSTR("Square")};
         *outStrings = CFArrayCreate(
             kCFAllocatorDefault, labels, 3, &kCFTypeArrayCallBacks);
