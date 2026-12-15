@@ -223,3 +223,26 @@ The H8 manual also says the ABWCR change takes effect from the next bus cycle. T
 
 Source: Renesas HD6413002 Hardware Manual, §6.2.1, ABWCR register table and bit definitions: https://www.renesas.com/en/document/mah/microcomputer-h83002-hd6413002-hardware-manual
 
+
+
+### Port 8 reset and chip-select enable sequence
+
+The full HD6413002 hardware manual gives:
+- P8DDR at low address 0xFFCD, write-only.
+- P8DR at low address 0xFFCF.
+- P8DDR reset value 0xF0; P8DR reset value 0xE0.
+- P8DDR bits 4..0 control P8_4..P8_0; a set bit selects output function.
+
+Because P8_4 is /CS0, bit 4 = 1 at reset means /CS0 is already an active-low chip-select output. P8_3, P8_2 and P8_1 are /CS1, /CS2 and /CS3, with bits 3, 2 and 1 reset to zero. Those pins are generic inputs until firmware enables the corresponding chip-select function.
+
+For the CS1x candidate hardware:
+- IC16/IC17 /CS1 candidate: firmware must set P8DDR bit 3 (mask 0x08) before the SRAM pair can be selected.
+- SWP00 /CS2: firmware must set P8DDR bit 2 (mask 0x04) before SWP00 host-register accesses.
+- IC9's /CS3 decode path: if used as a chip-select output, firmware must set P8DDR bit 1 (mask 0x02).
+
+If firmware enables all three /CS1-/CS3 outputs and leaves /CS0 enabled, the resulting P8DDR write would be 0xFE. This is a search signature, not a known CS1x firmware value. Since P8DDR is write-only and reads as all ones, search for direct writes to low address 0xFFCD rather than read-modify-write code.
+
+This corrects an easy emulator mistake: do not hard-wire /CS1, /CS2 and /CS3 as outputs from reset. /CS0 alone is enabled on reset; the other area-select lines become outputs only after P8DDR is programmed.
+
+Source: Renesas / Hitachi, HD6413002 Hardware Manual, §9.5 Port 8, Table 9-7, P8DDR bit description and Table 9-8 pin function selection: https://manuals.plus/m/f8c019dc08cc886f8870980ada947827a74c095cef554faf8bcdfc85c7695600
+
