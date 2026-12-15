@@ -26,7 +26,7 @@ Available build artifacts from that successful run:
 - A native AUv2 host/editor and a Standalone host, both sharing `Cs1xRuntimeSession`.
 - Runtime bundle validation for separately supplied ROM images, wave windows, sample metadata, voice zones, pitch words and SWP00 channel profiles.
 - ROM audit tools and a generic H8/300H disassembler profile prepared for a future 1-MiB CS1x IC15 image.
-- A dedicated `tools/audit_cs1x_main_rom.py` checks the exact 1-MiB IC15 size, hashes the untouched image, reports H8/3002 reset-fetch patterns and CS-area windows, and can derive the mode from measured IC11 MD0/MD1/MD2 pin levels. Its expanded 13-test suite passed in ROM-audit workflow run [49588917659](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/49588917659).
+- A dedicated `tools/audit_cs1x_main_rom.py` checks the exact 1-MiB IC15 size, hashes the untouched image, derives H8 mode from measured IC11 MD0/MD1/MD2 strap levels, reports CS0-CS3 physical package pins, and exports the evidence-gated IC15/SRAM/SWP00 CPU map candidate including the 64-KiB SRAM window. The new SRAM and package-pin tests are now included in the ROM-audit workflow; latest result is pending.
 
 ## Sound-fidelity blockers — do not conceal these
 
@@ -49,7 +49,7 @@ The H8/3002 hardware manual defines eight external areas. In Modes 1/2 each area
 
 The actual MD2–MD0 strap is not yet measured, so Mode 3 versus Mode 4 remains unresolved. The Yamaha CS1x LSI pin table now anchors the physical inputs at IC11 pins 75/76/77 (MD0/MD1/MD2) and A20–A23 at pins 2/1/100/99. The audit utility reports the pin map and all four mode codes; after measurement it accepts `--md0`, `--md1` and `--md2` to derive the mode. It rejects partial or unsupported measurements. The IC15 8-Mbit ROM organization (byte-wide vs word-wide) remains unverified; a generic 42-pin M27C800 datasheet is only a package-class comparison, not proof of IC15 identity.
 
-See [CS1x H8/3002 mode and reset analysis](CS1X_H8_3002_MODE_AND_RESET_ANALYSIS.md), [DM Wave ROM trace](CS1X_DM_WAVE_ROM_TRACE.md) and the corrected [MAME driver plan](MAME_CS1X_DRIVER_PLAN.md).
+The latest Area 1 cross-check is a strong match: two M5M5256CFP 32Kx8 SRAMs in the H8/3002 reference circuit use the even/odd byte lanes and map to 0x200000-0x20FFFF in Modes 3/4. CS1x IC16/17 have the same capacity and separate LWR/HWR paths. The physical /CS1 pin on IC11 is pin 92, but continuity from pin 92 to both SRAM /CS pins (pin 20) is not yet confirmed; the map remains candidate-only. IC16 is the /LWR-associated device and IC17 /HWR-associated; their DQ data-lane endpoints still need tracing.\n\nSee [CS1x H8/3002 mode and reset analysis](CS1X_H8_3002_MODE_AND_RESET_ANALYSIS.md), [CS1x CPU SRAM and H8 Area Map](CS1X_CPU_SRAM_AND_H8_AREA_MAP.md), [DM Wave ROM trace](CS1X_DM_WAVE_ROM_TRACE.md) and the corrected [MAME driver plan](MAME_CS1X_DRIVER_PLAN.md).
 
 ## Current MAME implementation findings
 
@@ -70,6 +70,7 @@ Latest automated checks:
 - [SWP00 Wave ROM bus trace](CS1X_WAVE_ROM_BUS_TRACE.md) — component pins versus unverified board connections.
 - [IC21 MSM534021B dossier](CS1X_WAVE2_MSM534021B_DOSSIER.md) — direct target-specific facts and remaining package questions.
 - [MAME CS1x driver plan](MAME_CS1X_DRIVER_PLAN.md) — separate CS1x H8/3002 + SWP00 machine plan; MU10's memory map must not be copied.
+- [CS1x CPU SRAM and H8 Area Map](CS1X_CPU_SRAM_AND_H8_AREA_MAP.md) — exact IC16/IC17 M5M5256CFP pinout, CS package pins, and the candidate Area 1 window with remaining continuity checks.
 
 ## Next engineering gates
 
