@@ -810,6 +810,31 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
         return false;
     }
 
+    // A manifest may opt into a clearly separate post-SWP00 DSP audition
+    // stage. This must never be labelled as a native Yamaha MEG image.
+    DspPreviewPreset nextDspPreview = DspPreviewPreset::Off;
+    std::uint8_t nextDspPreviewWet = 28;
+    if (const auto it = manifest.find("dsp_preview"); it != manifest.end()) {
+        const auto value = it->second;
+        nextDspPreview = parseDspPreviewPreset(value);
+        const bool known = value == "off" || value == "room" || value == "hall" ||
+                           value == "hall_chorus" || value == "chorus";
+        if (!known)
+            return fail(error, "dsp_preview must be off, room, hall, hall_chorus or chorus");
+        if (nextDspPreview != DspPreviewPreset::Off) {
+            const auto provenance = manifest.find("dsp_preview_provenance");
+            if (provenance == manifest.end() ||
+                provenance->second != "software_preview_post_swp00_not_native_meg")
+                return fail(error, "DSP preview requires explicit software-preview provenance; it is not native SWP00 MEG");
+        }
+    }
+    if (const auto it = manifest.find("dsp_preview_mix"); it != manifest.end()) {
+        std::uint64_t value = 0;
+        if (!parseUnsigned(it->second, 60, value))
+            return fail(error, "dsp_preview_mix must be an integer from 0 to 60 percent");
+        nextDspPreviewWet = static_cast<std::uint8_t>(value);
+    }
+
     std::array<std::uint8_t, 4> nextReleaseByLayer{};
     std::array<std::uint8_t, 16> nextReleaseByPart{};
     if (!parseReleaseSpeeds(manifest.at("release_by_layer"),
@@ -875,6 +900,7 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
         host_.reset();
         return fail(error, "SWP00 dispatcher could not reserve its setup-time voice capacity");
     }
+    dspPreview_.configure(nextDspPreview, nextDspPreviewWet);
     ready_ = true;
     return true;
 }
@@ -1237,7 +1263,10 @@ Swp00MidiBlockResult Cs1xRuntimeSession::renderInterleaved(
     float* output, std::size_t frameCount) noexcept {
     if (host_ && ready_) {
         applyPendingPerformanceSelection();
-        return host_->renderInterleaved(output, frameCount);
+        auto result = host_->renderInterleaved(output, frameCount);
+        if (result.status == Swp00MidiBlockStatus::Rendered)
+            dspPreview_.processInterleaved(output, frameCount);
+        return result;
     }
     if (output != nullptr) std::fill_n(output, frameCount * 2, 0.0f);
     Swp00MidiBlockResult result;
