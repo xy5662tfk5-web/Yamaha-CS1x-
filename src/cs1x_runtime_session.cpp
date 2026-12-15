@@ -116,6 +116,9 @@ bool readManifest(const fs::path& path,
         "wave_rom_2", "wave_rom_2_crc32", "performance",
         "wave_windows", "samples", "voices", "release_by_layer"
     }};
+    const std::array<std::string_view, 3> optional{{
+        "dsp_preview", "dsp_preview_mix", "dsp_preview_provenance"
+    }};
     while (std::getline(input, line)) {
         ++lineNumber;
         line = trim(std::move(line));
@@ -127,6 +130,7 @@ bool readManifest(const fs::path& path,
         auto key = trim(line.substr(0, equals));
         auto value = trim(line.substr(equals + 1));
         if (std::find(allowed.begin(), allowed.end(), key) == allowed.end() &&
+            std::find(optional.begin(), optional.end(), key) == optional.end() &&
             key != "release_by_part")
             return fail(error, "Unknown runtime.ini key: " + key);
         if (value.empty())
