@@ -79,7 +79,7 @@ The selected Performance must have at least one voice zone for every unmuted lay
 
 ## Evidence policy and activation
 
-Cs1xRuntimeSession::loadBundleDirectory(path, false, &error) is the strict verified policy: all bus windows, sample records, voice zones and control profiles must be schematic_verified or dump_verified. The explicit true policy is reserved for clearly labelled experimental/reference audition. The Standalone exposes this only through **File → Load MU50 Wave ROM1 Reference Bundle…**. The AU intentionally accepts an explicitly installed reference bundle from its standard RuntimeBundle directory by calling `loadBundleDirectory(..., true, ...)`; it marks its factory-preset names **HYPOTHESIS / CROSS-MODEL**. Do not describe or use that mode as a verified CS1x runtime.
+Cs1xRuntimeSession::loadBundleDirectory(path, false, &error) is the strict verified policy: all bus windows, sample records, voice zones and control profiles must be schematic_verified or dump_verified. The explicit true policy is reserved for clearly labelled experimental/reference audition. The Standalone exposes this only through **File → Load Experimental Reference Runtime Bundle…**. The AU intentionally accepts an explicitly installed reference bundle from its standard RuntimeBundle directory by calling `loadBundleDirectory(..., true, ...)`; it marks its factory-preset names **HYPOTHESIS / CROSS-MODEL**. Do not describe or use that mode as a verified CS1x runtime.
 
 The load sequence is:
 
@@ -93,7 +93,7 @@ The load sequence is:
 8. Parse all four Performance and sixteen Multi release-speed bytes; no defaults are supplied.
 9. Materialize the verified 16 MiB SWP00 logical address space, install it, attach the dispatcher and prepare bounded held-note capacity before audio starts.
 
-The native AU and Standalone wrappers use the same `Cs1xRuntimeSession` renderer. The Standalone's **Load Verified Runtime Bundle…** path calls the strict policy (`allowHypothesis=false`), while its separately labelled MU50 reference menu explicitly opts into `allowHypothesis=true`. The AU loads the bundle from its standard location during `Initialize()` with the experimental policy enabled so a user-installed MU50 reference package can be auditioned; its factory-preset labels include **HYPOTHESIS / CROSS-MODEL**. With no valid bundle, both hosts retain the clearly labelled Audition Tone fallback. This integration proves the host-to-core route, not factory sound fidelity: no verified physical CS1x ROM dump, production bus map, complete CS1x AWM2 catalogue or measured CS1x voice calibration is included.
+The native AU and Standalone wrappers use the same `Cs1xRuntimeSession` renderer. The Standalone's **Load Verified Runtime Bundle…** path calls the strict policy (`allowHypothesis=false`), while its separately labelled experimental reference menu explicitly opts into `allowHypothesis=true`. The AU loads the bundle from its standard location during `Initialize()` with the experimental policy enabled so a user-installed cross-model reference package can be auditioned; its factory-preset labels include **HYPOTHESIS / CROSS-MODEL**. With no valid bundle, both hosts retain the clearly labelled Audition Tone fallback. This integration proves the host-to-core route, not factory sound fidelity: no verified physical CS1x ROM dump, production bus map, complete CS1x AWM2 catalogue or measured CS1x voice calibration is included.
 
 ## What can be auditioned today
 
