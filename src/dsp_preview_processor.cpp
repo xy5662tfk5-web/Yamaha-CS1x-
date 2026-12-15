@@ -218,10 +218,14 @@ void DspPreviewProcessor::processInterleaved(
             effectLeft = wetLeft * 0.78f + chorusLeft * 0.22f;
             effectRight = wetRight * 0.78f + chorusRight * 0.22f;
         }
+        // The four parallel feedback combs can sum above unity on dense
+        // piano material. Keep the software audition return conservative so
+        // the preview does not clip the already mixed SWP00 output.
+        constexpr float effectReturnGain = 0.45f;
         stereo[frame * 2] = finiteSample(
-            dryLeft * dryGain + effectLeft * activeWet_);
+            dryLeft * dryGain + effectLeft * activeWet_ * effectReturnGain);
         stereo[frame * 2 + 1] = finiteSample(
-            dryRight * dryGain + effectRight * activeWet_);
+            dryRight * dryGain + effectRight * activeWet_ * effectReturnGain);
     }
 
 }
