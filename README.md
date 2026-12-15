@@ -226,3 +226,7 @@ Performance Mode Portamento still has a Yamaha documentation mismatch: the Owner
 ## New Yamaha MAME references (MDK.CAB)
 
 MDK.CAB's MAME 0.289 catalogue exposed additional useful Yamaha comparison machines: MU10 (H8/3002 + SWP00), MU50 (H8/3003 + SWP00) and QS300 (two H8/3002 at 16 MHz + SWP00). The QS300 source confirms SCI0 external MIDI routing and uses the same MU50 2×2-MiB SWP00 ROM pair. MU50's MAME BIOS versions v1.02/v1.04/v1.05 are **not** CS1x OS versions. Full ROM hashes, host maps and non-transfer limits are recorded in [docs/MDK_CAB_MAME_YAMAHA_ROM_INDEX.md](docs/MDK_CAB_MAME_YAMAHA_ROM_INDEX.md).
+
+## Wave ROM placeholder diagnostics
+
+Both the Python Wave ROM auditor and the C++ `Cs1xWaveRomSet::audit()` flag wholly uniform images such as 512-KiB all-FF Wave ROM 2 placeholders. This is a warning only, not a dump-authenticity test. The exact IC21 MSM534021B logical organization is 524,288×8 at 5 V per its indexed datasheet record; a related OKI part's package/pinout is not transferred to IC21.
