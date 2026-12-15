@@ -803,7 +803,7 @@ private:
     [loadBundleItem setTarget:self];
     [fileMenu addItem:loadBundleItem];
     NSMenuItem *loadReferenceItem = [[NSMenuItem alloc]
-        initWithTitle:@"Load MU50 Wave ROM1 Reference Bundle…"
+        initWithTitle:@"Load Experimental Reference Runtime Bundle…"
         action:@selector(loadReferenceRuntimeBundle:) keyEquivalent:@"r"];
     [loadReferenceItem setKeyEquivalentModifierMask:
         (NSEventModifierFlagCommand | NSEventModifierFlagOption)];
@@ -1044,7 +1044,7 @@ private:
     if (!_engine->runtimeReady()) {
         [_window setTitle:@"Yamaha CS1x — Audition Tone"];
     } else if (_engine->referenceRuntimeMode()) {
-        [_window setTitle:@"Yamaha CS1x — MU50 Wave1 Reference (Experimental)"];
+        [_window setTitle:@"Yamaha CS1x — Experimental Reference Runtime"];
     } else {
         [_window setTitle:@"Yamaha CS1x — Verified Runtime"];
     }
@@ -1057,7 +1057,7 @@ private:
     [panel setAllowsMultipleSelection:NO];
     [panel setPrompt:allowHypothesis ? @"Load Experimental Reference" : @"Load Verified Runtime"];
     [panel setMessage:allowHypothesis
-        ? @"Choose the MU50 Wave ROM1 reference folder. It uses real Wave1 sample bytes but a hypothesis-only bus map and provisional SWP00 voice controls; it is NOT an authentic CS1x preset."
+        ? @"Choose an experimental RuntimeBundle folder. This mode accepts hypothesis-only cross-model Wave ROM, sample, voice and control maps. It is not an evidence-verified CS1x factory sound set."
         : @"Choose a folder containing runtime.ini and evidence-verified CS1x runtime assets."];
 
     if ([panel runModal] != NSModalResponseOK || [panel URL] == nil)
@@ -1094,7 +1094,7 @@ private:
         alert.alertStyle = NSAlertStyleWarning;
         if (!loaded) {
             alert.messageText = allowHypothesis
-                ? @"Reference Bundle was not activated"
+                ? @"Experimental Reference Bundle was not activated"
                 : @"Runtime Bundle was not activated";
             alert.informativeText = [NSString stringWithUTF8String:
                 (loadError.empty() ? "The selected folder is not a valid runtime bundle."
@@ -1115,8 +1115,8 @@ private:
     NSAlert *alert = [[NSAlert alloc] init];
     if (allowHypothesis) {
         alert.alertStyle = NSAlertStyleWarning;
-        alert.messageText = @"MU50 Wave ROM1 Reference activated";
-        alert.informativeText = @"MIDI channel 1 now plays MU50 XG Bank 0 Program 1 (Grand Piano) through the SWP00 core using the real 4 MiB Wave ROM1 sample data. This is experimental: IC21 is only an unused all-FF placeholder, the CS1x bus decode is assumed, and the 16 SWP00 control bytes are provisional. It is not a complete original CS1x preset.";
+        alert.messageText = @"Experimental Reference Runtime activated";
+        alert.informativeText = @"The selected cross-model/reference Wave ROM, AWM2 sample map and voice zones are active through the shared SWP00 core. Bus placement, root pitch, channel-control bytes, release speeds and effects remain provisional. This is not an evidence-verified CS1x factory sound set.";
     } else {
         alert.messageText = @"CS1x Runtime Bundle activated";
         alert.informativeText = @"The evidence-verified ROM, SWP00 wave-bus map, AWM2 sample map and voice zones are now active.";
