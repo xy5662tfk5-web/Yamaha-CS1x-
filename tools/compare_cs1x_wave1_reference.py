@@ -12,6 +12,8 @@ can additionally be compared byte-for-byte. Wave ROM 2 is audited separately.
 from __future__ import annotations
 
 import argparse
+from collections import Counter
+import math
 import io
 import hashlib
 import json
@@ -296,6 +298,38 @@ def audit_reference_file(path: pathlib.Path) -> dict[str, object]:
     }
 
 
+def byte_distribution_profile(data: bytes) -> dict[str, object]:
+    """Return a compact byte histogram summary without modifying the image."""
+    if not data:
+        raise ValueError("Wave ROM image must not be empty")
+    counts = Counter(data)
+    total = len(data)
+    entropy = -sum(
+        (count / total) * math.log2(count / total)
+        for count in counts.values()
+    )
+    most_common = [
+        {"byte": f"0x{value:02X}", "count": count, "fraction": count / total}
+        for value, count in counts.most_common(8)
+    ]
+    uniform_value = next(iter(counts)) if len(counts) == 1 else None
+    return {
+        "distinct_byte_values": len(counts),
+        "shannon_entropy_bits_per_byte": round(entropy, 6),
+        "zero_byte_count": counts.get(0x00, 0),
+        "ff_byte_count": counts.get(0xFF, 0),
+        "most_common_values": most_common,
+        "uniform_fill_byte": None if uniform_value is None else f"0x{uniform_value:02X}",
+        "uniform_fill_placeholder_suspected": len(counts) == 1,
+        "caution": (
+            "A uniform fill pattern is a strong placeholder/corrupt-dump warning, "
+            "not a proof of origin. Preserve the raw image and inspect the chip/read method."
+            if len(counts) == 1
+            else "Distribution statistics are diagnostic only; a non-uniform image is not thereby verified as an authentic ROM dump."
+        ),
+    }
+
+
 def audit_wave2(path: pathlib.Path, reference_path: pathlib.Path | None = None) -> dict[str, object]:
     if not path.is_file():
         raise FileNotFoundError(f"Wave ROM 2 dump not found: {path}")
@@ -305,16 +339,31 @@ def audit_wave2(path: pathlib.Path, reference_path: pathlib.Path | None = None) 
             f"Wave ROM 2 must be exactly 0x{WAVE2_SIZE:X} bytes; "
             f"got {actual['size_bytes']} bytes"
         )
+    image = path.read_bytes()
+    profile = byte_distribution_profile(image)
+    uniform_fill = profile["uniform_fill_placeholder_suspected"]
     result: dict[str, object] = {
         "file": str(path),
         "chip": {
             "yamaha_part_number": "XS291A00",
             "marking": "MSM534021B",
             "capacity_bytes": WAVE2_SIZE,
+            "organization_words": 524288,
+            "organization_data_bits": 8,
+            "nominal_data_bus_width_bits": 8,
+            "nominal_address_inputs": 19,
+            "read_supply_volts": 5.0,
+            "ttl_compatible": True,
+            "source_note": "OKI MSM534021B datasheet search record; package pinout not inferred here",
         },
         "actual": actual,
+        "content_profile": profile,
         "known_content_hash": None,
-        "identity_status": "size-valid-content-not-yet-catalogued",
+        "identity_status": (
+            "uniform-fill-pattern-placeholder-suspected"
+            if uniform_fill
+            else "size-valid-content-not-yet-catalogued"
+        ),
     }
     if reference_path is not None:
         reference_info = audit_reference_file(reference_path)
