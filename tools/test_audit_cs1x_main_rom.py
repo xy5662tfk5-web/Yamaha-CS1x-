@@ -21,27 +21,44 @@ class MainRomAuditTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "even-length"):
             audit.swap_adjacent_bytes_in_16bit_words(b"abc")
 
-    def test_reset_vector_reports_both_h8_bus_modes(self) -> None:
-        result = audit.decode_reset_vector(b"\x00\x01\x23\x45" + b"\x00")
+    def test_reset_vector_reports_all_four_h8_modes(self) -> None:
+        result = audit.decode_reset_vector(b"\x00\x01\x23\x45")
         self.assertEqual(result["big_endian_u32_candidate"], "0x00012345")
+        self.assertEqual(result["h8_24bit_pc_candidate"], "0x012345")
         self.assertEqual(result["low_20_bit_candidate"], "0x12345")
-        self.assertTrue(result["low_24_bit_value_falls_inside_1mib_range"])
-
-        modes_8 = result["h8_reset_fetch_patterns"]["modes_1_and_3"]
-        self.assertEqual(modes_8["md2_md1_md0"], ["001", "011"])
-        self.assertEqual(modes_8["initial_bus_width_bits"], 8)
-        self.assertEqual(modes_8["initial_abwcr"], "0xFF")
-        self.assertEqual(modes_8["fetch_addresses"],
+        modes = result["all_h8_3002_modes"]
+        self.assertEqual(set(modes), {"1", "2", "3", "4"})
+        self.assertTrue(modes["1"]["reset_pc_fits_address_space"])
+        self.assertTrue(modes["2"]["reset_pc_fits_address_space"])
+        self.assertTrue(modes["3"]["reset_pc_fits_address_space"])
+        self.assertTrue(modes["4"]["reset_pc_fits_address_space"])
+        self.assertEqual(modes["1"]["initial_bus_width_bits"], 8)
+        self.assertEqual(modes["2"]["initial_bus_width_bits"], 16)
+        self.assertEqual(modes["3"]["address_space_bytes"], 0x1000000)
+        self.assertEqual(modes["4"]["address_space_bytes"], 0x1000000)
+        self.assertEqual(modes["1"]["reset_vector_fetch_addresses"],
                          ["0x00000", "0x00001", "0x00002", "0x00003"])
-        self.assertEqual(modes_8["active_data_lanes"], "D15-D8")
+        self.assertEqual(modes["2"]["reset_vector_fetch_addresses"],
+                         ["0x00000", "0x00002"])
+        self.assertIn("ABWCR can select", result["abwcr_note"])
 
-        modes_16 = result["h8_reset_fetch_patterns"]["modes_2_and_4"]
-        self.assertEqual(modes_16["md2_md1_md0"], ["010", "100"])
-        self.assertEqual(modes_16["initial_bus_width_bits"], 16)
-        self.assertEqual(modes_16["initial_abwcr"], "0x00")
-        self.assertEqual(modes_16["fetch_addresses"], ["0x00000", "0x00002"])
-        self.assertEqual(modes_16["word_fetches_if_dump_is_linear_big_endian"],
-                         ["0x0001", "0x2345"])
+    def test_one_megabyte_modes_reject_pc_above_one_megabyte(self) -> None:
+        # Reset vector candidate = 0x00123456; fits 16 MiB, not 1 MiB.
+        vector = b"\x00\x12\x34\x56"
+        mode1 = audit.decode_reset_vector(vector, 1)
+        mode2 = audit.decode_reset_vector(vector, 2)
+        mode3 = audit.decode_reset_vector(vector, 3)
+        mode4 = audit.decode_reset_vector(vector, 4)
+        self.assertFalse(mode1["selected_h8_mode"]["reset_pc_fits_address_space"])
+        self.assertFalse(mode2["selected_h8_mode"]["reset_pc_fits_address_space"])
+        self.assertTrue(mode3["selected_h8_mode"]["reset_pc_fits_address_space"])
+        self.assertTrue(mode4["selected_h8_mode"]["reset_pc_fits_address_space"])
+        self.assertIsNotNone(mode1["selected_h8_mode"]["warning"])
+        self.assertIsNone(mode3["selected_h8_mode"]["warning"])
+
+    def test_invalid_h8_mode_is_rejected(self) -> None:
+        with self.assertRaisesRegex(ValueError, "one of 1, 2, 3 or 4"):
+            audit.decode_reset_vector(b"\x00\x00\x00\x00", 0)
 
     def test_audit_requires_exact_one_mib_size(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -63,22 +80,16 @@ class MainRomAuditTests(unittest.TestCase):
                 audit.swap_adjacent_bytes_in_16bit_words(bytes(image))
             )
 
-            result = audit.audit_main_rom(candidate, reference)
-            self.assertEqual(
-                result["actual_untouched_image"]["size_bytes"],
-                audit.MAIN_ROM_SIZE,
-            )
-            self.assertEqual(
-                result["actual_untouched_image"]["sha256"],
-                audit.digest_bytes(bytes(image))["sha256"],
-            )
+            result = audit.audit_main_rom(candidate, reference, h8_mode=4)
+            self.assertEqual(result["actual_untouched_image"]["size_bytes"],
+                             audit.MAIN_ROM_SIZE)
+            self.assertEqual(result["actual_untouched_image"]["sha256"],
+                             audit.digest_bytes(bytes(image))["sha256"])
             comparison = result["reference_comparison"]
             self.assertFalse(comparison["raw_byte_identical"])
             self.assertTrue(comparison["diagnostic_word_byte_swap_identical"])
-            self.assertEqual(
-                result["identity_status"],
-                "matches-local-reference-after-diagnostic-word-byte-swap",
-            )
+            self.assertEqual(result["identity_status"],
+                             "matches-local-reference-after-diagnostic-word-byte-swap")
             self.assertEqual(candidate.read_bytes(), bytes(image))
 
     def test_reference_must_also_be_one_mib(self) -> None:
