@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   build-au-intel:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - name: Check out repository
@@ -19,6 +19,10 @@ jobs:
           sw_vers
           xcodebuild -version
           cmake --version
+      - name: Enable Rosetta for x86_64 build smoke tests
+        run: |
+          sudo /usr/sbin/softwareupdate --install-rosetta --agree-to-license
+          arch -x86_64 /usr/bin/uname -m | grep -q x86_64
       - name: Configure core and Intel AUv2 target
         run: >-
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -111,7 +115,7 @@ jobs:
         env:
           CS1X_RUNTIME_BUNDLE: ${{ runner.temp }}/cs1x-no-runtime-bundle
         run: |
-          build/cs1x_au_multi_instance_smoke "$PWD/build/CS1x.component"
+          arch -x86_64 build/cs1x_au_multi_instance_smoke "$PWD/build/CS1x.component"
       - name: Verify two simultaneous AU instances with ROM runtime and imported LD_MegaHook
         env:
           CS1X_RUNTIME_BUNDLE: ${{ runner.temp }}/cs1x-au-runtime-fixture
@@ -130,7 +134,7 @@ jobs:
         run: |
           APP_EXE="build/Yamaha CS1x Standalone.app/Contents/MacOS/Yamaha CS1x Standalone"
           LOG="${RUNNER_TEMP}/cs1x-standalone-smoke.log"
-          "$APP_EXE" > "$LOG" 2>&1 &
+          arch -x86_64 "$APP_EXE" > "$LOG" 2>&1 &
           APP_PID=$!
           cleanup() {
             if kill -0 "$APP_PID" 2>/dev/null; then
