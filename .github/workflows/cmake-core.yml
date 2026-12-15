@@ -88,7 +88,7 @@ jobs:
         with:
           toolchain: stable
 
-      - name: Run H8/3003 disassembler tests
+      - name: Test MU50 H8/3003 and generic CS1x H8/3002 disassembler profiles
         run: cargo test --manifest-path tools/cs1x-h8-disasm/Cargo.toml
 
       - name: Test H8 direct-call graph helper
@@ -124,7 +124,7 @@ jobs:
         with:
           toolchain: stable
 
-      - name: Run H8/3003 disassembler tests
+      - name: Test MU50 H8/3003 and generic CS1x H8/3002 disassembler profiles
         run: cargo test --manifest-path tools/cs1x-h8-disasm/Cargo.toml
 
       - name: Build Linux command-line tool
