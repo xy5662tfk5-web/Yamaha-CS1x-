@@ -2,8 +2,8 @@
 """Audit a lawfully obtained Yamaha CS1x IC15 Main ROM dump.
 
 The tool verifies the 1 MiB capacity listed in the CS1x service manual,
-records untouched-image hashes and reports a non-destructive 16-bit
-word-byte-swap diagnostic. It does not emulate or disassemble H8 firmware.
+records untouched-image hashes and reports H8/3002 reset-vector diagnostics.
+It does not emulate or disassemble H8 firmware.
 """
 from __future__ import annotations
 
@@ -14,6 +14,18 @@ import pathlib
 import zlib
 
 MAIN_ROM_SIZE = 0x100000
+H8_3002_MODES = {
+    1: {"md_pins": "001", "address_space_bytes": 0x100000,
+        "initial_bus_width_bits": 8, "initial_abwcr": "0xFF"},
+    2: {"md_pins": "010", "address_space_bytes": 0x100000,
+        "initial_bus_width_bits": 16, "initial_abwcr": "0x00"},
+    3: {"md_pins": "011", "address_space_bytes": 0x1000000,
+        "initial_bus_width_bits": 8, "initial_abwcr": "0xFF"},
+    4: {"md_pins": "100", "address_space_bytes": 0x1000000,
+        "initial_bus_width_bits": 16, "initial_abwcr": "0x00"},
+}
+
+
 def digest_bytes(data: bytes) -> dict[str, str | int]:
     return {
         "size_bytes": len(data),
@@ -33,61 +45,79 @@ def swap_adjacent_bytes_in_16bit_words(data: bytes) -> bytes:
     return bytes(result)
 
 
-def decode_reset_vector(data: bytes) -> dict[str, object]:
-    """Report both H8/3002 reset-vector bus-fetch patterns.
+def decode_reset_vector(
+    data: bytes,
+    h8_mode: int | None = None,
+) -> dict[str, object]:
+    """Report reset-vector interpretation for the four HD6413002 modes.
 
-    The H8/3002 fetches the four-byte reset vector at addresses 0x0000..0x0003.
-    Modes 1/3 fetch four byte-wide values on D15-D8 at addresses 0,1,2,3.
-    Modes 2/4 fetch two 16-bit words on D15-D0 at addresses 0 and 2.
-    The same four logical bytes are shown in both patterns, but the actual
-    CS1x mode straps and ROM-to-data-lane wiring have not yet been verified.
+    The reset vector is four logical bytes at addresses 0x00000..0x00003.
+    Modes 1/3 initially fetch on D15-D8; modes 2/4 initially fetch on D15-D0.
+    Modes 1/2 expose a 1-MiB address space; modes 3/4 expose 16 MiB.
+
+    ABWCR can later select 8- or 16-bit accesses independently per area, so
+    the initial bus width is not a permanent bus-width limitation.
     """
     if len(data) < 4:
         raise ValueError("image is too short to contain the H8 reset vector")
+    if h8_mode is not None and h8_mode not in H8_3002_MODES:
+        raise ValueError("h8_mode must be one of 1, 2, 3 or 4")
+
     raw = data[:4]
     value = int.from_bytes(raw, byteorder="big", signed=False)
     low_20 = value & 0xFFFFF
     low_24 = value & 0xFFFFFF
-    word0 = int.from_bytes(raw[0:2], byteorder="big", signed=False)
-    word1 = int.from_bytes(raw[2:4], byteorder="big", signed=False)
+
+    mode_details: dict[str, object] = {}
+    for mode, spec in H8_3002_MODES.items():
+        details = dict(spec)
+        details["address_space_hex"] = f"0x{spec['address_space_bytes']:X}"
+        details["reset_pc_fits_address_space"] = low_24 < spec["address_space_bytes"]
+        details["reset_vector_fetch_addresses"] = (
+            ["0x00000", "0x00001", "0x00002", "0x00003"]
+            if spec["initial_bus_width_bits"] == 8
+            else ["0x00000", "0x00002"]
+        )
+        details["initial_active_data_lanes"] = (
+            "D15-D8" if spec["initial_bus_width_bits"] == 8 else "D15-D0"
+        )
+        mode_details[str(mode)] = details
+
+    selected_mode = None
+    if h8_mode is not None:
+        spec = H8_3002_MODES[h8_mode]
+        selected_mode = {
+            "mode": h8_mode,
+            **spec,
+            "address_space_hex": f"0x{spec['address_space_bytes']:X}",
+            "reset_pc_fits_address_space": low_24 < spec["address_space_bytes"],
+            "warning": (
+                None if low_24 < spec["address_space_bytes"] else
+                "Reset-vector candidate lies outside the selected H8/3002 address space; "
+                "check dump byte order, EPROM lane wiring and MD2-MD0 strap."
+            ),
+        }
+
     return {
         "raw_bytes_hex": raw.hex().upper(),
         "big_endian_u32_candidate": f"0x{value:08X}",
+        "h8_24bit_pc_candidate": f"0x{low_24:06X}",
         "low_20_bit_candidate": f"0x{low_20:05X}",
-        "low_24_bit_candidate": f"0x{low_24:06X}",
-        "low_24_bit_value_falls_inside_1mib_range": low_24 < MAIN_ROM_SIZE,
-        "h8_reset_fetch_patterns": {
-            "modes_1_and_3": {
-                "md2_md1_md0": ["001", "011"],
-                "address_space": "1 MiB or 16 MiB",
-                "initial_bus_width_bits": 8,
-                "initial_abwcr": "0xFF",
-                "fetch_addresses": ["0x00000", "0x00001", "0x00002", "0x00003"],
-                "active_data_lanes": "D15-D8",
-                "logical_vector_bytes_if_dump_is_linear": [
-                    f"0x{byte:02X}" for byte in raw
-                ],
-                "candidate_pc_if_dump_is_linear_big_endian": f"0x{value:08X}",
-            },
-            "modes_2_and_4": {
-                "md2_md1_md0": ["010", "100"],
-                "address_space": "1 MiB or 16 MiB",
-                "initial_bus_width_bits": 16,
-                "initial_abwcr": "0x00",
-                "fetch_addresses": ["0x00000", "0x00002"],
-                "active_data_lanes": "D15-D0",
-                "word_fetches_if_dump_is_linear_big_endian": [
-                    f"0x{word0:04X}", f"0x{word1:04X}"
-                ],
-                "candidate_pc_if_dump_is_linear_big_endian": f"0x{value:08X}",
-            },
-            "cs1x_mode_strap": "unknown; must determine MD2-MD0 on the actual board",
-        },
+        "all_h8_3002_modes": mode_details,
+        "selected_h8_mode": selected_mode,
+        "cs1x_mode_strap": (
+            f"Mode {h8_mode} selected by caller; must be verified against actual MD2-MD0 board straps."
+            if h8_mode is not None else
+            "Unknown; report all four possibilities and measure MD2-MD0 on the actual board."
+        ),
+        "abwcr_note": (
+            "Initial bus width follows the mode table. ABWCR can select 8-bit or 16-bit "
+            "access independently for each external area after reset."
+        ),
         "caution": (
-            "The byte sequence and big-endian value are diagnostic candidates. "
-            "The H8/3002 has different reset bus cycles in modes 1/3 and 2/4; "
-            "this report does not establish the CS1x MD2-MD0 strap, EPROM byte "
-            "lane wiring, chip-select window or physical ROM offset."
+            "The raw bytes and big-endian value are diagnostic candidates. This report "
+            "does not establish CS1x MD2-MD0 strap, EPROM data-lane wiring, chip-select "
+            "window or physical ROM offset."
         ),
     }
 
@@ -95,6 +125,7 @@ def decode_reset_vector(data: bytes) -> dict[str, object]:
 def audit_main_rom(
     path: pathlib.Path,
     reference_path: pathlib.Path | None = None,
+    h8_mode: int | None = None,
 ) -> dict[str, object]:
     if not path.is_file():
         raise FileNotFoundError(f"CS1x IC15 dump not found: {path}")
@@ -128,10 +159,10 @@ def audit_main_rom(
             "ff_fraction": ff_count / len(image),
             "distinct_byte_values": len(set(image)),
         },
-        "h8_reset_vector": decode_reset_vector(image),
+        "h8_reset_vector": decode_reset_vector(image, h8_mode),
         "diagnostic_16bit_word_byte_swap": {
             "digest": digest_bytes(swapped),
-            "reset_vector": decode_reset_vector(swapped),
+            "reset_vector": decode_reset_vector(swapped, h8_mode),
             "transform": "swap each adjacent byte pair in memory only",
             "caution": (
                 "Diagnostic layout hypothesis only. It does not establish "
@@ -177,12 +208,14 @@ def main() -> int:
                         help="local 1 MiB CS1x IC15 Main ROM dump")
     parser.add_argument("--reference", type=pathlib.Path,
                         help="optional local 1 MiB reference image")
+    parser.add_argument("--h8-mode", type=int, choices=(1, 2, 3, 4),
+                        help="measured HD6413002 mode strap; omit while MD2-MD0 are unknown")
     parser.add_argument("--json", type=pathlib.Path,
                         help="optional path to write the JSON report")
     args = parser.parse_args()
 
     try:
-        report = audit_main_rom(args.rom, args.reference)
+        report = audit_main_rom(args.rom, args.reference, args.h8_mode)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
 
