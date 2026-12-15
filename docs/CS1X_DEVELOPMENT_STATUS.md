@@ -26,7 +26,7 @@ Available build artifacts from that successful run:
 - A native AUv2 host/editor and a Standalone host, both sharing `Cs1xRuntimeSession`.
 - Runtime bundle validation for separately supplied ROM images, wave windows, sample metadata, voice zones, pitch words and SWP00 channel profiles.
 - ROM audit tools and a generic H8/300H disassembler profile prepared for a future 1-MiB CS1x IC15 image.
-- A dedicated `tools/audit_cs1x_main_rom.py` now checks the exact 1-MiB IC15 size, hashes the untouched image, reports H8/3002 8-bit and 16-bit reset-fetch patterns, and creates a non-destructive adjacent-byte-swap comparison. Its eight regression tests pass in CI and are registered in the ROM-audit workflow.
+- A dedicated `tools/audit_cs1x_main_rom.py` checks the exact 1-MiB IC15 size, hashes the untouched image, reports H8/3002 reset-fetch patterns and CS-area windows, and can derive the mode from measured IC11 MD0/MD1/MD2 pin levels. Its expanded 13-test suite passed in ROM-audit workflow run [49588917659](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/49588917659).
 
 ## Sound-fidelity blockers — do not conceal these
 
@@ -56,7 +56,7 @@ See [CS1x H8/3002 mode and reset analysis](CS1X_H8_3002_MODE_AND_RESET_ANALYSIS.
 MAME's current H8/3002 device API exposes `set_mode_a20()` and `set_mode_a24()`; the H8H CPU default is 24-bit address width, and the CS1x MAME machine will call `set_mode_a24()` explicitly once the board's Mode 3/4 strap is confirmed. MAME SWP00 exposes a separate 0x000–0x7FF host register map and a 24-bit Wave ROM interface. The CS1x service-manual CS2 connection and H8 Area 2 mapping make 0x400000 the strong host-window base candidate. No Wave ROM address/CE map has been assigned yet.
 
 Latest automated checks:
-- CS1x IC15 ROM-audit workflow: 9 regression tests passed.
+- CS1x IC15 ROM-audit workflow: 13 regression tests passed, including physical MD strap pin mapping, Mode 3/4 inference, and invalid/partial measurement rejection.
 - C++ core build + CTest: passed on the latest H8 area-map update.
 - H8/3002 generic disassembler profile: Linux build and tests passed.
 - AU Intel and Standalone Intel jobs on the latest documentation-only commits remained queued at the last check; the earlier full AU/Standalone run 49301055073 succeeded.
