@@ -43,6 +43,12 @@ The project is not yet a complete original-sound CS1x emulator. The AU and Stand
 
 A 4-MiB candidate must never be presented as a verified physical IC20 dump. An all-`0xFF` IC21 placeholder must never be treated as the actual Wave ROM 2. MU50/S-YXG50 tables remain cross-model research data and are not promoted into the production CS1x PRE map.
 
+## Latest CS1x host-bus finding (2026-12-15)
+
+The service-manual DM drawing labels the H8/3002 CPU/main-memory bus A0–A19, with IC15 selected by CS0, IC16/IC17 byte lanes controlled by LWR/HWR and RD, and IC9 using CS3/RD/A19. H8/3002 pins A20–A23 are multiplexed with PA4–PA7 and become address outputs only in Modes 3/4. The visible CS1x drawing has not yet established those upper-address nets or the MD2–MD0 strap. Modes 1/2 are therefore the first to investigate, not a confirmed setting. The previously suggested SRAM 0x200000 and SWP00 0x400000 windows are withdrawn as CS1x guesses; no numeric CPU map is committed.
+
+See [CS1x H8/3002 mode and reset analysis](CS1X_H8_3002_MODE_AND_RESET_ANALYSIS.md) and the corrected [MAME driver plan](MAME_CS1X_DRIVER_PLAN.md).
+
 ## Current research documents
 
 - [CS1x fidelity requirements](CS1X_FIDELITY_REQUIREMENTS.md) — model-specific requirements and prohibited substitutions.
