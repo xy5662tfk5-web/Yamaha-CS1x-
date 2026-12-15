@@ -135,3 +135,24 @@ The IC15 audit script now reports:
 - explicit cs1_ce_continuity_verified = false and other unresolved trace fields.
 
 The report never promotes this candidate to a production address map. Tests cover the SRAM capacity/pinout, candidate boundaries, lane write strobes, exact CS1x package pin numbers and the fact that Modes 1/2 do not use this candidate topology.
+
+
+## 8. ABWCR access-width requirements and firmware search signatures
+
+The H8/3002 ABWCR register is at low address 0xFFEC. ABW7..ABW0 correspond to Areas 7..0. A bit value of 0 selects 16-bit access; a bit value of 1 selects 8-bit access. Reset initializes ABWCR to 0xFF in Modes 1/3 and 0x00 in Modes 2/4.
+
+For the candidate hardware:
+- Area 1 (IC16/IC17) is expected to be 16-bit so the two 32Kx8 SRAMs can form a 32K-word x 16-bit even/odd byte pair. This requires ABW1 = 0.
+- Area 2 (IC18 SWP00) is an 8-bit host device connected to H8 D8-D15. An 8-bit Area 2 is a strong bus-width hypothesis, requiring ABW2 = 1. Confirm this by examining firmware or capturing actual bus cycles.
+
+If the firmware changes only ABW1 and ABW2 and leaves all other bits at their reset values, the expected ABWCR candidates are:
+
+| Mode | Reset ABWCR | Changes needed | Candidate value |
+|---:|---:|---|---:|
+| 3 | 0xFF | Clear ABW1; Area 2 already 8-bit | 0xFD |
+| 4 | 0x00 | Area 1 already 16-bit; set ABW2 | 0x04 |
+
+These are **search signatures, not asserted CS1x firmware constants**. In the 1-MiB IC15 dump, look for a write to low address 0xFFEC, track the value and timing, and check for later modifications. ABWCR writes take effect from the next bus cycle, so code can program a new area width and then access that area.
+
+The updated audit tool includes these values under its ABWCR interpretation block, and the tests assert the Area 1 and Area 2 bit requirements.
+
