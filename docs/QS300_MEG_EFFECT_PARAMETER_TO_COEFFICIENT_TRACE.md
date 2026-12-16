@@ -6,7 +6,7 @@ This is a QS300 host-firmware path. It is not the CS1x IC15 firmware and is not 
 
 ## 1. High-level dispatch into the parameter handlers
 
-The part/effect update path begins at `0x02886A`. It reads the current effect-state pointer from RAM `0x60FDB2`, selects a part parameter record from the base `0x60C5AE` using a `0x120`-byte stride, and passes it through the effect-state updater at `0x028DAC`.
+The part/effect update path begins at `0x02886A`. It reads the current effect-state pointer from RAM `0x60FDB2`, selects a part parameter record from the base `0x60C5AE` using a `0x120`-byte stride, and calls `0x028DAC`. That helper compares part-record bytes at offsets `0x69` and `0x6B` with the current global working values at `0x600364` and `0x600367`; it copies changed bytes and returns a non-zero change marker when either value changes. On a changed state, the caller enters the slot-B update path at `0x02895A`; when unchanged, it enters the smoothing continuation at `0x02895E` using the current target in `0x600371`.
 
 The two effect-slot dispatchers use selector bytes stored in that part/state record:
 
