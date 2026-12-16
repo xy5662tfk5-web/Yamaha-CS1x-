@@ -164,7 +164,7 @@ The H8 update dispatcher at `0x022DFE/0x0232EA` routes selected parameter indice
 | 1 LFO Frequency | `0x6002A5` | `0x01F52E` → `0x027732` | scalar LUT `0x6E6D4`, index `0x77` | exact 128-value LUT and coefficient index |
 | 2 LFO / AM Depth | `0x6002A7` | `0x01F5FE` → `0x027732` | `0x72F86/89/8C/8E` → indices `0x75/85/95/A5` | exact linear conversion and four destinations |
 | 3 PM Depth (Tremolo) | `0x6002A8` | `0x01BCFE` → `0x027732` | `0x73057/0x73056` → indices `0xAF/AB` | exact centered 10-bit conversion and two destinations |
-| 4 phase/offset path | `0x6002AA` | `0x01BD76` → `0x027908` | LUT `0x6F0FE`; offset indices `0x3A,28,29,33,34,3B,2D,2E,38,39` | LUT and destination map; final offsets require live `0x6001E4` RAM |
+| 4 generic phase/offset path (not listed for Rotary/Tremolo) | `0x6002AA` | `0x01BD76` → `0x027908` | LUT `0x6F0FE`; offset indices `0x3A,28,29,33,34,3B,2D,2E,38,39` | LUT and destination map; final offsets require live `0x6001E4` RAM |
 | 6/7 EQ Low Freq/Gain | `0x6002AF/0x6002B1` | `0x01BEBC` → `0x01FE62` → `0x0277A6` | source map `0x72F34`, destination `0x72F3A` → `0x99/98/9A` | source/destination groups; converter's internal lookup path remains to be isolated |
 | 8/9 EQ High Freq/Gain | `0x6002B3/0x6002B5` | `0x01BEBC` → `0x01FE62` → `0x0277A6` | source map `0x72F37`, destination `0x72F3D` → `0x9C/9B/9D` | source/destination groups; converter's internal lookup path remains to be isolated |
 | 10 Wet/Dry | `0x6002B6` | `0x02569A` | LUT `0x6EEFA` (129 words), destinations `0xB2/B4/B5/B8/B9/BB` | complementary LUT lookups; final words depend on `0x01BE72/0x01BE2A`, `0x60004C/4F` and Input Mode |
@@ -186,13 +186,13 @@ The same word is written to constant indices `0x75`, `0x85`, `0x95`, and `0xA5`.
 ```text
 delta16 = uint16(parameter - 0x40)
 product16 = uint16(delta16 * 0x7D)
-coefficient = (int16(product16) >> 4) & 0x03FF
+product16 = uint16(delta16 * 0x7D)\ncoefficient = (int16(product16) >> 4) & 0x03FF
 ```
 
 The resulting word is written to constant indices `0xAF` and `0xAB`. For inputs 0, 64, and 127, the outputs are `0x020C`, `0x0000`, and `0x01EC`.
 
-**Parameter 4 (phase/offset path):** `0x6F0FE` is a 128-word lookup table; `0x01BD76` scales a selected word by `0x468F) and shifts right by 12. The firmware then combines that phase value with base words in live offset RAM at `0x6001E4` and commits the groups through `0x027908`. The extractor reports the lookup and the register-index map, but deliberately does not invent the missing base RAM words.
+**Parameter 4 (generic phase/offset path):** This branch exists in the shared Variation parameter dispatcher but Parameter 4 is not listed in the Rotary Speaker or Tremolo parameter tables; do not assume it is active for those two algorithms.  `0x6F0FE` is a 128-word lookup table; `0x01BD76` scales a selected word by `0x468F) and shifts right by 12. The firmware then combines that phase value with base words in live offset RAM at `0x6001E4` and commits the groups through `0x027908`. The extractor reports the lookup and the register-index map, but deliberately does not invent the missing base RAM words.
 
-**Parameter 10 (Wet/Dry):** `0x02569A` reads the 129-word table at `0x6EEFA` twice, using indices `128 - WetDry` and `WetDry`. The resulting words pass through `0x01BE72) and `0x01BE2A` and are written to six Variation constants. Those final coefficients depend on the active input mode and global state; the table words alone are not a complete wet/dry profile.
+**Parameter 10 (Wet/Dry):** `0x02569A` reads the 129-word table at `0x6EEFA` twice, first using index `128 - WetDry`, then `WetDry`. The resulting words pass through `0x01BE72) and `0x01BE2A` and are written to six Variation constants. Those final coefficients depend on the active input mode and global state; the table words alone are not a complete wet/dry profile.
 
 The extractor now reports all these static paths and can calculate the parameter 1, 2, 3, and 4 intermediate words, plus the two parameter 10 LUT words. It still does not emit a complete 64-offset/192-constant MEG image.
