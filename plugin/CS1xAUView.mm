@@ -3,6 +3,7 @@
 #import <AudioToolbox/AudioToolbox.h>
 #import <AudioToolbox/MusicDevice.h>
 #import <AudioUnit/AUCocoaUIView.h>
+#include "cs1x/midi_keyboard_state.hpp"
 
 #include <map>
 #include <string>
@@ -35,6 +36,36 @@
 - (void)evaluateJavaScript:(NSString *)script {
     if (self.webView == nil || script == nil) return;
     [self.webView evaluateJavaScript:script completionHandler:nil];
+}
+
+- (void)sendKeyboardState {
+    if (self.audioUnit == nullptr || self.webView == nil) return;
+    cs1x::AudioUnitKeyboardStateSnapshot snapshot{};
+    UInt32 size = sizeof(snapshot);
+    const OSStatus status = AudioUnitGetProperty(
+        self.audioUnit,
+        static_cast<AudioUnitPropertyID>(
+            cs1x::kAudioUnitKeyboardStateProperty),
+        kAudioUnitScope_Global, 0, &snapshot, &size);
+    if (status != noErr || size != sizeof(snapshot)) return;
+
+    NSMutableArray *activeNotes = [NSMutableArray array];
+    for (std::uint32_t note = 0; note < 128; ++note) {
+        const bool active =
+            (snapshot.noteBits[note / 64U] &
+             (std::uint64_t{1} << (note % 64U))) != 0;
+        if (active) [activeNotes addObject:@(note)];
+    }
+    NSError *error = nil;
+    NSData *data = [NSJSONSerialization dataWithJSONObject:activeNotes
+                                                   options:0 error:&error];
+    if (data == nil) return;
+    NSString *json = [[NSString alloc] initWithData:data
+                                           encoding:NSUTF8StringEncoding];
+    if (json == nil) return;
+    NSString *script = [NSString stringWithFormat:
+        @"window.cs1xSetMidiKeyState(%@);", json];
+    [self evaluateJavaScript:script];
 }
 
 - (void)sendPerformanceStatus {
@@ -249,7 +280,9 @@
     NSDictionary *payload = (NSDictionary *)message.body;
     NSString *kind = payload[@"kind"];
 
-    if ([kind isEqualToString:@"ready"]) {
+    if ([kind isEqualToString:@"keyboardStateRequest"]) {
+        [self sendKeyboardState];
+    } else if ([kind isEqualToString:@"ready"]) {
         [self sendPerformanceCatalog];
     } else if ([kind isEqualToString:@"performancePreset"]) {
         [self selectPerformanceBank:[payload[@"bank"] intValue]
