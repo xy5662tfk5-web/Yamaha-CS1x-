@@ -1,7 +1,12 @@
 from __future__ import annotations
 import importlib.util
 import pathlib
+import tempfile
 import unittest
+import hashlib
+import zlib
+import zipfile
+from unittest.mock import patch
 
 SCRIPT = pathlib.Path(__file__).with_name("build_qs300_sample_map.py")
 SPEC = importlib.util.spec_from_file_location("build_qs300_sample_map", SCRIPT)
@@ -24,6 +29,83 @@ def descriptor(*, format_code=2, control_low=0, attack=10, loop=20,
 
 
 class Qs300SampleMapTest(unittest.TestCase):
+    def _mame_fixture(self):
+        first = b"A" * 16
+        second = b"B" * 16
+        combined = first + second
+        patches = (
+            patch.object(M, "WAVE_CHIP_SIZE", 16),
+            patch.object(M, "WAVE_SIZE", 32),
+            patch.object(M, "WAVE_CHIP_CRC32", (
+                zlib.crc32(first) & 0xFFFFFFFF,
+                zlib.crc32(second) & 0xFFFFFFFF,
+            )),
+            patch.object(M, "WAVE_CHIP_SHA1", (
+                hashlib.sha1(first).hexdigest(),
+                hashlib.sha1(second).hexdigest(),
+            )),
+            patch.object(M, "WAVE_CRC32", zlib.crc32(combined) & 0xFFFFFFFF),
+            patch.object(M, "WAVE_SHA1", hashlib.sha1(combined).hexdigest()),
+        )
+        return first, second, combined, patches
+
+    def test_all_mame_pair_variants_load_sequentially(self):
+        first, second, combined, patches = self._mame_fixture()
+        for layout in M.MAME_PAIR_LAYOUTS:
+            with self.subTest(layout=layout["layout_id"]), tempfile.TemporaryDirectory() as temp:
+                archive_path = pathlib.Path(temp) / "mame-romset.zip"
+                with zipfile.ZipFile(archive_path, "w") as archive:
+                    archive.writestr(layout["members"][0], first)
+                    archive.writestr(layout["members"][1], second)
+                with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5]:
+                    wave, metadata = M.load_wave_rom_pair(archive_path)
+                self.assertEqual(wave, combined)
+                self.assertEqual(metadata["layout_id"], layout["layout_id"])
+                self.assertEqual(metadata["region_declaration"], layout["region_declaration"])
+                self.assertEqual(metadata["assembly"],
+                                 "two 2-MiB ROM_LOAD files, sequential; no byte interleave")
+
+    def test_mu10_single_combined_rom_variant(self):
+        _, _, combined, patches = self._mame_fixture()
+        with tempfile.TemporaryDirectory() as temp:
+            archive_path = pathlib.Path(temp) / "mu10.zip"
+            with zipfile.ZipFile(archive_path, "w") as archive:
+                archive.writestr("xr709a0.ic11", combined)
+            with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5]:
+                wave, metadata = M.load_wave_rom_pair(archive_path)
+            self.assertEqual(wave, combined)
+            self.assertEqual(metadata["layout_id"], "mu10")
+            self.assertEqual(metadata["assembly"], "single 4-MiB ROM_LOAD image")
+
+    def test_raw_combined_mame_region_is_accepted(self):
+        _, _, combined, patches = self._mame_fixture()
+        with tempfile.TemporaryDirectory() as temp:
+            image = pathlib.Path(temp) / "swp00.bin"
+            image.write_bytes(combined)
+            with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5]:
+                wave, metadata = M.load_wave_rom_pair(image)
+            self.assertEqual(wave, combined)
+            self.assertEqual(metadata["layout_id"], "raw_swp00_region")
+
+    def test_partial_pair_and_wrong_fingerprint_are_rejected(self):
+        first, second, combined, patches = self._mame_fixture()
+        layout = M.MAME_PAIR_LAYOUTS[0]
+        with tempfile.TemporaryDirectory() as temp:
+            archive_path = pathlib.Path(temp) / "partial.zip"
+            with zipfile.ZipFile(archive_path, "w") as archive:
+                archive.writestr(layout["members"][0], first)
+            with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5]:
+                with self.assertRaisesRegex(M.SampleBuildError, "complete MAME SWP00"):
+                    M.load_wave_rom_pair(archive_path)
+
+            wrong_path = pathlib.Path(temp) / "wrong.zip"
+            with zipfile.ZipFile(wrong_path, "w") as archive:
+                archive.writestr(layout["members"][0], first)
+                archive.writestr(layout["members"][1], b"C" * len(second))
+            with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5]:
+                with self.assertRaisesRegex(M.SampleBuildError, "fingerprint mismatch"):
+                    M.load_wave_rom_pair(wrong_path)
+
     def test_all_four_format_footprints(self):
         expected = {0: (980, 62), 1: (984, 48), 2: (990, 31), 3: (991, 30)}
         for code, (start, length) in expected.items():
