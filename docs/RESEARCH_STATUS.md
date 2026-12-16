@@ -1,6 +1,6 @@
 # Research status
 
-Last updated: 2026-12-01
+Last updated: 2026-12-16
 
 ## Project target
 
@@ -569,3 +569,15 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - Reusable methods are controlled one-variable experiments, logic/bus correlation, differential tests against hardware, audio-level validation (including DC offset and loop continuity), and profiling before optimization.
 - JP-specific DSP architecture, opcodes, SuperSaw constants, sample rate and four-DSP schedule are explicitly excluded from CS1x technical facts.
 - The method supports the current IC15 → PRE selector → AWM2 element/sample metadata recovery path; it does not replace the missing physical IC15/IC20/IC21 evidence.
+
+
+### QS300 effect parameter → native MEG coefficient trace (2026-12-16)
+
+- Added a firmware-derived trace from the per-part effect state to QS300 MEG coefficients. The updater at H8 address `0x02886A` uses a per-part record stride of `0x120` bytes. The state-change helper `0x028DAC` compares record offsets `0x69/0x6B` against working RAM `0x600364/0x600367`.
+- The target effect-depth helper `0x0289F4` calculates a target in `0x600371`; the current value at `0x600370` is stepped toward that target before the effect handler runs.
+- Internal handler selector byte `0x45` enters `0x028AEE` and runs four four-word coefficient groups via `0x01FD02`. Selector byte `0x46` enters `0x028B34` and runs two groups via `0x01F980`. Their user-facing Variation/Reverb/Chorus type names have not yet been mapped.
+- Added `tools/extract_qs300_meg_effect_parameter_maps.py` and tests. It extracts the 128-word scalar LUT at ROM `0x6E6D4`, destination coefficient index `0x77` (SWP00 constant `0x2EE`), and the four MEG constant-index groups at `0x72F97..0x72FA6`.
+- The scalar LUT values are strictly monotonic from `0x0000` to `0x0376`. This is a confirmed ROM lookup table, not a complete MEG coefficient image.
+- Added official Yamaha QS300 Sound Lists and MIDI Data supplement as a comparison source. The H8's internal `0x45/0x46` selectors are deliberately kept separate from Yamaha's documented effect-type identifiers until their conversion is traced.
+- **Remaining:** runtime coefficient RAM at `0x600064` and the full 64-offset/192-constant image for a known QS300 effect state are not yet extracted. The existing CS1x MEG calibration loader remains DumpVerified-only; no QS300 effect profile is installed into CS1x.
+- Trace note: [QS300 MEG effect parameter-to-coefficient trace](QS300_MEG_EFFECT_PARAMETER_TO_COEFFICIENT_TRACE.md).
