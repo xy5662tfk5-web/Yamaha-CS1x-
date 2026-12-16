@@ -217,3 +217,12 @@ The CS1x IC21 reverse-engineering dossier inventories all MAME SWP00 Wave ROM se
 A Wave1-only bundle is valid when `wave_rom_2=NO_DUMP` and no wave2 bus window is declared. The RuntimeSession reports IC21 as not loaded. If a WaveBusMap declares a wave2 window while IC21 is absent, bundle loading fails instead of reading a fake all-0xFF ROM.
 
 See [CS1x IC21 reverse engineering and dump plan](CS1X_IC21_REVERSE_ENGINEERING_AND_DUMP.md), [PRE12 drum-kit / IC21 hypothesis](CS1X_PRE12_DRUMKIT_IC21_HYPOTHESIS.md), and [Wave2 MSM534021B dossier](CS1X_WAVE2_MSM534021B_DOSSIER.md).
+
+
+## MAME SWP00 Wave ROM variants
+
+The QS300 reference builder no longer requires the exact QS300 ZIP member names for the waveform region. It accepts MAME-verified content from QS300/EOS B900, MU50, MU10, DB50XG or DB60XG/XR385 ROM-set layouts, plus a raw 4-MiB MAME SWP00 region image. All accepted variants are fingerprint-checked and produce the same canonical 4-MiB `wave1.bin`. See [MAME SWP00 Wave ROM variants](MAME_SWP00_WAVE_ROM_VARIANTS.md).
+
+QS300 remains the source of the 1,141-entry AWM2 directory and 16-byte descriptor format. The alternate model ROM archives are used only as interchangeable sources of the byte-identical sound region; their CPU firmware and host bus maps are not imported into the CS1x runtime.
+
+The QS300 reference bundle now sets Wave ROM2 to `NO_DUMP` and creates no placeholder file. The RuntimeSession already accepts that optional state. Do not substitute an all-`0xFF` file for the missing IC21 dump.
