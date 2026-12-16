@@ -52,6 +52,7 @@ class Qs300ReferenceBundleTest(unittest.TestCase):
         self.assertEqual(len(record), 317)
         self.assertEqual(record[0], 0xF0)
         self.assertEqual(record[-1], 0xF7)
+        self.assertEqual(record[9:17], b"GrandTes")
 
     def test_bank_and_program_selectors_are_encoded_in_first_layer(self):
         record = MODULE.make_performance_record("GrandTest", 3, 4)
