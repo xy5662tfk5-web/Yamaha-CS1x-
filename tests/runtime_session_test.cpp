@@ -669,8 +669,7 @@ int main() {
         assert(legacyMu50Session->isPerformanceSlotAvailable(0, slot));
 
     // Notes on both sides of old C4/note-64 must enter the dispatcher after
-    // the runtime loader migrates the old bundle; test extreme MIDI endpoints
-    // as well so a hidden single-note clamp cannot survive.
+    // the runtime loader migrates the old bundle.
     for (const std::uint8_t note : {std::uint8_t{60}, std::uint8_t{63},
                                    std::uint8_t{65}, std::uint8_t{67}}) {
         assert(legacyMu50Session->enqueueMidiAtFrameOffset(
@@ -680,10 +679,10 @@ int main() {
         assert(acceptedLegacyNote.status == Swp00MidiBlockStatus::Rendered);
         assert(acceptedLegacyNote.eventsProcessed == 1);
         assert(acceptedLegacyNote.rejectedEvents == 0);
-        assert(legacyMu50Session.enqueueMidiAtFrameOffset(
+        assert(legacyMu50Session->enqueueMidiAtFrameOffset(
             0x80, note, 0, 12) == Swp00HostInputStatus::Accepted);
         const auto releasedLegacyNote =
-            legacyMu50Session.renderInterleaved(output.data(), 64);
+            legacyMu50Session->renderInterleaved(output.data(), 64);
         assert(releasedLegacyNote.status == Swp00MidiBlockStatus::Rendered);
         assert(releasedLegacyNote.eventsProcessed == 1);
         assert(releasedLegacyNote.rejectedEvents == 0);
