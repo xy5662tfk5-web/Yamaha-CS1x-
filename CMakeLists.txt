@@ -329,6 +329,7 @@ if(CS1X_BUILD_AU)
     add_executable(cs1x_au_multi_instance_smoke
         tools/au_multi_instance_smoke.cpp)
     target_compile_features(cs1x_au_multi_instance_smoke PRIVATE cxx_std_17)
+    target_include_directories(cs1x_au_multi_instance_smoke PRIVATE include)
     target_link_libraries(cs1x_au_multi_instance_smoke PRIVATE
         "${AUDIOTOOLBOX_FRAMEWORK}"
         "${AUDIOUNIT_FRAMEWORK}"
