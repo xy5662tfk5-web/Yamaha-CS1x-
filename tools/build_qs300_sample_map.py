@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Convert QS300 AWM2 descriptors to the shared SWP00 Awm2SampleRecord PSV.
 
-The input directory JSON is produced by extract_qs300_awm2_tables.py. This
-converter verifies the ordered QS300 4-MiB Wave ROM pair, reproduces SWP00
-read footprints for all four formats, validates each span against the actual
-4-MiB image, and exports metadata only. Evidence remains hypothesis for a
-CS1x runtime because CS1x IC20/IC21 bus wiring has not been proven.
+The input directory JSON is produced by extract_qs300_awm2_tables.py. The
+sample ROM may come from any MAME-known SWP00 layout (QS300/EOS B900, MU50,
+MU10, DB50XG or DB60XG). The converter reproduces SWP00 read footprints for
+all four formats and validates every span against the verified 4-MiB region.
+CS1x physical IC20/IC21 bus wiring remains a separate evidence question.
 """
 from __future__ import annotations
 import argparse
@@ -303,7 +303,7 @@ def build_sample_map(directory: dict, wave_rom: bytes) -> tuple[str, dict]:
     if directory.get("status") != "QS300 SubCPU AWM2 directory extracted":
         raise SampleBuildError("Input JSON is not a QS300 SubCPU AWM2 directory report")
     if len(wave_rom) != WAVE_SIZE:
-        raise SampleBuildError("Wave ROM reference must be exactly 4 MiB")
+        raise SampleBuildError("MAME SWP00 Wave ROM region must be exactly 4 MiB")
 
     lines = [
         "# QS300 SubCPU AWM2 descriptor map; generated metadata only.",
@@ -340,7 +340,7 @@ def build_sample_map(directory: dict, wave_rom: bytes) -> tuple[str, dict]:
             sid = f"qs300-sample-{index:04d}"
             note = (
                 f"QS300 xq056e0.ic09 descriptor {index}, Wave Number {wave_number}; "
-                "QS300 Wave ROM pair xq057c0.ic10+xq058c0.ic11; "
+                "MAME SWP00 Wave ROM region content-verified across QS300/MU50/MU10/DB50XG/DB60XG layouts; "
                 "descriptor sample span validated; hypothesis for CS1x bus"
             )
             lines.append("|".join([
@@ -396,7 +396,7 @@ def build_sample_map(directory: dict, wave_rom: bytes) -> tuple[str, dict]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory_json", type=pathlib.Path)
-    parser.add_argument("qs300_zip", type=pathlib.Path)
+    parser.add_argument("wave_rom_source", type=pathlib.Path, help="MAME SWP00 ROM-set ZIP or raw 4-MiB region image")
     parser.add_argument("--samples-psv", type=pathlib.Path, required=True)
     parser.add_argument("--json-out", type=pathlib.Path, required=True)
     args = parser.parse_args()
