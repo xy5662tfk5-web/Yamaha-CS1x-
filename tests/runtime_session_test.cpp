@@ -660,23 +660,23 @@ int main() {
     writeText(legacyMu50Root / "voices.psv",
         "# complete MU50 Bank 0 voice fixture for legacy key-window migration test\n" +
         legacyVoiceRecords);
-    Cs1xRuntimeSession legacyMu50Session;
-    assert(legacyMu50Session.loadBundleDirectory(
+    auto legacyMu50Session = std::make_unique<Cs1xRuntimeSession>();
+    assert(legacyMu50Session->loadBundleDirectory(
         legacyMu50Root.string(), true, &error));
-    assert(legacyMu50Session.ready());
-    assert(legacyMu50Session.performanceBankCount() == 1);
+    assert(legacyMu50Session->ready());
+    assert(legacyMu50Session->performanceBankCount() == 1);
     for (std::size_t slot = 0; slot < 128; ++slot)
-        assert(legacyMu50Session.isPerformanceSlotAvailable(0, slot));
+        assert(legacyMu50Session->isPerformanceSlotAvailable(0, slot));
 
     // Notes on both sides of old C4/note-64 must enter the dispatcher after
     // the runtime loader migrates the old bundle; test extreme MIDI endpoints
     // as well so a hidden single-note clamp cannot survive.
     for (const std::uint8_t note : {std::uint8_t{60}, std::uint8_t{63},
                                    std::uint8_t{65}, std::uint8_t{67}}) {
-        assert(legacyMu50Session.enqueueMidiAtFrameOffset(
+        assert(legacyMu50Session->enqueueMidiAtFrameOffset(
             0x90, note, 100, 8) == Swp00HostInputStatus::Accepted);
         const auto acceptedLegacyNote =
-            legacyMu50Session.renderInterleaved(output.data(), 64);
+            legacyMu50Session->renderInterleaved(output.data(), 64);
         assert(acceptedLegacyNote.status == Swp00MidiBlockStatus::Rendered);
         assert(acceptedLegacyNote.eventsProcessed == 1);
         assert(acceptedLegacyNote.rejectedEvents == 0);
