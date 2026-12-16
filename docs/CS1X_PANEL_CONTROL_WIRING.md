@@ -49,3 +49,33 @@ Assign 1 selector. The Cocoa view reads current AU parameter values outside the
 render callback. Standalone uses its atomic parameter snapshot and the same
 panel-event queue. No new automatable parameter IDs are inserted, preserving
 existing Logic automation IDs.
+
+## Assign 1 selector values
+
+The selector is a 0..29 indexed AU parameter and is shown with named values in
+Logic's parameter list as well as in the shared editor's knob tooltip:
+
+| Value | Assign 1 destination |
+|---:|---|
+| 0 | Off |
+| 1 | Performance Level |
+| 2 | Arpeggiator Tempo |
+| 3 | Arpeggiator Type |
+| 4 | Arpeggiator Subdivision |
+| 5–12 | Modulation wheel, pitch-bend, foot-controller and portamento controls |
+| 13 | FEG Decay Time |
+| 14 | AEG Decay Time |
+| 15 | Chorus-to-Reverb Send |
+| 16 | Variation Control (not yet mapped) |
+| 17 | Combined Reverb/Chorus Send |
+| 18–22 | Chorus Send, Reverb Send, Pan, LFO Speed, LFO Pitch Modulation |
+| 23 | Vibrato Delay (not yet mapped) |
+| 24–25 | LFO Amplitude and Filter Modulation |
+| 26–27 | FEG Attack and Sustain |
+| 28 | FEG Velocity Sensitivity (not yet mapped) |
+| 29 | Oscillator Pitch (read-only) |
+
+The current implementation preserves and applies the destinations implemented
+by `Cs1xPanelBinding::applyAssign1Value`. The entries marked not mapped remain
+visible so a Performance file's selector value is not misrepresented, but
+selecting them does not invent a parameter transfer.

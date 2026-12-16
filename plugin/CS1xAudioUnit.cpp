@@ -245,9 +245,11 @@ public:
         std::memset(&info, 0, sizeof(info));
         info.flags = kAudioUnitParameterFlag_IsReadable |
                      kAudioUnitParameterFlag_IsWritable;
-        if (parameter == kWaveform || parameter == kDspPreview)
+        if (parameter == kWaveform || parameter == kDspPreview ||
+            parameter == kAssignSelector)
             info.flags |= kAudioUnitParameterFlag_ValuesHaveStrings;
-        info.unit = (parameter == kWaveform || parameter == kDspPreview)
+        info.unit = (parameter == kWaveform || parameter == kDspPreview ||
+                     parameter == kAssignSelector)
             ? kAudioUnitParameterUnit_Indexed
             : kAudioUnitParameterUnit_Generic;
         info.minValue = 0.0f;
@@ -321,6 +323,43 @@ public:
         CFArrayRef* outStrings) override {
         if (scope != kAudioUnitScope_Global || outStrings == nullptr)
             return Base::GetParameterValueStrings(scope, parameter, outStrings);
+        if (parameter == kAssignSelector) {
+            const void* labels[] = {
+                CFSTR("Off"),
+                CFSTR("Performance Level"),
+                CFSTR("Arpeggiator Tempo"),
+                CFSTR("Arpeggiator Type"),
+                CFSTR("Arpeggiator Subdivision"),
+                CFSTR("MW Filter Control"),
+                CFSTR("MW LFO Pitch Depth"),
+                CFSTR("MW LFO Filter Depth"),
+                CFSTR("Pitch Bend Control"),
+                CFSTR("Foot Filter Control"),
+                CFSTR("Foot LFO Filter Depth"),
+                CFSTR("Foot Variation Depth"),
+                CFSTR("Portamento Time"),
+                CFSTR("FEG Decay Time"),
+                CFSTR("AEG Decay Time"),
+                CFSTR("Chorus to Reverb Send"),
+                CFSTR("Variation Control (not mapped)"),
+                CFSTR("Combined Reverb/Chorus Send"),
+                CFSTR("Chorus Send"),
+                CFSTR("Reverb Send"),
+                CFSTR("Pan"),
+                CFSTR("LFO Speed"),
+                CFSTR("LFO Pitch Modulation"),
+                CFSTR("Vibrato Delay (not mapped)"),
+                CFSTR("LFO Amplitude Modulation"),
+                CFSTR("LFO Filter Modulation"),
+                CFSTR("FEG Attack"),
+                CFSTR("FEG Sustain"),
+                CFSTR("FEG Velocity Sensitivity (not mapped)"),
+                CFSTR("Oscillator Pitch (read-only)")
+            };
+            *outStrings = CFArrayCreate(
+                kCFAllocatorDefault, labels, 30, &kCFTypeArrayCallBacks);
+            return *outStrings != nullptr ? noErr : kAudioUnitErr_InvalidPropertyValue;
+        }
         if (parameter == kDspPreview) {
             const void* labels[] = {CFSTR("Off"), CFSTR("Room Preview"),
                                     CFSTR("Hall Preview"),

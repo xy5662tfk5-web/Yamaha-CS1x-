@@ -214,8 +214,21 @@ body.settings-open #host-settings-panel{display:flex}
   const parameterLabels = new Map([
     [0,'Master Volume'],[1,'Attack'],[2,'Release'],[4,'Cutoff'],
     [5,'Resonance'],[6,'Assign 1 Data'],[7,'Assign 2 Data'],
-    [8,'Assign 1 Parameter Selector']
+    [8,'Assign 1 Target']
   ]);
+  const assign1Targets = [
+    'Off','Performance Level','Arpeggiator Tempo','Arpeggiator Type',
+    'Arpeggiator Subdivision','MW Filter Control','MW LFO Pitch Depth',
+    'MW LFO Filter Depth','Pitch Bend Control','Foot Filter Control',
+    'Foot LFO Filter Depth','Foot Variation Depth','Portamento Time',
+    'FEG Decay Time','AEG Decay Time','Chorus to Reverb Send',
+    'Variation Control (not mapped)','Combined Reverb/Chorus Send',
+    'Chorus Send','Reverb Send','Pan','LFO Speed',
+    'LFO Pitch Modulation','Vibrato Delay (not mapped)',
+    'LFO Amplitude Modulation','LFO Filter Modulation','FEG Attack',
+    'FEG Sustain','FEG Velocity Sensitivity (not mapped)',
+    'Oscillator Pitch (read-only)'
+  ];
   function updateDialVisual(control,id,value) {
     const maximum = parameterMaximum(id);
     const normalized = clamp(Math.round(Number(value)||0),0,maximum);
@@ -224,8 +237,11 @@ body.settings-open #host-settings-panel{display:flex}
     control.setAttribute('aria-valuemin','0');
     control.setAttribute('aria-valuemax',String(maximum));
     control.setAttribute('aria-valuenow',String(normalized));
-    control.title = (parameterLabels.get(id)||'Panel control')+
-      ': '+normalized+' / '+maximum;
+    const detail = id === 8 ? assign1Targets[normalized] : null;
+    const label = parameterLabels.get(id)||'Panel control';
+    const valueText = detail || (normalized+' / '+maximum);
+    control.setAttribute('aria-valuetext',valueText);
+    control.title = label + ': ' + valueText;
     values.set(id,normalized);
   }
   window.cs1xSetPanelParameterState = state => {
