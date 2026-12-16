@@ -87,18 +87,23 @@ Cs1xPanelBinding::Cs1xPanelBinding(
 }
 
 void Cs1xPanelBinding::setMode(Cs1xPanelMode mode) noexcept {
+    const bool changed = mode_ != mode;
     mode_ = mode;
     panelModeForUi_.store(mode, std::memory_order_release);
     if (mode == Cs1xPanelMode::Performance || mode == Cs1xPanelMode::Multi) {
         audioMode_.store(mode, std::memory_order_release);
-        auto offset = selectedDataParameterOffset_.load(std::memory_order_relaxed);
-        if (mode == Cs1xPanelMode::Performance && offset == 0x18) offset = 19;
-        if (mode == Cs1xPanelMode::Multi && offset == 19) offset = 0x1a;
+        const auto offset = changed
+            ? static_cast<std::uint8_t>(
+                  mode == Cs1xPanelMode::Performance ? 19 : 0x1a)
+            : selectedDataParameterOffset_.load(std::memory_order_relaxed);
         selectedDataParameterOffset_.store(offset, std::memory_order_release);
         if (mode == Cs1xPanelMode::Performance)
-            selectedDataParameterValue_.store(layerFieldValue(baseLayers_[selectedLayer_], offset), std::memory_order_release);
+            selectedDataParameterValue_.store(
+                layerFieldValue(baseLayers_[selectedLayer_], offset),
+                std::memory_order_release);
         else if (const auto* part = multi_.findPart(selectedPart_))
-            selectedDataParameterValue_.store(part->raw()[offset], std::memory_order_release);
+            selectedDataParameterValue_.store(
+                part->raw()[offset], std::memory_order_release);
     }
 }
 
