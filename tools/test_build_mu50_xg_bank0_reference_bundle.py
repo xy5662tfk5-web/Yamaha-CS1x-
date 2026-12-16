@@ -123,7 +123,7 @@ class Mu50XgBank0BuilderTests(unittest.TestCase):
 
             self.assertIn("\n", runtime)
             self.assertIn("format=CS1X_RUNTIME_BUNDLE_V3\n", runtime)
-            self.assertFalse((output / "Install-MU50-Wave-ROM1-Reference.command").read_text(encoding="utf-8").startswith("#!/bin/bash\n") is False)
+            self.assertTrue((output / "Install-MU50-Wave-ROM1-Reference.command").read_text(encoding="utf-8").startswith("#!/bin/bash\n"))
             self.assertTrue((output / "Install-MU50-Wave-ROM1-Reference.command").stat().st_mode & 0o100)
             self.assertNotIn("dsp_preview=", runtime)
             self.assertIn("wave_windows=wave_windows.psv\n", runtime)
