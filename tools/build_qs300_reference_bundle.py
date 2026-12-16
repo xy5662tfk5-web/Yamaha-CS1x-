@@ -82,6 +82,11 @@ def make_performance_record(
             0, bank_lsb, program_slot if layer == 0 and active else 0,
             1, 0x40, 0x08, 0, 0x64
         ]
+        # These are synthetic transport Performances for the QS300 voice
+        # catalogue. Do not inherit the 0x40 fill as a 64..64 key split:
+        # every generated voice is intended to cover the complete MIDI range.
+        data[11] = 0
+        data[12] = 0x7F
         data[22] = 1 if layer == 0 and active else 0
         data[27:32] = [1, 0x7F, 0x40, 0x40, 3]
         data[35] = 0x40
