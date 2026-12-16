@@ -70,7 +70,13 @@ std::uint8_t interpolate7(std::uint8_t first, std::uint8_t second,
 std::uint8_t clampLayerParameter(std::uint8_t offset,
                                  std::uint8_t value) noexcept {
     switch (offset) {
+    case 3: return std::min<std::uint8_t>(value, 1);
     case 4: return clampNoteShift(value);
+    case 5:
+    case 6: return std::min<std::uint8_t>(value, 0x0f);
+    case 16: return std::min<std::uint8_t>(value, 2);
+    case 22: return std::min<std::uint8_t>(value, 1);
+    case 31: return std::min<std::uint8_t>(value, 3);
     case 32: return static_cast<std::uint8_t>(std::clamp<int>(value, 0x21, 0x5f));
     case 33: return static_cast<std::uint8_t>(std::clamp<int>(value, 0x01, 0x7f));
     case 34: return static_cast<std::uint8_t>(std::clamp<int>(value, 0x31, 0x4f));
@@ -340,6 +346,7 @@ std::uint8_t Cs1xPanelBinding::layerFieldValue(
     case 19: return layer.ampEgAttackRaw;
     case 20: return layer.ampEgDecayRaw;
     case 21: return layer.ampEgReleaseRaw;
+    case 22: return layer.receiveNoteMuteRaw;
     case 23: return layer.pitchEgInitialLevelRaw;
     case 24: return layer.pitchEgAttackTimeRaw;
     case 25: return layer.pitchEgReleaseTimeRaw;
