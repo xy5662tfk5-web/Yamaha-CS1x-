@@ -227,6 +227,20 @@ def extract(image: bytes, source: dict | None = None,
                                  WET_DRY_REGISTER_INDEX_ADDRESS + WET_DRY_REGISTER_COUNT])
     phase_offset_indices = list(image[PHASE_OFFSET_INDEX_ADDRESS:
                                       PHASE_OFFSET_INDEX_ADDRESS + 10])
+    for label, values in (
+        ("LFO depth", depth_register_indices),
+        ("PM depth", pm_depth_register_indices),
+        ("phase offset", phase_offset_indices),
+        ("wet/dry", wet_dry_indices),
+    ):
+        if any(index > 0xBF for index in values):
+            raise ValueError(f"{label} table contains an index outside MEG constant RAM")
+    if any(a > b for a, b in zip(phase_lut, phase_lut[1:])):
+        raise ValueError("phase-difference LUT must be monotonically non-decreasing")
+    if any(a > b for a, b in zip(wet_dry_lut, wet_dry_lut[1:])):
+        raise ValueError("wet/dry LUT must be monotonically non-decreasing")
+    if any(value > 0x03FF for value in phase_lut + wet_dry_lut):
+        raise ValueError("variation parameter LUT contains a value outside 10-bit MEG range")
     eq_groups = {}
     for name, source_address in EQ_SOURCE_GROUPS.items():
         destination_address = EQ_DESTINATION_GROUPS[name]
