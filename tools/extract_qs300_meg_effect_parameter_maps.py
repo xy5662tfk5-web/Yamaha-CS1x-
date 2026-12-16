@@ -31,6 +31,8 @@ GROUP_WIDTH = 4
 EFFECT_HANDLERS = {
     "E": {
         "selector_byte": 0x45,
+        "variation_type_msb": 0x45,
+        "effect_name": "Rotary Speaker",
         "handler": 0x028AEE,
         "calls_from_effect_state": [0x028904, 0x02899E],
         "parameter_converter": 0x01FD02,
@@ -45,6 +47,8 @@ EFFECT_HANDLERS = {
     },
     "F": {
         "selector_byte": 0x46,
+        "variation_type_msb": 0x46,
+        "effect_name": "Tremolo",
         "handler": 0x028B34,
         "calls_from_effect_state": [0x02891C, 0x0289B6],
         "parameter_converter": 0x01F980,
@@ -117,6 +121,8 @@ def calculate_coefficient_groups(lut: list[int], parameter_value: int) -> dict:
         "input_post_clamp": parameter_value,
         "base_coefficient": base,
         "effect_E": {
+            "selector_byte": 0x45,
+            "effect_name": "Rotary Speaker",
             "generic_group_word_formula": "v=((base & 0x007F) >> 1) | (base & 0x0380)",
             "generic_group_words": [generic, generic, 0x0100, 0x03C0],
             "special_group_4_words": [base, special, 0x0100, 0x03C0],
@@ -124,6 +130,8 @@ def calculate_coefficient_groups(lut: list[int], parameter_value: int) -> dict:
             "special_group": "group_4",
         },
         "effect_F": {
+            "selector_byte": 0x46,
+            "effect_name": "Tremolo",
             "normal_group_words": [base, base, effect_f_third, 0x03C0],
             "normal_groups": ["group_1", "group_2"],
             "third_word_formula": "min(base >> 4, 0x000A) + 0x00F5",
