@@ -58,12 +58,12 @@ class Qs300ReferenceBundleTest(unittest.TestCase):
         track_length = int.from_bytes(midi[18:22], "big")
         self.assertEqual(len(midi), 22 + track_length)
         track = midi[22:]
-        self.assertEqual(track[:3], b"\\x00\\xFF\\x51")
-        self.assertTrue(track.endswith(b"\\xFF\\x2F\\x00"))
-        self.assertEqual(track.count(b"\\xB0\\x00"), 5)
-        self.assertEqual(track.count(b"\\xC0"), 5)
-        self.assertEqual(track.count(b"\\x90"), 15)
-        self.assertEqual(track.count(b"\\x80"), 15)
+        self.assertEqual(track[:3], b"\x00\\xFF\\x51")
+        self.assertTrue(track.endswith(b"\xFF\\x2F\\x00"))
+        self.assertEqual(track.count(b"\xB0\\x00"), 5)
+        self.assertEqual(track.count(b"\xC0"), 5)
+        self.assertEqual(track.count(b"\x90"), 15)
+        self.assertEqual(track.count(b"\x80"), 15)
 
     def test_transport_performance_record_is_317_bytes(self):
         record = MODULE.make_performance_record("GrandTest", 0, 0)
