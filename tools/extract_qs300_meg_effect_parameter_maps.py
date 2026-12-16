@@ -97,51 +97,22 @@ def read_words_be(image: bytes, address: int, count: int) -> list[int]:
 def calculate_coefficient_groups(lut: list[int], parameter_value: int) -> dict:
     """Replay the statically decoded E/F arithmetic for one post-clamp 7-bit value.
 
-    This returns only the coefficient words covered by H8 helpers 0x01FD02
+    This returns only coefficient words covered by H8 helpers 0x01FD02
     and 0x01F980. It is not a complete MEG image or a host-state emulator.
     """
     if len(lut) != SCALAR_LUT_COUNT:
         raise ValueError("scalar LUT must contain exactly 128 words")
     if not 0 <= parameter_value <= 0x7F:
         raise ValueError("post-clamp parameter value must be in 0..127")
-    base = lut[parameter_value]
 
+    base = lut[parameter_value]
     generic = ((base & 0x007F) >> 1) | (base & 0x0380)
     special_upper = (base & 0x0380) + 0x0080
-    special = 0x037F if special_upper >= 0x0380 else (special_upper | (base & 0x007F))
+    special = (0x037F if special_upper >= 0x0380
+               else special_upper | (base & 0x007F))
+    # The firmware shifts a non-negative 16-bit RAM word (the LUT output).
+    effect_f_third = min(base >> 4, 0x000A) + 0x00F5
 
-    signed_shift = base >> 4  # H8 SHAR.W on a non-negative 16-bit RAM word.
-    effect_f_third = min(signed_shift, 0x000A) + 0x00F5
-
-    group_values = {
-        "group_1": [generic, generic, 0x0100, 0x03C0],
-        "group_2": [generic, generic, 0x0100, 0x03C0],
-        "group_3": [generic, generic, 0x0100, 0x03C0],
-        "group_4": [base, special, 0x0100, 0x03C0],
-    }
-    effect_f_values = {
-        "group_1": [base, base, effect_f_third, 0x03C0],
-        "group_2": [base, base, effect_f_third, 0x03C0],
-    }
-
-    def rows(values_by_group):
-        out = {}
-        for group_name, words in values_by_group.items():
-            start = EFFECT_GROUPS[group_name]
-            indices = list(range(SCALAR_LUT_COUNT))  # unused; replaced below
-            del indices
-            out[group_name] = [
-                {
-                    "register_index": index,
-                    "swp00_constant_address": f"0x{0x200 + 2 * index:03X}",
-                    "coefficient_word": f"0x{word:04X}",
-                }
-                for index, word in zip(image[group_name] if False else (), words)
-            ]
-        return out
-
-    # Keep the pure arithmetic independent of a ROM image; the caller joins
-    # these word arrays to the ROM-derived register-index groups.
     return {
         "input_post_clamp": parameter_value,
         "base_coefficient": base,
