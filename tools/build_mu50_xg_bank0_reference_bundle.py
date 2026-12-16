@@ -278,7 +278,39 @@ def build(input_zip,output,*,dsp_preview='off',dsp_preview_mix=28):
         + "\nStandalone: File -> Load Experimental Reference Runtime Bundle… and select this directory.\n"
         "AU: copy the directory to ~/Library/Application Support/Yamaha CS1x/RuntimeBundle/ only for intentional experimental audition; restart Logic.\n"
         "Keep separate from any evidence-verified CS1x runtime.\n",encoding="utf-8")
+    write_macos_installer(output)
     return manifest
+
+def write_macos_installer(output):
+    script = """#!/bin/bash
+set -euo pipefail
+SOURCE_DIR="$(cd "$(dirname "$0")" && pwd)"
+RUNTIME_INI="$SOURCE_DIR/runtime.ini"
+DEST="$HOME/Library/Application Support/Yamaha CS1x/RuntimeBundle"
+if [[ ! -f "$RUNTIME_INI" ]]; then
+  echo "runtime.ini not found beside this installer."
+  exit 1
+fi
+mkdir -p "$(dirname "$DEST")"
+if [[ -e "$DEST" ]]; then
+  BACKUP="${DEST}.backup.$(date +%Y%m%d-%H%M%S)"
+  mv "$DEST" "$BACKUP"
+  echo "Existing RuntimeBundle backed up to:"
+  echo "$BACKUP"
+fi
+ditto "$SOURCE_DIR" "$DEST"
+echo
+echo "MU50 Wave ROM1 reference bundle installed:"
+echo "$DEST"
+echo
+echo "This is an experimental/cross-model reference, not a verified CS1x factory ROM map."
+echo "Restart Logic so the Audio Unit reloads the bundle."
+read -r -p "Press Return to close this window..." _
+"""
+    installer = output / "Install-MU50-Wave-ROM1-Reference.command"
+    installer.write_text(script, encoding="utf-8")
+    installer.chmod(0o755)
+
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
