@@ -83,6 +83,32 @@ class Mu50XgBank0BuilderTests(unittest.TestCase):
                 cursor+=length
         self.assertEqual(cursor,len(data))
 
+    def test_all_bank0_performances_accept_full_note_and_velocity_range(self):
+        voices=[{"name":f"V{i:03d}","elements":[]} for i in range(128)]
+        data=builder.performance_bank(voices,list(range(128)))
+        packet_lengths=[57,32,20,52,52,52,52]
+        for slot in range(128):
+            offset=slot*317
+            # Skip common, effects and control packets: layer packet 0 starts at 109.
+            layer_offset=offset+sum(packet_lengths[:3])
+            for layer in range(4):
+                packet=data[layer_offset:layer_offset+52]
+                self.assertEqual(len(packet),52)
+                self.assertEqual(packet[0],0xF0)
+                self.assertEqual(packet[-1],0xF7)
+                payload=packet[9:-2]
+                self.assertEqual(len(payload),0x29)
+                self.assertEqual(payload[11],0,
+                    f"slot {slot+1} layer {layer+1} lower note limit")
+                self.assertEqual(payload[12],127,
+                    f"slot {slot+1} layer {layer+1} upper note limit")
+                self.assertEqual(payload[27],1,
+                    f"slot {slot+1} layer {layer+1} velocity low")
+                self.assertEqual(payload[28],127,
+                    f"slot {slot+1} layer {layer+1} velocity high")
+                self.assertEqual(payload[22],1 if layer==0 else 0)
+                layer_offset+=52
+
     def test_generated_bundle_text_files_use_real_line_endings(self):
         import tempfile
         import zipfile
