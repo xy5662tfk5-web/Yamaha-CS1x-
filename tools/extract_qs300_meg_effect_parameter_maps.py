@@ -175,8 +175,19 @@ def calculate_phase_diff_scale(lookup_word: int) -> int:
         raise ValueError("phase-difference LUT word must be 16-bit")
     return (lookup_word * 0x468F >> 12) & 0xFFFF
 
+def calculate_wet_dry_lut_pair(lut: list[int], parameter_value: int) -> tuple[int, int]:
+    if len(lut) != WET_DRY_LUT_COUNT:
+        raise ValueError("wet/dry LUT must contain exactly 129 words")
+    if not 0 <= parameter_value <= 0x7F:
+        raise ValueError("wet/dry value must be in 0..127")
+    return lut[0x80 - parameter_value], lut[parameter_value]
+
 def extract(image: bytes, source: dict | None = None,
-            parameter_value: int | None = None) -> dict:
+            parameter_value: int | None = None,
+            depth_value: int | None = None,
+            pm_depth_value: int | None = None,
+            phase_diff_value: int | None = None,
+            wet_dry_value: int | None = None) -> dict:
     if len(image) != ROM_SIZE:
         raise ValueError(f"normalized QS300 ROM must be {ROM_SIZE:#x} bytes")
 
@@ -396,6 +407,53 @@ def extract(image: bytes, source: dict | None = None,
                     for index, word in zip(indices, words)
                 ]
         report["calculated_partial_coefficients"] = calculated
+    if depth_value is not None:
+        value = calculate_lfo_depth_word(depth_value)
+        report["calculated_parameter_2_depth"] = {
+            "input_value": depth_value,
+            "coefficient_word": f"0x{value:04X}",
+            "register_words": [
+                {
+                    "register_index": index,
+                    "swp00_constant_address": f"0x{0x200 + 2 * index:03X}",
+                    "coefficient_word": f"0x{value:04X}",
+                }
+                for index in depth_register_indices
+            ],
+        }
+    if pm_depth_value is not None:
+        value = calculate_pm_depth_word(pm_depth_value)
+        report["calculated_parameter_3_pm_depth"] = {
+            "input_value": pm_depth_value,
+            "coefficient_word": f"0x{value:04X}",
+            "register_words": [
+                {
+                    "register_index": index,
+                    "swp00_constant_address": f"0x{0x200 + 2 * index:03X}",
+                    "coefficient_word": f"0x{value:04X}",
+                }
+                for index in pm_depth_register_indices
+            ],
+        }
+    if phase_diff_value is not None:
+        lookup = phase_lut[phase_diff_value]
+        scaled = calculate_phase_diff_scale(lookup)
+        report["calculated_parameter_4_phase_offset"] = {
+            "input_value": phase_diff_value,
+            "lookup_word": f"0x{lookup:04X}",
+            "scaled_phase_word": f"0x{scaled:04X}",
+            "offset_register_indices": phase_offset_indices,
+            "note": "The final offset RAM words also depend on live QS300 RAM at 0x6001E4 and are not calculated here.",
+        }
+    if wet_dry_value is not None:
+        direct, complement = calculate_wet_dry_lut_pair(wet_dry_lut, wet_dry_value)
+        report["calculated_parameter_10_wet_dry"] = {
+            "input_value": wet_dry_value,
+            "direct_lut_word": f"0x{direct:04X}",
+            "complement_lut_word": f"0x{complement:04X}",
+            "register_indices": wet_dry_indices,
+            "note": "Further conversion depends on 0x01BE72/0x01BE2A and live input-mode/global state.",
+        }
     return report
 
 def main() -> int:
@@ -403,11 +461,21 @@ def main() -> int:
     parser.add_argument("input", type=pathlib.Path, help="qs300.zip or raw xq056e0.ic09")
     parser.add_argument("--json-out", type=pathlib.Path)
     parser.add_argument("--parameter-value", type=int, choices=range(128),
-                        help="also calculate the traced E/F coefficient subsets for this post-clamp value 0..127")
+                        help="calculate the traced parameter-1 Rotary/Tremolo coefficient subset for this post-clamp value")
+    parser.add_argument("--depth-value", type=int, choices=range(128),
+                        help="calculate parameter-2 LFO/AM depth coefficients for value 0..127")
+    parser.add_argument("--pm-depth-value", type=int, choices=range(128),
+                        help="calculate parameter-3 Tremolo PM depth coefficients for value 0..127")
+    parser.add_argument("--phase-diff-value", type=int, choices=range(128),
+                        help="calculate the parameter-4 phase lookup/scaled word for value 0..127")
+    parser.add_argument("--wet-dry-value", type=int, choices=range(128),
+                        help="report the two parameter-10 wet/dry LUT words for value 0..127")
     args = parser.parse_args()
     try:
         image, metadata = load_rom(args.input)
-        report = extract(image, metadata, args.parameter_value)
+        report = extract(image, metadata, args.parameter_value, args.depth_value,
+                         args.pm_depth_value, args.phase_diff_value,
+                         args.wet_dry_value)
     except (OSError, zipfile.BadZipFile, ValueError) as exc:
         parser.error(str(exc))
     rendered = json.dumps(report, indent=2) + "\n"
