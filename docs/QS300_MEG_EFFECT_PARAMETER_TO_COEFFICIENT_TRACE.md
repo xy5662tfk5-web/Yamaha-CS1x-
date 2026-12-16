@@ -113,3 +113,12 @@ python3 tools/extract_qs300_meg_effect_parameter_maps.py /path/to/qs300.zip \
 python3 -m unittest discover -s tools \
   -p 'test_extract_qs300_meg_effect_parameter_maps.py' -v
 ```
+
+
+## 8. Yamaha's documented effect names versus internal H8 selector bytes
+
+Yamaha's official [QS300 Sound Lists and MIDI Data supplement](https://data.yamaha.com/files/download/other_assets/6/320956/QS300E2.pdf) documents separate Reverb, Chorus and Variation type lists. The Variation list includes delay, early-reflection, gate/reverse-gate reverb, chorus/celeste/flanger, symphonic, rotary speaker, tremolo, auto-pan, phaser, distortion/overdrive, EQ, auto-wah and THRU. The user-facing Song/Multi manual also distinguishes the global Reverb and Chorus effects from the selectable Variation processor.
+
+This documentation is useful for identifying valid QS300 effect-state values and future test cases. However, this trace has only established the H8 handler branches selected by raw internal bytes `0x45` and `0x46`. It has **not** proven that either byte is a Yamaha Variation Type number or which named Reverb/Chorus/Variation algorithm it selects. Keep these raw selector values unnamed until the conversion from the SysEx effect-type fields to `ER5+0x2A` / `ER5+0x12` has been traced.
+
+The official preset list is another source of future controlled examples: e.g. `Mega Hook` uses CrossDelay, `Rave Hook` uses GateReverb, and `Romantic` uses Rev Hall 1. Those preset names do not, by themselves, identify the H8 internal E/F handlers.
