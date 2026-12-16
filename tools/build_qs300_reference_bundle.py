@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import pathlib
+import struct
 import zipfile
 import zlib
 
@@ -52,6 +53,50 @@ def packet(data: list[int], high: int, middle: int, low: int) -> bytes:
         raise BundleBuildError("CS1x Performance SysEx data must be 7-bit")
     body = bytes([len(data), high, middle, low, *data])
     return bytes([0xF0, 0x43, 0x00, 0x4B, 0x00]) + body + bytes([checksum(body), 0xF7])
+
+
+def midi_variable_length(value: int) -> bytes:
+    if value < 0:
+        raise BundleBuildError("MIDI delta time cannot be negative")
+    buffer = [value & 0x7F]
+    value >>= 7
+    while value:
+        buffer.insert(0, 0x80 | (value & 0x7F))
+        value >>= 7
+    return bytes(buffer)
+
+
+def build_program_selection_audition_midi() -> bytes:
+    """Create a Type-0 MIDI file that exercises bank/slot selection and keys."""
+    events: list[bytes] = []
+
+    def add(delta: int, message: bytes) -> None:
+        events.append(midi_variable_length(delta) + message)
+
+    # 120 BPM, 480 PPQ.
+    add(0, bytes((0xFF, 0x51, 0x03, 0x07, 0xA1, 0x20)))
+    selections = (
+        (0, 0),    # bank 1, slot 1
+        (0, 63),   # bank 1, slot 64
+        (3, 32),   # bank 4, slot 33
+        (7, 127),  # bank 8, slot 128
+        (8, 63),   # bank 9, slot 64 (last playable slot)
+    )
+    for bank_index, program in selections:
+        add(0, bytes((0xB0, 0x00, bank_index)))
+        add(0, bytes((0xC0, program)))
+        for note in (36, 60, 84):
+            add(0, bytes((0x90, note, 100)))
+        for index, note in enumerate((36, 60, 84)):
+            add(480 if index == 0 else 0, bytes((0x80, note, 0)))
+        add(240, bytes((0xB0, 0x7B, 0)))  # All Notes Off before the next slot
+
+    add(0, bytes((0xFF, 0x2F, 0x00)))
+    track = b"".join(events)
+    return (
+        b"MThd" + struct.pack(">IHHH", 6, 0, 1, 480)
+        + b"MTrk" + struct.pack(">I", len(track)) + track
+    )
 
 
 def make_performance_record(
@@ -388,6 +433,10 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
     (output / "wave1.bin").write_bytes(wave_rom)
     (output / "samples.psv").write_text(samples_psv, encoding="utf-8")
     (output / "voices.psv").write_text(voices_psv, encoding="utf-8")
+    midi_audition = build_program_selection_audition_midi()
+    (output / "QS300-RuntimeBundle-Program-Selection-Audition.mid").write_bytes(
+        midi_audition
+    )
 
     voices = catalog.get("voices", [])
     bank_count = (len(voices) + BANK_SIZE - 1) // BANK_SIZE
@@ -473,6 +522,14 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
         "transport_selector_bank_msb": TRANSPORT_BANK_MSB,
         "midi_key_window": [0, 127],
         "dsp_preview": dsp_preview,
+        "midi_audition": {
+            "file": "QS300-RuntimeBundle-Program-Selection-Audition.mid",
+            "bank_select_cc0_messages": 5,
+            "program_change_messages": 5,
+            "note_on_events": 15,
+            "note_off_events": 15
+        },
+        "runtime_loader_execution_tested": False,
         "native_meg_dsp": "not restored; ROM MEG index/effect maps are analysis metadata only",
         "limitations": [
             "QS300 community voice database, not Yamaha factory voice ROM",
@@ -484,6 +541,9 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
         ]
     }
     (output / "validation-report.json").write_text(
+        json.dumps(validation_report, indent=2) + "\n", encoding="utf-8"
+    )
+    (output / "runtime-bundle-validation.json").write_text(
         json.dumps(validation_report, indent=2) + "\n", encoding="utf-8"
     )
 
@@ -553,6 +613,15 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
             "RuntimeBundle directory bank indexes are selected with CC0 0..N-1 and slots with Program Change 0..127. "
             "This is an experimental library-navigation extension, not Yamaha CS1x factory Bank Select mapping."
         ),
+        "midi_audition": {
+            "file": "QS300-RuntimeBundle-Program-Selection-Audition.mid",
+            "bank_select_cc0_messages": 5,
+            "program_change_messages": 5,
+            "note_on_events": 15,
+            "note_off_events": 15,
+            "bank_indexes": [0, 3, 7, 8],
+            "notes": [36, 60, 84]
+        },
         "dsp_preview": {
             "preset": dsp_preview,
             "wet_percent": dsp_preview_mix if dsp_preview != "off" else 0,
