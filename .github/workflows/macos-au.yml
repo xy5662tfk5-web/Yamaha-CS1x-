@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   build-au-intel:
-    runs-on: macos-15-intel
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - name: Check out repository
@@ -19,9 +19,15 @@ jobs:
           sw_vers
           xcodebuild -version
           cmake --version
-      - name: Verify native Intel execution
+      - name: Enable x86_64 execution for Intel build smoke tests
         run: |
-          test "$(/usr/bin/uname -m)" = "x86_64"
+          HOST_ARCH="$(/usr/bin/uname -m)"
+          if [[ "$HOST_ARCH" == "arm64" ]]; then
+            sudo /usr/sbin/softwareupdate --install-rosetta --agree-to-license
+          elif [[ "$HOST_ARCH" != "x86_64" ]]; then
+            echo "Unsupported macOS runner architecture: $HOST_ARCH"
+            exit 1
+          fi
           arch -x86_64 /usr/bin/uname -m | grep -q x86_64
       - name: Configure core and Intel AUv2 target
         run: >-
