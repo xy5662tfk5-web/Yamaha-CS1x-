@@ -1,6 +1,7 @@
 #include <AudioToolbox/AudioToolbox.h>
 #include <AudioUnit/AudioUnit.h>
 #include <CoreFoundation/CoreFoundation.h>
+#include "cs1x/midi_keyboard_state.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -48,6 +49,28 @@ bool getOutputFormat(AudioUnit unit, AudioStreamBasicDescription& format) {
         return false;
     }
     return true;
+}
+
+bool getKeyboardState(
+    AudioUnit unit, cs1x::AudioUnitKeyboardStateSnapshot& snapshot) {
+    UInt32 size = sizeof(snapshot);
+    const OSStatus status = AudioUnitGetProperty(
+        unit,
+        static_cast<AudioUnitPropertyID>(
+            cs1x::kAudioUnitKeyboardStateProperty),
+        kAudioUnitScope_Global, 0, &snapshot, &size);
+    if (status != noErr || size != sizeof(snapshot)) {
+        fail("AU keyboard-state property query failed", status);
+        return false;
+    }
+    return true;
+}
+
+bool keyboardNoteActive(
+    const cs1x::AudioUnitKeyboardStateSnapshot& snapshot,
+    UInt8 note) {
+    return (snapshot.noteBits[note / 64U] &
+            (std::uint64_t{1} << (note % 64U))) != 0;
 }
 
 bool render(AudioUnit unit, const AudioStreamBasicDescription& format,
@@ -490,6 +513,41 @@ int main(int argc, char** argv) {
         AudioComponentInstanceDispose(first);
         CFRelease(bundle);
         return fail("both simultaneous AU instances must produce audible output");
+    }
+
+    // The private read-only keyboard bitmap must track incoming MIDI in
+    // each AU instance independently. Query after rendering, when the two
+    // Note On events have passed through the AU MIDI callbacks.
+    cs1x::AudioUnitKeyboardStateSnapshot firstKeyboard{};
+    cs1x::AudioUnitKeyboardStateSnapshot secondKeyboard{};
+    if (!getKeyboardState(first, firstKeyboard) ||
+        !getKeyboardState(second, secondKeyboard) ||
+        !keyboardNoteActive(firstKeyboard, 60) ||
+        keyboardNoteActive(firstKeyboard, 67) ||
+        !keyboardNoteActive(secondKeyboard, 67) ||
+        keyboardNoteActive(secondKeyboard, 60)) {
+        AudioUnitUninitialize(first);
+        AudioUnitUninitialize(second);
+        AudioComponentInstanceDispose(second);
+        AudioComponentInstanceDispose(first);
+        CFRelease(bundle);
+        return fail("AU keyboard activity must be accurate and isolated per instance");
+    }
+
+    status = MusicDeviceMIDIEvent(first, 0x80, 60, 0, 0);
+    if (status == noErr)
+        status = MusicDeviceMIDIEvent(second, 0x80, 67, 0, 0);
+    if (status != noErr ||
+        !getKeyboardState(first, firstKeyboard) ||
+        !getKeyboardState(second, secondKeyboard) ||
+        keyboardNoteActive(firstKeyboard, 60) ||
+        keyboardNoteActive(secondKeyboard, 67)) {
+        AudioUnitUninitialize(first);
+        AudioUnitUninitialize(second);
+        AudioComponentInstanceDispose(second);
+        AudioComponentInstanceDispose(first);
+        CFRelease(bundle);
+        return fail("AU keyboard activity must clear on MIDI Note Off", status);
     }
 
     double outputDifference = 0.0;
