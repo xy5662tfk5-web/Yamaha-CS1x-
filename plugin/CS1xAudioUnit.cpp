@@ -1,4 +1,5 @@
 #include "cs1x/cs1x_runtime_session.hpp"
+#include "cs1x/midi_keyboard_state.hpp"
 
 #include <AudioUnitSDK/AUBase.h>
 #include <AudioUnitSDK/AUPlugInDispatch.h>
@@ -337,6 +338,12 @@ public:
     OSStatus GetPropertyInfo(
         AudioUnitPropertyID property, AudioUnitScope scope,
         AudioUnitElement element, UInt32& dataSize, bool& writable) override {
+        if (property == cs1x::kAudioUnitKeyboardStateProperty &&
+            scope == kAudioUnitScope_Global && element == 0) {
+            dataSize = sizeof(cs1x::AudioUnitKeyboardStateSnapshot);
+            writable = false;
+            return noErr;
+        }
         if (property == kAudioUnitProperty_CocoaUI &&
             scope == kAudioUnitScope_Global && element == 0) {
             dataSize = sizeof(AudioUnitCocoaViewInfo);
@@ -349,6 +356,15 @@ public:
     OSStatus GetProperty(
         AudioUnitPropertyID property, AudioUnitScope scope,
         AudioUnitElement element, void* outData) override {
+        if (property == cs1x::kAudioUnitKeyboardStateProperty &&
+            scope == kAudioUnitScope_Global && element == 0 && outData != nullptr) {
+            const auto bits = keyboardState_.snapshotBits();
+            cs1x::AudioUnitKeyboardStateSnapshot snapshot{};
+            snapshot.noteBits[0] = bits[0];
+            snapshot.noteBits[1] = bits[1];
+            std::memcpy(outData, &snapshot, sizeof(snapshot));
+            return noErr;
+        }
         if (property == kAudioUnitProperty_CocoaUI &&
             scope == kAudioUnitScope_Global && element == 0 && outData != nullptr) {
             static CFURLRef editorURL = copyEditorBundleURL();
@@ -369,6 +385,7 @@ public:
     OSStatus HandleNoteOn(
         UInt8 channel, UInt8 note, UInt8 velocity, UInt32 startFrame)
         AUSDK_RTSAFE override {
+        keyboardState_.noteOn(channel, note, velocity);
         const auto status = static_cast<std::uint8_t>(
             (velocity == 0 ? 0x80U : 0x90U) | channel);
         return enqueueRuntimeMidi(status, note, velocity, startFrame);
@@ -377,6 +394,7 @@ public:
     OSStatus HandleNoteOff(
         UInt8 channel, UInt8 note, UInt8, UInt32 startFrame)
         AUSDK_RTSAFE override {
+        keyboardState_.noteOff(channel, note);
         return enqueueRuntimeMidi(
             static_cast<std::uint8_t>(0x80U | channel), note, 0, startFrame);
     }
@@ -387,6 +405,8 @@ public:
         // Optional Runtime Bundle library navigation: CC0 value 0..N-1
         // selects the sorted bank directory entry in Performance mode.
         // Multi mode and ordinary MIDI control changes keep the normal path.
+        if (controller == 120 || controller == 123)
+            keyboardState_.allNotesOff(channel);
         if (controller == 0 && runtimeSession_ && runtimeSession_->ready() &&
             runtimeSession_->requestPerformanceBankSelect(value))
             return noErr;
@@ -449,12 +469,14 @@ public:
 
     OSStatus HandleAllNotesOff(UInt8 channel)
         AUSDK_RTSAFE override {
+        keyboardState_.allNotesOff(channel);
         return enqueueRuntimeMidi(
             static_cast<std::uint8_t>(0xb0U | channel), 123, 0, 0);
     }
 
     OSStatus HandleAllSoundOff(UInt8 channel)
         AUSDK_RTSAFE override {
+        keyboardState_.allNotesOff(channel);
         return enqueueRuntimeMidi(
             static_cast<std::uint8_t>(0xb0U | channel), 120, 0, 0);
     }
@@ -881,6 +903,7 @@ private:
         return noErr;
     }
 
+    cs1x::MidiKeyboardState keyboardState_;
     std::unique_ptr<cs1x::Cs1xRuntimeSession> runtimeSession_;
     std::vector<AUPreset> factoryPresets_;
     std::vector<CFStringRef> factoryPresetNames_;
