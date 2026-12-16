@@ -825,9 +825,9 @@ private:
     [defaults setInteger:_selectedMidiInputUniqueID
                   forKey:@"CS1xStandaloneMIDIInputID"];
     // Keep the original 2048:710 panel aspect ratio below the 48 px preset toolbar.
-    const NSRect frame=NSMakeRect(0,0,1440,547);
+    const NSRect frame=NSMakeRect(0,0,1440,583);
     _window=[[NSWindow alloc]initWithContentRect:frame styleMask:(NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskMiniaturizable|NSWindowStyleMaskResizable) backing:NSBackingStoreBuffered defer:NO];
-    [_window setMinSize:NSMakeSize(1024,403)];[_window center];
+    [_window setMinSize:NSMakeSize(1024,439)];[_window center];
     [self updateRuntimeWindowTitle];
 
     NSMenu *mainMenu = [[NSMenu alloc] initWithTitle:@"Main Menu"];

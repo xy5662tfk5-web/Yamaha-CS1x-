@@ -340,7 +340,7 @@
     NSBundle *bundle = [NSBundle bundleForClass:[self class]];
     NSURL *htmlURL = [bundle URLForResource:@"cs1x-plugin-editor" withExtension:@"html"];
     if (htmlURL == nil)
-        return [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 1440, 547)];
+        return [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 1440, 583)];
 
     WKWebViewConfiguration *configuration = [[WKWebViewConfiguration alloc] init];
     WKUserContentController *controller = [[WKUserContentController alloc] init];
@@ -352,9 +352,10 @@
     configuration.userContentController = controller;
 
     const CGFloat width = preferredSize.width > 0 ? preferredSize.width : 1440;
-    // The common editor reserves a 48 px toolbar above the original 2048:710
-    // CS1x front panel. Keep the artwork at its native aspect ratio in Logic.
-    const CGFloat height = width * 710.0 / 2048.0 + 48.0;
+    // The common editor reserves the 48 px preset toolbar and 36 px panel-control
+    // toolbar above the original 2048:710 CS1x front panel. Keep the artwork
+    // at its native aspect ratio in Logic.
+    const CGFloat height = width * 710.0 / 2048.0 + 84.0;
     WKWebView *webView = [[WKWebView alloc]
         initWithFrame:NSMakeRect(0, 0, width, height) configuration:configuration];
     handler.webView = webView;
