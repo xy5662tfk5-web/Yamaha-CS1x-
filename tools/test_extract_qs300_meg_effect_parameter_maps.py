@@ -172,6 +172,42 @@ class Qs300MegEffectParameterMapsTest(unittest.TestCase):
         self.assertEqual(direct, wet_lut[32])
         self.assertEqual(complement, wet_lut[96])
 
+    def test_optional_parameter_calculations_are_bound_to_extracted_maps(self):
+        data = M.extract(
+            self.make_image(),
+            parameter_value=127,
+            depth_value=64,
+            pm_depth_value=0,
+            phase_diff_value=127,
+            wet_dry_value=32,
+        )
+        self.assertEqual(
+            data["calculated_parameter_2_depth"]["coefficient_word"], "0x0040")
+        self.assertEqual(
+            data["calculated_parameter_3_pm_depth"]["coefficient_word"], "0x020C")
+        self.assertEqual(
+            data["calculated_parameter_4_phase_offset"]["lookup_word"], "0x007F")
+        self.assertEqual(
+            data["calculated_parameter_4_phase_offset"]["scaled_phase_word"],
+            f"0x{M.calculate_phase_diff_scale(0x7F):04X}")
+        self.assertEqual(
+            data["calculated_parameter_10_wet_dry"]["direct_lut_word"], "0x0080")
+        self.assertEqual(
+            data["calculated_parameter_10_wet_dry"]["complement_lut_word"], "0x0180")
+
+    def test_phase_and_wet_dry_lut_validation(self):
+        image = bytearray(self.make_image())
+        pos = M.PHASE_DIFF_LUT_ADDRESS + 2 * 4
+        image[pos:pos + 2] = (0).to_bytes(2, "big")
+        with self.assertRaisesRegex(ValueError, "phase-difference LUT"):
+            M.extract(bytes(image))
+
+        image = bytearray(self.make_image())
+        pos = M.WET_DRY_LUT_ADDRESS + 2 * 128
+        image[pos:pos + 2] = (0x0400).to_bytes(2, "big")
+        with self.assertRaisesRegex(ValueError, "10-bit MEG range"):
+            M.extract(bytes(image))
+
     def test_wrong_rom_size_or_scalar_slot_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "normalized QS300 ROM"):
             M.extract(b"\x00" * 16)
