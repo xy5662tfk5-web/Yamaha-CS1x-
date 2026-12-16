@@ -1,6 +1,6 @@
 # CS1x development status
 
-Last verified: 2026-12-15
+Last verified: 2026-12-16
 
 ## Active implementation branch
 
@@ -210,3 +210,14 @@ The latest CI runs for the RuntimeBundle builder, the UI wording changes and the
 **Fidelity boundary:** this is a software audition effect after the SWP00 output. It is not an SWP00 MEG image and does not establish the original CS1x/QS300 effect sound. The native MEG calibration loader remains DumpVerified-only; QS300 MEG offset/constant index maps are known, but the runtime 16-bit coefficient values still need to be recovered from the QS300 effect-parameter handlers or hardware traces.
 
 See [DSP Preview versus native SWP00 MEG](DSP_PREVIEW_VS_NATIVE_MEG.md).
+
+
+## Latest QS300/MAME Wave ROM connection work (2026-12-16)
+
+- The RuntimeBundle builder accepts all four MAME SWP00 Wave ROM layouts: QS300/EOS B900, MU50, MU10, DB50XG and DB60XG/XR385. Pair layouts are checked chip-by-chip and combined by exact CRC32/SHA-1; MU10's single 4-MiB image is checked against the same combined fingerprint.
+- QS300 remains the source of the H8 SubCPU AWM2 directory and QS300 community voice records. Alternate ROM sets are used only for the waveform bytes, not their host firmware or CPU maps.
+- The current local bundle generated from the supplied `qs300.zip` and `qs300Voices.zip` includes 1,088 voices, 2,213 active elements, 1,141 descriptors, 1,481 descriptor/Address-Offset sample records, 12,167 key/velocity zones, and nine 128-slot transport banks.
+- Structural validation: 8,064 SysEx packets pass framing/checksum; all 12,167 zones refer to an existing sample; all 1,481 sample spans fit in the 4-MiB image; zero unresolved references; Wave ROM2 is `NO_DUMP` with no placeholder file.
+- Program/bank selection is through the AU/Standalone Performance preset UI. The Performance-mode MIDI renderer still rejects external Bank Select/Program Change; this is documented in the bundle rather than hidden.
+- The generated QS300/MAME reference bundle is a separate local artifact. It is not committed to Git because it contains copyrighted ROM data supplied in this conversation.
+- Remaining: run the current Intel AU/Standalone build and hear the package on the target host; validate root-pitch and the provisional 16-byte voice-control profile; then source the CS1x IC21 512-KiB dump and board-level CE/address decode. No acoustic success is claimed yet.
