@@ -60,8 +60,8 @@ def build_midi(*, velocity: int = 100, note_duration: int = 120,
             events.append(channel(0, 0x90, note, velocity))
             events.append(channel(note_duration, 0x80, note, 0))
             if note != NOTE_HIGH:
-                events.append(vlq(inter_note_gap) + b"")
-        events.append(vlq(kit_gap) + b"")
+                events.append(meta(inter_note_gap, 0x7F, b""))
+        events.append(meta(kit_gap, 0x7F, b""))
 
     events.append(meta(0, 0x2F, b""))
     track = b"".join(events)
