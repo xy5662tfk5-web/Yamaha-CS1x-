@@ -123,6 +123,7 @@ class Mu50XgBank0BuilderTests(unittest.TestCase):
 
             self.assertIn("\n", runtime)
             self.assertIn("format=CS1X_RUNTIME_BUNDLE_V3\n", runtime)
+            self.assertNotIn("dsp_preview=", runtime)
             self.assertIn("wave_windows=wave_windows.psv\n", runtime)
             self.assertNotIn("\\n", runtime)
             self.assertIn("\n", windows)
@@ -137,6 +138,40 @@ class Mu50XgBank0BuilderTests(unittest.TestCase):
             self.assertEqual(manifest["firmware_sha1"], builder.sha1(b"firmware-fixture"))
             self.assertIn("\n", readme)
             self.assertNotIn("\\n", readme)
+
+    def test_dsp_preview_is_opt_in_and_manifested(self):
+        import tempfile
+        import zipfile
+        from unittest.mock import patch
+        wave = b"MU50 test wave"
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            input_zip = root / "reference.zip"
+            output = root / "bundle"
+            with zipfile.ZipFile(input_zip, "w") as archive:
+                archive.writestr("xr174c0.ic7", b"firmware-fixture")
+                archive.writestr("xq057c0.ic18", wave[:7])
+                archive.writestr("xq058c0.ic19", wave[7:])
+            fake_voices = [{"name": f"VOICE {i:03d}", "elements": []}
+                           for i in range(128)]
+            with (
+                patch.object(builder, "WAVE_SIZE", len(wave)),
+                patch.object(builder, "WAVE_CRC", builder.crc32(wave)),
+                patch.object(builder, "WAVE_SHA1", builder.sha1(wave)),
+                patch.object(builder, "normalize_rom", return_value=b"normalized firmware"),
+                patch.object(builder, "parse_voice_tables", return_value=(fake_voices, list(range(128)))),
+                patch.object(builder, "parse_samples", return_value=([], [])),
+                patch.object(builder, "performance_bank", return_value=bytes(128 * 317)),
+            ):
+                manifest = builder.build(input_zip, output, dsp_preview="hall_chorus", dsp_preview_mix=24)
+            runtime = (output / "runtime.ini").read_text(encoding="utf-8")
+            bundle = json.loads((output / "bundle-manifest.json").read_text(encoding="utf-8"))
+            self.assertIn("dsp_preview=hall_chorus\n", runtime)
+            self.assertIn("dsp_preview_mix=24\n", runtime)
+            self.assertIn("dsp_preview_provenance=software_preview_post_swp00_not_native_meg\n", runtime)
+            self.assertEqual(bundle["dsp_preview"]["preset"], "hall_chorus")
+            self.assertEqual(bundle["dsp_preview"]["wet_percent"], 24)
+            self.assertEqual(manifest["dsp_preview"]["preset"], "hall_chorus")
 
     def test_invalid_firmware_fingerprint_is_refused(self):
         with self.assertRaises(builder.BundleError):
