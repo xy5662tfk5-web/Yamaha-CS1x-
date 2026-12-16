@@ -209,6 +209,16 @@ class Qs300ReferenceBundleTest(unittest.TestCase):
                     }},
                     "lcd_cgrom": {"image_fingerprint": {"sha1": "lcd"}},
                 },
+                "pitch_curve": {
+                    "status": "verified QS300 cents-to-mantissa pitch curve",
+                    "normalized_rom_address": "0x2D99A",
+                    "entry_count": 1201,
+                    "first_word": "0x0800",
+                    "last_word": "0x0400",
+                    "unique_word_count": 999,
+                    "sha256": "827a7952c5ae7f22cdcd0c6e2c8ee6be13ad1ca68014796f257d8d1a4a60cac8",
+                    "verified_all_entries": True,
+                },
             }
             with (
                 patch.object(MODULE, "load_wave_rom_pair",
@@ -231,6 +241,8 @@ class Qs300ReferenceBundleTest(unittest.TestCase):
                 directory["source_rom"]["normalized_sha256"],
             )
             self.assertTrue((output / "qs300-romset-audit.json").is_file())
+            self.assertEqual(result["qs300_pitch_curve"]["entry_count"], 1201)
+            self.assertTrue(result["qs300_pitch_curve"]["verified_all_entries"])
 
     def test_full_mame_rom_set_rejects_awm2_metadata_from_other_subcpu(self):
         from unittest.mock import patch
@@ -256,7 +268,8 @@ class Qs300ReferenceBundleTest(unittest.TestCase):
                         }}],
                     },
                     "swp00": {"image_fingerprint": {"crc32": "0", "sha1": "0"}},
-                }
+                },
+                "pitch_curve": {"verified_all_entries": True},
             }
             with (
                 patch.object(MODULE, "load_wave_rom_pair",
