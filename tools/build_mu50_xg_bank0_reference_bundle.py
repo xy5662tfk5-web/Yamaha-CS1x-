@@ -149,7 +149,11 @@ def performance_bank(voices,bank0):
     if len(result)!=128*317: raise BundleError("generated Performance bank has wrong byte length")
     return bytes(result)
 
-def build(input_zip,output):
+def build(input_zip,output,*,dsp_preview='off',dsp_preview_mix=28):
+    if dsp_preview not in ("off","room","hall","chorus","hall_chorus"):
+        raise BundleError("DSP preview must be off, room, hall, chorus or hall_chorus")
+    if not 0 <= dsp_preview_mix <= 60:
+        raise BundleError("DSP preview mix must be in 0..60 percent")
     with zipfile.ZipFile(input_zip) as archive:
         needed={"xr174c0.ic7","xq057c0.ic18","xq058c0.ic19"}
         if not needed.issubset(set(archive.namelist())):
@@ -226,9 +230,10 @@ def build(input_zip,output):
         "performance=performance.syx\nwave_windows=wave_windows.psv\nsamples=samples.psv\nvoices=voices.psv\n"
         "release_by_layer=0x35,0x35,0x35,0x35\n"
         "release_by_part="+",".join(["0x35"]*16)+"\n"
-        "dsp_preview=hall_chorus\n"
-        "dsp_preview_mix=28\n"
-        "dsp_preview_provenance=software_preview_post_swp00_not_native_meg\n",
+        + ("" if dsp_preview == "off" else
+           f"dsp_preview={dsp_preview}\n"
+           f"dsp_preview_mix={dsp_preview_mix}\n"
+           "dsp_preview_provenance=software_preview_post_swp00_not_native_meg\n"),
         encoding="utf-8")
     (output/"wave_windows.psv").write_text(
         "# Hypothesis only; IC20 bus base/CE not traced.\n"
@@ -274,8 +279,11 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--input-zip",type=pathlib.Path,required=True)
     ap.add_argument("--output",type=pathlib.Path,required=True)
+    ap.add_argument("--dsp-preview",choices=("off","room","hall","chorus","hall_chorus"),default="off")
+    ap.add_argument("--dsp-preview-mix",type=int,default=28)
     args=ap.parse_args()
-    try: result=build(args.input_zip,args.output)
+    try: result=build(args.input_zip,args.output,dsp_preview=args.dsp_preview,
+                      dsp_preview_mix=args.dsp_preview_mix)
     except (OSError,zipfile.BadZipFile,BundleError) as exc: ap.error(str(exc))
     print(json.dumps(result,indent=2))
     return 0
