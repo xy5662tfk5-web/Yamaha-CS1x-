@@ -96,6 +96,59 @@ class Qs300ReferenceBundleTest(unittest.TestCase):
         with self.assertRaisesRegex(MODULE.BundleBuildError, "no descriptor/key-zone overlap"):
             MODULE.build_voice_and_sample_maps(catalog, report, 0x400000)
 
+    def test_bundle_builder_defaults_to_dry_wave_rom_audition_and_installs(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            output = root / "bundle"
+            rom = bytes(0x400000)
+            sample_report = minimal_sample_report()
+            directory = {"wave_groups": [{"wave_number": 37, "descriptors": [
+                {"descriptor_index": 0}
+            ]}]}
+            with (
+                patch.object(MODULE, "load_wave_rom_pair",
+                             return_value=(rom, {"crc32": "00000000"})),
+                patch.object(MODULE, "build_sample_map",
+                             return_value=("# sample map fixture\n", sample_report)),
+            ):
+                result = MODULE.build_bundle(
+                    minimal_catalog(), directory, root / "not-read.zip", output
+                )
+            runtime = (output / "runtime.ini").read_text(encoding="utf-8")
+            self.assertNotIn("dsp_preview=", runtime)
+            self.assertEqual(result["dsp_preview"]["preset"], "off")
+            installer = output / "Install-QS300-Wave-ROM1-Reference.command"
+            self.assertTrue(installer.is_file())
+            self.assertTrue(installer.stat().st_mode & 0o100)
+            self.assertTrue(installer.read_text(encoding="utf-8").startswith("#!/bin/bash\n"))
+
+    def test_bundle_builder_allows_explicit_dsp_preview(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            output = root / "bundle"
+            rom = bytes(0x400000)
+            sample_report = minimal_sample_report()
+            directory = {"wave_groups": [{"wave_number": 37, "descriptors": [
+                {"descriptor_index": 0}
+            ]}]}
+            with (
+                patch.object(MODULE, "load_wave_rom_pair",
+                             return_value=(rom, {"crc32": "00000000"})),
+                patch.object(MODULE, "build_sample_map",
+                             return_value=("# sample map fixture\n", sample_report)),
+            ):
+                result = MODULE.build_bundle(
+                    minimal_catalog(), directory, root / "not-read.zip", output,
+                    dsp_preview="hall_chorus", dsp_preview_mix=24
+                )
+            runtime = (output / "runtime.ini").read_text(encoding="utf-8")
+            self.assertIn("dsp_preview=hall_chorus\n", runtime)
+            self.assertIn("dsp_preview_mix=24\n", runtime)
+            self.assertEqual(result["dsp_preview"]["preset"], "hall_chorus")
+            self.assertEqual(result["dsp_preview"]["wet_percent"], 24)
+
     def test_bundle_build_requires_full_source_rom_pair(self):
         with tempfile.TemporaryDirectory() as temp:
             output = pathlib.Path(temp) / "out"
