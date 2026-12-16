@@ -72,6 +72,44 @@ class Qs300MegEffectParameterMapsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "10-bit"):
             M.extract(bytes(image))
 
+    def test_calculate_effect_E_and_F_partial_words(self):
+        lut = [0] * 128
+        lut[127] = 0x0376
+        result = M.calculate_coefficient_groups(lut, 127)
+
+        self.assertEqual(result["base_coefficient"], 0x0376)
+        self.assertEqual(
+            result["effect_E"]["generic_group_words"],
+            [0x033B, 0x033B, 0x0100, 0x03C0],
+        )
+        self.assertEqual(
+            result["effect_E"]["special_group_4_words"],
+            [0x0376, 0x037F, 0x0100, 0x03C0],
+        )
+        self.assertEqual(
+            result["effect_F"]["normal_group_words"],
+            [0x0376, 0x0376, 0x00FF, 0x03C0],
+        )
+        self.assertFalse(result["complete_meg_image"])
+
+    def test_extract_can_attach_partial_coefficient_words_to_rom_groups(self):
+        data = M.extract(self.make_image(), parameter_value=0)
+        calculated = data["calculated_partial_coefficients"]
+        e_group1 = calculated["effect_E"]["groups"]["group_1"]
+        e_group4 = calculated["effect_E"]["groups"]["group_4"]
+        f_group2 = calculated["effect_F"]["groups"]["group_2"]
+
+        self.assertEqual([x["coefficient_word"] for x in e_group1],
+                         ["0x0000", "0x0000", "0x0100", "0x03C0"])
+        self.assertEqual([x["coefficient_word"] for x in e_group4],
+                         ["0x0000", "0x0080", "0x0100", "0x03C0"])
+        self.assertEqual([x["coefficient_word"] for x in f_group2],
+                         ["0x0000", "0x0000", "0x00F5", "0x03C0"])
+
+    def test_partial_calculator_rejects_out_of_range_input(self):
+        with self.assertRaisesRegex(ValueError, "0..127"):
+            M.calculate_coefficient_groups([0] * 128, 128)
+
     def test_wrong_rom_size_or_scalar_slot_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "normalized QS300 ROM"):
             M.extract(b"\x00" * 16)
