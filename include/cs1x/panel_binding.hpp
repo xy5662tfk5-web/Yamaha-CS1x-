@@ -75,6 +75,7 @@ public:
                      MultiModeState& multi) noexcept;
 
     Cs1xPanelMode mode() const noexcept { return mode_; }
+    bool sceneLocked() const noexcept { return sceneLocked_; }
     // Last active sound engine. Utility is a panel page, not a third voice engine.
     Cs1xPanelMode audioMode() const noexcept {
         return audioMode_.load(std::memory_order_acquire);

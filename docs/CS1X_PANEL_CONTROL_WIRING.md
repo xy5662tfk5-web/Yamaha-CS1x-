@@ -95,3 +95,18 @@ Both are indexed, host-readable/host-writable AU parameters with named values.
 Standalone and AU WebKit editors poll the host parameter state and mirror the
 selected button state so Logic automation, button clicks and the visible UI
 stay synchronized.
+
+## Scene morph over the Mod Wheel
+
+When Scene 1 or Scene 2 is selected, incoming MIDI CC1 is routed to
+`Cs1xPanelBinding::setSceneMorph()` at its timestamped audio-block boundary.
+The method interpolates all six stored Scene knob snapshots (0..127), rebuilds
+the effective Performance layer parameters and refreshes held voice plans.
+The shared UI's Mod Wheel sends the same CC1 stream as a physical MIDI device,
+so both paths use the same morph implementation.
+
+The Live button clears the scene lock. The CC1 scene-morph path is therefore
+only active while Scene 1/2 is selected; it is not used to invent a normal
+Mod Wheel-to-LFO/filter transfer in Live mode. Those ordinary Performance
+modulation destinations remain evidence-gated until their CS1x-to-SWP00 control
+curves are recovered.

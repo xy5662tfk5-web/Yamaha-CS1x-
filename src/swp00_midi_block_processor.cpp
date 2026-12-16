@@ -708,6 +708,19 @@ Swp00MidiBlockResult renderSwp00RealtimePanelModeBlock(
         }
 
         case Swp00MidiEventType::ControlChange: {
+            // On the CS1x, the Mod Wheel morphs between the stored Scene 1 and
+            // Scene 2 snapshots only after either Scene button has activated
+            // scene mode. In Live, leave CC1 to the normal Performance
+            // modulation path rather than silently changing dormant Multi.
+            if (event.controller == 1 &&
+                panel.audioMode() == Cs1xPanelMode::Performance &&
+                panel.sceneLocked()) {
+                const auto morph = panel.setSceneMorph(event.value);
+                accepted = morph == Cs1xPanelStatus::Applied ||
+                           morph == Cs1xPanelStatus::UnsupportedAssignment;
+                break;
+            }
+
             // These CCs address XG Multi Part parameters. Until the matching
             // CS1x Performance-to-SWP00 control translators are calibrated,
             // reject them in Performance instead of mutating hidden Multi state.

@@ -2536,6 +2536,39 @@ int main() {
     assert(audioTimeline.empty());
     assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
 
+    // The CS1x Scene 1/2 buttons enable Mod Wheel scene morph. CC1 is
+    // timestamped through the same MIDI queue and updates the decoded
+    // Performance layer parameters at the event boundary.
+    auto scenePerformance = performance();
+    scenePerformance.common.knobValues.fill(64);
+    scenePerformance.common.scene1.fill(32);
+    scenePerformance.common.scene2.fill(96);
+    scenePerformance.layers[0].ampEgAttackRaw = 64;
+    MultiModeState sceneMulti;
+    Cs1xPanelBinding scenePanel(scenePerformance, sceneMulti);
+    scenePanel.attachVoiceDispatcher(&realtimeDispatcher);
+    Swp00MidiEventSpscQueue sceneIngress;
+    Swp00MidiEventQueue sceneTimeline;
+    assert(scenePanel.queuePanelControl(sceneIngress, 64, "scene", 0));
+    assert(scenePanel.queuePanelModulation(sceneIngress, 72, 96));
+    std::array<float, 32> sceneLeft{};
+    std::array<float, 32> sceneRight{};
+    const auto sceneMorphBlock = renderSwp00RealtimePanelMidiBlock(
+        *realtimeSwp, realtimeDispatcher, sceneIngress, sceneTimeline,
+        scenePerformance, scenePanel, 64, sceneLeft.data(), sceneRight.data(),
+        sceneLeft.size(), true);
+    assert(sceneMorphBlock.status == Swp00MidiBlockStatus::Rendered);
+    assert(sceneMorphBlock.eventsProcessed == 2);
+    assert(sceneMorphBlock.rejectedEvents == 0);
+    assert(sceneIngress.emptyApprox() && sceneTimeline.empty());
+    const auto sceneSnapshot = scenePanel.snapshot();
+    assert(sceneSnapshot.sceneLocked);
+    assert(sceneSnapshot.activeScene == 0xfe);
+    assert(sceneSnapshot.sceneMorphValue == 96);
+    assert(sceneSnapshot.knobValues[0] > 64 &&
+           sceneSnapshot.knobValues[0] < 96);
+    assert(scenePerformance.layers[0].ampEgAttackRaw == 80);
+
     // If the audio timeline is full, the consumer leaves the next ingress
     // packet untouched for a later block instead of dropping it.
     Swp00MidiEventSpscQueue backpressureIngress;
