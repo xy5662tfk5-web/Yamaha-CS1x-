@@ -222,16 +222,33 @@ def audit_qs300_rom_set(
         archive.close()
 
     pitch_curve = None
-    # The exact QS300 SubCPU region also contains the cents-to-pitch LUT.
-    # Run the existing extractor against this just-verified normalized image
-    # so the ROM-set report can carry pitch provenance from the same ZIP.
+    meg_register_tables = None
+    meg_effect_parameter_maps = None
+    # The normalized SubCPU region also contains pitch and DSP/MEG lookup data.
+    # Run all model-specific extractors against this exact, already-audited
+    # region so the resulting evidence remains bound to the same source ZIP.
     if len(region_images.get("subcpu", b"")) == 0x80000:
         try:
             from extract_qs300_awm2_tables import extract_pitch_curve
+            from extract_qs300_meg_tables import extract as extract_meg_register_tables
+            from extract_qs300_meg_effect_parameter_maps import (
+                extract as extract_meg_effect_parameter_maps,
+            )
+            subcpu_source = {
+                "member": "xq056e0.ic09",
+                "raw": report_regions["subcpu"]["loads"][0]["raw_fingerprint"],
+                "normalized_sha256": report_regions["subcpu"]["image_fingerprint"]["sha256"],
+            }
             pitch_curve = extract_pitch_curve(region_images["subcpu"])
+            meg_register_tables = extract_meg_register_tables(
+                region_images["subcpu"], subcpu_source
+            )
+            meg_effect_parameter_maps = extract_meg_effect_parameter_maps(
+                region_images["subcpu"], subcpu_source
+            )
         except (ImportError, ValueError) as exception:
             raise Qs300RomAuditError(
-                f"QS300 SubCPU pitch-curve verification failed: {exception}"
+                f"QS300 SubCPU pitch/MEG ROM-table verification failed: {exception}"
             ) from exception
 
     report = {
@@ -243,6 +260,8 @@ def audit_qs300_rom_set(
         "region_order": ["maincpu", "subcpu", "swp00", "lcd_cgrom"],
         "regions": report_regions,
         "pitch_curve": pitch_curve,
+        "meg_register_index_tables": meg_register_tables,
+        "meg_effect_parameter_maps": meg_effect_parameter_maps,
         "model_boundary": (
             "QS300 MAME ROM regions only. This report does not prove CS1x IC15/IC20/IC21 "
             "identity, CS1x board wiring, or a CS1x SWP00 host/sample bus address."
