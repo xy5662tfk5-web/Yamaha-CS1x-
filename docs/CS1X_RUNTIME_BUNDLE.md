@@ -11,13 +11,13 @@ A runtime bundle is a directory containing:
     CS1x-runtime/
       runtime.ini
       wave1.bin
-      wave2.bin
+      # wave2.bin is optional when IC21 is explicitly NO_DUMP
       performance.syx
       wave_windows.psv
       samples.psv
       voices.psv
 
-wave1.bin and wave2.bin are independent physical images. The loader checks their exact documented capacities: 4,194,304 bytes for XR709A00 Wave ROM 1 and 524,288 bytes for XS291A00 Wave ROM 2. It never concatenates the physical images. It also requires a CRC32 fingerprint for each image and compares it with the bytes actually loaded. Copy the values printed by `tools/rom_audit.py` into `runtime.ini`. These fingerprints bind the bundle to the audited files and catch accidental swaps/corruption; CRC32 is not a cryptographic authenticity proof and does not establish physical CS1x provenance.
+wave1.bin and wave2.bin are independent physical images. Wave ROM 1 is required (4,194,304 bytes, XR709A00). Wave ROM 2 is optional only when runtime.ini explicitly says NO_DUMP; if a real IC21 image is supplied, it must be exactly 524,288 bytes (XS291A00) and must have its own CRC32. The loader never concatenates the physical images. It compares every supplied CRC32 with the loaded bytes. Copy the values printed by `tools/rom_audit.py` into `runtime.ini`. These fingerprints bind the bundle to the audited files and catch accidental swaps/corruption; CRC32 is not a cryptographic authenticity proof and does not establish physical CS1x provenance.
 
 ## runtime.ini
 
@@ -108,11 +108,11 @@ The supplied dry reference package contains:
 
 All 598 sample spans have been checked against the actual 4-MiB ROM image, and every voice-zone sample ID resolves to a sample record. This is structural validation of the ROM/sample map, not a claim that the CS1x pin-level bus placement, root-pitch calibration or 16 channel-control bytes have been measured.
 
-The MU50 Wave ROM pair is a high-confidence content reference for the CS1x XR709A00 Wave ROM1 part candidate. It is **not** a physical readback from CS1x IC20. Wave ROM2 remains an unmapped all-`0xFF` placeholder because the 512-KiB CS1x IC21 dump is still unavailable. Standalone loads this only through **File → Load Experimental Reference Runtime Bundle…**; the AU may load it from the standard Application Support directory after intentional installation. Keep this folder separate from any future verified CS1x RuntimeBundle.
+The MU50 Wave ROM pair is a high-confidence content reference for the CS1x XR709A00 Wave ROM1 part candidate. It is **not** a physical readback from CS1x IC20. Wave ROM2 is now represented explicitly as `NO_DUMP`: no all-`0xFF` placeholder file is emitted or treated as a real chip. Standalone loads this only through **File → Load Experimental Reference Runtime Bundle…**; the AU may load it from the standard Application Support directory after intentional installation. Keep this folder separate from any future verified CS1x RuntimeBundle.
 
 ## What can be auditioned today
 
-- **MU50 XG Normal Bank 0 reference:** the experimental builder can export 128 MU50 Bank 0 programs using the real 4-MiB MU50 Wave ROM1 pair and MU50 v1.05 firmware descriptors. The generated Performance bank is a transport harness, not a CS1x factory Performance bank. Bus placement, provisional SWP00 controls and the unused 512-KiB Wave2 placeholder remain hypothesis-only.
+- **MU50 XG Normal Bank 0 reference:** the experimental builder can export 128 MU50 Bank 0 programs using the real 4-MiB MU50 Wave ROM1 pair and MU50 v1.05 firmware descriptors. The generated Performance bank is a transport harness, not a CS1x factory Performance bank. Bus placement and provisional SWP00 controls remain hypothesis-only. IC21 is marked `NO_DUMP` until a genuine 512-KiB readback is captured.
 - **Saved Grand Piano reference package:** `MU50-Wave1-Reference-Bundle-loadfix.zip` contains one playable MU50 Grand Piano reference voice with 14 note zones/descriptors. It is not 128 original CS1x factory presets.
 - **CS1x factory Performance bank:** the 128 parameter records and their PRE selectors can be listed and selected as data, but they cannot render authentic factory voices until the CS1x-specific AWM2 element/sample maps and verified SWP00 controls are supplied. Presets without a voice map are labelled **AWM2 MAP MISSING** and do not invent audio.
 
@@ -208,3 +208,12 @@ dsp_preview_provenance=software_preview_post_swp00_not_native_meg
 ```
 
 Presets are `off`, `room`, `hall`, `chorus`, and `hall_chorus`; wet mix is an integer from 0 to 60 percent. The exact provenance token is mandatory for any enabled preview. This stage processes the stereo output **after** SWP00 and is clearly separate from native MEG register programming. Bundles without these optional keys preserve the existing dry behavior. See [DSP Preview versus native SWP00 MEG](DSP_PREVIEW_VS_NATIVE_MEG.md).
+
+
+## IC21 dump route and current evidence
+
+The CS1x IC21 reverse-engineering dossier inventories all MAME SWP00 Wave ROM sets, the QS300 descriptor coverage audit, the PRE12 drum-kit content hypothesis, and the MAME-exposed SWP00 Wave-ROM read port. It documents channel-31 register offsets 0x63F / 0x67E / 0x67F for the 24-bit sample address and value port 0x03. The real access/busy handshake and CS1x host window remain to be verified on hardware.
+
+A Wave1-only bundle is valid when `wave_rom_2=NO_DUMP` and no wave2 bus window is declared. The RuntimeSession reports IC21 as not loaded. If a WaveBusMap declares a wave2 window while IC21 is absent, bundle loading fails instead of reading a fake all-0xFF ROM.
+
+See [CS1x IC21 reverse engineering and dump plan](CS1X_IC21_REVERSE_ENGINEERING_AND_DUMP.md), [PRE12 drum-kit / IC21 hypothesis](CS1X_PRE12_DRUMKIT_IC21_HYPOTHESIS.md), and [Wave2 MSM534021B dossier](CS1X_WAVE2_MSM534021B_DOSSIER.md).
