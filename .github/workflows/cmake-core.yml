@@ -46,6 +46,8 @@ jobs:
         run: python3 -m unittest discover -s tools -p 'test_extract_qs300_meg_effect_parameter_maps.py' -v
       - name: Test QS300 SubCPU AWM2 directory extractor
         run: python3 -m unittest discover -s tools -p 'test_extract_qs300_awm2_tables.py' -v
+      - name: Test complete QS300 MAME ROM region audit
+        run: python3 -m unittest discover -s tools -p 'test_audit_qs300_mame_rom_set.py' -v
       - name: Test QS300 Voice SysEx importer
         run: python3 -m unittest discover -s tools -p 'test_import_qs300_voice_catalog.py' -v
       - name: Test QS300 Voice → AWM2 descriptor crosswalk
