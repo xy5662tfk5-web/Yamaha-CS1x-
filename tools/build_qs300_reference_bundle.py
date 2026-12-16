@@ -397,10 +397,10 @@ def build_bundle(catalog: dict, directory: dict, qs300_zip: pathlib.Path,
         f"- {voice_summary['sample_record_count']} descriptor + Address Offset sample records\n"
         f"- {sample_report['summary']['descriptor_count']} QS300 firmware sample descriptors\n"
         "- 4-MiB QS300 Wave ROM pair, CRC32 4261C0BC\n"
-        (f"- DSP Preview: {dsp_preview} at {dsp_preview_mix}% wet, post-SWP00 only; not native MEG.\n"
-         if dsp_preview != "off" else
-         "- DSP Preview is OFF: initial audition isolates the SWP00/Wave ROM signal.\n")
-        "- Synthetic Performance records only route bank/program selectors.\n"
+        + (f"- DSP Preview: {dsp_preview} at {dsp_preview_mix}% wet, post-SWP00 only; not native MEG.\n"
+           if dsp_preview != "off" else
+           "- DSP Preview is OFF: initial audition isolates the SWP00/Wave ROM signal.\n")
+        + "- Synthetic Performance records only route bank/program selectors.\n"
         "- Root pitch 0x0800, common 16-register profile, release speeds and SWP00 bus placement are provisional.\n"
         "- Wave ROM2 is an unmapped 512-KiB all-FF placeholder, not a dump.\n\n"
         "Standalone: File -> Load Experimental Reference Runtime Bundle... and select this directory.\n"
