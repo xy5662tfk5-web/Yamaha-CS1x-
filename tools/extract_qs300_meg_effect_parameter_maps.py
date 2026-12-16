@@ -94,7 +94,74 @@ def read_words_be(image: bytes, address: int, count: int) -> list[int]:
         for i in range(count)
     ]
 
-def extract(image: bytes, source: dict | None = None) -> dict:
+def calculate_coefficient_groups(lut: list[int], parameter_value: int) -> dict:
+    """Replay the statically decoded E/F arithmetic for one post-clamp 7-bit value.
+
+    This returns only the coefficient words covered by H8 helpers 0x01FD02
+    and 0x01F980. It is not a complete MEG image or a host-state emulator.
+    """
+    if len(lut) != SCALAR_LUT_COUNT:
+        raise ValueError("scalar LUT must contain exactly 128 words")
+    if not 0 <= parameter_value <= 0x7F:
+        raise ValueError("post-clamp parameter value must be in 0..127")
+    base = lut[parameter_value]
+
+    generic = ((base & 0x007F) >> 1) | (base & 0x0380)
+    special_upper = (base & 0x0380) + 0x0080
+    special = 0x037F if special_upper >= 0x0380 else (special_upper | (base & 0x007F))
+
+    signed_shift = base >> 4  # H8 SHAR.W on a non-negative 16-bit RAM word.
+    effect_f_third = min(signed_shift, 0x000A) + 0x00F5
+
+    group_values = {
+        "group_1": [generic, generic, 0x0100, 0x03C0],
+        "group_2": [generic, generic, 0x0100, 0x03C0],
+        "group_3": [generic, generic, 0x0100, 0x03C0],
+        "group_4": [base, special, 0x0100, 0x03C0],
+    }
+    effect_f_values = {
+        "group_1": [base, base, effect_f_third, 0x03C0],
+        "group_2": [base, base, effect_f_third, 0x03C0],
+    }
+
+    def rows(values_by_group):
+        out = {}
+        for group_name, words in values_by_group.items():
+            start = EFFECT_GROUPS[group_name]
+            indices = list(range(SCALAR_LUT_COUNT))  # unused; replaced below
+            del indices
+            out[group_name] = [
+                {
+                    "register_index": index,
+                    "swp00_constant_address": f"0x{0x200 + 2 * index:03X}",
+                    "coefficient_word": f"0x{word:04X}",
+                }
+                for index, word in zip(image[group_name] if False else (), words)
+            ]
+        return out
+
+    # Keep the pure arithmetic independent of a ROM image; the caller joins
+    # these word arrays to the ROM-derived register-index groups.
+    return {
+        "input_post_clamp": parameter_value,
+        "base_coefficient": base,
+        "effect_E": {
+            "generic_group_word_formula": "v=((base & 0x007F) >> 1) | (base & 0x0380)",
+            "generic_group_words": [generic, generic, 0x0100, 0x03C0],
+            "special_group_4_words": [base, special, 0x0100, 0x03C0],
+            "generic_groups": ["group_1", "group_2", "group_3"],
+            "special_group": "group_4",
+        },
+        "effect_F": {
+            "normal_group_words": [base, base, effect_f_third, 0x03C0],
+            "normal_groups": ["group_1", "group_2"],
+            "third_word_formula": "min(base >> 4, 0x000A) + 0x00F5",
+        },
+        "complete_meg_image": False,
+    }
+
+def extract(image: bytes, source: dict | None = None,
+            parameter_value: int | None = None) -> dict:
     if len(image) != ROM_SIZE:
         raise ValueError(f"normalized QS300 ROM must be {ROM_SIZE:#x} bytes")
 
@@ -144,7 +211,7 @@ def extract(image: bytes, source: dict | None = None) -> dict:
             ],
         }
 
-    return {
+    report = {
         "status": "QS300 static effect-parameter map extraction",
         "source_rom": source or {
             "member": "xq056e0.ic09",
@@ -184,15 +251,38 @@ def extract(image: bytes, source: dict | None = None) -> dict:
             "independent CS1x firmware or hardware evidence."
         ),
     }
+    if parameter_value is not None:
+        calculated = calculate_coefficient_groups(lut, parameter_value)
+        for effect_name, group_names in (("effect_E", ["group_1", "group_2", "group_3", "group_4"]),
+                                         ("effect_F", ["group_1", "group_2"])):
+            formula = calculated[effect_name]
+            for group_name in group_names:
+                words = (formula["special_group_4_words"] if
+                         effect_name == "effect_E" and group_name == "group_4" else
+                         formula["generic_group_words"] if effect_name == "effect_E" else
+                         formula["normal_group_words"])
+                indices = groups[group_name]["register_indices"]
+                formula.setdefault("groups", {})[group_name] = [
+                    {
+                        "register_index": index,
+                        "swp00_constant_address": f"0x{0x200 + 2 * index:03X}",
+                        "coefficient_word": f"0x{word:04X}",
+                    }
+                    for index, word in zip(indices, words)
+                ]
+        report["calculated_partial_coefficients"] = calculated
+    return report
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=pathlib.Path, help="qs300.zip or raw xq056e0.ic09")
     parser.add_argument("--json-out", type=pathlib.Path)
+    parser.add_argument("--parameter-value", type=int, choices=range(128),
+                        help="also calculate the traced E/F coefficient subsets for this post-clamp value 0..127")
     args = parser.parse_args()
     try:
         image, metadata = load_rom(args.input)
-        report = extract(image, metadata)
+        report = extract(image, metadata, args.parameter_value)
     except (OSError, zipfile.BadZipFile, ValueError) as exc:
         parser.error(str(exc))
     rendered = json.dumps(report, indent=2) + "\n"
