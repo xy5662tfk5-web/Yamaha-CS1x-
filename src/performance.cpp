@@ -330,9 +330,15 @@ bool decodePerformance(const Performance& source,
 }
 
 
-bool normalizeLegacyMu50XgBank0PerformanceNoteRanges(PerformanceBank& bank) {
-    if (!bank.complete || bank.performances.size() != 128)
+bool normalizeLegacyMu50XgBank0PerformanceNoteRanges(
+    PerformanceBank& bank, std::string* diagnostic) {
+    if (diagnostic) diagnostic->clear();
+    const auto reject = [diagnostic](const char* reason) {
+        if (diagnostic) *diagnostic = reason;
         return false;
+    };
+    if (!bank.complete || bank.performances.size() != 128)
+        return reject("bank is not a complete 128-slot Performance bank");
 
     // Validate the whole bank before changing any bytes. This signature is
     // specific to the old generated MU50 XG Bank 0 audition bank:
@@ -343,19 +349,16 @@ bool normalizeLegacyMu50XgBank0PerformanceNoteRanges(PerformanceBank& bank) {
         const auto& source = bank.performances[slot];
         if (!source.checksumValid || source.addressPage != 0x70 ||
             source.slot != slot)
-            return false;
+            return reject("slot page, number or checksum does not match legacy bank");
 
         std::string error;
         if (!decodePerformance(source, decoded[slot], true, &error))
-            return false;
+            return reject("slot cannot be decoded as a checksum-valid Performance");
 
         const auto& performance = decoded[slot];
         if (performance.addressPage != 0x70 || performance.slot != slot)
-            return false;
+            return reject("decoded slot address does not match bank position");
 
-        // Also require the common/effect/control blocks produced by that
-        // generator. This avoids ever "repairing" a real CS1x bank merely
-        // because it happens to contain a narrow-key layer.
         const auto findPacket = [&source, slot](
             std::uint8_t address, std::uint8_t count) -> const SysExMessage* {
             for (const auto& message : source.messages) {
@@ -373,7 +376,7 @@ bool normalizeLegacyMu50XgBank0PerformanceNoteRanges(PerformanceBank& bank) {
         const auto* effects = findPacket(0x30, 0x15);
         const auto* controls = findPacket(0x50, 0x09);
         if (!common || !effects || !controls)
-            return false;
+            return reject("common, effect or controller packet is not the legacy template");
         const auto& commonBytes = common->bytes;
         if (commonBytes[9 + 8] != 0x12 ||
             commonBytes[9 + 9] != 0x64 ||
@@ -385,7 +388,7 @@ bool normalizeLegacyMu50XgBank0PerformanceNoteRanges(PerformanceBank& bank) {
             commonBytes[9 + 43] != 0x09 ||
             commonBytes[9 + 44] != 0x07 ||
             commonBytes[9 + 45] != 0x01)
-            return false;
+            return reject("common block does not match legacy MU50 template");
         const auto& effectBytes = effects->bytes;
         const std::array<std::uint8_t, 21> expectedEffects{{
             0x01, 0x00, 0x41, 0x00, 0x05, 0x00,
@@ -395,14 +398,14 @@ bool normalizeLegacyMu50XgBank0PerformanceNoteRanges(PerformanceBank& bank) {
         }};
         if (!std::equal(expectedEffects.begin(), expectedEffects.end(),
                         effectBytes.begin() + 9))
-            return false;
+            return reject("effect block does not match legacy MU50 template");
         const auto& controlBytes = controls->bytes;
         const std::array<std::uint8_t, 9> expectedControls{{
             0x40, 0x0a, 0x00, 0x42, 0x40, 0x40, 0x40, 0x01, 0x32
         }};
         if (!std::equal(expectedControls.begin(), expectedControls.end(),
                         controlBytes.begin() + 9))
-            return false;
+            return reject("controller block does not match legacy MU50 template");
 
         for (std::size_t layerIndex = 0; layerIndex < performance.layers.size();
              ++layerIndex) {
@@ -433,12 +436,10 @@ bool normalizeLegacyMu50XgBank0PerformanceNoteRanges(PerformanceBank& bank) {
                 layer.noteLimitLow != 0x40 || layer.noteLimitHigh != 0x40 ||
                 layer.receiveNoteMuteRaw != expectedReceive ||
                 layer.velocityLimitLow != 1 || layer.velocityLimitHigh != 127)
-                return false;
+                return reject("layer payload does not match legacy MU50 single-key template");
         }
     }
 
-    // Every source record is already checksum-valid and structurally decoded.
-    // Patch only the four layer packets, recomputing each Yamaha checksum.
     for (std::size_t slot = 0; slot < bank.performances.size(); ++slot) {
         auto& source = bank.performances[slot];
         for (std::size_t layerIndex = 0; layerIndex < 4; ++layerIndex) {
@@ -455,7 +456,7 @@ bool normalizeLegacyMu50XgBank0PerformanceNoteRanges(PerformanceBank& bank) {
                            bytes.back() == 0xf7;
                 });
             if (message == source.messages.end())
-                return false; // Defensive: decoded validation should make this unreachable.
+                return reject("layer packet missing during legacy bank patch");
 
             auto& bytes = message->bytes;
             bytes[9 + 11] = 0;
