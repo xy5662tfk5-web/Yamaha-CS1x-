@@ -102,6 +102,10 @@ if(CS1X_BUILD_TESTS)
     target_link_libraries(cs1x_swp00_wave_memory_bus_pinout_test PRIVATE cs1x_core)
     add_test(NAME cs1x_swp00_wave_memory_bus_pinout_test COMMAND cs1x_swp00_wave_memory_bus_pinout_test)
 
+    add_executable(cs1x_swp00_wave_rom_read_port_test tests/swp00_wave_rom_read_port_test.cpp)
+    target_link_libraries(cs1x_swp00_wave_rom_read_port_test PRIVATE cs1x_core)
+    add_test(NAME cs1x_swp00_wave_rom_read_port_test COMMAND cs1x_swp00_wave_rom_read_port_test)
+
     add_executable(cs1x_wave_bus_hypothesis_test tests/cs1x_wave_bus_hypothesis_test.cpp)
     target_link_libraries(cs1x_wave_bus_hypothesis_test PRIVATE cs1x_core)
     add_test(NAME cs1x_wave_bus_hypothesis_test COMMAND cs1x_wave_bus_hypothesis_test)
@@ -184,6 +188,7 @@ if(CS1X_BUILD_TESTS)
         cs1x_ic21_pinout_candidate_test
         cs1x_ic22_pinout_test
         cs1x_swp00_wave_memory_bus_pinout_test
+        cs1x_swp00_wave_rom_read_port_test
         cs1x_wave_bus_hypothesis_test
         cs1x_sample_map_test
         cs1x_voice_prepare_test
