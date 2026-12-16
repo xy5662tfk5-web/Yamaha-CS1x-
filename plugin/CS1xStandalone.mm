@@ -373,8 +373,16 @@ public:
                runtime_->requestPerformancePreset(bank, slot);
     }
 
+    std::array<float, 10> parameterSnapshot() const noexcept {
+        std::array<float, 10> result{};
+        for (std::size_t i = 0; i < result.size(); ++i)
+            result[i] = parameters_[i].load(std::memory_order_acquire);
+        return result;
+    }
+
     void setParameter(UInt32 id,float value) noexcept {
-        const auto clamped = std::clamp(value, 0.0f, 127.0f);
+        const float maximum = id == 8 ? 29.0f : (id == 9 ? 4.0f : 127.0f);
+        const auto clamped = std::clamp(value, 0.0f, maximum);
         if (runtime_ && runtime_->ready()) {
             const auto panelValue = static_cast<std::uint8_t>(clamped);
             switch (id) {
@@ -385,6 +393,7 @@ public:
             case 5: (void)runtime_->enqueuePanelControl("resonance", panelValue); break;
             case 6: (void)runtime_->enqueuePanelControl("assign1", panelValue); break;
             case 7: (void)runtime_->enqueuePanelControl("assign2", panelValue); break;
+            case 8: (void)runtime_->enqueuePanelControl("assign1_selector", panelValue); break;
             case 9: runtime_->setDspPreview(
                         static_cast<cs1x::DspPreviewPreset>(
                             std::clamp<int>(static_cast<int>(std::lround(clamped)), 0, 4)),
@@ -930,6 +939,28 @@ private:
     [_webView evaluateJavaScript:script completionHandler:nil];
 }
 
+- (void)sendPanelParameterState {
+    if (_webView == nil || _engine == nullptr) return;
+    const auto values = _engine->parameterSnapshot();
+    NSMutableDictionary *state = [NSMutableDictionary dictionary];
+    NSArray<NSNumber *> *identifiers = @[@0, @1, @2, @4, @5, @6, @7, @8];
+    for (NSNumber *number in identifiers) {
+        const NSInteger identifier = number.integerValue;
+        state[[NSString stringWithFormat:@"%ld", (long)identifier]] =
+            @(values[static_cast<std::size_t>(identifier)]);
+    }
+    NSError *error = nil;
+    NSData *data = [NSJSONSerialization dataWithJSONObject:state
+                                                   options:0 error:&error];
+    if (data == nil) return;
+    NSString *json = [[NSString alloc] initWithData:data
+                                           encoding:NSUTF8StringEncoding];
+    if (json == nil) return;
+    NSString *script = [NSString stringWithFormat:
+        @"window.cs1xSetPanelParameterState(%@);", json];
+    [_webView evaluateJavaScript:script completionHandler:nil];
+}
+
 - (void)sendKeyboardState {
     if (_webView == nil || _engine == nullptr) return;
     const auto notes = _engine->keyboardStateSnapshot();
@@ -1188,10 +1219,13 @@ private:
     NSDictionary *payload=(NSDictionary *)message.body;NSString *kind=payload[@"kind"];
     if ([kind isEqualToString:@"keyboardStateRequest"]) {
         [self sendKeyboardState];
+    } else if ([kind isEqualToString:@"panelStateRequest"]) {
+        [self sendPanelParameterState];
     } else if ([kind isEqualToString:@"ready"]) {
         [self sendPerformanceCatalog];
         [self sendPerformanceStatus];
         [self sendHostSettings];
+        [self sendPanelParameterState];
     } else if ([kind isEqualToString:@"performanceStatus"]) {
         [self sendPerformanceStatus];
     } else if ([kind isEqualToString:@"refreshHostSettings"]) {

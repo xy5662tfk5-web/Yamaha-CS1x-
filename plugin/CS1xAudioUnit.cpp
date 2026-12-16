@@ -252,7 +252,8 @@ public:
             : kAudioUnitParameterUnit_Generic;
         info.minValue = 0.0f;
         info.maxValue = parameter == kWaveform ? 2.0f :
-                        parameter == kDspPreview ? 4.0f : 127.0f;
+                        parameter == kDspPreview ? 4.0f :
+                        parameter == kAssignSelector ? 29.0f : 127.0f;
         info.defaultValue = parameter == kMasterLevel ? 96.0f :
                             parameter == kAttack ? 12.0f :
                             parameter == kRelease ? 48.0f :
@@ -302,11 +303,13 @@ public:
         case kResonance: panelControl = "resonance"; break;
         case kAssign1: panelControl = "assign1"; break;
         case kAssign2: panelControl = "assign2"; break;
+        case kAssignSelector: panelControl = "assign1_selector"; break;
         default: break;
         }
         if (panelControl != nullptr) {
             const auto panelValue = static_cast<std::uint8_t>(
-                std::clamp<long>(std::lround(value), 0, 127));
+                std::clamp<long>(std::lround(value), 0,
+                    parameter == kAssignSelector ? 29 : 127));
             return enqueueRuntimePanelControl(
                 panelControl, panelValue, bufferOffsetInFrames);
         }

@@ -82,6 +82,16 @@ int main() {
     for (const auto& layer : performance.layers)
         assert(layer.ampEgDecayRaw == 90);
 
+    // Assign 1 selector chooses the Data List destination for the Assign 1 knob.
+    assert(panel.handleControl("assign1_selector", 26) == Cs1xPanelStatus::Applied);
+    assert(panel.snapshot().assign1Parameter == 26);
+    assert(panel.setKnob(Cs1xPanelKnob::Assign1, 88) == Cs1xPanelStatus::Applied);
+    for (const auto& layer : performance.layers)
+        assert(layer.filterEgAttackRaw == 88);
+    assert(panel.handleControl("assign1_selector", 30) == Cs1xPanelStatus::InvalidValue);
+    assert(panel.handleControl("assign1_selector", 0) == Cs1xPanelStatus::Applied);
+    assert(panel.snapshot().assign1Parameter == 0);
+
     // ASSIGN2 maps Knob 6 to Layer 2 Volume with +32 sensitivity.
     assert(panel.setKnob(Cs1xPanelKnob::Assign2, 127) == Cs1xPanelStatus::Applied);
     assert(performance.layers[1].volume == 127);

@@ -17,6 +17,7 @@ bool decodePanelControlName(
     else if (name == "cutoff") control = Swp00PanelControl::Cutoff;
     else if (name == "resonance") control = Swp00PanelControl::Resonance;
     else if (name == "assign2") control = Swp00PanelControl::Assign2;
+    else if (name == "assign1_selector") control = Swp00PanelControl::Assign1Selector;
     else if (name == "scene") control = Swp00PanelControl::Scene;
     else if (name == "mode") control = Swp00PanelControl::Mode;
     else if (name == "layer") control = Swp00PanelControl::Layer;
@@ -32,6 +33,7 @@ bool validPanelControlValue(
     case Swp00PanelControl::Mode: return value <= 2;
     case Swp00PanelControl::Layer: return value < 4;
     case Swp00PanelControl::Part: return value < MultiModeState::partCount;
+    case Swp00PanelControl::Assign1Selector: return value <= 29;
     case Swp00PanelControl::OutputVolume:
     case Swp00PanelControl::Attack:
     case Swp00PanelControl::Release:
@@ -109,6 +111,16 @@ Cs1xPanelStatus Cs1xPanelBinding::handleControl(
         return setKnob(Cs1xPanelKnob::Resonance, value);
     if (control == "assign2")
         return setKnob(Cs1xPanelKnob::Assign2, value);
+    if (control == "assign1_selector") {
+        if (value > 29) return Cs1xPanelStatus::InvalidValue;
+        if (mode_ != Cs1xPanelMode::Performance)
+            return Cs1xPanelStatus::UnsupportedMode;
+        if (sceneLocked_) return Cs1xPanelStatus::SceneLocked;
+        baseCommon_.knob3Parameter = value;
+        rebuildPerformance();
+        return assign1Supported_ ? Cs1xPanelStatus::Applied
+                                 : Cs1xPanelStatus::UnsupportedAssignment;
+    }
     if (control == "scene") {
         if (value == 0) return recallScene(0);
         if (value == 1) return recallScene(1);

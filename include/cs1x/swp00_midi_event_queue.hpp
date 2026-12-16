@@ -29,6 +29,7 @@ enum class Swp00PanelControl : std::uint8_t {
     Cutoff,
     Resonance,
     Assign2,
+    Assign1Selector,
     Scene,
     Mode,
     Layer,

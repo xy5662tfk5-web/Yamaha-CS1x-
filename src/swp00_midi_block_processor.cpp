@@ -17,6 +17,7 @@ bool applyQueuedPanelControl(
     case Swp00PanelControl::Cutoff: name = "cutoff"; break;
     case Swp00PanelControl::Resonance: name = "resonance"; break;
     case Swp00PanelControl::Assign2: name = "assign2"; break;
+    case Swp00PanelControl::Assign1Selector: name = "assign1_selector"; break;
     case Swp00PanelControl::Scene: name = "scene"; break;
     case Swp00PanelControl::Mode: name = "mode"; break;
     case Swp00PanelControl::Layer: name = "layer"; break;

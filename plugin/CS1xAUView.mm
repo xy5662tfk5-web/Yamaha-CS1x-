@@ -68,6 +68,29 @@
     [self evaluateJavaScript:script];
 }
 
+- (void)sendPanelParameterState {
+    if (self.audioUnit == nullptr || self.webView == nil) return;
+    static const AudioUnitParameterID identifiers[] = {0, 1, 2, 4, 5, 6, 7, 8};
+    NSMutableDictionary *state = [NSMutableDictionary dictionary];
+    for (const auto identifier : identifiers) {
+        AudioUnitParameterValue value = 0.0f;
+        const OSStatus status = AudioUnitGetParameter(
+            self.audioUnit, identifier, kAudioUnitScope_Global, 0, &value);
+        if (status == noErr)
+            state[[NSString stringWithFormat:@"%u", identifier]] = @(value);
+    }
+    NSError *error = nil;
+    NSData *data = [NSJSONSerialization dataWithJSONObject:state
+                                                   options:0 error:&error];
+    if (data == nil) return;
+    NSString *json = [[NSString alloc] initWithData:data
+                                           encoding:NSUTF8StringEncoding];
+    if (json == nil) return;
+    NSString *script = [NSString stringWithFormat:
+        @"window.cs1xSetPanelParameterState(%@);", json];
+    [self evaluateJavaScript:script];
+}
+
 - (void)sendPerformanceStatus {
     NSString *script = [NSString stringWithFormat:
         @"window.cs1xPerformanceStatus(%d,%d,false);",
@@ -282,8 +305,11 @@
 
     if ([kind isEqualToString:@"keyboardStateRequest"]) {
         [self sendKeyboardState];
+    } else if ([kind isEqualToString:@"panelStateRequest"]) {
+        [self sendPanelParameterState];
     } else if ([kind isEqualToString:@"ready"]) {
         [self sendPerformanceCatalog];
+        [self sendPanelParameterState];
     } else if ([kind isEqualToString:@"performancePreset"]) {
         [self selectPerformanceBank:[payload[@"bank"] intValue]
                                 slot:[payload[@"slot"] intValue]];
