@@ -292,7 +292,7 @@ int main() {
     const auto wave1OnlyAudit = wave1OnlySession.waveRomAudit();
     assert(wave1OnlyAudit[0].loaded && wave1OnlyAudit[0].actualBytes == 0x400000);
     assert(!wave1OnlyAudit[1].loaded && wave1OnlyAudit[1].actualBytes == 0);
-    assert(!wave1OnlySession.hasHypothesisOnlyData() == false);
+    assert(wave1OnlySession.hasHypothesisOnlyData());
 
     // A map must not claim a physical Wave2 bus window unless an IC21 image
     // is actually present. The runtime should reject this rather than silently
