@@ -360,14 +360,25 @@ bool normalizeLegacyMu50XgBank0PerformanceNoteRanges(PerformanceBank& bank) {
                 ? static_cast<std::uint8_t>(slot) : std::uint8_t{0};
             const auto expectedReceive = layerIndex == 0
                 ? std::uint8_t{1} : std::uint8_t{0};
-            if (layer.voiceBankMsb != 0 || layer.voiceBankLsb != 0 ||
+            std::array<std::uint8_t, 0x29> expectedLayer{};
+            expectedLayer.fill(0x40);
+            expectedLayer[0] = 0;
+            expectedLayer[1] = 0;
+            expectedLayer[2] = expectedProgram;
+            expectedLayer[3] = 0x01;
+            expectedLayer[4] = 0x40;
+            expectedLayer[5] = 0x08;
+            expectedLayer[6] = 0x00;
+            expectedLayer[7] = 0x64;
+            expectedLayer[11] = 0x40;
+            expectedLayer[12] = 0x40;
+            expectedLayer[22] = expectedReceive;
+            expectedLayer[27] = 1;
+            expectedLayer[28] = 127;
+            expectedLayer[31] = 0x03;
+            if (layer.raw != expectedLayer ||
+                layer.voiceBankMsb != 0 || layer.voiceBankLsb != 0 ||
                 layer.voiceNumberRaw != expectedProgram ||
-                layer.playModeRaw != 0x01 || layer.noteShiftRaw != 0x40 ||
-                layer.detuneRaw[0] != 0x08 || layer.detuneRaw[1] != 0x00 ||
-                layer.volume != 0x64 ||
-                layer.velocitySensitivityDepth != 0x40 ||
-                layer.velocitySensitivityOffsetRaw != 0x40 ||
-                layer.panRaw != 0x40 ||
                 layer.noteLimitLow != 0x40 || layer.noteLimitHigh != 0x40 ||
                 layer.receiveNoteMuteRaw != expectedReceive ||
                 layer.velocityLimitLow != 1 || layer.velocityLimitHigh != 127)
