@@ -285,12 +285,14 @@ int main(int argc, char** argv) {
             second, kAudioUnitProperty_FactoryPresets, kAudioUnitScope_Global, 0,
             &secondFactoryPresets, &presetListSize);
     }
-    const char* runtimeBundlePath = std::getenv("CS1X_RUNTIME_BUNDLE");
-    struct stat runtimeBundleStat {};
+    // Do not infer runtime activation from the directory existing: the
+    // fallback test deliberately points at a path that may be created by the
+    // runner but contains no RuntimeBundle. The workflow declares which case
+    // is under test explicitly, so edit commands are only sent when the AU
+    // must have activated the synthetic ROM/runtime fixture.
+    const char* expectRuntimeEnv = std::getenv("CS1X_EXPECT_RUNTIME_BUNDLE");
     const bool expectFactoryPresets =
-        runtimeBundlePath != nullptr &&
-        ::stat(runtimeBundlePath, &runtimeBundleStat) == 0 &&
-        S_ISDIR(runtimeBundleStat.st_mode);
+        expectRuntimeEnv != nullptr && std::string(expectRuntimeEnv) == "1";
     const char* userPerformancePath =
         std::getenv("CS1X_USER_PERFORMANCE_LIBRARY");
     struct stat userPerformanceStat {};

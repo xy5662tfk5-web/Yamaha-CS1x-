@@ -147,3 +147,13 @@ owner, offset and updated byte value for the two-line LCD.
 The AU multi-instance smoke test separately sends the custom edit-command
 Audio Unit property to one AU instance, renders both, and confirms the state and
 Data Encoder change are isolated to that Logic instance.
+
+## AU multi-instance smoke fixture selection
+
+The AU smoke test no longer infers RuntimeBundle activation from whether the
+configured path happens to exist. The macOS workflow passes
+`CS1X_EXPECT_RUNTIME_BUNDLE=0` for the no-runtime fallback test and
+`=1` for both synthetic-ROM runtime tests. This keeps the fallback test from
+attempting Data List commands when the AU correctly has no active RuntimeSession,
+while preserving the real edit-command and per-instance isolation checks in the
+two runtime-backed smoke runs.

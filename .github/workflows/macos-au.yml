@@ -126,12 +126,14 @@ jobs:
       - name: Verify two simultaneous AU instances without RuntimeBundle (fallback path)
         env:
           CS1X_RUNTIME_BUNDLE: ${{ runner.temp }}/cs1x-no-runtime-bundle
+          CS1X_EXPECT_RUNTIME_BUNDLE: "0"
         run: |
           arch -x86_64 build/cs1x_au_multi_instance_smoke "$PWD/build/CS1x.component"
       - name: Verify two simultaneous AU instances with ROM runtime and imported LD_MegaHook
         env:
           CS1X_RUNTIME_BUNDLE: ${{ runner.temp }}/cs1x-au-runtime-fixture
           CS1X_USER_PERFORMANCE_LIBRARY: ${{ runner.temp }}/cs1x-user-performances
+          CS1X_EXPECT_RUNTIME_BUNDLE: "1"
         run: |
           build/cs1x_au_multi_instance_smoke "$PWD/build/CS1x.component"
       - name: Add factory Preset bank and verify all slots in two AU instances
@@ -141,6 +143,7 @@ jobs:
           test "$(wc -c < "${RUNNER_TEMP}/cs1x-user-performances/00_CS1x_Factory_Preset_Bank.bank" | tr -d ' ')" = "40576"
           CS1X_RUNTIME_BUNDLE="${RUNNER_TEMP}/cs1x-au-runtime-fixture" \
           CS1X_USER_PERFORMANCE_LIBRARY="${RUNNER_TEMP}/cs1x-user-performances" \
+          CS1X_EXPECT_RUNTIME_BUNDLE="1" \
             build/cs1x_au_multi_instance_smoke "$PWD/build/CS1x.component"
       - name: Smoke launch Standalone app
         run: |
