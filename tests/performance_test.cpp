@@ -120,6 +120,7 @@ std::vector<std::uint8_t> buildLegacyMu50XgBank() {
         effects[20] = 0x30;
         std::vector<std::uint8_t> controls(0x09, 0x40);
         controls[1] = 0x0a;
+        controls[2] = 0x00;
         controls[3] = 0x42;
         controls[7] = 0x01;
         controls[8] = 0x32;
