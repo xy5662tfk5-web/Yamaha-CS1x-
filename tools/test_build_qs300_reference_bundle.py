@@ -219,6 +219,15 @@ class Qs300ReferenceBundleTest(unittest.TestCase):
                     "sha256": "827a7952c5ae7f22cdcd0c6e2c8ee6be13ad1ca68014796f257d8d1a4a60cac8",
                     "verified_all_entries": True,
                 },
+                "meg_register_index_tables": {
+                    "status": "static QS300 SubCPU MEG index-table extraction",
+                    "runtime_values_extracted": False,
+                },
+                "meg_effect_parameter_maps": {
+                    "status": "QS300 static effect-parameter map extraction",
+                    "runtime_values_extracted": False,
+                    "complete_meg_image_extracted": False,
+                },
             }
             with (
                 patch.object(MODULE, "load_wave_rom_pair",
@@ -243,6 +252,8 @@ class Qs300ReferenceBundleTest(unittest.TestCase):
             self.assertTrue((output / "qs300-romset-audit.json").is_file())
             self.assertEqual(result["qs300_pitch_curve"]["entry_count"], 1201)
             self.assertTrue(result["qs300_pitch_curve"]["verified_all_entries"])
+            self.assertFalse(result["qs300_meg_register_index_tables"]["runtime_values_extracted"])
+            self.assertFalse(result["qs300_meg_effect_parameter_maps"]["complete_meg_image_extracted"])
 
     def test_full_mame_rom_set_rejects_awm2_metadata_from_other_subcpu(self):
         from unittest.mock import patch
