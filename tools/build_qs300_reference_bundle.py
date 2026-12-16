@@ -337,6 +337,11 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
             raise BundleBuildError(
                 "Full QS300 ROM-set audit did not verify the SubCPU cents-to-pitch LUT"
             )
+        if not isinstance(rom_set_audit.get("meg_register_index_tables"), dict) or not \
+           isinstance(rom_set_audit.get("meg_effect_parameter_maps"), dict):
+            raise BundleBuildError(
+                "Full QS300 ROM-set audit did not attach SubCPU MEG register/effect lookup metadata"
+            )
 
     _, sample_report = build_sample_map(directory, wave_rom)
     sample_report["wave_groups_by_number"] = {
@@ -406,6 +411,8 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
         "mame_wave_rom_source": wave_meta,
         "mame_qs300_rom_set_audit": rom_set_audit,
         "qs300_pitch_curve": (rom_set_audit or {}).get("pitch_curve"),
+        "qs300_meg_register_index_tables": (rom_set_audit or {}).get("meg_register_index_tables"),
+        "qs300_meg_effect_parameter_maps": (rom_set_audit or {}).get("meg_effect_parameter_maps"),
         "voice_catalog": {
             "voices": len(voices),
             "active_elements": catalog["summary"]["active_element_count"],
@@ -444,6 +451,9 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
              "Full H8 voice/part tuning accumulation and final exponent/mode bounds are not yet ported."
              if rom_set_audit is not None else
              "QS300 pitch LUT provenance is not attached to this bundle."),
+            ("QS300 MEG ROM index/effect-parameter tables are attached, but runtime coefficient values and a complete MEG image are not extracted."
+             if rom_set_audit is not None else
+             "QS300 MEG ROM index/effect-parameter maps are not attached to this bundle."),
             "The 16 SWP00 channel-control bytes, release speeds and logical CS1x bus placement remain hypothesis-only.",
             "Unused slots in the final bank are muted transport records and intentionally have no voice zones.",
             (f"Software DSP Preview {dsp_preview} at {dsp_preview_mix}% wet is post-SWP00 only, not a native MEG coefficient image."
@@ -476,6 +486,9 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
         + ("- Pitch LUT: 1,201 QS300 SubCPU ROM entries verified; 0-cent baseline is 0x0800. Full H8 tuning/exponent/mode path is not yet ported.\n"
            if rom_set_audit is not None else
            "- Pitch LUT source audit is not attached to this bundle.\n")
+        + ("- QS300 MEG ROM index/effect maps attached; runtime RAM coefficient values and a complete MEG image are not included.\n"
+           if rom_set_audit is not None else
+           "- QS300 MEG lookup metadata is not attached.\n")
         + "- 16-register voice-control profile, release speeds and CS1x SWP00 bus placement remain provisional.\n"
         "- IC21 / Wave ROM2 is NO_DUMP (512 KiB); no placeholder bytes or file are created or mapped.\n\n"
         "Standalone: File -> Load Experimental Reference Runtime Bundle... and select this directory.\n"
