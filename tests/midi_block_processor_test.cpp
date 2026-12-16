@@ -2617,7 +2617,14 @@ int main() {
 
     // Switching the selected layer, selecting AEG Attack and turning the
     // encoder down must update Layer 2 only and refresh the LCD owner/value.
-    const auto layerTwoAttackBefore = realtimePerformance.layers[1].ampEgAttackRaw;
+    // Read the raw Data List byte through the edit snapshot: the current
+    // Attack knob is +16, so realtimePerformance holds the effective voice
+    // byte rather than the unmodulated raw value shown by the LCD.
+    assert(realtimePanel.selectLayer(1));
+    assert(realtimePanel.selectDataParameter(19) == Cs1xPanelStatus::Applied);
+    const auto layerTwoRawAttackBefore = realtimePanel.editSnapshot().parameterValue;
+    assert(realtimePanel.selectLayer(0));
+    assert(realtimePanel.selectDataParameter(30) == Cs1xPanelStatus::Applied);
     assert(realtimePanel.queuePanelControl(
         producerIngress, 144, "layer", 1));
     assert(realtimePanel.queuePanelControl(
@@ -2634,14 +2641,13 @@ int main() {
     assert(layerEditorBlock.ingressEventsTransferred == 3);
     assert(layerEditorBlock.eventsProcessed == 3);
     assert(layerEditorBlock.rejectedEvents == 0);
-    assert(realtimePerformance.layers[1].ampEgAttackRaw ==
-           static_cast<std::uint8_t>(layerTwoAttackBefore - 2));
-    assert(realtimePerformance.layers[0].ampEgAttackRaw == 80);
-    dataEditorState = realtimePanel.editSnapshot();
     assert(dataEditorState.selectedLayer == 1);
     assert(dataEditorState.parameterOffset == 19);
     assert(dataEditorState.parameterValue ==
-           realtimePerformance.layers[1].ampEgAttackRaw);
+           static_cast<std::uint8_t>(layerTwoRawAttackBefore - 2));
+    assert(realtimePerformance.layers[1].ampEgAttackRaw ==
+           static_cast<std::uint8_t>(layerTwoRawAttackBefore - 2 + 16));
+    assert(realtimePerformance.layers[0].ampEgAttackRaw == 80);
 
     // If the audio timeline is full, the consumer leaves the next ingress
     // packet untouched for a later block instead of dropping it.
