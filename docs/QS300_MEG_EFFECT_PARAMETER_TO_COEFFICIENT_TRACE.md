@@ -146,3 +146,53 @@ The QS300 H8 dispatchers compare the same raw bytes in the part/effect state rec
 The same official Variation table lists `0x47` Auto Pan, `0x48` Phaser, `0x49` Distortion, `0x4A` Overdrive, `0x4B` Guitar Amp Simulator, `0x4C` 3-Band EQ, `0x4D` 2-Band EQ and `0x4E` Auto Wah. Those adjacent handlers remain to be traced fully; do not assume their coefficient paths are identical to Rotary Speaker or Tremolo.
 
 The official preset list provides possible regression cases: `Mega Hook` uses CrossDelay, `Rave Hook` uses GateReverb, and `Romantic` uses Rev Hall 1. These preset examples can help test the wider effect-state path, but they do not identify the Rotary Speaker/Tremolo coefficients themselves.
+
+
+## 9. Rotary Speaker / Tremolo variation-parameter register paths
+
+The QS300 Variation Data List defines the exposed parameters for the two recovered algorithms:
+
+| Variation type | Parameters |
+|---|---|
+| Rotary Speaker (`0x45`) | 1 LFO Frequency, 2 LFO Depth, 6 EQ Low Frequency, 7 EQ Low Gain, 8 EQ High Frequency, 9 EQ High Gain, 10 Wet/Dry |
+| Tremolo (`0x46`) | 1 LFO Frequency, 2 AM Depth, 3 PM Depth, 6 EQ Low Frequency, 7 EQ Low Gain, 8 EQ High Frequency, 9 EQ High Gain, 14 LFO Phase Difference, 15 Input Mode |
+
+The H8 update dispatcher at `0x022DFE/0x0232EA` routes selected parameter indices to these helpers. The parameter numbers below are the Yamaha Data List parameter numbers; the helper's R4L selector is zero-based.
+
+| Parameter | Workspace bytes | H8 converter / commit | ROM register data | What is established |
+|---|---|---|---|---|
+| 1 LFO Frequency | `0x6002A5` | `0x01F52E` → `0x027732` | scalar LUT `0x6E6D4`, index `0x77` | exact 128-value LUT and coefficient index |
+| 2 LFO / AM Depth | `0x6002A7` | `0x01F5FE` → `0x027732` | `0x72F86/89/8C/8E` → indices `0x75/85/95/A5` | exact linear conversion and four destinations |
+| 3 PM Depth (Tremolo) | `0x6002A8` | `0x01BCFE` → `0x027732` | `0x73057/0x73056` → indices `0xAF/AB` | exact centered 10-bit conversion and two destinations |
+| 4 phase/offset path | `0x6002AA` | `0x01BD76` → `0x027908` | LUT `0x6F0FE`; offset indices `0x3A,28,29,33,34,3B,2D,2E,38,39` | LUT and destination map; final offsets require live `0x6001E4` RAM |
+| 6/7 EQ Low Freq/Gain | `0x6002AF/0x6002B1` | `0x01BEBC` → `0x01FE62` → `0x0277A6` | source map `0x72F34`, destination `0x72F3A` → `0x99/98/9A` | source/destination groups; converter's internal lookup path remains to be isolated |
+| 8/9 EQ High Freq/Gain | `0x6002B3/0x6002B5` | `0x01BEBC` → `0x01FE62` → `0x0277A6` | source map `0x72F37`, destination `0x72F3D` → `0x9C/9B/9D` | source/destination groups; converter's internal lookup path remains to be isolated |
+| 10 Wet/Dry | `0x6002B6` | `0x02569A` | LUT `0x6EEFA` (129 words), destinations `0xB2/B4/B5/B8/B9/BB` | complementary LUT lookups; final words depend on `0x01BE72/0x01BE2A`, `0x60004C/4F` and Input Mode |
+| 14 LFO Phase Difference (Tremolo) | reads `0x6002A6` and `0x6002A9` | `0x01BEBC`, selector `R0H=0x0E` | converter table path | call path identified; complete arithmetic not isolated |
+| 15 Input Mode (Tremolo) | `0x6002C0` | `0x02569A` and a separate mode branch | controls wet/dry/output routing | mode-dependent branches identified |
+
+### Exact parameter conversion arithmetic
+
+**Parameter 2 (LFO/AM Depth):** the caller passes the 7-bit LSB to `0x01F5FE`. That helper computes:
+
+```text
+coefficient = floor(parameter * 0x80 / 0x7F)
+```
+
+The same word is written to constant indices `0x75`, `0x85`, `0x95`, and `0xA5`. This maps 0 to 0, 64 to 64, and 127 to 128.
+
+**Parameter 3 (Tremolo PM Depth):** `0x01BCFE` centers the value around 64, multiplies by `0x7D`, performs a 16-bit arithmetic shift right by four, and keeps the low 10 bits:
+
+```text
+delta16 = uint16(parameter - 0x40)
+product16 = uint16(delta16 * 0x7D)
+coefficient = (int16(product16) >> 4) & 0x03FF
+```
+
+The resulting word is written to constant indices `0xAF` and `0xAB`. For inputs 0, 64, and 127, the outputs are `0x020C`, `0x0000`, and `0x01EC`.
+
+**Parameter 4 (phase/offset path):** `0x6F0FE` is a 128-word lookup table; `0x01BD76` scales a selected word by `0x468F) and shifts right by 12. The firmware then combines that phase value with base words in live offset RAM at `0x6001E4` and commits the groups through `0x027908`. The extractor reports the lookup and the register-index map, but deliberately does not invent the missing base RAM words.
+
+**Parameter 10 (Wet/Dry):** `0x02569A` reads the 129-word table at `0x6EEFA` twice, using indices `128 - WetDry` and `WetDry`. The resulting words pass through `0x01BE72) and `0x01BE2A` and are written to six Variation constants. Those final coefficients depend on the active input mode and global state; the table words alone are not a complete wet/dry profile.
+
+The extractor now reports all these static paths and can calculate the parameter 1, 2, 3, and 4 intermediate words, plus the two parameter 10 LUT words. It still does not emit a complete 64-offset/192-constant MEG image.
