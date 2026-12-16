@@ -21,6 +21,10 @@ from build_qs300_sample_map import (
     calculate_sample_window,
     load_wave_rom_pair,
 )
+from audit_qs300_mame_rom_set import (
+    Qs300RomAuditError,
+    audit_qs300_rom_set,
+)
 
 PROFILE = (
     0x27, 0xFF, 0x00, 0x00, 0x80, 0x00, 0xFF, 0x00,
@@ -280,12 +284,49 @@ def build_voice_and_sample_maps(
 
 def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
                  output: pathlib.Path, *, dsp_preview: str = "off",
-                 dsp_preview_mix: int = 28) -> dict:
+                 dsp_preview_mix: int = 28,
+                 qs300_rom_set: pathlib.Path | None = None) -> dict:
     if dsp_preview not in ("off", "room", "hall", "chorus", "hall_chorus"):
         raise BundleBuildError("DSP preview must be off, room, hall, chorus or hall_chorus")
     if not 0 <= dsp_preview_mix <= 60:
         raise BundleBuildError("DSP preview mix must be in 0..60 percent")
     wave_rom, wave_meta = load_wave_rom_pair(wave_rom_source)
+
+    # Optional full-set mode binds the Wave ROM and extracted AWM2 directory
+    # to one exact MAME QS300 ZIP. CPU ROMs remain source evidence, never
+    # substitute CS1x firmware or enter the CS1x runtime's CPU model.
+    rom_set_audit = None
+    if qs300_rom_set is not None:
+        try:
+            rom_set_audit = audit_qs300_rom_set(qs300_rom_set)
+        except (Qs300RomAuditError, OSError) as exception:
+            raise BundleBuildError(f"QS300 MAME ROM-set audit failed: {exception}") from exception
+
+        source_rom = directory.get("source_rom")
+        if not isinstance(source_rom, dict) or not isinstance(source_rom.get("raw"), dict):
+            raise BundleBuildError(
+                "AWM2 directory JSON must include source_rom.raw from extract_qs300_awm2_tables.py"
+            )
+        subcpu_load = rom_set_audit["regions"]["subcpu"]["loads"][0]
+        expected_raw = subcpu_load["raw_fingerprint"]
+        expected_loaded = rom_set_audit["regions"]["subcpu"]["image_fingerprint"]
+        if source_rom["raw"].get("crc32", "").upper() != expected_raw["crc32"] or \
+           source_rom["raw"].get("sha1", "").lower() != expected_raw["sha1"].lower():
+            raise BundleBuildError(
+                "AWM2 directory was not extracted from the SubCPU ROM in --qs300-rom-set"
+            )
+        if source_rom.get("normalized_sha256", "").lower() != expected_loaded["sha256"].lower():
+            raise BundleBuildError(
+                "Normalized AWM2 directory source does not match the audited QS300 SubCPU region"
+            )
+
+        wave_region = rom_set_audit["regions"]["swp00"]["image_fingerprint"]
+        if wave_meta.get("crc32", "").upper() != wave_region["crc32"] or \
+           wave_meta.get("sha1", "").lower() != wave_region["sha1"].lower():
+            raise BundleBuildError(
+                "Wave ROM source is not the SWP00 region from --qs300-rom-set"
+            )
+
     _, sample_report = build_sample_map(directory, wave_rom)
     sample_report["wave_groups_by_number"] = {
         str(int(group["wave_number"])): [
@@ -352,6 +393,7 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
         "origin_model": "Yamaha QS300",
         "rom": wave_meta,
         "mame_wave_rom_source": wave_meta,
+        "mame_qs300_rom_set_audit": rom_set_audit,
         "voice_catalog": {
             "voices": len(voices),
             "active_elements": catalog["summary"]["active_element_count"],
@@ -387,6 +429,10 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
             "Do not mix this reference bundle with an evidence-verified CS1x runtime bundle."
         ]
     }
+    if rom_set_audit is not None:
+        (output / "qs300-romset-audit.json").write_text(
+            json.dumps(rom_set_audit, indent=2) + "\n", encoding="utf-8"
+        )
     (output / "bundle-manifest.json").write_text(
         json.dumps(summary, indent=2) + "\n", encoding="utf-8"
     )
@@ -455,6 +501,8 @@ def main() -> int:
     parser.add_argument("wave_rom_source", type=pathlib.Path,
                         help="MAME QS300/EOS B900, MU50, MU10, DB50XG or DB60XG ROM ZIP / raw SWP00 region")
     parser.add_argument("--output", type=pathlib.Path, required=True)
+    parser.add_argument("--qs300-rom-set", type=pathlib.Path,
+                        help="optional full MAME qs300.zip; verify MainCPU, SubCPU, SWP00 and LCD regions and bind AWM2 metadata to its SubCPU ROM")
     parser.add_argument("--dsp-preview", choices=("off", "room", "hall", "chorus", "hall_chorus"), default="off")
     parser.add_argument("--dsp-preview-mix", type=int, default=28)
     args = parser.parse_args()
@@ -463,7 +511,8 @@ def main() -> int:
         directory = json.loads(args.awm2_directory.read_text(encoding="utf-8"))
         summary = build_bundle(catalog, directory, args.wave_rom_source, args.output,
                                dsp_preview=args.dsp_preview,
-                               dsp_preview_mix=args.dsp_preview_mix)
+                               dsp_preview_mix=args.dsp_preview_mix,
+                               qs300_rom_set=args.qs300_rom_set)
     except (OSError, json.JSONDecodeError, zipfile.BadZipFile,
             SampleBuildError, BundleBuildError) as exc:
         parser.error(str(exc))
