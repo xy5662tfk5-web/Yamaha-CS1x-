@@ -135,3 +135,15 @@ or Multi model from the WebKit thread. Performance offsets 0..40 are named by
 the CS1x Data List. Multi offsets use the XG Part Data List labels; its 09/0A
 Detune pair is disabled in this one-byte editor until a paired 14-bit edit is
 implemented. Utility mode disables Data List editing.
+
+## Data Encoder, Edit Matrix and LCD integration test
+
+The core realtime block regression now drives the Edit Matrix parameter selection,
+Data Encoder UP/DOWN events and layer selection through the same SPSC ingress as
+the editor/host. It verifies the corresponding decoded layer byte changes only
+on the selected layer and that the lock-free edit snapshot returns the selected
+owner, offset and updated byte value for the two-line LCD.
+
+The AU multi-instance smoke test separately sends the custom edit-command
+Audio Unit property to one AU instance, renders both, and confirms the state and
+Data Encoder change are isolated to that Logic instance.

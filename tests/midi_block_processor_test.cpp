@@ -2586,6 +2586,63 @@ int main() {
     assert(!scenePanel.sceneLocked());
     assert(scenePerformance.layers[0].ampEgAttackRaw == 64);
 
+    // Data List/Edit Matrix + Data Encoder must travel through the same
+    // timestamped SPSC ingress used by UI/AU events, update the actual
+    // decoded Performance bytes, and publish the exact LCD/edit snapshot.
+    realtimePanel.attachVoiceDispatcher(&realtimeDispatcher);
+    const auto lfoSpeedBeforeEdit = realtimePerformance.layers[0].lfoSpeedRaw;
+    assert(realtimePanel.queuePanelControl(
+        producerIngress, 112, "data_parameter", 30)); // LFO Speed
+    assert(realtimePanel.queuePanelControl(
+        producerIngress, 120, "data_encoder_up", 3));
+    std::array<float, 32> dataEditorLeft{};
+    std::array<float, 32> dataEditorRight{};
+    const auto dataEditorBlock = renderSwp00RealtimePanelMidiBlock(
+        *realtimeSwp, realtimeDispatcher, producerIngress, audioTimeline,
+        realtimePerformance, realtimePanel, 112, dataEditorLeft.data(),
+        dataEditorRight.data(), dataEditorLeft.size(), true);
+    assert(dataEditorBlock.status == Swp00MidiBlockStatus::Rendered);
+    assert(dataEditorBlock.ingressEventsTransferred == 2);
+    assert(dataEditorBlock.eventsProcessed == 2);
+    assert(dataEditorBlock.rejectedEvents == 0);
+    assert(realtimePerformance.layers[0].lfoSpeedRaw ==
+           static_cast<std::uint8_t>(lfoSpeedBeforeEdit + 3));
+    auto dataEditorState = realtimePanel.editSnapshot();
+    assert(dataEditorState.mode ==
+           static_cast<std::uint8_t>(Cs1xPanelMode::Performance));
+    assert(dataEditorState.selectedLayer == 0);
+    assert(dataEditorState.parameterOffset == 30);
+    assert(dataEditorState.parameterValue ==
+           realtimePerformance.layers[0].lfoSpeedRaw);
+
+    // Switching the selected layer, selecting AEG Attack and turning the
+    // encoder down must update Layer 2 only and refresh the LCD owner/value.
+    const auto layerTwoAttackBefore = realtimePerformance.layers[1].ampEgAttackRaw;
+    assert(realtimePanel.queuePanelControl(
+        producerIngress, 144, "layer", 1));
+    assert(realtimePanel.queuePanelControl(
+        producerIngress, 148, "data_parameter", 19));
+    assert(realtimePanel.queuePanelControl(
+        producerIngress, 152, "data_encoder_down", 2));
+    std::array<float, 32> layerEditorLeft{};
+    std::array<float, 32> layerEditorRight{};
+    const auto layerEditorBlock = renderSwp00RealtimePanelMidiBlock(
+        *realtimeSwp, realtimeDispatcher, producerIngress, audioTimeline,
+        realtimePerformance, realtimePanel, 144, layerEditorLeft.data(),
+        layerEditorRight.data(), layerEditorLeft.size(), true);
+    assert(layerEditorBlock.status == Swp00MidiBlockStatus::Rendered);
+    assert(layerEditorBlock.ingressEventsTransferred == 3);
+    assert(layerEditorBlock.eventsProcessed == 3);
+    assert(layerEditorBlock.rejectedEvents == 0);
+    assert(realtimePerformance.layers[1].ampEgAttackRaw ==
+           static_cast<std::uint8_t>(layerTwoAttackBefore - 2));
+    assert(realtimePerformance.layers[0].ampEgAttackRaw == 80);
+    dataEditorState = realtimePanel.editSnapshot();
+    assert(dataEditorState.selectedLayer == 1);
+    assert(dataEditorState.parameterOffset == 19);
+    assert(dataEditorState.parameterValue ==
+           realtimePerformance.layers[1].ampEgAttackRaw);
+
     // If the audio timeline is full, the consumer leaves the next ingress
     // packet untouched for a later block instead of dropping it.
     Swp00MidiEventSpscQueue backpressureIngress;
