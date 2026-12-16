@@ -108,7 +108,11 @@ class Qs300ReferenceBundleTest(unittest.TestCase):
             ]}]}
             with (
                 patch.object(MODULE, "load_wave_rom_pair",
-                             return_value=(rom, {"crc32": "00000000"})),
+                             return_value=(rom, {
+                                 "crc32": "00000000",
+                                 "layout_id": "qs300_eos_b900",
+                                 "members": ["xq057c0.ic10", "xq058c0.ic11"],
+                             })),
                 patch.object(MODULE, "build_sample_map",
                              return_value=("# sample map fixture\n", sample_report)),
             ):
@@ -117,7 +121,12 @@ class Qs300ReferenceBundleTest(unittest.TestCase):
                 )
             runtime = (output / "runtime.ini").read_text(encoding="utf-8")
             self.assertNotIn("dsp_preview=", runtime)
+            self.assertIn("wave_rom_2=NO_DUMP\n", runtime)
+            self.assertIn("wave_rom_2_crc32=NO_DUMP\n", runtime)
+            self.assertFalse((output / "wave2-not-dumped-placeholder.bin").exists())
             self.assertEqual(result["dsp_preview"]["preset"], "off")
+            self.assertEqual(result["mame_wave_rom_source"]["layout_id"], "qs300_eos_b900")
+            self.assertFalse(result["unused_wave2"]["placeholder_file_written"])
             installer = output / "Install-QS300-Wave-ROM1-Reference.command"
             self.assertTrue(installer.is_file())
             self.assertTrue(installer.stat().st_mode & 0o100)
