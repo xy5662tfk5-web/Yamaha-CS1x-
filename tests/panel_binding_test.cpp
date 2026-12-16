@@ -77,17 +77,17 @@ int main() {
     assert(performance.layers[0].filterCutoffRaw == 127);
     assert(performance.layers[0].filterResonanceRaw == 0);
 
-    // Data Encoder and Edit Matrix edit the selected Performance layer byte.
-    assert(panel.setKnob(Cs1xPanelKnob::Cutoff, 64) == Cs1xPanelStatus::Applied);
-    assert(panel.selectDataParameter(17) == Cs1xPanelStatus::Applied);
-    const auto cutoffBeforeEncoder = performance.layers[0].filterCutoffRaw;
+    // Data Encoder and Edit Matrix edit the selected Performance layer byte
+    // without changing the Cutoff knob state used by later routing assertions.
+    assert(panel.selectDataParameter(30) == Cs1xPanelStatus::Applied);
+    const auto lfoSpeedBeforeEncoder = performance.layers[0].lfoSpeedRaw;
     assert(panel.adjustSelectedDataParameter(3) == Cs1xPanelStatus::Applied);
-    assert(performance.layers[0].filterCutoffRaw ==
-           static_cast<std::uint8_t>(cutoffBeforeEncoder + 3));
+    assert(performance.layers[0].lfoSpeedRaw ==
+           static_cast<std::uint8_t>(lfoSpeedBeforeEncoder + 3));
     auto editState = panel.editSnapshot();
     assert(editState.mode == static_cast<std::uint8_t>(Cs1xPanelMode::Performance));
-    assert(editState.selectedLayer == 0 && editState.parameterOffset == 17);
-    assert(editState.parameterValue == performance.layers[0].filterCutoffRaw);
+    assert(editState.selectedLayer == 0 && editState.parameterOffset == 30);
+    assert(editState.parameterValue == performance.layers[0].lfoSpeedRaw);
     assert(panel.selectLayer(1));
     assert(panel.selectDataParameter(19) == Cs1xPanelStatus::Applied);
     const auto attackBeforeEncoder = performance.layers[1].ampEgAttackRaw;
