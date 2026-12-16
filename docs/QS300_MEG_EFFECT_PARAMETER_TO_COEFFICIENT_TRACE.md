@@ -17,7 +17,7 @@ The two effect-slot dispatchers use selector bytes stored in that part/state rec
 
 The depth target helper at `0x0289F4` calculates a target from record bytes `ER5+0x46..0x4A` and global working bytes `0x600364..0x600368`, then stores the target at `0x600371`. The dispatchers at `0x0288C0` and `0x02895A` move the current value in `0x600370` one step toward that target on each update. The current smoothed byte is then used as the input value for the selected effect handler.
 
-At `0x0288FE` and `0x028998`, selector byte `0x45` ('E') branches to `0x028AEE`. At `0x028916` and `0x0289B0`, selector byte `0x46` ('F') branches to `0x028B34`. The ASCII interpretation is only a readable rendering of the raw selector bytes; no Yamaha algorithm name is inferred.
+At `0x0288FE` and `0x028998`, selector byte `0x45` branches to `0x028AEE`. At `0x028916` and `0x0289B0`, selector byte `0x46` branches to `0x028B34`. These raw values match Yamaha's documented Variation Type MSB table: `0x45 = Rotary Speaker` and `0x46 = Tremolo`. The mapping is therefore established for these two H8 branches.
 
 Both handlers:
 1. read workspace byte `0x6002A5`;
@@ -46,7 +46,7 @@ Selected entries:
 | 16 | 0x00C0 | 112 | 0x02E8 |
 | 32 | 0x0140 | 127 | 0x0376 |
 
-## 3. Type E (selector 0x45): four four-word coefficient groups
+## 3. Rotary Speaker (Variation Type MSB 0x45): four four-word coefficient groups
 
 Handler `0x028AEE` calls `0x01FD02` with four four-byte ROM tables:
 
@@ -66,7 +66,7 @@ Static arithmetic recovered from `0x01FD02`:
 
 The last special branch's destination writes are gated by `0x028DE0` while RAM flag `0x600349` is non-zero.
 
-## 4. Type F (selector 0x46): two four-word coefficient groups
+## 4. Tremolo (Variation Type MSB 0x46): two four-word coefficient groups
 
 Handler `0x028B34` calls `0x01F980` for group 1 (`0x72F97`) and group 2 (`0x72F9B`). It does not call groups 3 or 4 in this path.
 
@@ -123,7 +123,7 @@ Still not extracted:
 - all model-specific runtime flags and the full initialization order;
 - a dynamic bus-write capture from a real QS300 or validated execution trace.
 
-Therefore this report is a verified *static parameter-to-coefficient path*, not a ready-to-install native MEG image. The existing CS1x runtime must keep its DumpVerified-only MEG profile guard. QS300 effect codes E/F must not be renamed as CS1x XG effects without a CS1x IC15 or hardware capture.
+Therefore this report is a verified *static parameter-to-coefficient path*, not a ready-to-install native MEG image. The existing CS1x runtime must keep its DumpVerified-only MEG profile guard. QS300 Rotary Speaker/Tremolo must not be mapped to CS1x XG effects without a CS1x IC15 or hardware capture.
 
 ## 8. Reproduction
 
@@ -135,10 +135,14 @@ python3 -m unittest discover -s tools \
 ```
 
 
-## 8. Yamaha's documented effect names versus internal H8 selector bytes
+## 8. Yamaha effect-name cross-check
 
-Yamaha's official [QS300 Sound Lists and MIDI Data supplement](https://data.yamaha.com/files/download/other_assets/6/320956/QS300E2.pdf) documents separate Reverb, Chorus and Variation type lists. The Variation list includes delay, early-reflection, gate/reverse-gate reverb, chorus/celeste/flanger, symphonic, rotary speaker, tremolo, auto-pan, phaser, distortion/overdrive, EQ, auto-wah and THRU. The user-facing Song/Multi manual also distinguishes the global Reverb and Chorus effects from the selectable Variation processor.
+Yamaha's official [QS300 Sound Lists and MIDI Data supplement](https://data.yamaha.com/files/download/other_assets/6/320956/QS300E2.pdf) documents separate Reverb, Chorus and Variation type lists. In its Variation Type MSB table:
+- `0x45` is `RotarySp.` (Rotary Speaker);
+- `0x46` is `Tremolo`.
 
-This documentation is useful for identifying valid QS300 effect-state values and future test cases. However, this trace has only established the H8 handler branches selected by raw internal bytes `0x45` and `0x46`. It has **not** proven that either byte is a Yamaha Variation Type number or which named Reverb/Chorus/Variation algorithm it selects. Keep these raw selector values unnamed until the conversion from the SysEx effect-type fields to `ER5+0x2A` / `ER5+0x12` has been traced.
+The QS300 H8 dispatchers compare the same raw bytes in the part/effect state record and branch to `0x028AEE` and `0x028B34`, respectively. This ties the recovered coefficient paths to the documented Rotary Speaker and Tremolo effects. Their user-facing names are not guesses based on the sound or similar DSP topology.
 
-The official preset list is another source of future controlled examples: e.g. `Mega Hook` uses CrossDelay, `Rave Hook` uses GateReverb, and `Romantic` uses Rev Hall 1. Those preset names do not, by themselves, identify the H8 internal E/F handlers.
+The same official Variation table lists `0x47` Auto Pan, `0x48` Phaser, `0x49` Distortion, `0x4A` Overdrive, `0x4B` Guitar Amp Simulator, `0x4C` 3-Band EQ, `0x4D` 2-Band EQ and `0x4E` Auto Wah. Those adjacent handlers remain to be traced fully; do not assume their coefficient paths are identical to Rotary Speaker or Tremolo.
+
+The official preset list provides possible regression cases: `Mega Hook` uses CrossDelay, `Rave Hook` uses GateReverb, and `Romantic` uses Rev Hall 1. These preset examples can help test the wider effect-state path, but they do not identify the Rotary Speaker/Tremolo coefficients themselves.
