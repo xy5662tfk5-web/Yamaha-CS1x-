@@ -56,7 +56,7 @@ class Qs300MegEffectParameterMapsTest(unittest.TestCase):
 
         image = bytearray(self.make_image())
         image[M.EFFECT_GROUPS["group_2"]] = 0xC0
-        with self.assertRaisesRegex(ValueError, "outside"):
+        with self.assertRaisesRegex(ValueError, "exceeds"):
             M.extract(bytes(image))
 
     def test_scalar_lut_must_be_monotonic_and_10_bit(self):
