@@ -120,9 +120,25 @@ static Swp00MidiBlockResult renderSwp00MidiBlockImpl(
             accepted = update.accepted;
             break;
         }
+        case Swp00MidiEventType::ControlChange: {
+            if (panel != nullptr && event.controller == 1 &&
+                panel->audioMode() == Cs1xPanelMode::Performance) {
+                if (panel->sceneLocked()) {
+                    const auto morph = panel->setSceneMorph(event.value);
+                    accepted = morph == Cs1xPanelStatus::Applied ||
+                               morph == Cs1xPanelStatus::UnsupportedAssignment;
+                } else {
+                    // Ordinary Performance MW filter/LFO transfers are not
+                    // calibrated yet. Do not mutate inactive Multi state.
+                    accepted = false;
+                }
+            } else {
+                accepted = false;
+            }
+            break;
+        }
         case Swp00MidiEventType::ChannelAftertouch:
         case Swp00MidiEventType::KeyAftertouch:
-        case Swp00MidiEventType::ControlChange:
         case Swp00MidiEventType::ProgramChange:
             accepted = false; // Not yet mapped to verified Performance controls.
             break;

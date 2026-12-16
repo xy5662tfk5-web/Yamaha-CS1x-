@@ -26,6 +26,8 @@ bool validPanelControl(const Swp00ScheduledMidiEvent& event) noexcept {
         return event.value < 4;
     case Swp00PanelControl::Part:
         return event.value < 16;
+    case Swp00PanelControl::Assign1Selector:
+        return event.value <= 29;
     case Swp00PanelControl::OutputVolume:
     case Swp00PanelControl::Attack:
     case Swp00PanelControl::Release:
