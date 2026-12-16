@@ -304,8 +304,6 @@ def build_bundle(catalog: dict, directory: dict, qs300_zip: pathlib.Path,
         stale.unlink()
 
     (output / "wave1.bin").write_bytes(wave_rom)
-    wave2 = b"\xFF" * 0x80000
-    (output / "wave2-not-dumped-placeholder.bin").write_bytes(wave2)
     (output / "samples.psv").write_text(samples_psv, encoding="utf-8")
     (output / "voices.psv").write_text(voices_psv, encoding="utf-8")
 
@@ -325,13 +323,12 @@ def build_bundle(catalog: dict, directory: dict, qs300_zip: pathlib.Path,
         bank_name = f"{bank_index + 1:02d}_QS300_Reference_{bank_index + 1:02d}.bank"
         (banks_dir / bank_name).write_bytes(bank_bytes)
 
-    wave2_crc = zlib.crc32(wave2) & 0xFFFFFFFF
     manifest = (
         "format=CS1X_RUNTIME_BUNDLE_V3\n"
         "wave_rom_1=wave1.bin\n"
         f"wave_rom_1_crc32=0x{wave_meta['crc32']}\n"
-        "wave_rom_2=wave2-not-dumped-placeholder.bin\n"
-        f"wave_rom_2_crc32=0x{wave2_crc:08X}\n"
+        "wave_rom_2=NO_DUMP\n"
+        "wave_rom_2_crc32=NO_DUMP\n"
         "performance=banks\n"
         "wave_windows=wave_windows.psv\n"
         "samples=samples.psv\n"
@@ -354,6 +351,7 @@ def build_bundle(catalog: dict, directory: dict, qs300_zip: pathlib.Path,
         "status": "QS300 Reference Runtime Bundle; experimental cross-model audition",
         "origin_model": "Yamaha QS300",
         "rom": wave_meta,
+        "mame_wave_rom_source": wave_meta,
         "voice_catalog": {
             "voices": len(voices),
             "active_elements": catalog["summary"]["active_element_count"],
@@ -363,7 +361,11 @@ def build_bundle(catalog: dict, directory: dict, qs300_zip: pathlib.Path,
         "voice_map": voice_summary,
         "performance_banks": bank_count,
         "performance_slots": len(voices),
-        "unused_wave2": "512-KiB all-FF placeholder; not a dump and not mapped",
+        "unused_wave2": {
+            "status": "NO_DUMP",
+            "capacity_bytes": 0x80000,
+            "placeholder_file_written": False,
+        },
         "bus_map": "hypothesis: Wave ROM1 at SWP00 0x000000; CS1x chip-select/address decode not confirmed",
         "root_pitch": "0x0800 baseline; sample/element root/fine/shift applied; provisional QS300 diagnostic",
         "voice_controls": "shared provisional dry profile; QS300 H8 control conversion still being traced",
@@ -391,18 +393,19 @@ def build_bundle(catalog: dict, directory: dict, qs300_zip: pathlib.Path,
     (output / "README.txt").write_text(
         "# QS300 Reference Runtime Bundle — experimental\n\n"
         "This bundle uses the existing AWM2 RuntimeSession and SWP00 renderer as a diagnostic host for QS300 voice data. "
+        "The SWP00 4-MiB Wave ROM input may come from any content-verified MAME QS300/EOS B900, MU50, MU10, DB50XG or DB60XG ROM layout. "
         "It is not a native QS300 machine emulation and is not a CS1x factory bank.\n\n"
         f"- {len(voices)} QS300 community voice records\n"
         f"- {voice_summary['zone_count']} note/velocity/element zones\n"
         f"- {voice_summary['sample_record_count']} descriptor + Address Offset sample records\n"
         f"- {sample_report['summary']['descriptor_count']} QS300 firmware sample descriptors\n"
-        "- 4-MiB QS300 Wave ROM pair, CRC32 4261C0BC\n"
+        f"- 4-MiB MAME SWP00 Wave ROM source: {wave_meta['layout_id']} ({', '.join(wave_meta['members'])}), CRC32 {wave_meta['crc32']}\n"
         + (f"- DSP Preview: {dsp_preview} at {dsp_preview_mix}% wet, post-SWP00 only; not native MEG.\n"
            if dsp_preview != "off" else
            "- DSP Preview is OFF: initial audition isolates the SWP00/Wave ROM signal.\n")
         + "- Synthetic Performance records only route bank/program selectors.\n"
         "- Root pitch 0x0800, common 16-register profile, release speeds and SWP00 bus placement are provisional.\n"
-        "- Wave ROM2 is an unmapped 512-KiB all-FF placeholder, not a dump.\n\n"
+        "- IC21 / Wave ROM2 is NO_DUMP (512 KiB); no placeholder bytes or file are created or mapped.\n\n"
         "Standalone: File -> Load Experimental Reference Runtime Bundle... and select this directory.\n"
         "AU: set CS1X_RUNTIME_BUNDLE to this directory or install its contents in "
         "~/Library/Application Support/Yamaha CS1x/RuntimeBundle/ and restart Logic.\n"
