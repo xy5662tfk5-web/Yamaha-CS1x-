@@ -102,3 +102,12 @@ round(2048 × 2^(-cents / 1200))
 The observed first word is `0x0800`, the final word is `0x0400`, and the table contains 999 unique values. The full-set audit now carries this result in `pitch_curve`; a full-set reference bundle includes it in `bundle-manifest.json` as well as in `qs300-romset-audit.json`.
 
 This confirms the fractional-octave mantissa curve and the neutral `0x0800` baseline coefficient. It does not claim the full QS300 voice pitch path is ported: the H8's preceding voice/part tuning additions, exponent normalization branches and positive-octave bounds still need to be replicated and tested. The existing generic SWP00 pitch encoder remains the playback implementation until that model-specific path is validated.
+
+## QS300 MEG / effects metadata from the same SubCPU ROM
+
+The full-set audit now also attaches two read-only reports extracted from the verified normalized SubCPU region:
+
+- `meg_register_index_tables` contains QS300 host profile index lists for MEG offset and constant registers.
+- `meg_effect_parameter_maps` contains the 128-word scalar parameter LUT, Rotary/Tremolo register groups, depth/phase/EQ/wet-dry lookup data and statically traced handler paths.
+
+These records are QS300-specific. They identify tables and destination registers, not a finished effects image: the firmware copies or calculates many 16-bit coefficient values from live SubCPU RAM (including addresses around `0x600064`) before committing them to SWP00. The extractor explicitly marks `runtime_values_extracted=false` and `complete_meg_image_extracted=false`. The reference bundle keeps these reports for further DSP work but does not install a QS300 MEG profile into the CS1x runtime.
