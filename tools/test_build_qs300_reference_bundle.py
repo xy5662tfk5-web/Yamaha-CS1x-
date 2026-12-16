@@ -58,9 +58,9 @@ class Qs300ReferenceBundleTest(unittest.TestCase):
         track_length = int.from_bytes(midi[18:22], "big")
         self.assertEqual(len(midi), 22 + track_length)
         track = midi[22:]
-        self.assertEqual(track[:3], b"\x00\\xFF\\x51")
-        self.assertTrue(track.endswith(b"\xFF\\x2F\\x00"))
-        self.assertEqual(track.count(b"\xB0\\x00"), 5)
+        self.assertEqual(track[:3], b"\x00\xFF\x51")
+        self.assertTrue(track.endswith(b"\xFF\x2F\x00"))
+        self.assertEqual(track.count(b"\xB0\x00"), 5)
         self.assertEqual(track.count(b"\xC0"), 5)
         self.assertEqual(track.count(b"\x90"), 15)
         self.assertEqual(track.count(b"\x80"), 15)
@@ -168,7 +168,7 @@ class Qs300ReferenceBundleTest(unittest.TestCase):
             self.assertEqual(result["dsp_preview"]["preset"], "off")
             self.assertEqual(result["mame_wave_rom_source"]["layout_id"], "qs300_eos_b900")
             self.assertFalse(result["unused_wave2"]["placeholder_file_written"])
-            installer = output / "Install-QS300-Wave-ROM1-Reference.command"
+            installer = output / "Install-QS300-Experimental-RuntimeBundle.command"
             self.assertTrue(installer.is_file())
             self.assertTrue(installer.stat().st_mode & 0o100)
             self.assertTrue(installer.read_text(encoding="utf-8").startswith("#!/bin/bash\n"))
