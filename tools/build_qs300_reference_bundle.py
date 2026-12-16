@@ -671,6 +671,7 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
         + f"- {playable_performance_slots} playable transport slots / {total_performance_slots} total slots across {bank_count} banks; empty tail slots are unavailable, not silent-but-selectable.\n"
         + "- MIDI Performance library navigation: CC0 = sorted bank index 0..N-1; Program Change = slot 1..128. This is a RuntimeBundle extension, not an official Yamaha factory bank map.\n"
         + "- Every generated Performance layer covers MIDI notes 0..127; authentic AWM2 element key/velocity splits are preserved in voices.psv.\n"
+        + "- QS300-RuntimeBundle-Program-Selection-Audition.mid demonstrates CC0/Program Change navigation and low/mid/high notes.\n"
         + ("- Pitch LUT: 1,201 QS300 SubCPU ROM entries verified; 0-cent baseline is 0x0800. Full H8 tuning/exponent/mode path is not yet ported.\n"
            if rom_set_audit is not None else
            "- Pitch LUT source audit is not attached to this bundle.\n")
@@ -730,7 +731,7 @@ qs300-meg-rom-table-audit.json и runtime-bundle-validation.json.
 
     if rom_set_audit is not None:
         (output / "pitch-curve-audit.json").write_text(
-            json.dumps(rom_set_audit["pitch_curve"], indent=2) + "\\n",
+            json.dumps(rom_set_audit["pitch_curve"], indent=2) + "\n",
             encoding="utf-8"
         )
         meg_audit = {
@@ -744,7 +745,7 @@ qs300-meg-rom-table-audit.json и runtime-bundle-validation.json.
             "note": "Static ROM lookup/index evidence only; live SubCPU RAM coefficients are not reconstructed."
         }
         (output / "qs300-meg-rom-table-audit.json").write_text(
-            json.dumps(meg_audit, indent=2) + "\\n",
+            json.dumps(meg_audit, indent=2) + "\n",
             encoding="utf-8"
         )
 
