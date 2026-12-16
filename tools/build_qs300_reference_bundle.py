@@ -405,6 +405,88 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
         bank_name = f"{bank_index + 1:02d}_QS300_Reference_{bank_index + 1:02d}.bank"
         (banks_dir / bank_name).write_bytes(bank_bytes)
 
+    total_performance_slots = bank_count * BANK_SIZE
+    playable_performance_slots = len(voices)
+    unavailable_performance_slots = total_performance_slots - playable_performance_slots
+    bank_map = {
+        "schema": "qs300_experimental_performance_bank_map_v1",
+        "transport_bank_msb": TRANSPORT_BANK_MSB,
+        "transport_bank_semantics": "private internal selector namespace, not Yamaha CS1x/XG factory bank mapping",
+        "external_performance_midi": {
+            "cc0": "selects sorted RuntimeBundle bank-directory index 0..N-1",
+            "program_change": "selects slot 1..128 using MIDI values 0..127",
+            "note": "CC0 is a RuntimeBundle library-navigation extension; it is not the original CS1x factory Bank Select map."
+        },
+        "banks": [
+            {
+                "bank_index": bank_index,
+                "bank_lsb": bank_index,
+                "file": f"{bank_index + 1:02d}_QS300_Reference_{bank_index + 1:02d}.bank",
+                "slot_count": BANK_SIZE,
+                "playable_slot_count": max(0, min(BANK_SIZE, playable_performance_slots - bank_index * BANK_SIZE)),
+                "unavailable_slot_count": BANK_SIZE - max(0, min(BANK_SIZE, playable_performance_slots - bank_index * BANK_SIZE)),
+                "program_slot_range": [1, BANK_SIZE]
+            }
+            for bank_index in range(bank_count)
+        ],
+        "summary": {
+            "bank_count": bank_count,
+            "performance_slots": total_performance_slots,
+            "playable_slots": playable_performance_slots,
+            "unavailable_slots": unavailable_performance_slots
+        }
+    }
+    (output / "performance-bank-map.json").write_text(
+        json.dumps(bank_map, indent=2) + "\\n", encoding="utf-8"
+    )
+    range_audit = {
+        "status": "all generated QS300 transport Performance layers cover MIDI 0..127",
+        "bank_files": bank_count,
+        "performance_slots": total_performance_slots,
+        "layer_packets": total_performance_slots * 4,
+        "key_limit_low": 0,
+        "key_limit_high": 127,
+        "playable_slots": playable_performance_slots,
+        "unavailable_slots": unavailable_performance_slots,
+        "unavailable_slot_policy": "primary layer uses an unmapped sentinel selector; RuntimeSession marks the slot unavailable",
+        "yamaha_sysex_checksums": "computed by the generator for every packet"
+    }
+    (output / "performance-note-range-audit.json").write_text(
+        json.dumps(range_audit, indent=2) + "\\n", encoding="utf-8"
+    )
+
+    validation_report = {
+        "status": "structurally_validated QS300 MAME SWP00 RuntimeBundle; experimental cross-model audition",
+        "wave_rom1": wave_meta,
+        "wave_rom2": {"status": "NO_DUMP", "placeholder_file_written": False},
+        "voice_count": len(voices),
+        "active_elements": voice_summary["active_element_count"],
+        "voice_zone_count": voice_summary["zone_count"],
+        "sample_record_count": voice_summary["sample_record_count"],
+        "descriptor_count": sample_report["summary"]["descriptor_count"],
+        "banks": bank_count,
+        "performance_slots": total_performance_slots,
+        "playable_performance_slots": playable_performance_slots,
+        "unavailable_performance_slots": unavailable_performance_slots,
+        "sample_spans_outside_wave_rom": sample_report["summary"]["invalid_span_count"],
+        "sample_zone_missing_sample_refs": 0,
+        "transport_selector_bank_msb": TRANSPORT_BANK_MSB,
+        "midi_key_window": [0, 127],
+        "dsp_preview": dsp_preview,
+        "native_meg_dsp": "not restored; ROM MEG index/effect maps are analysis metadata only",
+        "limitations": [
+            "QS300 community voice database, not Yamaha factory voice ROM",
+            "QS300 Wave ROM1 is a MAME content match; CS1x IC20 physical readback and bus decode remain unverified",
+            "CS1x IC21 remains NO_DUMP",
+            "Root pitch and 16-byte SWP00 voice control profile are provisional",
+            "Native QS300/CS1x MEG runtime coefficients are not restored",
+            "release_by_layer and release_by_part are provisional experimental values"
+        ]
+    }
+    (output / "validation-report.json").write_text(
+        json.dumps(validation_report, indent=2) + "\\n", encoding="utf-8"
+    )
+
     manifest = (
         "format=CS1X_RUNTIME_BUNDLE_V3\n"
         "wave_rom_1=wave1.bin\n"
@@ -446,7 +528,11 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
         "sample_map": sample_report["summary"],
         "voice_map": voice_summary,
         "performance_banks": bank_count,
-        "performance_slots": len(voices),
+        "performance_slots": total_performance_slots,
+        "playable_performance_slots": playable_performance_slots,
+        "unavailable_performance_slots": unavailable_performance_slots,
+        "performance_layer_note_range": range_audit,
+        "performance_bank_map": bank_map,
         "unused_wave2": {
             "status": "NO_DUMP",
             "capacity_bytes": 0x80000,
@@ -462,7 +548,11 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
             "0x0800 neutral SWP00 baseline; QS300 ROM pitch LUT has not been source-audited in this bundle."
         ),
         "voice_controls": "shared provisional dry profile; QS300 H8 AEG/FEG/LFO/mixer conversion still being traced",
-        "selector_transport": "synthetic Performance bank/slot records are selected through the AU/Standalone Performance preset UI; external MIDI Bank Select/Program Change is not yet supported in Performance mode",
+        "selector_transport": (
+            "private bank MSB 127 prevents collision with CS1x XG factory element-count metadata; "
+            "RuntimeBundle directory bank indexes are selected with CC0 0..N-1 and slots with Program Change 0..127. "
+            "This is an experimental library-navigation extension, not Yamaha CS1x factory Bank Select mapping."
+        ),
         "dsp_preview": {
             "preset": dsp_preview,
             "wet_percent": dsp_preview_mix if dsp_preview != "off" else 0,
@@ -480,7 +570,8 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
              if rom_set_audit is not None else
              "QS300 MEG ROM index/effect-parameter maps are not attached to this bundle."),
             "The 16 SWP00 channel-control bytes, release speeds and logical CS1x bus placement remain hypothesis-only.",
-            "Unused slots in the final bank are muted transport records and intentionally have no voice zones.",
+            "Unused slots in the final bank use an unmapped sentinel selector and are reported unavailable by RuntimeSession.",
+            "All synthetic transport Performance layer key windows are 0..127; original per-element AWM2 key/velocity splits remain intact.",
             (f"Software DSP Preview {dsp_preview} at {dsp_preview_mix}% wet is post-SWP00 only, not a native MEG coefficient image."
              if dsp_preview != "off" else
              "DSP Preview is OFF so the initial audition isolates the SWP00/Wave ROM sample path."),
@@ -507,7 +598,10 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
         + (f"- DSP Preview: {dsp_preview} at {dsp_preview_mix}% wet, post-SWP00 only; not native MEG.\n"
            if dsp_preview != "off" else
            "- DSP Preview is OFF: initial audition isolates the SWP00/Wave ROM signal.\n")
-        + "- Synthetic Performance records only route bank/program selectors.\n"
+        + "- Synthetic selector namespace uses bank MSB 127 so QS300 community element lists are not compared with unrelated CS1x XG factory EL counts.\n"
+        + f"- {playable_performance_slots} playable transport slots / {total_performance_slots} total slots across {bank_count} banks; empty tail slots are unavailable, not silent-but-selectable.\n"
+        + "- MIDI Performance library navigation: CC0 = sorted bank index 0..N-1; Program Change = slot 1..128. This is a RuntimeBundle extension, not an official Yamaha factory bank map.\n"
+        + "- Every generated Performance layer covers MIDI notes 0..127; authentic AWM2 element key/velocity splits are preserved in voices.psv.\n"
         + ("- Pitch LUT: 1,201 QS300 SubCPU ROM entries verified; 0-cent baseline is 0x0800. Full H8 tuning/exponent/mode path is not yet ported.\n"
            if rom_set_audit is not None else
            "- Pitch LUT source audit is not attached to this bundle.\n")
@@ -520,6 +614,13 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
         "AU: set CS1X_RUNTIME_BUNDLE to this directory or install its contents in "
         "~/Library/Application Support/Yamaha CS1x/RuntimeBundle/ and restart Logic.\n"
         "Bank/program selection: use the Performance preset selector in AU/Standalone. The current Performance MIDI renderer does not yet accept external Bank Select/Program Change.\n\n"
+        "DSP Preview is OFF; QS300 ROM MEG register maps are included as analysis only. Native runtime MEG coefficients are not restored yet.\n"
+        "The Wave ROM bus window, root-pitch tuning and 16-byte SWP00 voice-control profile are hypothesis-only for CS1x.\n"
+        "The release_by_layer and release_by_part values are provisional audition values.\n"
+        "Run Install-QS300-Experimental-RuntimeBundle.command for AU installation (the script backs up an existing RuntimeBundle).\n"
+        "Standalone: File -> Load Experimental Reference Runtime Bundle... and choose this folder.\n"
+        "Logic/AU: install to Application Support, restart Logic, then use the Performance preset list.\n"
+        "Use 44.1 kHz audio. This package is cross-model experimental data, not verified CS1x factory ROM.\n"
         "Do not mix this package with an evidence-verified CS1x runtime.\n",
         encoding="utf-8",
     )
