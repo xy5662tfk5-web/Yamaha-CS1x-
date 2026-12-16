@@ -1,0 +1,168 @@
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import pathlib
+import tempfile
+import unittest
+import warnings
+import zipfile
+import zlib
+from unittest import mock
+
+
+SCRIPT = pathlib.Path(__file__).with_name("audit_qs300_mame_rom_set.py")
+SPEC = importlib.util.spec_from_file_location("audit_qs300_mame_rom_set", SCRIPT)
+assert SPEC and SPEC.loader
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+
+
+def fingerprint(data: bytes) -> dict:
+    return {
+        "size_bytes": len(data),
+        "crc32": f"{zlib.crc32(data) & 0xFFFFFFFF:08X}",
+        "sha1": hashlib.sha1(data).hexdigest(),
+        "sha256": hashlib.sha256(data).hexdigest(),
+    }
+
+
+def synthetic_layout(payloads: dict[str, bytes]) -> dict:
+    return {
+        "maincpu": {
+            "region_size": 8,
+            "region_declaration": "ROM_REGION test maincpu",
+            "loads": [
+                {"member": "main-a.bin", "offset": 0, "load": "ROM_LOAD16_WORD_SWAP",
+                 **fingerprint(payloads["main-a.bin"])},
+                {"member": "main-b.bin", "offset": 4, "load": "ROM_LOAD16_WORD_SWAP",
+                 **fingerprint(payloads["main-b.bin"])},
+            ],
+        },
+        "subcpu": {
+            "region_size": 4,
+            "region_declaration": "ROM_REGION test subcpu",
+            "loads": [
+                {"member": "sub.bin", "offset": 0, "load": "ROM_LOAD16_WORD_SWAP",
+                 **fingerprint(payloads["sub.bin"])},
+            ],
+        },
+        "swp00": {
+            "region_size": 8,
+            "region_declaration": "ROM_REGION16_LE test swp00",
+            "loads": [
+                {"member": "wave-a.bin", "offset": 0, "load": "ROM_LOAD",
+                 **fingerprint(payloads["wave-a.bin"])},
+                {"member": "wave-b.bin", "offset": 4, "load": "ROM_LOAD",
+                 **fingerprint(payloads["wave-b.bin"])},
+            ],
+        },
+        "lcd_cgrom": {
+            "region_size": 2,
+            "region_declaration": "ROM_REGION test lcd",
+            "loads": [
+                {"member": "lcd.bin", "offset": 0, "load": "ROM_LOAD",
+                 **fingerprint(payloads["lcd.bin"])},
+            ],
+        },
+    }
+
+
+class Qs300MameRomSetAuditTest(unittest.TestCase):
+    def setUp(self):
+        self.payloads = {
+            "main-a.bin": bytes([0, 1, 2, 3]),
+            "main-b.bin": bytes([4, 5, 6, 7]),
+            "sub.bin": bytes([8, 9, 10, 11]),
+            "wave-a.bin": bytes([12, 13, 14, 15]),
+            "wave-b.bin": bytes([16, 17, 18, 19]),
+            "lcd.bin": bytes([20, 21]),
+        }
+        self.layout = synthetic_layout(self.payloads)
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = pathlib.Path(self.temp.name)
+        self.archive = self.root / "qs300-fixture.zip"
+        with zipfile.ZipFile(self.archive, "w") as out:
+            for name, data in self.payloads.items():
+                out.writestr(name, data)
+
+    def run_audit(self, output_dir=None):
+        with mock.patch.object(MODULE, "ROM_LAYOUT", self.layout):
+            return MODULE.audit_qs300_rom_set(self.archive, output_dir)
+
+    def test_all_regions_are_assembled_using_declared_load_operations(self):
+        output = self.root / "regions"
+        report = self.run_audit(output)
+        self.assertEqual(report["status"], "all MAME QS300 ROM members verified")
+        self.assertEqual(report["region_order"],
+                         ["maincpu", "subcpu", "swp00", "lcd_cgrom"])
+
+        expected_main = bytes([1, 0, 3, 2, 5, 4, 7, 6])
+        expected_sub = bytes([9, 8, 11, 10])
+        expected_wave = self.payloads["wave-a.bin"] + self.payloads["wave-b.bin"]
+        expected_lcd = self.payloads["lcd.bin"]
+        self.assertEqual((output / "maincpu.bin").read_bytes(), expected_main)
+        self.assertEqual((output / "subcpu.bin").read_bytes(), expected_sub)
+        self.assertEqual((output / "wave1.bin").read_bytes(), expected_wave)
+        self.assertEqual((output / "lcd-cgrom.bin").read_bytes(), expected_lcd)
+        self.assertEqual(report["regions"]["swp00"]["image_fingerprint"],
+                         fingerprint(expected_wave))
+        self.assertEqual(report["extraction"]["output_dir"], str(output))
+        self.assertTrue((output / "romset-audit.json").is_file())
+
+    def test_wave_rom_bytes_are_not_word_swapped(self):
+        output = self.root / "regions"
+        self.run_audit(output)
+        expected = self.payloads["wave-a.bin"] + self.payloads["wave-b.bin"]
+        self.assertEqual((output / "wave1.bin").read_bytes(), expected)
+        self.assertNotEqual((output / "wave1.bin").read_bytes(),
+                            MODULE.word_swap_16(expected))
+
+    def test_missing_member_fails_closed(self):
+        with zipfile.ZipFile(self.archive, "w") as out:
+            for name, data in self.payloads.items():
+                if name != "wave-b.bin":
+                    out.writestr(name, data)
+        with mock.patch.object(MODULE, "ROM_LAYOUT", self.layout):
+            with self.assertRaisesRegex(MODULE.Qs300RomAuditError, "missing"):
+                MODULE.audit_qs300_rom_set(self.archive)
+
+    def test_wrong_rom_fingerprint_fails_closed(self):
+        altered = dict(self.payloads)
+        altered["sub.bin"] = bytes([8, 9, 10, 12])
+        with zipfile.ZipFile(self.archive, "w") as out:
+            for name, data in altered.items():
+                out.writestr(name, data)
+        with mock.patch.object(MODULE, "ROM_LAYOUT", self.layout):
+            with self.assertRaisesRegex(MODULE.Qs300RomAuditError, "fingerprint mismatch"):
+                MODULE.audit_qs300_rom_set(self.archive)
+
+    def test_duplicate_member_basenames_are_rejected(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)
+            with zipfile.ZipFile(self.archive, "w") as out:
+                out.writestr("first/main-a.bin", self.payloads["main-a.bin"])
+                out.writestr("second/main-a.bin", self.payloads["main-a.bin"])
+                for name, data in self.payloads.items():
+                    if name != "main-a.bin":
+                        out.writestr(name, data)
+        with mock.patch.object(MODULE, "ROM_LAYOUT", self.layout):
+            with self.assertRaisesRegex(MODULE.Qs300RomAuditError, "duplicate ROM basenames"):
+                MODULE.audit_qs300_rom_set(self.archive)
+
+    def test_odd_word_swap_input_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "even byte length"):
+            MODULE.word_swap_16(b"\x00")
+
+    def test_incomplete_region_layout_is_rejected(self):
+        broken = dict(self.layout)
+        broken["maincpu"] = dict(self.layout["maincpu"])
+        broken["maincpu"]["region_size"] = 9
+        with mock.patch.object(MODULE, "ROM_LAYOUT", broken):
+            with self.assertRaisesRegex(MODULE.Qs300RomAuditError, "unmapped region byte"):
+                MODULE.audit_qs300_rom_set(self.archive)
+
+
+if __name__ == "__main__":
+    unittest.main()
