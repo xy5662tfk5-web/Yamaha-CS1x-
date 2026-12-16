@@ -109,7 +109,7 @@ class Qs300RomAuditError(ValueError):
 
 
 def _archive_members(path: pathlib.Path) -> tuple[zipfile.ZipFile, dict[str, str]]:
-    if not zipfile.is_file(path):
+    if not path.is_file():
         raise Qs300RomAuditError(f"QS300 ROM archive does not exist: {path}")
     try:
         archive = zipfile.ZipFile(path)
@@ -254,10 +254,10 @@ def audit_qs300_rom_set(
         }
         for region_name, data in region_images.items():
             (output_dir / filenames[region_name]).write_bytes(data)
+        report["extraction"]["output_dir"] = str(output_dir)
         (output_dir / "romset-audit.json").write_text(
             json.dumps(report, indent=2) + "\n", encoding="utf-8"
         )
-        report["extraction"]["output_dir"] = str(output_dir)
 
     return report
 
