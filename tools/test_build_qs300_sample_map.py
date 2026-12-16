@@ -98,11 +98,12 @@ class Qs300SampleMapTest(unittest.TestCase):
                 with self.assertRaisesRegex(M.SampleBuildError, "complete MAME SWP00"):
                     M.load_wave_rom_pair(archive_path)
 
+            first2, second2, _, patches2 = self._mame_fixture()
             wrong_path = pathlib.Path(temp) / "wrong.zip"
             with zipfile.ZipFile(wrong_path, "w") as archive:
-                archive.writestr(layout["members"][0], first)
-                archive.writestr(layout["members"][1], b"C" * len(second))
-            with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5]:
+                archive.writestr(layout["members"][0], first2)
+                archive.writestr(layout["members"][1], b"C" * len(second2))
+            with patches2[0], patches2[1], patches2[2], patches2[3], patches2[4], patches2[5]:
                 with self.assertRaisesRegex(M.SampleBuildError, "fingerprint mismatch"):
                     M.load_wave_rom_pair(wrong_path)
 
