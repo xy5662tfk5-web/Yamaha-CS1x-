@@ -584,9 +584,9 @@ int main(int argc, char** argv) {
         return fail("AU keyboard activity must clear on MIDI Note Off", status);
     }
 
-    // The Data Encoder/Edit Matrix custom AU properties must expose
-    // independent edit state per Logic track. Select Filter Cutoff (Data List
-    // offset 17) and turn the encoder by one detent in the first instance only.
+    // The Data Editor command is only actionable when a RuntimeBundle has
+    // been activated. The first CI pass intentionally tests the no-runtime
+    // fallback path, so it checks read-only state but skips edit commands.
     cs1x::Cs1xPanelEditSnapshot firstEdit{};
     cs1x::Cs1xPanelEditSnapshot secondEdit{};
     if (!getPanelEditState(first, firstEdit) ||
@@ -598,48 +598,53 @@ int main(int argc, char** argv) {
         CFRelease(bundle);
         return fail("AU Data Editor state property must be available");
     }
-    if (!sendPanelEditCommand(first,
-            cs1x::Cs1xPanelEditCommand::SelectParameter, 17)) {
-        AudioUnitUninitialize(first);
-        AudioUnitUninitialize(second);
-        AudioComponentInstanceDispose(second);
-        AudioComponentInstanceDispose(first);
-        CFRelease(bundle);
-        return 1;
-    }
-    std::vector<float> editorSamples;
-    bool editorAudible = false;
-    if (!render(first, firstFormat, 1024.0, editorSamples, editorAudible) ||
-        !getPanelEditState(first, firstEdit) ||
-        !getPanelEditState(second, secondEdit) ||
-        firstEdit.parameterOffset != 17 ||
-        secondEdit.parameterOffset == 17) {
-        AudioUnitUninitialize(first);
-        AudioUnitUninitialize(second);
-        AudioComponentInstanceDispose(second);
-        AudioComponentInstanceDispose(first);
-        CFRelease(bundle);
-        return fail("AU Data Editor selection must be applied and isolated per instance");
-    }
+    if (expectFactoryPresets) {
+        // With a real/synthetic RuntimeBundle, edits must remain local to
+        // the selected Logic track. Select Filter Cutoff (Data List offset
+        // 17), then turn the encoder by one detent on the first instance.
+        if (!sendPanelEditCommand(first,
+                cs1x::Cs1xPanelEditCommand::SelectParameter, 17)) {
+            AudioUnitUninitialize(first);
+            AudioUnitUninitialize(second);
+            AudioComponentInstanceDispose(second);
+            AudioComponentInstanceDispose(first);
+            CFRelease(bundle);
+            return 1;
+        }
+        std::vector<float> editorSamples;
+        bool editorAudible = false;
+        if (!render(first, firstFormat, 1024.0, editorSamples, editorAudible) ||
+            !getPanelEditState(first, firstEdit) ||
+            !getPanelEditState(second, secondEdit) ||
+            firstEdit.parameterOffset != 17 ||
+            secondEdit.parameterOffset == 17) {
+            AudioUnitUninitialize(first);
+            AudioUnitUninitialize(second);
+            AudioComponentInstanceDispose(second);
+            AudioComponentInstanceDispose(first);
+            CFRelease(bundle);
+            return fail("AU Data Editor selection must be applied and isolated per instance");
+        }
 
-    const bool increment = firstEdit.parameterValue < 127;
-    const auto expectedEditValue = static_cast<std::uint8_t>(
-        firstEdit.parameterValue + (increment ? 1 : -1));
-    if (!sendPanelEditCommand(first,
-            increment ? cs1x::Cs1xPanelEditCommand::EncoderUp
-                      : cs1x::Cs1xPanelEditCommand::EncoderDown, 1) ||
-        !render(first, firstFormat, 1536.0, editorSamples, editorAudible) ||
-        !getPanelEditState(first, firstEdit) ||
-        !getPanelEditState(second, secondEdit) ||
-        firstEdit.parameterOffset != 17 ||
-        firstEdit.parameterValue != expectedEditValue ||
-        secondEdit.parameterOffset == 17) {
-        AudioUnitUninitialize(first);
-        AudioUnitUninitialize(second);
-        AudioComponentInstanceDispose(second);
-        AudioComponentInstanceDispose(first);
-        CFRelease(bundle);
-        return fail("AU Data Encoder must change the selected byte in one instance only");
+        const bool increment = firstEdit.parameterValue < 127;
+        const auto expectedEditValue = static_cast<std::uint8_t>(
+            firstEdit.parameterValue + (increment ? 1 : -1));
+        if (!sendPanelEditCommand(first,
+                increment ? cs1x::Cs1xPanelEditCommand::EncoderUp
+                          : cs1x::Cs1xPanelEditCommand::EncoderDown, 1) ||
+            !render(first, firstFormat, 1536.0, editorSamples, editorAudible) ||
+            !getPanelEditState(first, firstEdit) ||
+            !getPanelEditState(second, secondEdit) ||
+            firstEdit.parameterOffset != 17 ||
+            firstEdit.parameterValue != expectedEditValue ||
+            secondEdit.parameterOffset == 17) {
+            AudioUnitUninitialize(first);
+            AudioUnitUninitialize(second);
+            AudioComponentInstanceDispose(second);
+            AudioComponentInstanceDispose(first);
+            CFRelease(bundle);
+            return fail("AU Data Encoder must change the selected byte in one instance only");
+        }
     }
 
     double outputDifference = 0.0;
