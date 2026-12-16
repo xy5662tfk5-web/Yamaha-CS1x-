@@ -613,7 +613,7 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
         "Standalone: File -> Load Experimental Reference Runtime Bundle... and select this directory.\n"
         "AU: set CS1X_RUNTIME_BUNDLE to this directory or install its contents in "
         "~/Library/Application Support/Yamaha CS1x/RuntimeBundle/ and restart Logic.\n"
-        "Bank/program selection: use the Performance preset selector in AU/Standalone. The current Performance MIDI renderer does not yet accept external Bank Select/Program Change.\n\n"
+        "Bank/program selection: CC0 selects sorted RuntimeBundle bank index 0..8; Program Change 0..127 selects slot 1..128. This is an experimental RuntimeBundle library extension, not Yamaha factory Bank Select.\n\n"
         "DSP Preview is OFF; QS300 ROM MEG register maps are included as analysis only. Native runtime MEG coefficients are not restored yet.\n"
         "The Wave ROM bus window, root-pitch tuning and 16-byte SWP00 voice-control profile are hypothesis-only for CS1x.\n"
         "The release_by_layer and release_by_part values are provisional audition values.\n"
