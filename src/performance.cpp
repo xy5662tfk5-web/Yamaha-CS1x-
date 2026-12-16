@@ -404,8 +404,17 @@ bool normalizeLegacyMu50XgBank0PerformanceNoteRanges(
             0x40, 0x0a, 0x00, 0x42, 0x40, 0x40, 0x40, 0x01, 0x32
         }};
         if (!std::equal(expectedControls.begin(), expectedControls.end(),
-                        controlBytes.begin() + 9))
-            return reject("controller block does not match legacy MU50 template");
+                        controlBytes.begin() + 9)) {
+            std::string reason = "controller block differs from legacy MU50 template:";
+            for (std::size_t i = 0; i < expectedControls.size(); ++i) {
+                const auto actual = controlBytes[9 + i];
+                if (actual != expectedControls[i])
+                    reason += " offset " + std::to_string(i) + "=" +
+                              std::to_string(actual);
+            }
+            if (diagnostic) *diagnostic = std::move(reason);
+            return false;
+        }
 
         for (std::size_t layerIndex = 0; layerIndex < performance.layers.size();
              ++layerIndex) {
