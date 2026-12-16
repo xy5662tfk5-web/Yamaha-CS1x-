@@ -52,7 +52,7 @@ def make_performance_record(
     The wrapper is only a transport mechanism. Synthetic bank/program selectors
     resolve to QS300 community voice rows; they are not QS300 native MIDI banks.
     """
-    safe_name = ("Q" + name)[:8].encode("ascii", "replace")[:8].ljust(8, b" ")
+    safe_name = name.strip()[:8].encode("ascii", "replace")[:8].ljust(8, b" ")
     common = [0x40] * 0x2E
     common[:8] = list(safe_name)
     common[8] = 0x12
@@ -369,7 +369,7 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
         "bus_map": "hypothesis: Wave ROM1 at SWP00 0x000000; CS1x chip-select/address decode not confirmed",
         "root_pitch": "0x0800 baseline; sample/element root/fine/shift applied; provisional QS300 diagnostic",
         "voice_controls": "shared provisional dry profile; QS300 H8 control conversion still being traced",
-        "selector_transport": "synthetic Performance banks; CC0 selects archive bank index, Program Change 0..127 selects slots 1..128",
+        "selector_transport": "synthetic Performance bank/slot records are selected through the AU/Standalone Performance preset UI; external MIDI Bank Select/Program Change is not yet supported in Performance mode",
         "dsp_preview": {
             "preset": dsp_preview,
             "wet_percent": dsp_preview_mix if dsp_preview != "off" else 0,
@@ -409,7 +409,7 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
         "Standalone: File -> Load Experimental Reference Runtime Bundle... and select this directory.\n"
         "AU: set CS1X_RUNTIME_BUNDLE to this directory or install its contents in "
         "~/Library/Application Support/Yamaha CS1x/RuntimeBundle/ and restart Logic.\n"
-        "MIDI: CC0 0..N-1 selects the sorted bank file; Program Change 0..127 selects slots 1..128.\n\n"
+        "Bank/program selection: use the Performance preset selector in AU/Standalone. The current Performance MIDI renderer does not yet accept external Bank Select/Program Change.\n\n"
         "Do not mix this package with an evidence-verified CS1x runtime.\n",
         encoding="utf-8",
     )
