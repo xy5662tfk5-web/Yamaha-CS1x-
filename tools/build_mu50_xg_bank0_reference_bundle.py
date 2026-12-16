@@ -166,9 +166,9 @@ def build(input_zip,output,*,dsp_preview='off',dsp_preview_mix=28):
     voices,bank0=parse_voice_tables(firmware)
     descriptors,sets=parse_samples(firmware)
     output.mkdir(parents=True,exist_ok=True)
-    wave2=b"\xff"*WAVE2_SIZE
     (output/"wave1.bin").write_bytes(wave1)
-    (output/"wave2-not-dumped-placeholder.bin").write_bytes(wave2)
+    # IC21 is a physical 4-Mbit / 512-KiB Wave ROM, but no byte dump is
+    # available. Do not fabricate an all-0xFF file and call it a ROM image.
     (output/"performance.syx").write_bytes(performance_bank(voices,bank0))
 
     used_samples=set(); zones=[]
@@ -225,8 +225,8 @@ def build(input_zip,output,*,dsp_preview='off',dsp_preview_mix=28):
         "format=CS1X_RUNTIME_BUNDLE_V3\n"
         "wave_rom_1=wave1.bin\n"
         f"wave_rom_1_crc32=0x{crc32(wave1):08X}\n"
-        "wave_rom_2=wave2-not-dumped-placeholder.bin\n"
-        f"wave_rom_2_crc32=0x{crc32(wave2):08X}\n"
+        "wave_rom_2=NO_DUMP\n"
+        "wave_rom_2_crc32=NO_DUMP\n"
         "performance=performance.syx\nwave_windows=wave_windows.psv\nsamples=samples.psv\nvoices=voices.psv\n"
         "release_by_layer=0x35,0x35,0x35,0x35\n"
         "release_by_part="+",".join(["0x35"]*16)+"\n"
@@ -252,7 +252,9 @@ def build(input_zip,output,*,dsp_preview='off',dsp_preview_mix=28):
              "element_count":len(voices[voice_index]["elements"])}
             for pc,voice_index in enumerate(bank0)
         ],
-        "wave2":"512-KiB all-FF placeholder; not a dump and not mapped",
+        "wave2":{"status":"NO_DUMP","physical_chip":"IC21",
+                 "capacity_bytes":WAVE2_SIZE,
+                 "reason":"No genuine CS1x IC21 byte image found; intentionally no placeholder file is emitted."},
         "bus_map":"hypothesis: Wave1 at 0x000000; not a traced CS1x IC20 address window",
         "root_pitch":"0x0800 baseline; descriptor root/fine and element note shift applied; hypothesis",
         "control_profile":"same provisional dry profile for each zone; not recovered from Yamaha firmware",
@@ -269,7 +271,7 @@ def build(input_zip,output,*,dsp_preview='off',dsp_preview_mix=28):
         f"- {len(zones)} note/velocity zones across 128 programs\n"
         f"- {len(samples)} referenced Wave ID/sample descriptors\n"
         "- Wave ROM1 is the supplied MU50 pair byte-match reference for XR709A00; it is not a physical CS1x IC20 read.\n"
-        "- Wave ROM2 is an unmapped all-FF placeholder, not an IC21 dump.\n"
+        "- IC21 / Wave ROM2 is marked NO_DUMP (512 KiB); no fake placeholder image is included or mapped.\n"
         "- The 16 SWP00 control bytes are a provisional development dry profile, shared across voices.\n"
         "- Root pitch uses the existing 0x0800 reference baseline plus MU50 descriptor root/fine and element note shift; still hypothesis.\n"
         + (f"- DSP Preview: {dsp_preview} at {dsp_preview_mix}% wet, post-SWP00 only; not native MEG.\n"
