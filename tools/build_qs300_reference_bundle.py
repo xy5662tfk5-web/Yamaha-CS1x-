@@ -278,14 +278,14 @@ def build_voice_and_sample_maps(
     }
 
 
-def build_bundle(catalog: dict, directory: dict, qs300_zip: pathlib.Path,
+def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
                  output: pathlib.Path, *, dsp_preview: str = "off",
                  dsp_preview_mix: int = 28) -> dict:
     if dsp_preview not in ("off", "room", "hall", "chorus", "hall_chorus"):
         raise BundleBuildError("DSP preview must be off, room, hall, chorus or hall_chorus")
     if not 0 <= dsp_preview_mix <= 60:
         raise BundleBuildError("DSP preview mix must be in 0..60 percent")
-    wave_rom, wave_meta = load_wave_rom_pair(qs300_zip)
+    wave_rom, wave_meta = load_wave_rom_pair(wave_rom_source)
     _, sample_report = build_sample_map(directory, wave_rom)
     sample_report["wave_groups_by_number"] = {
         str(int(group["wave_number"])): [
@@ -452,7 +452,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("voice_catalog", type=pathlib.Path)
     parser.add_argument("awm2_directory", type=pathlib.Path)
-    parser.add_argument("qs300_zip", type=pathlib.Path)
+    parser.add_argument("wave_rom_source", type=pathlib.Path,
+                        help="MAME QS300/EOS B900, MU50, MU10, DB50XG or DB60XG ROM ZIP / raw SWP00 region")
     parser.add_argument("--output", type=pathlib.Path, required=True)
     parser.add_argument("--dsp-preview", choices=("off", "room", "hall", "chorus", "hall_chorus"), default="off")
     parser.add_argument("--dsp-preview-mix", type=int, default=28)
@@ -460,7 +461,7 @@ def main() -> int:
     try:
         catalog = json.loads(args.voice_catalog.read_text(encoding="utf-8"))
         directory = json.loads(args.awm2_directory.read_text(encoding="utf-8"))
-        summary = build_bundle(catalog, directory, args.qs300_zip, args.output,
+        summary = build_bundle(catalog, directory, args.wave_rom_source, args.output,
                                dsp_preview=args.dsp_preview,
                                dsp_preview_mix=args.dsp_preview_mix)
     except (OSError, json.JSONDecodeError, zipfile.BadZipFile,
