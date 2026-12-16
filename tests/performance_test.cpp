@@ -141,6 +141,7 @@ std::vector<std::uint8_t> buildLegacyMu50XgBank() {
             data[22] = layer == 0 ? 1 : 0;
             data[27] = 1;
             data[28] = 127;
+            data[31] = 0x03;
             append(packet(0x29, static_cast<std::uint8_t>(0x71 + layer),
                           static_cast<std::uint8_t>(slot), 0x00, data));
         }
