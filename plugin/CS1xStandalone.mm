@@ -250,9 +250,8 @@ AudioDeviceID defaultAudioOutputDevice() {
 class StandaloneEngine {
 public:
     StandaloneEngine() {
-        const float defaults[9] = {96,12,48,0,64,0,64,64,0};
-        for (std::size_t i=0;i<9;++i) parameters_[i].store(defaults[i]);
-        parameters_[9].store(3.0f);
+        const float defaults[12] = {96,12,48,0,64,0,64,64,0,3,2,0};
+        for (std::size_t i=0;i<12;++i) parameters_[i].store(defaults[i]);
 
         const auto bundleDirectory = cs1x::defaultCs1xRuntimeBundleDirectory();
         if (!bundleDirectory.empty()) {
@@ -373,15 +372,16 @@ public:
                runtime_->requestPerformancePreset(bank, slot);
     }
 
-    std::array<float, 10> parameterSnapshot() const noexcept {
-        std::array<float, 10> result{};
+    std::array<float, 12> parameterSnapshot() const noexcept {
+        std::array<float, 12> result{};
         for (std::size_t i = 0; i < result.size(); ++i)
             result[i] = parameters_[i].load(std::memory_order_acquire);
         return result;
     }
 
     void setParameter(UInt32 id,float value) noexcept {
-        const float maximum = id == 8 ? 29.0f : (id == 9 ? 4.0f : 127.0f);
+        const float maximum = id == 8 ? 29.0f :
+            (id == 9 ? 4.0f : ((id == 10 || id == 11) ? 2.0f : 127.0f));
         const auto clamped = std::clamp(value, 0.0f, maximum);
         if (runtime_ && runtime_->ready()) {
             const auto panelValue = static_cast<std::uint8_t>(clamped);
@@ -398,7 +398,9 @@ public:
                         static_cast<cs1x::DspPreviewPreset>(
                             std::clamp<int>(static_cast<int>(std::lround(clamped)), 0, 4)),
                         runtime_->dspPreviewWetPercent()); break;
-            default: break; // Assign parameter selector is not mapped to a DSP register yet.
+            case 10: (void)runtime_->enqueuePanelControl("scene", panelValue); break;
+            case 11: (void)runtime_->enqueuePanelControl("mode", panelValue); break;
+            default: break;
             }
         }
         if(id<parameters_.size())parameters_[id].store(clamped,std::memory_order_relaxed);
@@ -500,7 +502,7 @@ private:
     cs1x::MidiKeyboardState keyboardState_;
     std::unique_ptr<cs1x::Cs1xRuntimeSession> runtime_;
     bool referenceRuntimeMode_{};
-    std::array<std::atomic<float>,10> parameters_{};
+    std::array<std::atomic<float>,12> parameters_{};
     std::atomic<std::uint64_t> droppedMidiEvents_{0};
     std::atomic<std::uint64_t> rejectedMidiEvents_{0};
     std::array<MidiEvent,kQueueSize> queue_{};
