@@ -82,3 +82,11 @@ CS1x IC20 remains a high-confidence 4-MiB content candidate because its XR709A00
 
 - MAME QS300 / EOS B900 region and member declarations: https://github.com/mamedev/mame/blob/master/src/mame/yamaha/ymqs300.cpp
 - MAME SWP00 sample streaming/device implementation: https://github.com/mamedev/mame/blob/master/src/devices/sound/swp00.cpp
+
+## QS300 audition Performance key-window correction
+
+The synthetic CS1x-format Performance wrappers used to transport the QS300 community voice catalogue are not QS300-native Performance SysEx. The generator must explicitly set each layer's note limits to MIDI 0..127. Leaving the default payload fill (0x40) in both fields creates a 64..64 split and makes the entire bank respond at only one key.
+
+`tools/build_qs300_reference_bundle.py` now writes note-limit low/high as `0x00/0x7F` for every generated layer. Regression coverage checks all 9 transport banks × 128 slots × 4 layers. The existing uploaded reference bundle was also corrected in-place at the transport layer: all 4,608 layer SysEx packets were checksum-recomputed and independently re-validated. This does not modify Wave ROM bytes, AWM2 sample addresses, or the still-provisional QS300 pitch/control translation.
+
+The corrected package is named `Yamaha-QS300-MAME-SWP00-Reference-Bundle-Audited-MultiNote.zip`. Its `performance-note-range-audit.json` records the nine banks, 1,152 Performance slots and 4,608 corrected/checksum-verified layer packets.
