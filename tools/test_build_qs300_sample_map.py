@@ -50,8 +50,8 @@ class Qs300SampleMapTest(unittest.TestCase):
         return first, second, combined, patches
 
     def test_all_mame_pair_variants_load_sequentially(self):
-        first, second, combined, patches = self._mame_fixture()
         for layout in M.MAME_PAIR_LAYOUTS:
+            first, second, combined, patches = self._mame_fixture()
             with self.subTest(layout=layout["layout_id"]), tempfile.TemporaryDirectory() as temp:
                 archive_path = pathlib.Path(temp) / "mame-romset.zip"
                 with zipfile.ZipFile(archive_path, "w") as archive:
