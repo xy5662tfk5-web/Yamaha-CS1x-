@@ -48,6 +48,23 @@ def minimal_sample_report():
 
 
 class Qs300ReferenceBundleTest(unittest.TestCase):
+    def test_program_selection_audition_midi_contains_bank_pc_and_note_events(self):
+        midi = MODULE.build_program_selection_audition_midi()
+        self.assertEqual(midi[:4], b"MThd")
+        self.assertEqual(int.from_bytes(midi[4:8], "big"), 6)
+        self.assertEqual(int.from_bytes(midi[8:10], "big"), 0)
+        self.assertEqual(int.from_bytes(midi[10:12], "big"), 1)
+        self.assertEqual(int.from_bytes(midi[12:14], "big"), 480)
+        track_length = int.from_bytes(midi[18:22], "big")
+        self.assertEqual(len(midi), 22 + track_length)
+        track = midi[22:]
+        self.assertEqual(track[:3], b"\\x00\\xFF\\x51")
+        self.assertTrue(track.endswith(b"\\xFF\\x2F\\x00"))
+        self.assertEqual(track.count(b"\\xB0\\x00"), 5)
+        self.assertEqual(track.count(b"\\xC0"), 5)
+        self.assertEqual(track.count(b"\\x90"), 15)
+        self.assertEqual(track.count(b"\\x80"), 15)
+
     def test_transport_performance_record_is_317_bytes(self):
         record = MODULE.make_performance_record("GrandTest", 0, 0)
         self.assertEqual(len(record), 317)
@@ -272,6 +289,8 @@ class Qs300ReferenceBundleTest(unittest.TestCase):
             self.assertEqual(validation["playable_performance_slots"], 1)
             self.assertEqual(validation["unavailable_performance_slots"], 127)
             self.assertTrue((output / "runtime-bundle-validation.json").is_file())
+            self.assertTrue((output / "pitch-curve-audit.json").is_file())
+            self.assertTrue((output / "qs300-meg-rom-table-audit.json").is_file())
             self.assertTrue((output / "QS300-RuntimeBundle-Program-Selection-Audition.mid").is_file())
             self.assertTrue((output / "Install-QS300-Experimental-RuntimeBundle.command").is_file())
             self.assertEqual((output / "Install-QS300-Experimental-RuntimeBundle.command").is_file(), True)
