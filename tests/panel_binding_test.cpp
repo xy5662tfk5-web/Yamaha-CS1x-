@@ -144,6 +144,7 @@ int main() {
     assert(panel.handleControl("part", 15) == Cs1xPanelStatus::Applied);
     assert(panel.snapshot().selectedPart == 15);
     assert(panel.handleControl("part", 16) == Cs1xPanelStatus::InvalidSelection);
+    assert(panel.handleControl("part", 2) == Cs1xPanelStatus::Applied);
     assert(panel.audioMode() == Cs1xPanelMode::Multi);
 
     panel.setMode(Cs1xPanelMode::Utility);
