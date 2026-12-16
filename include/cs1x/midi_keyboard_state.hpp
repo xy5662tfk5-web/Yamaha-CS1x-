@@ -6,7 +6,7 @@
 
 namespace cs1x {
 
-// Lock-free MIDI note activity for the visual 61-key keyboard. One bit per
+// Atomic MIDI note activity for the visual 61-key keyboard. One bit per
 // MIDI channel is retained for each note, so overlapping unisons on different
 // channels do not release the visible key until every channel sends Note Off.
 // The UI reads snapshots from the non-audio thread; the audio/MIDI paths only
