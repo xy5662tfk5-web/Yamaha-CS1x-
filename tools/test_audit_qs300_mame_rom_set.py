@@ -151,6 +151,33 @@ class Qs300MameRomSetAuditTest(unittest.TestCase):
             with self.assertRaisesRegex(MODULE.Qs300RomAuditError, "duplicate ROM basenames"):
                 MODULE.audit_qs300_rom_set(self.archive)
 
+    def test_full_size_subcpu_region_attaches_pitch_curve_audit(self):
+        payloads = dict(self.payloads)
+        payloads["sub.bin"] = bytes((index & 0xFF) for index in range(0x80000))
+        layout = synthetic_layout(payloads)
+        layout["subcpu"]["region_size"] = 0x80000
+        self.archive.unlink()
+        with zipfile.ZipFile(self.archive, "w") as out:
+            for name, data in payloads.items():
+                out.writestr(name, data)
+        expected_curve = {
+            "status": "verified QS300 cents-to-mantissa pitch curve",
+            "verified_all_entries": True,
+            "entry_count": 1201,
+        }
+        with (
+            mock.patch.object(MODULE, "ROM_LAYOUT", layout),
+            mock.patch(
+                "extract_qs300_awm2_tables.extract_pitch_curve",
+                return_value=expected_curve,
+            ) as pitch_audit,
+        ):
+            report = MODULE.audit_qs300_rom_set(self.archive)
+        pitch_audit.assert_called_once()
+        normalized_subcpu = MODULE.word_swap_16(payloads["sub.bin"])
+        self.assertEqual(pitch_audit.call_args.args[0], normalized_subcpu)
+        self.assertEqual(report["pitch_curve"], expected_curve)
+
     def test_odd_word_swap_input_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "even byte length"):
             MODULE.word_swap_16(b"\x00")
