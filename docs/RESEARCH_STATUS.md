@@ -581,3 +581,15 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - Cross-checked H8 selector bytes against Yamaha's official QS300 Variation Type MSB table: `0x45 = Rotary Speaker` and `0x46 = Tremolo`. The handlers `0x028AEE` and `0x028B34` now have confirmed Yamaha names; adjacent type branches `0x47..0x4E` remain to be traced.
 - **Remaining:** runtime coefficient RAM at `0x600064` and the full 64-offset/192-constant image for a known QS300 effect state are not yet extracted. The existing CS1x MEG calibration loader remains DumpVerified-only; no QS300 effect profile is installed into CS1x.
 - Trace note: [QS300 MEG effect parameter-to-coefficient trace](QS300_MEG_EFFECT_PARAMETER_TO_COEFFICIENT_TRACE.md).
+
+
+### Real Wave ROM1 audio connection (2026-12-16)
+
+- The MU50 XG Normal Bank 0 RuntimeBundle builder now defaults to **dry SWP00 playback**; software DSP Preview is opt-in only. The generated `runtime.ini` omits preview keys unless requested, preserving compatibility with earlier RuntimeBundle readers.
+- Added a macOS installer generator. It backs up an existing standard RuntimeBundle before copying the reference bundle to `~/Library/Application Support/Yamaha CS1x/RuntimeBundle`.
+- A dry audition package was generated from the actual MU50 Wave ROM1 image: 4 MiB, CRC32 `4261C0BC`, SHA-1 `5286b933976f9e3a9ca82523b8d591b616cf9479`; 128 XG Bank 0 programs; 598 sample records; 972 key/velocity zones.
+- Offline structural verification confirms every sample's encoded byte span lies within the 4-MiB Wave ROM and all 972 voice zones resolve to one of the 598 sample records.
+- The AU's experimental bundle loader loads the ROM bytes into the SWP00 24-bit waveform address space, then the voice dispatcher writes the sample format/address/start/loop registers and issues Key On. The Standalone uses the explicitly labelled experimental RuntimeBundle menu. DSP Preview is disabled in the dry package so the first audio check isolates the ROM/SWP00 path.
+- **Evidence boundary:** Wave ROM1 is the real MU50 chip-pair content and a strong XR709A00 CS1x IC20 candidate, but physical CS1x IC20 readback and CE/address decode remain unverified. Bus base 0x000000, root pitch 0x0800 and the shared 16-byte control profile remain hypothesis-only. Wave2 is an all-FF placeholder and is unmapped. Do not label this as the CS1x factory voice bank.
+- See [RuntimeBundle dry Wave ROM1 audition details](CS1X_RUNTIME_BUNDLE.md).
+
