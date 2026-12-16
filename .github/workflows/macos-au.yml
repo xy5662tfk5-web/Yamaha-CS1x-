@@ -41,6 +41,18 @@ jobs:
         run: cmake --build build --parallel 2
       - name: Run portable core tests
         run: ctest --test-dir build --output-on-failure
+      - name: Validate shared Standalone and AU keyboard editor JavaScript
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, subprocess, tempfile
+          html = pathlib.Path("ui/cs1x-plugin-editor.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>([\\s\\S]*?)</script>", html)
+          assert len(scripts) == 1, f"expected one inline editor script, got {len(scripts)}"
+          path = pathlib.Path(tempfile.gettempdir()) / "cs1x-plugin-editor-check.js"
+          path.write_text(scripts[0], encoding="utf-8")
+          subprocess.run(["node", "--check", str(path)], check=True)
+          print("Shared keyboard/editor JavaScript syntax passed")
+          PY
       - name: Test C++ Wave ROM audit CLI end-to-end
         run: python3 tools/test_cs1x_wave_rom_audit.py --exe build/cs1x_wave_rom_audit
       - name: Verify Intel architecture and bundle metadata
