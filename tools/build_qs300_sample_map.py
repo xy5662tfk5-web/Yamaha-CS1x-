@@ -16,41 +16,199 @@ import pathlib
 import zipfile
 import zlib
 
-WAVE_MEMBERS = ("xq057c0.ic10", "xq058c0.ic11")
+WAVE_CHIP_SIZE = 0x200000
 WAVE_SIZE = 0x400000
+WAVE_CHIP_CRC32 = (0xD4ADBC7E, 0x7B68F475)
+WAVE_CHIP_SHA1 = (
+    "32f653c7644d060f5a6d63a435ae3a7412386d92",
+    "adf68689b4842ec5bc9b0ea1bb99cf66d2dec4de",
+)
 WAVE_CRC32 = 0x4261C0BC
 WAVE_SHA1 = "5286b933976f9e3a9ca82523b8d591b616cf9479"
 FORMAT_NAMES = ("pcm16", "pcm12", "pcm8", "compressed8")
+
+# MAME SWP00 ROM-region layouts. Each pair is loaded sequentially, without
+# byte interleave. QS300/EOS B900 declare ROM_REGION16_LE; the other devices
+# declare ROM_REGION. The image bytes are still identical and sequential.
+MAME_PAIR_LAYOUTS = (
+    {
+        "layout_id": "qs300_eos_b900",
+        "models": ["QS300", "EOS B900"],
+        "driver": "src/mame/yamaha/ymqs300.cpp",
+        "region_declaration": "ROM_REGION16_LE",
+        "members": ("xq057c0.ic10", "xq058c0.ic11"),
+    },
+    {
+        "layout_id": "mu50",
+        "models": ["MU50"],
+        "driver": "src/mame/yamaha/ymmu50.cpp",
+        "region_declaration": "ROM_REGION",
+        "members": ("xq057c0.ic18", "xq058c0.ic19"),
+    },
+    {
+        "layout_id": "db50xg_db60xg",
+        "models": ["DB50XG", "DB60XG / XR385"],
+        "driver": "src/devices/bus/waveblaster/db50xg.cpp and db60xg.cpp",
+        "region_declaration": "ROM_REGION",
+        "members": ("xq730b0.ic9", "xq731b0.ic10"),
+    },
+)
+MAME_SINGLE_LAYOUTS = (
+    {
+        "layout_id": "mu10",
+        "models": ["MU10"],
+        "driver": "src/mame/yamaha/ymmu10.cpp",
+        "region_declaration": "ROM_REGION",
+        "member": "xr709a0.ic11",
+    },
+)
 
 
 class SampleBuildError(ValueError):
     pass
 
 
-def load_wave_rom_pair(path: pathlib.Path) -> tuple[bytes, dict]:
-    if not zipfile.is_zipfile(path):
-        raise SampleBuildError("QS300 Wave ROM input must be the original qs300.zip archive")
-    with zipfile.ZipFile(path) as archive:
-        names = {name.rsplit("/", 1)[-1].lower(): name for name in archive.namelist()}
-        missing = [name for name in WAVE_MEMBERS if name.lower() not in names]
-        if missing:
-            raise SampleBuildError("QS300 ZIP is missing Wave ROM member(s): " + ", ".join(missing))
-        first = archive.read(names[WAVE_MEMBERS[0].lower()])
-        second = archive.read(names[WAVE_MEMBERS[1].lower()])
-    if len(first) != 0x200000 or len(second) != 0x200000:
-        raise SampleBuildError("Each QS300 Wave ROM member must be exactly 2 MiB")
-    raw = first + second
-    crc = zlib.crc32(raw) & 0xFFFFFFFF
-    sha = hashlib.sha1(raw).hexdigest()
-    if len(raw) != WAVE_SIZE or crc != WAVE_CRC32 or sha.lower() != WAVE_SHA1:
-        raise SampleBuildError("Ordered QS300 Wave ROM pair does not match the known 4-MiB reference")
-    return raw, {
-        "members": list(WAVE_MEMBERS),
-        "size_bytes": len(raw),
-        "crc32": f"{crc:08X}",
-        "sha1": sha,
-        "sha256": hashlib.sha256(raw).hexdigest(),
+def _digest(data: bytes) -> dict:
+    return {
+        "size_bytes": len(data),
+        "crc32": f"{zlib.crc32(data) & 0xFFFFFFFF:08X}",
+        "sha1": hashlib.sha1(data).hexdigest(),
+        "sha256": hashlib.sha256(data).hexdigest(),
     }
+
+
+def _validate_chip(data: bytes, chip_index: int, label: str) -> None:
+    if len(data) != WAVE_CHIP_SIZE:
+        raise SampleBuildError(
+            f"{label} must be exactly {WAVE_CHIP_SIZE:#x} bytes; got {len(data):#x}"
+        )
+    digest = _digest(data)
+    if (int(digest["crc32"], 16) != WAVE_CHIP_CRC32[chip_index] or
+            digest["sha1"].lower() != WAVE_CHIP_SHA1[chip_index]):
+        raise SampleBuildError(
+            f"{label} fingerprint mismatch: CRC32 {digest['crc32']}, "
+            f"SHA-1 {digest['sha1']}"
+        )
+
+
+def _validate_combined(data: bytes, label: str) -> None:
+    digest = _digest(data)
+    if (len(data) != WAVE_SIZE or int(digest["crc32"], 16) != WAVE_CRC32 or
+            digest["sha1"].lower() != WAVE_SHA1):
+        raise SampleBuildError(
+            f"{label} does not match the known 4-MiB SWP00 image "
+            f"(size 0x{WAVE_SIZE:X}, CRC32 {WAVE_CRC32:08X}, SHA-1 {WAVE_SHA1})"
+        )
+
+
+def _zip_members_by_basename(archive: zipfile.ZipFile) -> dict[str, str]:
+    members: dict[str, str] = {}
+    duplicates = []
+    for name in archive.namelist():
+        basename = name.rsplit("/", 1)[-1].lower()
+        if not basename:
+            continue
+        if basename in members and members[basename] != name:
+            duplicates.append(basename)
+        else:
+            members[basename] = name
+    if duplicates:
+        raise SampleBuildError(
+            "Archive contains duplicate ROM basenames: " + ", ".join(sorted(set(duplicates)))
+        )
+    return members
+
+
+def load_wave_rom_pair(path: pathlib.Path) -> tuple[bytes, dict]:
+    """Load any MAME-known SWP00 4-MiB ROM layout with exact chip fingerprints.
+
+    Accepted sources:
+      - QS300 / EOS B900: xq057c0.ic10 + xq058c0.ic11
+      - MU50: xq057c0.ic18 + xq058c0.ic19
+      - DB50XG / DB60XG: xq730b0.ic9 + xq731b0.ic10
+      - MU10: xr709a0.ic11 (single 4-MiB combined image)
+      - raw 4-MiB combined SWP00 region image with the exact MAME fingerprint
+    """
+    if not zipfile.is_zipfile(path):
+        raw = path.read_bytes()
+        _validate_combined(raw, path.name)
+        return raw, {
+            "layout_id": "raw_swp00_region",
+            "models": ["content-matched MAME SWP00 region; model cannot be inferred"],
+            "driver": "raw 4-MiB region image",
+            "region_declaration": "unknown from raw image",
+            "assembly": "single 4-MiB combined image",
+            "members": [path.name],
+            "size_bytes": len(raw),
+            "crc32": f"{zlib.crc32(raw) & 0xFFFFFFFF:08X}",
+            "sha1": hashlib.sha1(raw).hexdigest(),
+            "sha256": hashlib.sha256(raw).hexdigest(),
+            "chips": [
+                {"offset": "0x000000", **_digest(raw[:WAVE_CHIP_SIZE])},
+                {"offset": "0x200000", **_digest(raw[WAVE_CHIP_SIZE:])},
+            ],
+        }
+
+    with zipfile.ZipFile(path) as archive:
+        names = _zip_members_by_basename(archive)
+        for layout in MAME_PAIR_LAYOUTS:
+            pair = layout["members"]
+            if all(member.lower() in names for member in pair):
+                first = archive.read(names[pair[0].lower()])
+                second = archive.read(names[pair[1].lower()])
+                _validate_chip(first, 0, pair[0])
+                _validate_chip(second, 1, pair[1])
+                raw = first + second
+                _validate_combined(raw, layout["layout_id"])
+                return raw, {
+                    "layout_id": layout["layout_id"],
+                    "models": list(layout["models"]),
+                    "driver": layout["driver"],
+                    "region_declaration": layout["region_declaration"],
+                    "assembly": "two 2-MiB ROM_LOAD files, sequential; no byte interleave",
+                    "members": list(pair),
+                    "size_bytes": len(raw),
+                    "crc32": f"{zlib.crc32(raw) & 0xFFFFFFFF:08X}",
+                    "sha1": hashlib.sha1(raw).hexdigest(),
+                    "sha256": hashlib.sha256(raw).hexdigest(),
+                    "chips": [
+                        {"member": pair[0], "offset": "0x000000", **_digest(first)},
+                        {"member": pair[1], "offset": "0x200000", **_digest(second)},
+                    ],
+                }
+
+        for layout in MAME_SINGLE_LAYOUTS:
+            member = layout["member"]
+            if member.lower() in names:
+                raw = archive.read(names[member.lower()])
+                _validate_combined(raw, member)
+                return raw, {
+                    "layout_id": layout["layout_id"],
+                    "models": list(layout["models"]),
+                    "driver": layout["driver"],
+                    "region_declaration": layout["region_declaration"],
+                    "assembly": "single 4-MiB ROM_LOAD image",
+                    "members": [member],
+                    "size_bytes": len(raw),
+                    "crc32": f"{zlib.crc32(raw) & 0xFFFFFFFF:08X}",
+                    "sha1": hashlib.sha1(raw).hexdigest(),
+                    "sha256": hashlib.sha256(raw).hexdigest(),
+                    "chips": [
+                        {"offset": "0x000000", **_digest(raw[:WAVE_CHIP_SIZE])},
+                        {"offset": "0x200000", **_digest(raw[WAVE_CHIP_SIZE:])},
+                    ],
+                }
+
+        known = [member for layout in MAME_PAIR_LAYOUTS for member in layout["members"]]
+        known.extend(layout["member"] for layout in MAME_SINGLE_LAYOUTS)
+        present = sorted(name for name in names if name in {x.lower() for x in known})
+        raise SampleBuildError(
+            "Archive does not contain a complete MAME SWP00 Wave ROM set. "
+            "Supported QS300/EOS B900, MU50, DB50XG/DB60XG pairs or MU10 "
+            "single image. Recognized members present: " +
+            (", ".join(present) if present else "none")
+        )
+
 
 
 def decode_descriptor(raw: bytes) -> dict:
@@ -244,7 +402,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         directory = json.loads(args.directory_json.read_text(encoding="utf-8"))
-        wave_rom, wave_meta = load_wave_rom_pair(args.qs300_zip)
+        wave_rom, wave_meta = load_wave_rom_pair(args.wave_rom_source)
         psv, report = build_sample_map(directory, wave_rom)
     except (OSError, zipfile.BadZipFile, json.JSONDecodeError, SampleBuildError) as exc:
         parser.error(str(exc))
