@@ -165,18 +165,38 @@ class Qs300MameRomSetAuditTest(unittest.TestCase):
             "verified_all_entries": True,
             "entry_count": 1201,
         }
+        expected_meg_registers = {"status": "static QS300 SubCPU MEG index-table extraction"}
+        expected_meg_effects = {
+            "status": "QS300 static effect-parameter map extraction",
+            "runtime_values_extracted": False,
+            "complete_meg_image_extracted": False,
+        }
         with (
             mock.patch.object(MODULE, "ROM_LAYOUT", layout),
             mock.patch(
                 "extract_qs300_awm2_tables.extract_pitch_curve",
                 return_value=expected_curve,
             ) as pitch_audit,
+            mock.patch(
+                "extract_qs300_meg_tables.extract",
+                return_value=expected_meg_registers,
+            ) as meg_register_audit,
+            mock.patch(
+                "extract_qs300_meg_effect_parameter_maps.extract",
+                return_value=expected_meg_effects,
+            ) as meg_effect_audit,
         ):
             report = MODULE.audit_qs300_rom_set(self.archive)
-        pitch_audit.assert_called_once()
         normalized_subcpu = MODULE.word_swap_16(payloads["sub.bin"])
+        pitch_audit.assert_called_once_with(normalized_subcpu)
+        meg_register_audit.assert_called_once()
+        meg_effect_audit.assert_called_once()
         self.assertEqual(pitch_audit.call_args.args[0], normalized_subcpu)
+        self.assertEqual(meg_register_audit.call_args.args[0], normalized_subcpu)
+        self.assertEqual(meg_effect_audit.call_args.args[0], normalized_subcpu)
         self.assertEqual(report["pitch_curve"], expected_curve)
+        self.assertEqual(report["meg_register_index_tables"], expected_meg_registers)
+        self.assertEqual(report["meg_effect_parameter_maps"], expected_meg_effects)
 
     def test_odd_word_swap_input_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "even byte length"):
