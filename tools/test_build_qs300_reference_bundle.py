@@ -60,6 +60,19 @@ class Qs300ReferenceBundleTest(unittest.TestCase):
         self.assertEqual(record[first_layer_start + 9 + 1], 3)  # Bank LSB
         self.assertEqual(record[first_layer_start + 9 + 2], 4)  # Program slot
 
+    def test_all_generated_qs300_layers_cover_full_midi_note_range(self):
+        # Check every bank number and MIDI program position because the old
+        # 0x40 default accidentally made the audition bank respond only to 64.
+        for bank_lsb in range(9):
+            for program_slot in range(128):
+                record = MODULE.make_performance_record(
+                    "Voice", bank_lsb, program_slot, active=True
+                )
+                for layer in range(4):
+                    packet_start = 57 + 32 + 20 + layer * 52
+                    self.assertEqual(record[packet_start + 9 + 11], 0)
+                    self.assertEqual(record[packet_start + 9 + 12], 0x7F)
+
     def test_inactive_tail_slot_is_muted(self):
         record = MODULE.make_performance_record("Empty", 8, 127, active=False)
         first_layer_start = 57 + 32 + 20
