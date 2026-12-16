@@ -730,6 +730,13 @@ void Cs1xPanelBinding::refreshPerformanceBase() noexcept {
     baseCommon_ = performance_.common;
     baseLayers_ = performance_.layers;
     knobValues_ = baseCommon_.knobValues;
+    selectedLayerForUi_.store(selectedLayer_, std::memory_order_release);
+    selectedPartForUi_.store(selectedPart_, std::memory_order_release);
+    panelModeForUi_.store(mode_, std::memory_order_release);
+    selectedDataParameterValue_.store(
+        layerFieldValue(baseLayers_[selectedLayer_],
+            selectedDataParameterOffset_.load(std::memory_order_relaxed)),
+        std::memory_order_release);
     rebuildPerformance();
 }
 
