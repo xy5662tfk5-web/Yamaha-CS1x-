@@ -90,3 +90,15 @@ The synthetic CS1x-format Performance wrappers used to transport the QS300 commu
 `tools/build_qs300_reference_bundle.py` now writes note-limit low/high as `0x00/0x7F` for every generated layer. Regression coverage checks all 9 transport banks × 128 slots × 4 layers. The existing uploaded reference bundle was also corrected in-place at the transport layer: all 4,608 layer SysEx packets were checksum-recomputed and independently re-validated. This does not modify Wave ROM bytes, AWM2 sample addresses, or the still-provisional QS300 pitch/control translation.
 
 The corrected package is named `Yamaha-QS300-MAME-SWP00-Reference-Bundle-Audited-MultiNote.zip`. Its `performance-note-range-audit.json` records the nine banks, 1,152 Performance slots and 4,608 corrected/checksum-verified layer packets.
+
+## SubCPU cents-to-pitch lookup now included in the ROM-set audit
+
+The normalized SubCPU region is also checked for its 1,201-entry pitch mantissa table at `0x2D99A`. The extractor verifies its 2,402 bytes against SHA-256 `827a7952c5ae7f22cdcd0c6e2c8ee6be13ad1ca68014796f257d8d1a4a60cac8`, then validates every big-endian word against:
+
+```text
+round(2048 × 2^(-cents / 1200))
+```
+
+The observed first word is `0x0800`, the final word is `0x0400`, and the table contains 999 unique values. The full-set audit now carries this result in `pitch_curve`; a full-set reference bundle includes it in `bundle-manifest.json` as well as in `qs300-romset-audit.json`.
+
+This confirms the fractional-octave mantissa curve and the neutral `0x0800` baseline coefficient. It does not claim the full QS300 voice pitch path is ported: the H8's preceding voice/part tuning additions, exponent normalization branches and positive-octave bounds still need to be replicated and tested. The existing generic SWP00 pitch encoder remains the playback implementation until that model-specific path is validated.
