@@ -142,6 +142,10 @@ if(CS1X_BUILD_TESTS)
     target_link_libraries(cs1x_midi1_stream_parser_test PRIVATE cs1x_core)
     add_test(NAME cs1x_midi1_stream_parser_test COMMAND cs1x_midi1_stream_parser_test)
 
+    add_executable(cs1x_midi_keyboard_state_test tests/midi_keyboard_state_test.cpp)
+    target_link_libraries(cs1x_midi_keyboard_state_test PRIVATE cs1x_core)
+    add_test(NAME cs1x_midi_keyboard_state_test COMMAND cs1x_midi_keyboard_state_test)
+
     add_executable(cs1x_multi_part_test tests/multi_part_test.cpp)
     target_link_libraries(cs1x_multi_part_test PRIVATE cs1x_core)
     add_test(NAME cs1x_multi_part_test COMMAND cs1x_multi_part_test)
@@ -198,6 +202,7 @@ if(CS1X_BUILD_TESTS)
         cs1x_runtime_session_test
         cs1x_midi_event_queue_test
         cs1x_midi1_stream_parser_test
+        cs1x_midi_keyboard_state_test
         cs1x_multi_part_test
         cs1x_multi_part_dispatcher_test
         cs1x_swp00_pitch_test
