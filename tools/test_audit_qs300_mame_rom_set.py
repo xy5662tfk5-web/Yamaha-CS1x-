@@ -34,9 +34,9 @@ def synthetic_layout(payloads: dict[str, bytes]) -> dict:
             "region_declaration": "ROM_REGION test maincpu",
             "loads": [
                 {"member": "main-a.bin", "offset": 0, "load": "ROM_LOAD16_WORD_SWAP",
-                 **fingerprint(payloads["main-a.bin"])},
+                 "size": len(payloads["main-a.bin"]), **fingerprint(payloads["main-a.bin"])},
                 {"member": "main-b.bin", "offset": 4, "load": "ROM_LOAD16_WORD_SWAP",
-                 **fingerprint(payloads["main-b.bin"])},
+                 "size": len(payloads["main-b.bin"]), **fingerprint(payloads["main-b.bin"])},
             ],
         },
         "subcpu": {
@@ -44,7 +44,7 @@ def synthetic_layout(payloads: dict[str, bytes]) -> dict:
             "region_declaration": "ROM_REGION test subcpu",
             "loads": [
                 {"member": "sub.bin", "offset": 0, "load": "ROM_LOAD16_WORD_SWAP",
-                 **fingerprint(payloads["sub.bin"])},
+                 "size": len(payloads["sub.bin"]), **fingerprint(payloads["sub.bin"])},
             ],
         },
         "swp00": {
@@ -52,9 +52,9 @@ def synthetic_layout(payloads: dict[str, bytes]) -> dict:
             "region_declaration": "ROM_REGION16_LE test swp00",
             "loads": [
                 {"member": "wave-a.bin", "offset": 0, "load": "ROM_LOAD",
-                 **fingerprint(payloads["wave-a.bin"])},
+                 "size": len(payloads["wave-a.bin"]), **fingerprint(payloads["wave-a.bin"])},
                 {"member": "wave-b.bin", "offset": 4, "load": "ROM_LOAD",
-                 **fingerprint(payloads["wave-b.bin"])},
+                 "size": len(payloads["wave-b.bin"]), **fingerprint(payloads["wave-b.bin"])},
             ],
         },
         "lcd_cgrom": {
@@ -62,7 +62,7 @@ def synthetic_layout(payloads: dict[str, bytes]) -> dict:
             "region_declaration": "ROM_REGION test lcd",
             "loads": [
                 {"member": "lcd.bin", "offset": 0, "load": "ROM_LOAD",
-                 **fingerprint(payloads["lcd.bin"])},
+                 "size": len(payloads["lcd.bin"]), **fingerprint(payloads["lcd.bin"])},
             ],
         },
     }
