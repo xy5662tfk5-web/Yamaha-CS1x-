@@ -19,9 +19,9 @@ jobs:
           sw_vers
           xcodebuild -version
           cmake --version
-      - name: Enable Rosetta for x86_64 build smoke tests
+      - name: Verify native Intel execution
         run: |
-          sudo /usr/sbin/softwareupdate --install-rosetta --agree-to-license
+          test "$(/usr/bin/uname -m)" = "x86_64"
           arch -x86_64 /usr/bin/uname -m | grep -q x86_64
       - name: Configure core and Intel AUv2 target
         run: >-
