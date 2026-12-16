@@ -279,7 +279,12 @@ def build_voice_and_sample_maps(
 
 
 def build_bundle(catalog: dict, directory: dict, qs300_zip: pathlib.Path,
-                 output: pathlib.Path) -> dict:
+                 output: pathlib.Path, *, dsp_preview: str = "off",
+                 dsp_preview_mix: int = 28) -> dict:
+    if dsp_preview not in ("off", "room", "hall", "chorus", "hall_chorus"):
+        raise BundleBuildError("DSP preview must be off, room, hall, chorus or hall_chorus")
+    if not 0 <= dsp_preview_mix <= 60:
+        raise BundleBuildError("DSP preview mix must be in 0..60 percent")
     wave_rom, wave_meta = load_wave_rom_pair(qs300_zip)
     _, sample_report = build_sample_map(directory, wave_rom)
     sample_report["wave_groups_by_number"] = {
@@ -333,9 +338,10 @@ def build_bundle(catalog: dict, directory: dict, qs300_zip: pathlib.Path,
         "voices=voices.psv\n"
         "release_by_layer=0x35,0x35,0x35,0x35\n"
         "release_by_part=" + ",".join(["0x35"] * 16) + "\n"
-        "dsp_preview=hall_chorus\n"
-        "dsp_preview_mix=28\n"
-        "dsp_preview_provenance=software_preview_post_swp00_not_native_meg\n"
+        + ("" if dsp_preview == "off" else
+           f"dsp_preview={dsp_preview}\n"
+           f"dsp_preview_mix={dsp_preview_mix}\n"
+           "dsp_preview_provenance=software_preview_post_swp00_not_native_meg\n")
     )
     (output / "runtime.ini").write_text(manifest, encoding="utf-8")
     (output / "wave_windows.psv").write_text(
@@ -362,13 +368,20 @@ def build_bundle(catalog: dict, directory: dict, qs300_zip: pathlib.Path,
         "root_pitch": "0x0800 baseline; sample/element root/fine/shift applied; provisional QS300 diagnostic",
         "voice_controls": "shared provisional dry profile; QS300 H8 control conversion still being traced",
         "selector_transport": "synthetic Performance banks; CC0 selects archive bank index, Program Change 0..127 selects slots 1..128",
+        "dsp_preview": {
+            "preset": dsp_preview,
+            "wet_percent": dsp_preview_mix if dsp_preview != "off" else 0,
+            "implementation": "software post-SWP00 preview; not native MEG" if dsp_preview != "off" else "off",
+        },
         "warnings": [
             "This is not a CS1x factory PRE bank or an authentic QS300 machine emulator.",
             "Voice SysEx records are community-collected QS300 sounds, not Yamaha factory voice ROM.",
             "QS300 Wave Number directory and the 4-MiB Wave ROM bytes are firmware-derived/reference-matched.",
             "Root pitch, 16 SWP00 channel-control bytes, release speeds and logical bus placement remain hypothesis-only.",
             "Unused slots in the final bank are muted transport records and intentionally have no voice zones.",
-            "Hall + Chorus are a clearly labelled software DSP audition preview after SWP00; not a native MEG coefficient image.",
+            (f"Software DSP Preview {dsp_preview} at {dsp_preview_mix}% wet is post-SWP00 only, not a native MEG coefficient image."
+             if dsp_preview != "off" else
+             "DSP Preview is OFF so the initial audition isolates the SWP00/Wave ROM sample path."),
             "Do not mix this reference bundle with an evidence-verified CS1x runtime bundle."
         ]
     }
@@ -384,18 +397,52 @@ def build_bundle(catalog: dict, directory: dict, qs300_zip: pathlib.Path,
         f"- {voice_summary['sample_record_count']} descriptor + Address Offset sample records\n"
         f"- {sample_report['summary']['descriptor_count']} QS300 firmware sample descriptors\n"
         "- 4-MiB QS300 Wave ROM pair, CRC32 4261C0BC\n"
-        "- Hall + Chorus software DSP preview after SWP00 (28% wet); not native SWP00 MEG coefficients.\n"
+        (f"- DSP Preview: {dsp_preview} at {dsp_preview_mix}% wet, post-SWP00 only; not native MEG.\n"
+         if dsp_preview != "off" else
+         "- DSP Preview is OFF: initial audition isolates the SWP00/Wave ROM signal.\n")
         "- Synthetic Performance records only route bank/program selectors.\n"
         "- Root pitch 0x0800, common 16-register profile, release speeds and SWP00 bus placement are provisional.\n"
         "- Wave ROM2 is an unmapped 512-KiB all-FF placeholder, not a dump.\n\n"
-        "Standalone: use the experimental RuntimeBundle loader and select this directory.\n"
+        "Standalone: File -> Load Experimental Reference Runtime Bundle... and select this directory.\n"
         "AU: set CS1X_RUNTIME_BUNDLE to this directory or install its contents in "
         "~/Library/Application Support/Yamaha CS1x/RuntimeBundle/ and restart Logic.\n"
         "MIDI: CC0 0..N-1 selects the sorted bank file; Program Change 0..127 selects slots 1..128.\n\n"
         "Do not mix this package with an evidence-verified CS1x runtime.\n",
         encoding="utf-8",
     )
+    write_macos_installer(output)
     return summary
+
+
+def write_macos_installer(output: pathlib.Path) -> None:
+    script = """#!/bin/bash
+set -euo pipefail
+SOURCE_DIR="$(cd "$(dirname "$0")" && pwd)"
+RUNTIME_INI="$SOURCE_DIR/runtime.ini"
+DEST="$HOME/Library/Application Support/Yamaha CS1x/RuntimeBundle"
+if [[ ! -f "$RUNTIME_INI" ]]; then
+  echo "runtime.ini not found beside this installer."
+  exit 1
+fi
+mkdir -p "$(dirname "$DEST")"
+if [[ -e "$DEST" ]]; then
+  BACKUP="${DEST}.backup.$(date +%Y%m%d-%H%M%S)"
+  mv "$DEST" "$BACKUP"
+  echo "Existing RuntimeBundle backed up to:"
+  echo "$BACKUP"
+fi
+ditto "$SOURCE_DIR" "$DEST"
+echo
+echo "QS300 Wave ROM1 reference bundle installed:"
+echo "$DEST"
+echo
+echo "Experimental/cross-model reference only; not a verified CS1x factory ROM map."
+echo "Restart Logic so the Audio Unit reloads the bundle."
+read -r -p "Press Return to close this window..." _
+"""
+    installer = output / "Install-QS300-Wave-ROM1-Reference.command"
+    installer.write_text(script, encoding="utf-8")
+    installer.chmod(0o755)
 
 
 def main() -> int:
@@ -404,11 +451,15 @@ def main() -> int:
     parser.add_argument("awm2_directory", type=pathlib.Path)
     parser.add_argument("qs300_zip", type=pathlib.Path)
     parser.add_argument("--output", type=pathlib.Path, required=True)
+    parser.add_argument("--dsp-preview", choices=("off", "room", "hall", "chorus", "hall_chorus"), default="off")
+    parser.add_argument("--dsp-preview-mix", type=int, default=28)
     args = parser.parse_args()
     try:
         catalog = json.loads(args.voice_catalog.read_text(encoding="utf-8"))
         directory = json.loads(args.awm2_directory.read_text(encoding="utf-8"))
-        summary = build_bundle(catalog, directory, args.qs300_zip, args.output)
+        summary = build_bundle(catalog, directory, args.qs300_zip, args.output,
+                               dsp_preview=args.dsp_preview,
+                               dsp_preview_mix=args.dsp_preview_mix)
     except (OSError, json.JSONDecodeError, zipfile.BadZipFile,
             SampleBuildError, BundleBuildError) as exc:
         parser.error(str(exc))
