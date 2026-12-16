@@ -54,11 +54,13 @@ class Qs300ReferenceBundleTest(unittest.TestCase):
         self.assertEqual(record[-1], 0xF7)
         self.assertEqual(record[9:17], b"GrandTes")
 
-    def test_bank_and_program_selectors_are_encoded_in_first_layer(self):
+    def test_bank_and_program_selectors_use_private_experimental_namespace(self):
         record = MODULE.make_performance_record("GrandTest", 3, 4)
         first_layer_start = 57 + 32 + 20
-        self.assertEqual(record[first_layer_start + 9 + 1], 3)  # Bank LSB
-        self.assertEqual(record[first_layer_start + 9 + 2], 4)  # Program slot
+        self.assertEqual(record[first_layer_start + 9 + 0], 127)  # Private MSB
+        self.assertEqual(record[first_layer_start + 9 + 1], 3)    # RuntimeBundle bank LSB
+        self.assertEqual(record[first_layer_start + 9 + 2], 4)    # Program slot
+        self.assertEqual(record[first_layer_start + 9 + 22], 1)   # Receives notes
 
     def test_all_generated_qs300_layers_cover_full_midi_note_range(self):
         # Check every bank number and MIDI program position because the old
@@ -70,14 +72,20 @@ class Qs300ReferenceBundleTest(unittest.TestCase):
                 )
                 for layer in range(4):
                     packet_start = 57 + 32 + 20 + layer * 52
+                    self.assertEqual(record[packet_start + 9 + 0], 127)
                     self.assertEqual(record[packet_start + 9 + 11], 0)
                     self.assertEqual(record[packet_start + 9 + 12], 0x7F)
 
-    def test_inactive_tail_slot_is_muted(self):
+    def test_unavailable_tail_slot_uses_unmapped_active_sentinel(self):
         record = MODULE.make_performance_record("Empty", 8, 127, active=False)
         first_layer_start = 57 + 32 + 20
-        self.assertEqual(record[first_layer_start + 9 + 22], 0)
-        self.assertEqual(record[first_layer_start + 9 + 2], 0)
+        self.assertEqual(record[first_layer_start + 9 + 0], 127)
+        self.assertEqual(record[first_layer_start + 9 + 1], 127)
+        self.assertEqual(record[first_layer_start + 9 + 2], 127)
+        self.assertEqual(record[first_layer_start + 9 + 22], 1)
+        for layer in range(1, 4):
+            packet_start = first_layer_start + layer * 52
+            self.assertEqual(record[packet_start + 9 + 22], 0)
 
     def test_address_offset_adjusts_preloop_not_sample_address(self):
         samples, voices, summary = MODULE.build_voice_and_sample_maps(
@@ -94,6 +102,7 @@ class Qs300ReferenceBundleTest(unittest.TestCase):
         voice_row = next(line for line in voices.splitlines()
                          if line and not line.startswith("#"))
         self.assertEqual(len(voice_row.split("|")), 33)
+        self.assertEqual(voice_row.split("|")[1], "127")  # Private experimental MSB
 
     def test_missing_wave_group_fails_closed(self):
         catalog = minimal_catalog()
@@ -250,6 +259,19 @@ class Qs300ReferenceBundleTest(unittest.TestCase):
                 directory["source_rom"]["normalized_sha256"],
             )
             self.assertTrue((output / "qs300-romset-audit.json").is_file())
+            bank_map = json.loads((output / "performance-bank-map.json").read_text())
+            range_audit = json.loads((output / "performance-note-range-audit.json").read_text())
+            validation = json.loads((output / "validation-report.json").read_text())
+            self.assertEqual(bank_map["summary"]["performance_slots"], 128)
+            self.assertEqual(bank_map["summary"]["playable_slots"], 1)
+            self.assertEqual(bank_map["summary"]["unavailable_slots"], 127)
+            self.assertEqual(bank_map["transport_bank_msb"], 127)
+            self.assertEqual(range_audit["key_limit_low"], 0)
+            self.assertEqual(range_audit["key_limit_high"], 127)
+            self.assertEqual(validation["playable_performance_slots"], 1)
+            self.assertEqual(validation["unavailable_performance_slots"], 127)
+            self.assertEqual((output / "Install-QS300-Experimental-RuntimeBundle.command").is_file(), True)
+            self.assertFalse((output / "wave2.bin").exists())
             self.assertEqual(result["qs300_pitch_curve"]["entry_count"], 1201)
             self.assertTrue(result["qs300_pitch_curve"]["verified_all_entries"])
             self.assertFalse(result["qs300_meg_register_index_tables"]["runtime_values_extracted"])
