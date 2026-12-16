@@ -6,6 +6,7 @@
 
 #include "cs1x/cs1x_runtime_session.hpp"
 #include "cs1x/midi1_byte_stream_parser.hpp"
+#include "cs1x/midi_keyboard_state.hpp"
 
 #include <algorithm>
 #include <array>
@@ -289,6 +290,10 @@ public:
         return true;
     }
 
+    std::array<std::uint8_t, 128> keyboardStateSnapshot() const noexcept {
+        return keyboardState_.snapshot();
+    }
+
     bool runtimeReady() const noexcept {
         return runtime_ && runtime_->ready();
     }
@@ -390,6 +395,16 @@ public:
         if(id<parameters_.size())parameters_[id].store(clamped,std::memory_order_relaxed);
     }
     void enqueueMIDI(UInt8 status,UInt8 d1,UInt8 d2) noexcept {
+        const UInt8 command = status & 0xF0U;
+        const UInt8 channel = status & 0x0FU;
+        if (command == 0x90U) {
+            keyboardState_.noteOn(channel, d1, d2);
+        } else if (command == 0x80U) {
+            keyboardState_.noteOff(channel, d1);
+        } else if (command == 0xB0U && (d1 == 120U || d1 == 123U)) {
+            keyboardState_.allNotesOff(channel);
+        }
+
         if (runtime_ && runtime_->ready()) {
             const UInt8 command = status & 0xF0U;
             // Match the AU's bank-library extension in Performance mode.
@@ -473,6 +488,7 @@ private:
         else if(command==0xB0&&d1==120){for(auto& v:voices_)if(v.active&&v.channel==channel)v={};}
         else if(command==0xB0&&d1==123){for(auto& v:voices_)if(v.active&&v.channel==channel)v.releasing=true;}
     }
+    cs1x::MidiKeyboardState keyboardState_;
     std::unique_ptr<cs1x::Cs1xRuntimeSession> runtime_;
     bool referenceRuntimeMode_{};
     std::array<std::atomic<float>,10> parameters_{};
@@ -914,6 +930,25 @@ private:
     [_webView evaluateJavaScript:script completionHandler:nil];
 }
 
+- (void)sendKeyboardState {
+    if (_webView == nil || _engine == nullptr) return;
+    const auto notes = _engine->keyboardStateSnapshot();
+    NSMutableArray *activeNotes = [NSMutableArray array];
+    for (std::size_t note = 0; note < notes.size(); ++note)
+        if (notes[note] != 0)
+            [activeNotes addObject:@(note)];
+    NSError *error = nil;
+    NSData *data = [NSJSONSerialization dataWithJSONObject:activeNotes
+                                                   options:0 error:&error];
+    if (data == nil) return;
+    NSString *json = [[NSString alloc] initWithData:data
+                                           encoding:NSUTF8StringEncoding];
+    if (json == nil) return;
+    NSString *script = [NSString stringWithFormat:
+        @"window.cs1xSetMidiKeyState(%@);", json];
+    [_webView evaluateJavaScript:script completionHandler:nil];
+}
+
 - (void)sendHostSettings {
     if (_webView == nil || _audio == nullptr) return;
 
@@ -1151,7 +1186,9 @@ private:
 - (void)userContentController:(WKUserContentController *)userContentController didReceiveScriptMessage:(WKScriptMessage *)message {
     (void)userContentController;if(![message.body isKindOfClass:[NSDictionary class]])return;
     NSDictionary *payload=(NSDictionary *)message.body;NSString *kind=payload[@"kind"];
-    if ([kind isEqualToString:@"ready"]) {
+    if ([kind isEqualToString:@"keyboardStateRequest"]) {
+        [self sendKeyboardState];
+    } else if ([kind isEqualToString:@"ready"]) {
         [self sendPerformanceCatalog];
         [self sendPerformanceStatus];
         [self sendHostSettings];
