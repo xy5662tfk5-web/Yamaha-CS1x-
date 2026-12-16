@@ -163,6 +163,101 @@ class Qs300ReferenceBundleTest(unittest.TestCase):
             self.assertEqual(result["dsp_preview"]["preset"], "hall_chorus")
             self.assertEqual(result["dsp_preview"]["wet_percent"], 24)
 
+    def test_full_mame_rom_set_audit_binds_wave_and_subcpu_sources(self):
+        import hashlib
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            output = root / "bundle"
+            rom = bytes(0x400000)
+            wave_crc = f"{__import__('zlib').crc32(rom) & 0xFFFFFFFF:08X}"
+            wave_sha1 = hashlib.sha1(rom).hexdigest()
+            wave_sha256 = hashlib.sha256(rom).hexdigest()
+            directory = {
+                "source_rom": {
+                    "raw": {"crc32": "FF0ED0F9",
+                            "sha1": "be80b5e7c701db708e435c2c825d562cf20a284e"},
+                    "normalized_sha256": "3db13b212eb1dc412343ed350a4fdec7af0c5661b7ef000bddff6c3feb7753bf",
+                },
+                "wave_groups": [{"wave_number": 37, "descriptors": [
+                    {"descriptor_index": 0}
+                ]}],
+            }
+            audit = {
+                "status": "all MAME QS300 ROM members verified",
+                "regions": {
+                    "maincpu": {"image_fingerprint": {"sha1": "main"}},
+                    "subcpu": {
+                        "image_fingerprint": {"sha256": directory["source_rom"]["normalized_sha256"]},
+                        "loads": [{"raw_fingerprint": directory["source_rom"]["raw"]}],
+                    },
+                    "swp00": {"image_fingerprint": {
+                        "crc32": wave_crc, "sha1": wave_sha1, "sha256": wave_sha256,
+                    }},
+                    "lcd_cgrom": {"image_fingerprint": {"sha1": "lcd"}},
+                },
+            }
+            with (
+                patch.object(MODULE, "load_wave_rom_pair",
+                             return_value=(rom, {
+                                 "crc32": wave_crc, "sha1": wave_sha1,
+                                 "layout_id": "qs300_eos_b900",
+                                 "members": ["xq057c0.ic10", "xq058c0.ic11"],
+                             })),
+                patch.object(MODULE, "build_sample_map",
+                             return_value=("# sample map fixture\\n", minimal_sample_report())),
+                patch.object(MODULE, "audit_qs300_rom_set", return_value=audit) as audit_mock,
+            ):
+                result = MODULE.build_bundle(
+                    minimal_catalog(), directory, root / "qs300.zip", output,
+                    qs300_rom_set=root / "qs300.zip",
+                )
+            audit_mock.assert_called_once_with(root / "qs300.zip")
+            self.assertEqual(
+                result["mame_qs300_rom_set_audit"]["regions"]["subcpu"]["image_fingerprint"]["sha256"],
+                directory["source_rom"]["normalized_sha256"],
+            )
+            self.assertTrue((output / "qs300-romset-audit.json").is_file())
+
+    def test_full_mame_rom_set_rejects_awm2_metadata_from_other_subcpu(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            rom = bytes(0x400000)
+            directory = {
+                "source_rom": {
+                    "raw": {"crc32": "00000000", "sha1": "0" * 40},
+                    "normalized_sha256": "0" * 64,
+                },
+                "wave_groups": [{"wave_number": 37, "descriptors": [
+                    {"descriptor_index": 0}
+                ]}],
+            }
+            audit = {
+                "regions": {
+                    "subcpu": {
+                        "image_fingerprint": {"sha256": "1" * 64},
+                        "loads": [{"raw_fingerprint": {
+                            "crc32": "FF0ED0F9",
+                            "sha1": "be80b5e7c701db708e435c2c825d562cf20a284e",
+                        }}],
+                    },
+                    "swp00": {"image_fingerprint": {"crc32": "0", "sha1": "0"}},
+                }
+            }
+            with (
+                patch.object(MODULE, "load_wave_rom_pair",
+                             return_value=(rom, {"crc32": "0", "sha1": "0"})),
+                patch.object(MODULE, "audit_qs300_rom_set", return_value=audit),
+            ):
+                with self.assertRaisesRegex(
+                    MODULE.BundleBuildError, "AWM2 directory was not extracted from the SubCPU ROM"
+                ):
+                    MODULE.build_bundle(
+                        minimal_catalog(), directory, root / "qs300.zip", root / "out",
+                        qs300_rom_set=root / "qs300.zip",
+                    )
+
     def test_bundle_build_requires_full_source_rom_pair(self):
         with tempfile.TemporaryDirectory() as temp:
             output = pathlib.Path(temp) / "out"
