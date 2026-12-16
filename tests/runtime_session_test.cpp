@@ -38,7 +38,8 @@ std::vector<std::uint8_t> makePacket(
 std::vector<std::uint8_t> makePerformanceSysEx(
     std::uint8_t bankMsb = 0x3f, std::uint8_t bankLsb = 0,
     std::uint8_t programRaw = 0, std::uint8_t page = 0x60,
-    std::uint8_t slot = 0, const std::string& name = {}) {
+    std::uint8_t slot = 0, const std::string& name = {},
+    bool legacyMu50Template = false) {
     const std::uint8_t commonMiddle = page == 0x70 ? slot : 0x00;
     std::vector<std::uint8_t> common(0x2e, 0x40);
     const std::array<std::uint8_t, 8> currentName{{'R','U','N','T','I','M','E','1'}};
@@ -99,9 +100,11 @@ std::vector<std::uint8_t> makePerformanceSysEx(
 
     for (std::uint8_t layer = 0; layer < 4; ++layer) {
         std::vector<std::uint8_t> data(0x29, 0x40);
-        data[0] = layer == 0 ? bankMsb : 0x00;
-        data[1] = layer == 0 ? bankLsb : 0x00;
-        data[2] = layer == 0 ? programRaw : 0x00; // MIDI Program Change / Data List +1
+        data[0] = legacyMu50Template ? 0x00 : (layer == 0 ? bankMsb : 0x00);
+        data[1] = legacyMu50Template ? 0x00 : (layer == 0 ? bankLsb : 0x00);
+        data[2] = legacyMu50Template
+            ? (layer == 0 ? slot : 0x00)
+            : (layer == 0 ? programRaw : 0x00); // MIDI Program Change / Data List +1
         data[3] = 0x01;
         data[4] = 0x40;
         data[5] = 0x08;
@@ -110,8 +113,8 @@ std::vector<std::uint8_t> makePerformanceSysEx(
         data[8] = 0x40;
         data[9] = 0x40;
         data[10] = 0x40;
-        data[11] = 0x00;
-        data[12] = 0x7f;
+        data[11] = legacyMu50Template ? 0x40 : 0x00;
+        data[12] = legacyMu50Template ? 0x40 : 0x7f;
         data[13] = 0x22;
         data[14] = 0x28;
         data[15] = 0x7f;
@@ -148,6 +151,17 @@ std::vector<std::uint8_t> makePerformanceBank() {
         const auto bankMsb = slot == 12 ? 0x00 : 0x3f;
         const auto performance = makePerformanceSysEx(
             bankMsb, 0, 0, 0x70, static_cast<std::uint8_t>(slot));
+        bank.insert(bank.end(), performance.begin(), performance.end());
+    }
+    return bank;
+}
+
+std::vector<std::uint8_t> makeLegacyMu50XgBank0PerformanceBank() {
+    std::vector<std::uint8_t> bank;
+    for (std::uint16_t slot = 0; slot < 128; ++slot) {
+        const auto performance = makePerformanceSysEx(
+            0, 0, static_cast<std::uint8_t>(slot), 0x70,
+            static_cast<std::uint8_t>(slot), "MU50BANK", true);
         bank.insert(bank.end(), performance.begin(), performance.end());
     }
     return bank;
