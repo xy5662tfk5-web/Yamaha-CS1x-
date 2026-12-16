@@ -162,4 +162,6 @@ python3 tools/audit_cs1x_ic21_dump.py wave2.bin --wave1 wave1.bin \
 
 ## 8. What remains impossible without another source
 
+The six PRE12 drum kits (MSB 63 / LSB 12) are now a leading content hypothesis for some IC21-only samples, but the official Data List/Blue Book do not explicitly bind PRE12 to IC21. The note assignments are captured in [CS1x PRE12 drum-kit / IC21 hypothesis](CS1X_PRE12_DRUMKIT_IC21_HYPOTHESIS.md); a MIDI capture generator is available at `tools/generate_cs1x_pre12_capture_midi.py`.
+
 Without a physical IC21 readback, a byte-exact CS1x IC15 firmware trace that reveals its sample map, or a donor Yamaha instrument proven to use the same XS291A00 content, the actual 512 KiB cannot be recovered from the QS300/MU50 4-MiB bank. A generated filler or an arbitrary 512-KiB slice would be a fabricated ROM and could silently play wrong samples. The project deliberately does not do that.
