@@ -60,6 +60,13 @@ EFFECT_HANDLERS = {
 }
 
 CALL_PATH = {
+    "effect_state_tick": 0x02886A,
+    "effect_state_pointer_ram": 0x60FDB2,
+    "part_parameter_record_base": 0x60C5AE,
+    "part_parameter_record_stride": 0x120,
+    "effect_depth_target_helper": 0x0289F4,
+    "effect_depth_target_ram": 0x600371,
+    "effect_depth_current_smoothed_ram": 0x600370,
     "effect_slot_dispatchers": [0x0288C0, 0x02895A],
     "selector_byte_offsets_from_part": [0x2A, 0x12],
     "smoothed_parameter_ram": 0x600370,
