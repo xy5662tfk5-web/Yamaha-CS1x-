@@ -883,7 +883,7 @@ private:
         @"banks": banks,
         @"currentBank": @(currentBank < 0 ? 0 : currentBank),
         @"currentSlot": @(currentSlot < 0 ? 0 : currentSlot),
-        @"dspPreview": @(_engine->dspPreviewPreset()),
+        @"dspPreview": @(static_cast<std::uint8_t>(_engine->dspPreviewPreset())),
         @"dspPreviewWetPercent": @(_engine->dspPreviewWetPercent())
     };
     NSError *jsonError = nil;
