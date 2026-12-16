@@ -96,3 +96,17 @@ Therefore the IC21 profile is now stated with a sharper evidence split:
 ## C++ Wave ROM content profile
 
 `Cs1xWaveRomSet::audit()` now adds a lightweight byte profile for each loaded physical ROM: distinct byte-value count, number of `0x00` and `0xFF` bytes, and `uniformFillPatternSuspected` plus the fill value. This is a diagnostic warning only: a size-correct image is still loadable for inspection, but a wholly uniform file is no longer indistinguishable from a real ROM in the C++ inventory. It does not assert authenticity for non-uniform content.
+
+## PRE12 drum-kit lead (hypothesis only)
+
+The Yamaha CS1x Data List identifies a separate PRE12 bank (MSB 63 / LSB 12) with six drum-kit Material Voices: TechKt A, ElctrKtA, JnglKt A, HpHpKt A, 8o8Kit A and 9o9Kit A. Its Drum Assign List covers MIDI notes 13–96 and contains kit-specific sample labels such as BD/SD Jungle, BD/SD HipHop, T8, T9, 78, Hit and SCR families. The Blue Book says these six additional Material Voices are drum kits and can be selected in Performance mode Parts 5–16; it does not say that they live in IC21.
+
+Therefore PRE12 is a strong **content hypothesis** for some or all of IC21's extra 512 KiB, but the bank-to-chip association remains unproven. The Data List names are not AWM2 Wave Numbers, addresses or PCM bytes. See [PRE12 drum-kit / IC21 hypothesis](CS1X_PRE12_DRUMKIT_IC21_HYPOTHESIS.md).
+
+## New read-port route for a future physical dump
+
+MAME's SWP00 register model exposes a host-readable Wave ROM value port at offset 0x03, with channel 31's 24-bit sample address programmed through mapped offsets 0x63F, 0x67E, 0x67F. The address advances after reading the value port. The associated access/status register is 0x02, but its real busy handshake is not fully modelled by MAME. The project now defines and tests these register offsets in include/cs1x/swp00_wave_rom_read_port.hpp.
+
+This creates a possible non-desoldering IC21 dump path from a working CS1x: run a small H8 diagnostic, set channel 31 to a known 24-bit Wave1 address, verify returned bytes against the known Wave1 dump, then scan the candidate IC21 address window and stream the 512 KiB to a host. The CS1x SWP00 CPU aperture and IC21 chip-select/address decode still need board confirmation; do not assume the MU50 aperture or 0x400000 IC21 base without that check.
+
+The IC21 audit utility tools/audit_cs1x_ic21_dump.py rejects all-0xFF/all-0x00 placeholders, checks the exact 512-KiB capacity and hashes, and flags any exact duplicate of a Wave1 subrange. Its report does not claim that a candidate file is authentic.
