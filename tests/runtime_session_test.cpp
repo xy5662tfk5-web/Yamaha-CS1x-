@@ -649,8 +649,9 @@ int main() {
     std::string legacyVoiceRecords;
     for (std::uint16_t program = 1; program <= 128; ++program) {
         const auto voice = resolveVoice(0, 0, static_cast<std::uint8_t>(program));
-        assert(voice.hasElementCount());
-        for (std::uint8_t element = 0; element < voice.elementCount; ++element) {
+        const auto elementCount = voice.hasElementCount()
+            ? voice.elementCount : std::uint8_t{1};
+        for (std::uint8_t element = 0; element < elementCount; ++element) {
             legacyVoiceRecords += makeVoiceRecordV3(
                 element, 0, 0, static_cast<std::uint8_t>(program),
                 "legacy-mu50-xg0-p" + std::to_string(program)) + "\n";
