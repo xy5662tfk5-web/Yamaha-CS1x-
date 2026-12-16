@@ -427,6 +427,18 @@ public:
             writable = false;
             return noErr;
         }
+        if (property == cs1x::kAudioUnitPanelEditStateProperty &&
+            scope == kAudioUnitScope_Global && element == 0) {
+            dataSize = sizeof(cs1x::Cs1xPanelEditSnapshot);
+            writable = false;
+            return noErr;
+        }
+        if (property == cs1x::kAudioUnitPanelEditCommandProperty &&
+            scope == kAudioUnitScope_Global && element == 0) {
+            dataSize = sizeof(cs1x::Cs1xPanelEditCommandMessage);
+            writable = true;
+            return noErr;
+        }
         if (property == kAudioUnitProperty_CocoaUI &&
             scope == kAudioUnitScope_Global && element == 0) {
             dataSize = sizeof(AudioUnitCocoaViewInfo);
@@ -448,6 +460,14 @@ public:
             std::memcpy(outData, &snapshot, sizeof(snapshot));
             return noErr;
         }
+        if (property == cs1x::kAudioUnitPanelEditStateProperty &&
+            scope == kAudioUnitScope_Global && element == 0 && outData != nullptr) {
+            const auto snapshot = runtimeSession_ && runtimeSession_->ready()
+                ? runtimeSession_->panelEditSnapshot()
+                : cs1x::Cs1xPanelEditSnapshot{};
+            std::memcpy(outData, &snapshot, sizeof(snapshot));
+            return noErr;
+        }
         if (property == kAudioUnitProperty_CocoaUI &&
             scope == kAudioUnitScope_Global && element == 0 && outData != nullptr) {
             static CFURLRef editorURL = copyEditorBundleURL();
@@ -463,6 +483,38 @@ public:
             return noErr;
         }
         return Base::GetProperty(property, scope, element, outData);
+    }
+
+    OSStatus SetProperty(
+        AudioUnitPropertyID property, AudioUnitScope scope,
+        AudioUnitElement element, const void* inData, UInt32 inDataSize) override {
+        if (property != cs1x::kAudioUnitPanelEditCommandProperty)
+            return Base::SetProperty(property, scope, element, inData, inDataSize);
+        if (scope != kAudioUnitScope_Global || element != 0)
+            return kAudioUnitErr_InvalidScope;
+        if (inData == nullptr ||
+            inDataSize != sizeof(cs1x::Cs1xPanelEditCommandMessage) ||
+            !runtimeSession_ || !runtimeSession_->ready())
+            return kAudioUnitErr_InvalidPropertyValue;
+
+        cs1x::Cs1xPanelEditCommandMessage message{};
+        std::memcpy(&message, inData, sizeof(message));
+        const char* control = nullptr;
+        switch (static_cast<cs1x::Cs1xPanelEditCommand>(message.command)) {
+        case cs1x::Cs1xPanelEditCommand::SelectParameter:
+            control = "data_parameter"; break;
+        case cs1x::Cs1xPanelEditCommand::EncoderUp:
+            control = "data_encoder_up"; break;
+        case cs1x::Cs1xPanelEditCommand::EncoderDown:
+            control = "data_encoder_down"; break;
+        case cs1x::Cs1xPanelEditCommand::SelectLayer:
+            control = "layer"; break;
+        default:
+            return kAudioUnitErr_InvalidPropertyValue;
+        }
+        return runtimeSession_->enqueuePanelControl(control, message.value) ==
+                       cs1x::Swp00HostInputStatus::Accepted
+            ? noErr : kAudioUnitErr_InvalidPropertyValue;
     }
 
     OSStatus HandleNoteOn(

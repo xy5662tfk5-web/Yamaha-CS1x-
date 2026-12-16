@@ -33,7 +33,10 @@ enum class Swp00PanelControl : std::uint8_t {
     Scene,
     Mode,
     Layer,
-    Part
+    Part,
+    DataParameter,
+    DataEncoderUp,
+    DataEncoderDown
 };
 
 struct Swp00ScheduledMidiEvent {

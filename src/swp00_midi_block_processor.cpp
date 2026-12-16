@@ -22,6 +22,9 @@ bool applyQueuedPanelControl(
     case Swp00PanelControl::Mode: name = "mode"; break;
     case Swp00PanelControl::Layer: name = "layer"; break;
     case Swp00PanelControl::Part: name = "part"; break;
+    case Swp00PanelControl::DataParameter: name = "data_parameter"; break;
+    case Swp00PanelControl::DataEncoderUp: name = "data_encoder_up"; break;
+    case Swp00PanelControl::DataEncoderDown: name = "data_encoder_down"; break;
     default: return false;
     }
     const auto status = panel.handleControl(name, event.value);

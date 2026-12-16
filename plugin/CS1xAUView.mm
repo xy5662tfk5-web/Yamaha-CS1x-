@@ -4,6 +4,7 @@
 #import <AudioToolbox/MusicDevice.h>
 #import <AudioUnit/AUCocoaUIView.h>
 #include "cs1x/midi_keyboard_state.hpp"
+#include "cs1x/panel_binding.hpp"
 
 #include <map>
 #include <string>
@@ -78,6 +79,19 @@
             self.audioUnit, identifier, kAudioUnitScope_Global, 0, &value);
         if (status == noErr)
             state[[NSString stringWithFormat:@"%u", identifier]] = @(value);
+    }
+    cs1x::Cs1xPanelEditSnapshot edit{};
+    UInt32 editSize = sizeof(edit);
+    if (AudioUnitGetProperty(self.audioUnit,
+            static_cast<AudioUnitPropertyID>(
+                cs1x::kAudioUnitPanelEditStateProperty),
+            kAudioUnitScope_Global, 0, &edit, &editSize) == noErr &&
+        editSize == sizeof(edit)) {
+        state[@"editMode"] = @(edit.mode);
+        state[@"editLayer"] = @(edit.selectedLayer);
+        state[@"editPart"] = @(edit.selectedPart);
+        state[@"editOffset"] = @(edit.parameterOffset);
+        state[@"editValue"] = @(edit.parameterValue);
     }
     NSError *error = nil;
     NSData *data = [NSJSONSerialization dataWithJSONObject:state
@@ -321,6 +335,24 @@
         const AudioUnitParameterValue value = [payload[@"value"] floatValue];
         AudioUnitSetParameter(self.audioUnit, parameter,
                               kAudioUnitScope_Global, 0, value, 0);
+    } else if ([kind isEqualToString:@"panelEdit"]) {
+        NSString *control = payload[@"control"];
+        cs1x::Cs1xPanelEditCommandMessage edit{};
+        if ([control isEqualToString:@"data_parameter"])
+            edit.command = static_cast<std::uint8_t>(cs1x::Cs1xPanelEditCommand::SelectParameter);
+        else if ([control isEqualToString:@"encoder_up"])
+            edit.command = static_cast<std::uint8_t>(cs1x::Cs1xPanelEditCommand::EncoderUp);
+        else if ([control isEqualToString:@"encoder_down"])
+            edit.command = static_cast<std::uint8_t>(cs1x::Cs1xPanelEditCommand::EncoderDown);
+        else if ([control isEqualToString:@"layer"])
+            edit.command = static_cast<std::uint8_t>(cs1x::Cs1xPanelEditCommand::SelectLayer);
+        else
+            return;
+        edit.value = static_cast<std::uint8_t>(
+            [payload[@"value"] unsignedIntValue]);
+        AudioUnitSetProperty(self.audioUnit,
+            static_cast<AudioUnitPropertyID>(cs1x::kAudioUnitPanelEditCommandProperty),
+            kAudioUnitScope_Global, 0, &edit, sizeof(edit));
     } else if ([kind isEqualToString:@"midi"]) {
         const UInt32 status = [payload[@"status"] unsignedIntValue];
         const UInt32 note = [payload[@"note"] unsignedIntValue];

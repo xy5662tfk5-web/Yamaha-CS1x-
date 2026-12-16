@@ -24,6 +24,15 @@ body{-webkit-user-select:none;user-select:none}
 .panel-control-button[aria-pressed="true"]{background:linear-gradient(#9bd4de,#5d9ba8);border-color:#b7eaf0;color:#10232a;box-shadow:inset 0 1px 2px rgba(255,255,255,.55),0 0 5px rgba(110,200,214,.25)}
 .panel-part-select{height:25px;min-width:92px;padding:0 22px 0 7px;border:1px solid #65757b;border-radius:3px;background:#e4e7e3;color:#20292e;font:600 10px -apple-system,BlinkMacSystemFont,sans-serif;display:none}
 .panel-part-select.is-visible{display:inline-block}
+#data-parameter-select{height:25px;min-width:190px;max-width:230px;padding:0 22px 0 7px;border:1px solid #65757b;border-radius:3px;background:#e4e7e3;color:#20292e;font:600 10px -apple-system,BlinkMacSystemFont,sans-serif}
+#data-layer-select{height:25px;min-width:62px;padding:0 5px;border:1px solid #65757b;border-radius:3px;background:#e4e7e3;color:#20292e;font:600 10px -apple-system,BlinkMacSystemFont,sans-serif}
+#data-layer-select[hidden]{display:none}
+#data-encoder{position:relative;width:27px;height:27px;min-width:27px;padding:0;border:1px solid #8b9ba0;border-radius:50%;background:radial-gradient(circle at 35% 28%,#798690 0%,#35434a 48%,#0f171c 100%);box-shadow:inset 0 1px 2px rgba(255,255,255,.35),0 1px 2px rgba(0,0,0,.55);cursor:ns-resize;touch-action:none}
+#data-encoder::after{content:"";position:absolute;left:50%;top:4px;width:2px;height:8px;background:#e4f8fb;border-radius:2px;box-shadow:0 0 3px #8bd7e2;transform:translateX(-50%) rotate(var(--encoder-angle,0deg));transform-origin:50% 9px;pointer-events:none}
+#data-encoder:focus-visible{outline:2px solid #9bd4de;outline-offset:2px}
+#data-lcd{width:144px;min-width:120px;height:28px;padding:3px 7px;border:2px solid #526c60;border-radius:2px;background:linear-gradient(180deg,#c0d1b5,#8fae98);box-shadow:inset 0 1px 4px rgba(28,49,36,.4),0 1px 1px rgba(255,255,255,.18);color:#183526;font:600 8px/1.1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.02em;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+#data-lcd-line1,#data-lcd-line2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#data-encoder[disabled],#data-parameter-select:disabled,#data-layer-select:disabled{opacity:.4;cursor:not-allowed}
 #panel-control-status{margin-left:auto;color:#9eb0b5;font:400 9px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #host-settings-panel{display:none;position:absolute;z-index:30;top:84px;left:0;right:0;min-height:56px;align-items:center;gap:14px;padding:10px 18px;background:linear-gradient(180deg,rgba(36,45,50,.98),rgba(22,29,33,.98));border-bottom:1px solid #10191d;box-shadow:0 8px 18px rgba(0,0,0,.34);color:#e8e5dd;font:600 10px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.07em}
 body.settings-open #host-settings-panel{display:flex}
@@ -94,6 +103,22 @@ body.settings-open #host-settings-panel{display:flex}
     <select id="multi-part-select" class="panel-part-select" aria-label="Selected Multi Part">
       <option value="0">Part 1</option><option value="1">Part 2</option><option value="2">Part 3</option><option value="3">Part 4</option><option value="4">Part 5</option><option value="5">Part 6</option><option value="6">Part 7</option><option value="7">Part 8</option><option value="8">Part 9</option><option value="9">Part 10</option><option value="10">Part 11</option><option value="11">Part 12</option><option value="12">Part 13</option><option value="13">Part 14</option><option value="14">Part 15</option><option value="15">Part 16</option>
     </select>
+  </div>
+  <div class="panel-control-group data-editor-group" role="group" aria-label="Data List edit">
+    <span class="group-label">EDIT MATRIX</span>
+    <select id="data-parameter-select" aria-label="Select Data List parameter">
+      <option value="19">19 · AEG Attack</option>
+    </select>
+    <select id="data-layer-select" aria-label="Select Performance layer">
+      <option value="0">LAYER 1</option><option value="1">LAYER 2</option>
+      <option value="2">LAYER 3</option><option value="3">LAYER 4</option>
+    </select>
+    <button type="button" id="data-encoder" aria-label="Data Encoder"
+            title="Drag or use mouse wheel; arrow keys change one step"></button>
+    <div id="data-lcd" aria-live="polite" aria-label="Selected parameter readout">
+      <span id="data-lcd-line1">LAYER 1  AEG ATTACK</span>
+      <span id="data-lcd-line2">OFFSET 19  VALUE 064  0x40</span>
+    </div>
   </div>
   <span id="panel-control-status" role="status">Scene: Live · Mode: Performance</span>
 </section>
@@ -321,6 +346,140 @@ body.settings-open #host-settings-panel{display:flex}
     post({kind:'parameter',id:12,value});
   });
 
+  const performanceDataParameters = [
+    ['Bank MSB',0],['Bank LSB',1],['Voice Number',2],['Play Mode',3],
+    ['Note Shift',4],['Detune High Nibble',5],['Detune Low Nibble',6],
+    ['Volume',7],['Velocity Sensitivity Depth',8],['Velocity Sensitivity Offset',9],
+    ['Pan',10],['Note Limit Low',11],['Note Limit High',12],['Chorus Send',13],
+    ['Reverb Send',14],['Variation Send',15],['LFO Key Sync',16],
+    ['Filter Cutoff',17],['Filter Resonance',18],['AEG Attack',19],
+    ['AEG Decay',20],['AEG Release',21],['Receive Note Mute',22],
+    ['PEG Initial Level',23],['PEG Attack Time',24],['PEG Release Time',25],
+    ['PEG Release Level',26],['Velocity Limit Low',27],['Velocity Limit High',28],
+    ['AEG Sustain',29],['LFO Speed',30],['LFO Wave',31],
+    ['LFO Amplitude Depth',32],['LFO Pitch Depth',33],['LFO Filter Depth',34],
+    ['FEG Attack',35],['FEG Decay',36],['FEG Sustain',37],['FEG Release',38],
+    ['PEG Attack Level',39],['PEG Decay Time',40]
+  ];
+  const multiDataParameters = [
+    ['Element Reserve',0],['Bank MSB',1],['Bank LSB',2],['Program Number',3],
+    ['Receive Channel',4],['Mono / Poly',5],['Same-Note Key Assign',6],
+    ['Part Mode',7],['Note Shift',8],['Detune (14-bit pair)',9],
+    ['Detune LSB (paired)',10],['Volume',11],['Velocity Sense Depth',12],
+    ['Velocity Sense Offset',13],['Pan',14],['Note Limit Low',15],
+    ['Note Limit High',16],['Dry Level',17],['Chorus Send',18],
+    ['Reverb Send',19],['Variation Send',20],['Vibrato Rate',21],
+    ['Vibrato Depth',22],['Vibrato Delay',23],['Filter Cutoff',24],
+    ['Filter Resonance',25],['EG Attack',26],['EG Decay',27],['EG Release',28],
+    ['MW Pitch',29],['MW Filter',30],['MW Amp',31],['MW LFO Pitch Depth',32],
+    ['MW LFO Filter Depth',33],['MW LFO Amp Depth',34],['Bend Pitch',35],
+    ['Bend Filter',36],['Bend Amp',37],['Bend LFO Pitch Depth',38],
+    ['Bend LFO Filter Depth',39],['Bend LFO Amp Depth',40]
+  ];
+  const editSelect = document.getElementById('data-parameter-select');
+  const layerSelect = document.getElementById('data-layer-select');
+  const encoder = document.getElementById('data-encoder');
+  const lcdLine1 = document.getElementById('data-lcd-line1');
+  const lcdLine2 = document.getElementById('data-lcd-line2');
+  let editModeForOptions = -1;
+  let editState = {mode:0,selectedLayer:0,selectedPart:0,parameterOffset:19,parameterValue:64};
+  function editParameterList(mode) {
+    return mode === 1 ? multiDataParameters : performanceDataParameters;
+  }
+  function populateEditMatrix(mode, selectedOffset) {
+    if (editModeForOptions !== mode) {
+      editModeForOptions = mode;
+      editSelect.replaceChildren();
+      for (const [name,offset] of editParameterList(mode)) {
+        const option = document.createElement('option');
+        option.value = String(offset);
+        option.textContent = String(offset).padStart(2,'0') + ' · ' + name;
+        if (mode === 1 && (offset === 9 || offset === 10)) {
+          option.disabled = true;
+          option.textContent += ' — paired 14-bit edit not enabled';
+        }
+        editSelect.appendChild(option);
+      }
+    }
+    editSelect.value = String(selectedOffset);
+  }
+  function updateDataEditorState(state) {
+    if (!state || typeof state !== 'object' || state.editOffset === undefined) return;
+    editState = {
+      mode:Number(state.editMode ?? editState.mode),
+      selectedLayer:Number(state.editLayer ?? editState.selectedLayer),
+      selectedPart:Number(state.editPart ?? editState.selectedPart),
+      parameterOffset:Number(state.editOffset ?? editState.parameterOffset),
+      parameterValue:Number(state.editValue ?? editState.parameterValue)
+    };
+    populateEditMatrix(editState.mode,editState.parameterOffset);
+    const performanceMode = editState.mode === 0;
+    const multiMode = editState.mode === 1;
+    layerSelect.hidden = !performanceMode;
+    layerSelect.disabled = !performanceMode;
+    layerSelect.value = String(clamp(editState.selectedLayer,0,3));
+    editSelect.disabled = editState.mode === 2;
+    encoder.disabled = editState.mode === 2;
+    const descriptor = editParameterList(editState.mode)
+      .find(item => item[1] === editState.parameterOffset);
+    const label = descriptor ? descriptor[0] : 'DATA PARAMETER';
+    const owner = performanceMode ? 'LAYER ' + (editState.selectedLayer+1)
+      : multiMode ? 'PART ' + (editState.selectedPart+1) : 'UTILITY';
+    lcdLine1.textContent = owner + '  ' + label.toUpperCase();
+    lcdLine2.textContent = 'OFFSET ' + String(editState.parameterOffset).padStart(2,'0') +
+      '  VALUE ' + String(editState.parameterValue).padStart(3,'0') +
+      '  0x' + editState.parameterValue.toString(16).toUpperCase().padStart(2,'0');
+    encoder.style.setProperty('--encoder-angle',
+      ((editState.parameterValue/127)*270-135).toFixed(1)+'deg');
+  }
+  editSelect.addEventListener('change',() => {
+    post({kind:'panelEdit',control:'data_parameter',value:Number(editSelect.value)});
+  });
+  layerSelect.addEventListener('change',() => {
+    post({kind:'panelEdit',control:'layer',value:clamp(Number(layerSelect.value)||0,0,3)});
+  });
+  const sendEncoderDelta = delta => {
+    if (!delta || encoder.disabled) return;
+    post({kind:'panelEdit',
+      control:delta>0?'encoder_up':'encoder_down',
+      value:Math.min(127,Math.abs(delta))});
+  };
+  let encoderDragging = false;
+  let encoderStartY = 0;
+  let encoderLastStep = 0;
+  encoder.addEventListener('pointerdown',event => {
+    if (encoder.disabled) return;
+    event.preventDefault();
+    encoderDragging = true;
+    encoderStartY = event.clientY;
+    encoderLastStep = 0;
+    encoder.setPointerCapture?.(event.pointerId);
+  });
+  encoder.addEventListener('pointermove',event => {
+    if (!encoderDragging) return;
+    const targetStep = Math.trunc((encoderStartY-event.clientY)/7);
+    const delta = targetStep-encoderLastStep;
+    if (delta) {
+      sendEncoderDelta(delta);
+      encoderLastStep = targetStep;
+    }
+  });
+  const stopEncoder = () => { encoderDragging = false; };
+  encoder.addEventListener('pointerup',stopEncoder);
+  encoder.addEventListener('pointercancel',stopEncoder);
+  encoder.addEventListener('lostpointercapture',stopEncoder);
+  encoder.addEventListener('wheel',event => {
+    event.preventDefault();
+    sendEncoderDelta(event.deltaY < 0 ? 1 : -1);
+  },{passive:false});
+  encoder.addEventListener('keydown',event => {
+    if (event.key === 'ArrowUp' || event.key === 'ArrowRight') {
+      event.preventDefault();sendEncoderDelta(1);
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowLeft') {
+      event.preventDefault();sendEncoderDelta(-1);
+    }
+  });
+
   window.cs1xSetPanelParameterState = state => {
     if (!state || typeof state !== 'object') return;
     for (const [idText,value] of Object.entries(state)) {
@@ -336,6 +495,7 @@ body.settings-open #host-settings-panel{display:flex}
         updateDialVisual(control,id,value);
       }
     }
+    updateDataEditorState(state);
   };
   document.querySelectorAll('[data-param]').forEach(control=>{
     let dragging=false;

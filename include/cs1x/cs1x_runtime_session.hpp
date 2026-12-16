@@ -137,6 +137,9 @@ public:
 
     Swp00HostInputStatus enqueuePanelControl(
         const char* control, std::uint8_t value) noexcept;
+    Cs1xPanelEditSnapshot panelEditSnapshot() const noexcept {
+        return panel_.editSnapshot();
+    }
 
     Swp00HostInputStatus enqueuePanelControlAtFrameOffset(
         const char* control, std::uint8_t value,

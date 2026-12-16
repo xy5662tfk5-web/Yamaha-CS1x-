@@ -77,6 +77,25 @@ int main() {
     assert(performance.layers[0].filterCutoffRaw == 127);
     assert(performance.layers[0].filterResonanceRaw == 0);
 
+    // Data Encoder and Edit Matrix edit the selected Performance layer byte.
+    assert(panel.setKnob(Cs1xPanelKnob::Cutoff, 64) == Cs1xPanelStatus::Applied);
+    assert(panel.selectDataParameter(17) == Cs1xPanelStatus::Applied);
+    const auto cutoffBeforeEncoder = performance.layers[0].filterCutoffRaw;
+    assert(panel.adjustSelectedDataParameter(3) == Cs1xPanelStatus::Applied);
+    assert(performance.layers[0].filterCutoffRaw ==
+           static_cast<std::uint8_t>(cutoffBeforeEncoder + 3));
+    auto editState = panel.editSnapshot();
+    assert(editState.mode == static_cast<std::uint8_t>(Cs1xPanelMode::Performance));
+    assert(editState.selectedLayer == 0 && editState.parameterOffset == 17);
+    assert(editState.parameterValue == performance.layers[0].filterCutoffRaw);
+    assert(panel.selectLayer(1));
+    assert(panel.selectDataParameter(19) == Cs1xPanelStatus::Applied);
+    const auto attackBeforeEncoder = performance.layers[1].ampEgAttackRaw;
+    assert(panel.adjustSelectedDataParameter(-2) == Cs1xPanelStatus::Applied);
+    assert(performance.layers[1].ampEgAttackRaw ==
+           static_cast<std::uint8_t>(attackBeforeEncoder - 2));
+    assert(panel.selectDataParameter(41) == Cs1xPanelStatus::InvalidSelection);
+
     // ASSIGN1=AEG Decay Time is applied to all four Layers.
     assert(panel.setKnob(Cs1xPanelKnob::Assign1, 90) == Cs1xPanelStatus::Applied);
     for (const auto& layer : performance.layers)
@@ -146,6 +165,13 @@ int main() {
     assert(panel.handleControl("part", 16) == Cs1xPanelStatus::InvalidSelection);
     assert(panel.handleControl("part", 2) == Cs1xPanelStatus::Applied);
     assert(panel.audioMode() == Cs1xPanelMode::Multi);
+    assert(panel.selectDataParameter(0x18) == Cs1xPanelStatus::Applied);
+    const auto multiCutoffBeforeEncoder = multi.findPart(2)->raw()[0x18];
+    assert(panel.adjustSelectedDataParameter(2) == Cs1xPanelStatus::Applied);
+    assert(multi.findPart(2)->raw()[0x18] ==
+           static_cast<std::uint8_t>(multiCutoffBeforeEncoder + 2));
+    assert(panel.selectDataParameter(0x09) == Cs1xPanelStatus::InvalidSelection);
+    assert(panel.selectDataParameter(0x0a) == Cs1xPanelStatus::InvalidSelection);
 
     panel.setMode(Cs1xPanelMode::Utility);
     assert(panel.mode() == Cs1xPanelMode::Utility);

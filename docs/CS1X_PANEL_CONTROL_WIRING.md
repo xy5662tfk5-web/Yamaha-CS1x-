@@ -119,3 +119,19 @@ Part selector only in Multi mode and mirrors the selected part from the host.
 Standalone and AU route it through `Cs1xPanelBinding::selectPart`; Attack,
 Release, Cutoff, Resonance and supported Data List edits then target the
 selected part.
+
+## Data Encoder, Edit Matrix and LCD
+
+The shared editor exposes a Data List matrix selector, Layer selector, Data
+Encoder and LCD readout. The matrix selects a one-byte Data List field; Layer
+chooses 1..4 in Performance mode, while the existing Part selector chooses
+Part 1..16 in Multi. The encoder supports pointer drag, mouse wheel and arrow
+keys. Each change is queued as a panel event and applied at the audio block
+boundary through `setPerformanceLayerParameter` or `setMultiPartParameter`.
+
+The LCD reads a small atomic edit snapshot containing mode, layer/part, Data
+List offset and current byte value. It does not inspect the mutable Performance
+or Multi model from the WebKit thread. Performance offsets 0..40 are named by
+the CS1x Data List. Multi offsets use the XG Part Data List labels; its 09/0A
+Detune pair is disabled in this one-byte editor until a paired 14-bit edit is
+implemented. Utility mode disables Data List editing.

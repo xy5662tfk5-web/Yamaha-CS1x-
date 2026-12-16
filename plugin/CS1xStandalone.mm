@@ -379,6 +379,17 @@ public:
         return result;
     }
 
+    cs1x::Cs1xPanelEditSnapshot panelEditSnapshot() const noexcept {
+        return runtimeReady() ? runtime_->panelEditSnapshot()
+                              : cs1x::Cs1xPanelEditSnapshot{};
+    }
+
+    bool enqueuePanelEditControl(const char* control, std::uint8_t value) noexcept {
+        return runtimeReady() &&
+            runtime_->enqueuePanelControl(control, value) ==
+                cs1x::Swp00HostInputStatus::Accepted;
+    }
+
     void setParameter(UInt32 id,float value) noexcept {
         const float maximum = id == 8 ? 29.0f :
             (id == 9 ? 4.0f : ((id == 10 || id == 11) ? 2.0f :
@@ -946,6 +957,7 @@ private:
 - (void)sendPanelParameterState {
     if (_webView == nil || _engine == nullptr) return;
     const auto values = _engine->parameterSnapshot();
+    const auto edit = _engine->panelEditSnapshot();
     NSMutableDictionary *state = [NSMutableDictionary dictionary];
     NSArray<NSNumber *> *identifiers = @[@0, @1, @2, @4, @5, @6, @7, @8, @10, @11, @12];
     for (NSNumber *number in identifiers) {
@@ -953,6 +965,11 @@ private:
         state[[NSString stringWithFormat:@"%ld", (long)identifier]] =
             @(values[static_cast<std::size_t>(identifier)]);
     }
+    state[@"editMode"] = @(edit.mode);
+    state[@"editLayer"] = @(edit.selectedLayer);
+    state[@"editPart"] = @(edit.selectedPart);
+    state[@"editOffset"] = @(edit.parameterOffset);
+    state[@"editValue"] = @(edit.parameterValue);
     NSError *error = nil;
     NSData *data = [NSJSONSerialization dataWithJSONObject:state
                                                    options:0 error:&error];
@@ -1252,6 +1269,12 @@ private:
     } else if([kind isEqualToString:@"parameter"]) {
         _engine->setParameter([payload[@"id"] unsignedIntValue],
                               [payload[@"value"] floatValue]);
+    } else if ([kind isEqualToString:@"panelEdit"]) {
+        NSString *control = payload[@"control"];
+        if ([control isKindOfClass:[NSString class]])
+            (void)_engine->enqueuePanelEditControl(
+                control.UTF8String,
+                static_cast<std::uint8_t>([payload[@"value"] unsignedIntValue]));
     } else if([kind isEqualToString:@"midi"]) {
         _engine->enqueueMIDI((UInt8)[payload[@"status"] unsignedIntValue],
                              (UInt8)[payload[@"note"] unsignedIntValue],

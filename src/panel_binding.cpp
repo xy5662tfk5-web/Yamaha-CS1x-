@@ -22,6 +22,9 @@ bool decodePanelControlName(
     else if (name == "mode") control = Swp00PanelControl::Mode;
     else if (name == "layer") control = Swp00PanelControl::Layer;
     else if (name == "part") control = Swp00PanelControl::Part;
+    else if (name == "data_parameter") control = Swp00PanelControl::DataParameter;
+    else if (name == "data_encoder_up") control = Swp00PanelControl::DataEncoderUp;
+    else if (name == "data_encoder_down") control = Swp00PanelControl::DataEncoderDown;
     else return false;
     return true;
 }
@@ -34,6 +37,9 @@ bool validPanelControlValue(
     case Swp00PanelControl::Layer: return value < 4;
     case Swp00PanelControl::Part: return value < MultiModeState::partCount;
     case Swp00PanelControl::Assign1Selector: return value <= 29;
+    case Swp00PanelControl::DataParameter: return value < 0x29;
+    case Swp00PanelControl::DataEncoderUp:
+    case Swp00PanelControl::DataEncoderDown: return value >= 1 && value <= 127;
     case Swp00PanelControl::OutputVolume:
     case Swp00PanelControl::Attack:
     case Swp00PanelControl::Release:
@@ -82,9 +88,18 @@ Cs1xPanelBinding::Cs1xPanelBinding(
 
 void Cs1xPanelBinding::setMode(Cs1xPanelMode mode) noexcept {
     mode_ = mode;
-    if (mode == Cs1xPanelMode::Performance ||
-        mode == Cs1xPanelMode::Multi)
+    panelModeForUi_.store(mode, std::memory_order_release);
+    if (mode == Cs1xPanelMode::Performance || mode == Cs1xPanelMode::Multi) {
         audioMode_.store(mode, std::memory_order_release);
+        auto offset = selectedDataParameterOffset_.load(std::memory_order_relaxed);
+        if (mode == Cs1xPanelMode::Performance && offset == 0x18) offset = 19;
+        if (mode == Cs1xPanelMode::Multi && offset == 19) offset = 0x1a;
+        selectedDataParameterOffset_.store(offset, std::memory_order_release);
+        if (mode == Cs1xPanelMode::Performance)
+            selectedDataParameterValue_.store(layerFieldValue(baseLayers_[selectedLayer_], offset), std::memory_order_release);
+        else if (const auto* part = multi_.findPart(selectedPart_))
+            selectedDataParameterValue_.store(part->raw()[offset], std::memory_order_release);
+    }
 }
 
 std::uint8_t Cs1xPanelBinding::clamp7(int value) noexcept {
@@ -144,19 +159,95 @@ Cs1xPanelStatus Cs1xPanelBinding::handleControl(
     if (control == "part")
         return selectPart(value) ? Cs1xPanelStatus::Applied
                                  : Cs1xPanelStatus::InvalidSelection;
+    if (control == "data_parameter") return selectDataParameter(value);
+    if (control == "data_encoder_up") return adjustSelectedDataParameter(static_cast<int>(value));
+    if (control == "data_encoder_down") return adjustSelectedDataParameter(-static_cast<int>(value));
     return Cs1xPanelStatus::UnknownControl;
 }
 
 bool Cs1xPanelBinding::selectLayer(std::uint8_t layer) noexcept {
     if (layer >= performance_.layers.size()) return false;
     selectedLayer_ = layer;
+    selectedLayerForUi_.store(layer, std::memory_order_release);
+    if (mode_ == Cs1xPanelMode::Performance) {
+        const auto offset = selectedDataParameterOffset_.load(std::memory_order_relaxed);
+        selectedDataParameterValue_.store(layerFieldValue(baseLayers_[layer], offset), std::memory_order_release);
+    }
     return true;
 }
 
 bool Cs1xPanelBinding::selectPart(std::uint8_t part) noexcept {
     if (part >= MultiModeState::partCount) return false;
     selectedPart_ = part;
+    selectedPartForUi_.store(part, std::memory_order_release);
+    if (mode_ == Cs1xPanelMode::Multi) {
+        const auto offset = selectedDataParameterOffset_.load(std::memory_order_relaxed);
+        if (const auto* selected = multi_.findPart(part))
+            selectedDataParameterValue_.store(selected->raw()[offset], std::memory_order_release);
+    }
     return true;
+}
+
+Cs1xPanelStatus Cs1xPanelBinding::selectDataParameter(std::uint8_t offset) noexcept {
+    if (offset >= PerformanceLayer{}.raw.size()) return Cs1xPanelStatus::InvalidSelection;
+    if (mode_ == Cs1xPanelMode::Utility) return Cs1xPanelStatus::UnsupportedMode;
+    if (mode_ == Cs1xPanelMode::Multi && (offset == 9 || offset == 10))
+        return Cs1xPanelStatus::InvalidSelection;
+    std::uint8_t value = 0;
+    if (mode_ == Cs1xPanelMode::Performance)
+        value = layerFieldValue(baseLayers_[selectedLayer_], offset);
+    else {
+        const auto* part = multi_.findPart(selectedPart_);
+        if (!part) return Cs1xPanelStatus::InvalidSelection;
+        value = part->raw()[offset];
+    }
+    selectedDataParameterOffset_.store(offset, std::memory_order_release);
+    selectedDataParameterValue_.store(value, std::memory_order_release);
+    return Cs1xPanelStatus::Applied;
+}
+
+Cs1xPanelStatus Cs1xPanelBinding::adjustSelectedDataParameter(int delta) noexcept {
+    if (delta == 0) return Cs1xPanelStatus::Applied;
+    if (mode_ == Cs1xPanelMode::Utility) return Cs1xPanelStatus::UnsupportedMode;
+    const auto offset = selectedDataParameterOffset_.load(std::memory_order_acquire);
+    if (offset >= PerformanceLayer{}.raw.size()) return Cs1xPanelStatus::InvalidSelection;
+    if (mode_ == Cs1xPanelMode::Performance) {
+        const auto& layer = baseLayers_[selectedLayer_];
+        const int next = std::clamp(static_cast<int>(layerFieldValue(layer, offset)) + delta, 0, 127);
+        auto candidate = clampLayerParameter(offset, static_cast<std::uint8_t>(next));
+        if (offset == 11) candidate = std::min(candidate, layer.noteLimitHigh);
+        else if (offset == 12) candidate = std::max(candidate, layer.noteLimitLow);
+        else if (offset == 27) candidate = std::min(candidate, layer.velocityLimitHigh);
+        else if (offset == 28) candidate = std::max(candidate, layer.velocityLimitLow);
+        return setPerformanceLayerParameter(selectedLayer_, offset, candidate);
+    }
+    if (offset == 9 || offset == 10) return Cs1xPanelStatus::InvalidSelection;
+    const auto* part = multi_.findPart(selectedPart_);
+    if (!part) return Cs1xPanelStatus::InvalidSelection;
+    int minimum = 0, maximum = 127;
+    switch (offset) {
+    case 0: maximum = 0x20; break;
+    case 4: maximum = 0x10; break;
+    case 5: maximum = 1; break;
+    case 6: maximum = 2; break;
+    case 7: maximum = 3; break;
+    case 8: minimum = 0x28; maximum = 0x58; break;
+    case 0x1d: case 0x23: minimum = 0x28; maximum = 0x58; break;
+    default: break;
+    }
+    const int next = std::clamp(static_cast<int>(part->raw()[offset]) + delta, minimum, maximum);
+    const auto result = setMultiPartParameter(offset, static_cast<std::uint8_t>(next));
+    return result.applied() ? Cs1xPanelStatus::Applied : Cs1xPanelStatus::InvalidValue;
+}
+
+Cs1xPanelEditSnapshot Cs1xPanelBinding::editSnapshot() const noexcept {
+    Cs1xPanelEditSnapshot result{};
+    result.mode = static_cast<std::uint8_t>(panelModeForUi_.load(std::memory_order_acquire));
+    result.selectedLayer = selectedLayerForUi_.load(std::memory_order_acquire);
+    result.selectedPart = selectedPartForUi_.load(std::memory_order_acquire);
+    result.parameterOffset = selectedDataParameterOffset_.load(std::memory_order_acquire);
+    result.parameterValue = selectedDataParameterValue_.load(std::memory_order_acquire);
+    return result;
 }
 
 bool Cs1xPanelBinding::setMidiChannel(std::uint8_t channel) noexcept {
@@ -222,13 +313,23 @@ void Cs1xPanelBinding::setLayerValue(
 std::uint8_t Cs1xPanelBinding::layerFieldValue(
     const PerformanceLayer& layer, std::uint8_t offset) noexcept {
     switch (offset) {
+    case 0: return layer.voiceBankMsb;
+    case 1: return layer.voiceBankLsb;
+    case 2: return layer.voiceNumberRaw;
+    case 3: return layer.playModeRaw;
     case 4: return layer.noteShiftRaw;
+    case 5: return layer.detuneRaw[0];
+    case 6: return layer.detuneRaw[1];
     case 7: return layer.volume;
     case 8: return layer.velocitySensitivityDepth;
     case 9: return layer.velocitySensitivityOffsetRaw;
     case 10: return layer.panRaw;
+    case 11: return layer.noteLimitLow;
+    case 12: return layer.noteLimitHigh;
     case 13: return layer.chorusSend;
     case 14: return layer.reverbSend;
+    case 15: return layer.variationSend;
+    case 16: return layer.lfoKeySync;
     case 17: return layer.filterCutoffRaw;
     case 18: return layer.filterResonanceRaw;
     case 19: return layer.ampEgAttackRaw;
@@ -238,8 +339,11 @@ std::uint8_t Cs1xPanelBinding::layerFieldValue(
     case 24: return layer.pitchEgAttackTimeRaw;
     case 25: return layer.pitchEgReleaseTimeRaw;
     case 26: return layer.pitchEgReleaseLevelRaw;
+    case 27: return layer.velocityLimitLow;
+    case 28: return layer.velocityLimitHigh;
     case 29: return layer.ampEgSustainLevelRaw;
     case 30: return layer.lfoSpeedRaw;
+    case 31: return layer.lfoWave;
     case 32: return layer.lfoAmplitudeDepthRaw;
     case 33: return layer.lfoPitchDepthRaw;
     case 34: return layer.lfoFilterDepthRaw;
@@ -584,6 +688,8 @@ Cs1xPanelStatus Cs1xPanelBinding::setPerformanceLayerParameter(
     auto& target = baseLayers_[layer];
     setLayerValue(target, offset, value, true);
     rebuildPerformance();
+    if (selectedDataParameterOffset_.load(std::memory_order_relaxed) == offset)
+        selectedDataParameterValue_.store(value, std::memory_order_release);
     return Cs1xPanelStatus::Applied;
 }
 
@@ -597,9 +703,13 @@ MultiPartUpdateResult Cs1xPanelBinding::setMultiPartParameter(
         return result;
     }
     auto result = part->applyParameterChange(offset, &value, 1);
-    if (result.applied() && voiceDispatcher_ && mode_ == Cs1xPanelMode::Multi) {
-        (void)voiceDispatcher_->refreshMultiPartMixer(multi_, midiChannel_);
-        (void)voiceDispatcher_->refreshHeldMultiPartToneControls(multi_, midiChannel_);
+    if (result.applied()) {
+        if (selectedDataParameterOffset_.load(std::memory_order_relaxed) == offset)
+            selectedDataParameterValue_.store(value, std::memory_order_release);
+        if (voiceDispatcher_ && mode_ == Cs1xPanelMode::Multi) {
+            (void)voiceDispatcher_->refreshMultiPartMixer(multi_, midiChannel_);
+            (void)voiceDispatcher_->refreshHeldMultiPartToneControls(multi_, midiChannel_);
+        }
     }
     return result;
 }
