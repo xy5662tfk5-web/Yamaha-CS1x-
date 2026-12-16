@@ -32,7 +32,7 @@ def minimal_catalog():
 
 def minimal_sample_report():
     return {
-        "summary": {"descriptor_count": 1},
+        "summary": {"descriptor_count": 1, "invalid_span_count": 0},
         "descriptors": [{
             "descriptor_index": 0, "wave_number": 37,
             "data_address": 100, "encoded_byte_length": 32,
@@ -271,6 +271,9 @@ class Qs300ReferenceBundleTest(unittest.TestCase):
             self.assertEqual(range_audit["key_limit_high"], 127)
             self.assertEqual(validation["playable_performance_slots"], 1)
             self.assertEqual(validation["unavailable_performance_slots"], 127)
+            self.assertTrue((output / "runtime-bundle-validation.json").is_file())
+            self.assertTrue((output / "QS300-RuntimeBundle-Program-Selection-Audition.mid").is_file())
+            self.assertTrue((output / "Install-QS300-Experimental-RuntimeBundle.command").is_file())
             self.assertEqual((output / "Install-QS300-Experimental-RuntimeBundle.command").is_file(), True)
             self.assertFalse((output / "wave2.bin").exists())
             self.assertEqual(result["qs300_pitch_curve"]["entry_count"], 1201)
