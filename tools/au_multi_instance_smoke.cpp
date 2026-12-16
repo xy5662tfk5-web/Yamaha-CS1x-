@@ -2,6 +2,7 @@
 #include <AudioUnit/AudioUnit.h>
 #include <CoreFoundation/CoreFoundation.h>
 #include "cs1x/midi_keyboard_state.hpp"
+#include "cs1x/panel_binding.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -72,6 +73,39 @@ bool keyboardNoteActive(
     return (snapshot.noteBits[note / 64U] &
             (std::uint64_t{1} << (note % 64U))) != 0;
 }
+
+bool getPanelEditState(
+    AudioUnit unit, cs1x::Cs1xPanelEditSnapshot& snapshot) {
+    UInt32 size = sizeof(snapshot);
+    const OSStatus status = AudioUnitGetProperty(
+        unit,
+        static_cast<AudioUnitPropertyID>(
+            cs1x::kAudioUnitPanelEditStateProperty),
+        kAudioUnitScope_Global, 0, &snapshot, &size);
+    if (status != noErr || size != sizeof(snapshot)) {
+        fail("AU Data Editor state property query failed", status);
+        return false;
+    }
+    return true;
+}
+
+bool sendPanelEditCommand(
+    AudioUnit unit, cs1x::Cs1xPanelEditCommand command, UInt8 value) {
+    cs1x::Cs1xPanelEditCommandMessage message{};
+    message.command = static_cast<std::uint8_t>(command);
+    message.value = value;
+    const OSStatus status = AudioUnitSetProperty(
+        unit,
+        static_cast<AudioUnitPropertyID>(
+            cs1x::kAudioUnitPanelEditCommandProperty),
+        kAudioUnitScope_Global, 0, &message, sizeof(message));
+    if (status != noErr) {
+        fail("AU Data Editor command property set failed", status);
+        return false;
+    }
+    return true;
+}
+
 
 bool render(AudioUnit unit, const AudioStreamBasicDescription& format,
             Float64 sampleTime, std::vector<float>& renderedSamples,
@@ -548,6 +582,64 @@ int main(int argc, char** argv) {
         AudioComponentInstanceDispose(first);
         CFRelease(bundle);
         return fail("AU keyboard activity must clear on MIDI Note Off", status);
+    }
+
+    // The Data Encoder/Edit Matrix custom AU properties must expose
+    // independent edit state per Logic track. Select Filter Cutoff (Data List
+    // offset 17) and turn the encoder by one detent in the first instance only.
+    cs1x::Cs1xPanelEditSnapshot firstEdit{};
+    cs1x::Cs1xPanelEditSnapshot secondEdit{};
+    if (!getPanelEditState(first, firstEdit) ||
+        !getPanelEditState(second, secondEdit)) {
+        AudioUnitUninitialize(first);
+        AudioUnitUninitialize(second);
+        AudioComponentInstanceDispose(second);
+        AudioComponentInstanceDispose(first);
+        CFRelease(bundle);
+        return fail("AU Data Editor state property must be available");
+    }
+    if (!sendPanelEditCommand(first,
+            cs1x::Cs1xPanelEditCommand::SelectParameter, 17)) {
+        AudioUnitUninitialize(first);
+        AudioUnitUninitialize(second);
+        AudioComponentInstanceDispose(second);
+        AudioComponentInstanceDispose(first);
+        CFRelease(bundle);
+        return 1;
+    }
+    std::vector<float> editorSamples;
+    bool editorAudible = false;
+    if (!render(first, firstFormat, 1024.0, editorSamples, editorAudible) ||
+        !getPanelEditState(first, firstEdit) ||
+        !getPanelEditState(second, secondEdit) ||
+        firstEdit.parameterOffset != 17 ||
+        secondEdit.parameterOffset == 17) {
+        AudioUnitUninitialize(first);
+        AudioUnitUninitialize(second);
+        AudioComponentInstanceDispose(second);
+        AudioComponentInstanceDispose(first);
+        CFRelease(bundle);
+        return fail("AU Data Editor selection must be applied and isolated per instance");
+    }
+
+    const bool increment = firstEdit.parameterValue < 127;
+    const auto expectedEditValue = static_cast<std::uint8_t>(
+        firstEdit.parameterValue + (increment ? 1 : -1));
+    if (!sendPanelEditCommand(first,
+            increment ? cs1x::Cs1xPanelEditCommand::EncoderUp
+                      : cs1x::Cs1xPanelEditCommand::EncoderDown, 1) ||
+        !render(first, firstFormat, 1536.0, editorSamples, editorAudible) ||
+        !getPanelEditState(first, firstEdit) ||
+        !getPanelEditState(second, secondEdit) ||
+        firstEdit.parameterOffset != 17 ||
+        firstEdit.parameterValue != expectedEditValue ||
+        secondEdit.parameterOffset == 17) {
+        AudioUnitUninitialize(first);
+        AudioUnitUninitialize(second);
+        AudioComponentInstanceDispose(second);
+        AudioComponentInstanceDispose(first);
+        CFRelease(bundle);
+        return fail("AU Data Encoder must change the selected byte in one instance only");
     }
 
     double outputDifference = 0.0;
