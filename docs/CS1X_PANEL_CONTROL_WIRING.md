@@ -79,3 +79,19 @@ The current implementation preserves and applies the destinations implemented
 by `Cs1xPanelBinding::applyAssign1Value`. The entries marked not mapped remain
 visible so a Performance file's selector value is not misrepresented, but
 selecting them does not invent a parameter transfer.
+
+## Scene and panel-mode controls
+
+The standalone editor and AU editor expose Scene 1, Scene 2, and Live buttons,
+plus Performance, Multi, and Utility mode buttons. They send existing
+`Cs1xPanelBinding` commands through timestamped panel-control events.
+
+AU parameter IDs 10 and 11 extend the existing 0..9 list without moving any
+previous parameter ID:
+- 10: Scene Select (0=Scene 1, 1=Scene 2, 2=Live)
+- 11: Panel Mode (0=Performance, 1=Multi, 2=Utility)
+
+Both are indexed, host-readable/host-writable AU parameters with named values.
+Standalone and AU WebKit editors poll the host parameter state and mirror the
+selected button state so Logic automation, button clicks and the visible UI
+stay synchronized.

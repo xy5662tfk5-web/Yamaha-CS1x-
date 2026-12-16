@@ -943,7 +943,7 @@ private:
     if (_webView == nil || _engine == nullptr) return;
     const auto values = _engine->parameterSnapshot();
     NSMutableDictionary *state = [NSMutableDictionary dictionary];
-    NSArray<NSNumber *> *identifiers = @[@0, @1, @2, @4, @5, @6, @7, @8];
+    NSArray<NSNumber *> *identifiers = @[@0, @1, @2, @4, @5, @6, @7, @8, @10, @11];
     for (NSNumber *number in identifiers) {
         const NSInteger identifier = number.integerValue;
         state[[NSString stringWithFormat:@"%ld", (long)identifier]] =

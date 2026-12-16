@@ -70,7 +70,7 @@
 
 - (void)sendPanelParameterState {
     if (self.audioUnit == nullptr || self.webView == nil) return;
-    static const AudioUnitParameterID identifiers[] = {0, 1, 2, 4, 5, 6, 7, 8};
+    static const AudioUnitParameterID identifiers[] = {0, 1, 2, 4, 5, 6, 7, 8, 10, 11};
     NSMutableDictionary *state = [NSMutableDictionary dictionary];
     for (const auto identifier : identifiers) {
         AudioUnitParameterValue value = 0.0f;

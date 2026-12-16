@@ -17,7 +17,13 @@ body{-webkit-user-select:none;user-select:none}
 #runtime-evidence-warning{padding:5px 8px;border:1px solid #a87931;border-radius:3px;background:#4a3520;color:#ffd28a;font:700 9px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.04em;white-space:nowrap}#runtime-evidence-warning[hidden]{display:none}\n#preset-status{margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#b7c0c3;font:400 11px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:0}
 #settings-toggle{height:29px;padding:0 10px;border:1px solid #637178;border-radius:4px;background:linear-gradient(#56646a,#343f44);color:#edf2f1;font:600 10px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.08em;white-space:nowrap;cursor:pointer}
 #settings-toggle[aria-expanded="true"]{background:#86c9d5;color:#172328}
-#host-settings-panel{display:none;position:absolute;z-index:30;top:48px;left:0;right:0;min-height:56px;align-items:center;gap:14px;padding:10px 18px;background:linear-gradient(180deg,rgba(36,45,50,.98),rgba(22,29,33,.98));border-bottom:1px solid #10191d;box-shadow:0 8px 18px rgba(0,0,0,.34);color:#e8e5dd;font:600 10px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.07em}
+#panel-control-toolbar{height:36px;width:100%;display:flex;align-items:center;gap:14px;padding:0 18px;background:linear-gradient(180deg,#273238,#20292e);border-bottom:1px solid #111a1e;color:#cbd6d9;font:600 10px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.08em}
+.panel-control-group{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.panel-control-group .group-label{color:#8da3aa;font-size:9px;margin-right:2px}
+.panel-control-button{height:25px;min-width:58px;padding:0 9px;border:1px solid #65757b;border-radius:3px;background:linear-gradient(#46555b,#2d393e);color:#e7eff0;font:600 9px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.04em;cursor:pointer}
+.panel-control-button[aria-pressed="true"]{background:linear-gradient(#9bd4de,#5d9ba8);border-color:#b7eaf0;color:#10232a;box-shadow:inset 0 1px 2px rgba(255,255,255,.55),0 0 5px rgba(110,200,214,.25)}
+#panel-control-status{margin-left:auto;color:#9eb0b5;font:400 9px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#host-settings-panel{display:none;position:absolute;z-index:30;top:84px;left:0;right:0;min-height:56px;align-items:center;gap:14px;padding:10px 18px;background:linear-gradient(180deg,rgba(36,45,50,.98),rgba(22,29,33,.98));border-bottom:1px solid #10191d;box-shadow:0 8px 18px rgba(0,0,0,.34);color:#e8e5dd;font:600 10px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.07em}
 body.settings-open #host-settings-panel{display:flex}
 #host-settings-panel label{display:flex;align-items:center;gap:7px;white-space:nowrap}
 #host-settings-panel select{height:29px;min-width:160px;max-width:320px;padding:0 26px 0 8px;border:1px solid #68767c;border-radius:4px;background:#e6e4dd;color:#20272b;font:500 12px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:0}
@@ -25,9 +31,9 @@ body.settings-open #host-settings-panel{display:flex}
 #host-settings-panel button{height:29px;padding:0 9px;border:1px solid #637178;border-radius:4px;background:#354147;color:#edf2f1;font:600 10px -apple-system,BlinkMacSystemFont,sans-serif;cursor:pointer}
 #engine-rate,#host-diagnostics,#host-settings-status{font:400 10px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:0;color:#bac5c8;white-space:nowrap}
 #host-settings-status{margin-left:auto;overflow:hidden;text-overflow:ellipsis}
-#stage{position:relative;width:100vw;height:calc(100vh - 48px);aspect-ratio:2048/710;overflow:hidden;touch-action:none}
+#stage{position:relative;width:100vw;height:calc(100vh - 84px);aspect-ratio:2048/710;overflow:hidden;touch-action:none}
 @media(max-width:1200px){#preset-toolbar{gap:6px;padding:0 8px}#preset-toolbar select{min-width:125px;max-width:210px}#preset-status{max-width:160px}#host-settings-panel{gap:7px;padding:8px}#host-settings-panel select{min-width:100px;max-width:190px}}
-@media(max-width:820px){#host-settings-panel{flex-wrap:wrap;top:48px}#host-settings-status{margin-left:0}}
+@media(max-width:820px){#panel-control-toolbar{gap:5px;padding:0 6px;overflow-x:auto}.panel-control-button{min-width:48px;padding:0 5px}#panel-control-status{display:none}#host-settings-panel{flex-wrap:wrap;top:84px}#host-settings-status{margin-left:0}}
 #front-panel{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:fill;pointer-events:none}
 #overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .hit{position:absolute;display:block;margin:0;padding:0;border:0;border-radius:0;background:transparent;opacity:0;pointer-events:auto;outline:none;touch-action:none}
@@ -68,6 +74,21 @@ body.settings-open #host-settings-panel{display:flex}
   <span id="runtime-evidence-warning" hidden role="alert">EXPERIMENTAL REFERENCE — NOT VERIFIED CS1x</span>
   <span id="preset-status" role="status">Load a Runtime Bundle to browse Performance banks</span>
 </header>
+<section id="panel-control-toolbar" aria-label="CS1x Scene and mode buttons">
+  <div class="panel-control-group" role="group" aria-label="Scene select">
+    <span class="group-label">SCENE</span>
+    <button type="button" class="panel-control-button" data-scene="0" aria-pressed="false">SCENE 1</button>
+    <button type="button" class="panel-control-button" data-scene="1" aria-pressed="false">SCENE 2</button>
+    <button type="button" class="panel-control-button" data-scene="2" aria-pressed="true">LIVE</button>
+  </div>
+  <div class="panel-control-group" role="group" aria-label="Panel mode">
+    <span class="group-label">MODE</span>
+    <button type="button" class="panel-control-button" data-panel-mode="0" aria-pressed="true">PERFORMANCE</button>
+    <button type="button" class="panel-control-button" data-panel-mode="1" aria-pressed="false">MULTI</button>
+    <button type="button" class="panel-control-button" data-panel-mode="2" aria-pressed="false">UTILITY</button>
+  </div>
+  <span id="panel-control-status" role="status">Scene: Live · Mode: Performance</span>
+</section>
 <section id="host-settings-panel" aria-label="Audio and MIDI settings">
   <label for="audio-device">AUDIO OUT
     <select id="audio-device" disabled><option>Detecting devices…</option></select>
@@ -209,8 +230,8 @@ body.settings-open #host-settings-panel{display:flex}
     bindKey(key);
   }
 
-  const values = new Map([[0,96],[1,12],[2,48],[4,64],[5,0],[6,64],[7,64],[8,0]]);
-  const parameterMaximum = id => id === 8 ? 29 : 127;
+  const values = new Map([[0,96],[1,12],[2,48],[4,64],[5,0],[6,64],[7,64],[8,0],[10,2],[11,0]]);
+  const parameterMaximum = id => id === 8 ? 29 : ((id === 9 || id === 10 || id === 11) ? (id === 9 ? 4 : 2) : 127);
   const parameterLabels = new Map([
     [0,'Master Volume'],[1,'Attack'],[2,'Release'],[4,'Cutoff'],
     [5,'Resonance'],[6,'Assign 1 Data'],[7,'Assign 2 Data'],
@@ -244,13 +265,50 @@ body.settings-open #host-settings-panel{display:flex}
     control.title = label + ': ' + valueText;
     values.set(id,normalized);
   }
+  function updatePanelButtonState(id,value) {
+    const number = Number(value);
+    values.set(id,number);
+    const isScene = id === 10;
+    const selector = isScene ? '[data-scene]' : '[data-panel-mode]';
+    document.querySelectorAll(selector).forEach(button => {
+      const buttonValue = Number(isScene ? button.dataset.scene : button.dataset.panelMode);
+      button.setAttribute('aria-pressed',String(buttonValue === number));
+    });
+    const sceneNames = ['Scene 1','Scene 2','Live'];
+    const modeNames = ['Performance','Multi','Utility'];
+    const status = document.getElementById('panel-control-status');
+    const currentScene = Number(values.get(10) ?? 2);
+    const currentMode = Number(values.get(11) ?? 0);
+    if (status)
+      status.textContent = 'Scene: ' + sceneNames[currentScene] +
+        ' · Mode: ' + modeNames[currentMode];
+  }
+
+  document.querySelectorAll('[data-scene]').forEach(button => {
+    button.addEventListener('click', () => {
+      const value = Number(button.dataset.scene);
+      updatePanelButtonState(10,value);
+      post({kind:'parameter',id:10,value});
+    });
+  });
+  document.querySelectorAll('[data-panel-mode]').forEach(button => {
+    button.addEventListener('click', () => {
+      const value = Number(button.dataset.panelMode);
+      updatePanelButtonState(11,value);
+      post({kind:'parameter',id:11,value});
+    });
+  });
+
   window.cs1xSetPanelParameterState = state => {
     if (!state || typeof state !== 'object') return;
     for (const [idText,value] of Object.entries(state)) {
       const id = Number(idText);
       const control = document.querySelector('[data-param="'+id+'"]');
-      if (control && Number.isFinite(Number(value)))
+      if (id === 10 || id === 11) {
+        updatePanelButtonState(id,value);
+      } else if (control && Number.isFinite(Number(value))) {
         updateDialVisual(control,id,value);
+      }
     }
   };
   document.querySelectorAll('[data-param]').forEach(control=>{

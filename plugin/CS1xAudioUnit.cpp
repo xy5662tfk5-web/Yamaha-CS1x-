@@ -37,7 +37,9 @@ constexpr AudioUnitParameterID kAssign1 = 6;
 constexpr AudioUnitParameterID kAssign2 = 7;
 constexpr AudioUnitParameterID kAssignSelector = 8;
 constexpr AudioUnitParameterID kDspPreview = 9;
-constexpr AudioUnitParameterID kParameterCount = 10;
+constexpr AudioUnitParameterID kSceneSelector = 10;
+constexpr AudioUnitParameterID kPanelMode = 11;
+constexpr AudioUnitParameterID kParameterCount = 12;
 constexpr std::size_t kMaxVoices = 32;
 constexpr double kTau = 6.28318530717958647692;
 
@@ -106,6 +108,8 @@ public:
         Globals()->SetParameter(kAssign2, 64.0f);
         Globals()->SetParameter(kAssignSelector, 0.0f);
         Globals()->SetParameter(kDspPreview, 0.0f);
+        Globals()->SetParameter(kSceneSelector, 2.0f);
+        Globals()->SetParameter(kPanelMode, 0.0f);
 
     }
 
@@ -246,23 +250,27 @@ public:
         info.flags = kAudioUnitParameterFlag_IsReadable |
                      kAudioUnitParameterFlag_IsWritable;
         if (parameter == kWaveform || parameter == kDspPreview ||
-            parameter == kAssignSelector)
+            parameter == kAssignSelector || parameter == kSceneSelector ||
+            parameter == kPanelMode)
             info.flags |= kAudioUnitParameterFlag_ValuesHaveStrings;
         info.unit = (parameter == kWaveform || parameter == kDspPreview ||
-                     parameter == kAssignSelector)
+                     parameter == kAssignSelector || parameter == kSceneSelector ||
+                     parameter == kPanelMode)
             ? kAudioUnitParameterUnit_Indexed
             : kAudioUnitParameterUnit_Generic;
         info.minValue = 0.0f;
         info.maxValue = parameter == kWaveform ? 2.0f :
                         parameter == kDspPreview ? 4.0f :
-                        parameter == kAssignSelector ? 29.0f : 127.0f;
+                        parameter == kAssignSelector ? 29.0f :
+                        (parameter == kSceneSelector || parameter == kPanelMode) ? 2.0f : 127.0f;
         info.defaultValue = parameter == kMasterLevel ? 96.0f :
                             parameter == kAttack ? 12.0f :
                             parameter == kRelease ? 48.0f :
                             parameter == kCutoff ? 64.0f :
                             parameter == kResonance ? 0.0f :
                             parameter == kAssign1 ? 64.0f :
-                            parameter == kAssign2 ? 64.0f : 0.0f;
+                            parameter == kAssign2 ? 64.0f :
+                            parameter == kSceneSelector ? 2.0f : 0.0f;
         const char* name = parameter == kMasterLevel ? "Master Volume" :
                            parameter == kAttack ? "Attack" :
                            parameter == kRelease ? "Release" :
@@ -272,7 +280,9 @@ public:
                            parameter == kAssign1 ? "Assign 1" :
                            parameter == kAssign2 ? "Assign 2" :
                            parameter == kDspPreview ? "DSP Preview Effect" :
-                           "Assign Selector";
+                           parameter == kAssignSelector ? "Assign 1 Target" :
+                           parameter == kSceneSelector ? "Scene Select" :
+                           parameter == kPanelMode ? "Panel Mode" : "Unknown";
         std::strncpy(info.name, name, sizeof(info.name) - 1);
         return noErr;
     }
@@ -306,12 +316,15 @@ public:
         case kAssign1: panelControl = "assign1"; break;
         case kAssign2: panelControl = "assign2"; break;
         case kAssignSelector: panelControl = "assign1_selector"; break;
+        case kSceneSelector: panelControl = "scene"; break;
+        case kPanelMode: panelControl = "mode"; break;
         default: break;
         }
         if (panelControl != nullptr) {
             const auto panelValue = static_cast<std::uint8_t>(
                 std::clamp<long>(std::lround(value), 0,
-                    parameter == kAssignSelector ? 29 : 127));
+                    parameter == kAssignSelector ? 29 :
+                    (parameter == kSceneSelector || parameter == kPanelMode) ? 2 : 127));
             return enqueueRuntimePanelControl(
                 panelControl, panelValue, bufferOffsetInFrames);
         }
@@ -323,6 +336,18 @@ public:
         CFArrayRef* outStrings) override {
         if (scope != kAudioUnitScope_Global || outStrings == nullptr)
             return Base::GetParameterValueStrings(scope, parameter, outStrings);
+        if (parameter == kSceneSelector) {
+            const void* labels[] = {CFSTR("Scene 1"), CFSTR("Scene 2"), CFSTR("Live")};
+            *outStrings = CFArrayCreate(
+                kCFAllocatorDefault, labels, 3, &kCFTypeArrayCallBacks);
+            return *outStrings != nullptr ? noErr : kAudioUnitErr_InvalidPropertyValue;
+        }
+        if (parameter == kPanelMode) {
+            const void* labels[] = {CFSTR("Performance"), CFSTR("Multi"), CFSTR("Utility")};
+            *outStrings = CFArrayCreate(
+                kCFAllocatorDefault, labels, 3, &kCFTypeArrayCallBacks);
+            return *outStrings != nullptr ? noErr : kAudioUnitErr_InvalidPropertyValue;
+        }
         if (parameter == kAssignSelector) {
             const void* labels[] = {
                 CFSTR("Off"),
