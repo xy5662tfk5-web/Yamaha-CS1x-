@@ -221,6 +221,19 @@ def audit_qs300_rom_set(
     finally:
         archive.close()
 
+    pitch_curve = None
+    # The exact QS300 SubCPU region also contains the cents-to-pitch LUT.
+    # Run the existing extractor against this just-verified normalized image
+    # so the ROM-set report can carry pitch provenance from the same ZIP.
+    if len(region_images.get("subcpu", b"")) == 0x80000:
+        try:
+            from extract_qs300_awm2_tables import extract_pitch_curve
+            pitch_curve = extract_pitch_curve(region_images["subcpu"])
+        except (ImportError, ValueError) as exception:
+            raise Qs300RomAuditError(
+                f"QS300 SubCPU pitch-curve verification failed: {exception}"
+            ) from exception
+
     report = {
         "format": "YAMAHA_QS300_MAME_ROM_SET_AUDIT_V1",
         "status": "all MAME QS300 ROM members verified",
@@ -229,6 +242,7 @@ def audit_qs300_rom_set(
         "mame_driver_url": MAME_DRIVER_URL,
         "region_order": ["maincpu", "subcpu", "swp00", "lcd_cgrom"],
         "regions": report_regions,
+        "pitch_curve": pitch_curve,
         "model_boundary": (
             "QS300 MAME ROM regions only. This report does not prove CS1x IC15/IC20/IC21 "
             "identity, CS1x board wiring, or a CS1x SWP00 host/sample bus address."
