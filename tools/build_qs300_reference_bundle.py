@@ -331,6 +331,11 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
             raise BundleBuildError(
                 "Wave ROM source is not the SWP00 region from --qs300-rom-set"
             )
+        if not isinstance(rom_set_audit.get("pitch_curve"), dict) or not \
+           rom_set_audit["pitch_curve"].get("verified_all_entries"):
+            raise BundleBuildError(
+                "Full QS300 ROM-set audit did not verify the SubCPU cents-to-pitch LUT"
+            )
 
     _, sample_report = build_sample_map(directory, wave_rom)
     sample_report["wave_groups_by_number"] = {
@@ -399,6 +404,7 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
         "rom": wave_meta,
         "mame_wave_rom_source": wave_meta,
         "mame_qs300_rom_set_audit": rom_set_audit,
+        "qs300_pitch_curve": (rom_set_audit or {}).get("pitch_curve"),
         "voice_catalog": {
             "voices": len(voices),
             "active_elements": catalog["summary"]["active_element_count"],
@@ -414,7 +420,14 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
             "placeholder_file_written": False,
         },
         "bus_map": "hypothesis: Wave ROM1 at SWP00 0x000000; CS1x chip-select/address decode not confirmed",
-        "root_pitch": "0x0800 baseline; sample/element root/fine/shift applied; provisional QS300 diagnostic",
+        "root_pitch": (
+            "0x0800 is the neutral SWP00 pitch word and matches the 0-cent entry "
+            "of the verified QS300 SubCPU pitch LUT; sample/element root, fine tune "
+            "and shift are applied. Full QS300 H8 voice/part tuning accumulation, "
+            "exponent normalization and positive-octave mode bounds remain incomplete."
+            if rom_set_audit is not None else
+            "0x0800 neutral SWP00 baseline; QS300 ROM pitch LUT has not been source-audited in this bundle."
+        ),
         "voice_controls": "shared provisional dry profile; QS300 H8 control conversion still being traced",
         "selector_transport": "synthetic Performance bank/slot records are selected through the AU/Standalone Performance preset UI; external MIDI Bank Select/Program Change is not yet supported in Performance mode",
         "dsp_preview": {
@@ -426,7 +439,11 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
             "This is not a CS1x factory PRE bank or an authentic QS300 machine emulator.",
             "Voice SysEx records are community-collected QS300 sounds, not Yamaha factory voice ROM.",
             "QS300 Wave Number directory and the 4-MiB Wave ROM bytes are firmware-derived/reference-matched.",
-            "Root pitch, 16 SWP00 channel-control bytes, release speeds and logical bus placement remain hypothesis-only.",
+            ("The 1,201-entry QS300 cents-to-mantissa LUT is verified against xq056e0.ic09. "
+             "Full H8 voice/part tuning accumulation and final exponent/mode bounds are not yet ported."
+             if rom_set_audit is not None else
+             "QS300 pitch LUT provenance is not attached to this bundle."),
+            "The 16 SWP00 channel-control bytes, release speeds and logical CS1x bus placement remain hypothesis-only.",
             "Unused slots in the final bank are muted transport records and intentionally have no voice zones.",
             (f"Software DSP Preview {dsp_preview} at {dsp_preview_mix}% wet is post-SWP00 only, not a native MEG coefficient image."
              if dsp_preview != "off" else
@@ -455,7 +472,10 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
            if dsp_preview != "off" else
            "- DSP Preview is OFF: initial audition isolates the SWP00/Wave ROM signal.\n")
         + "- Synthetic Performance records only route bank/program selectors.\n"
-        "- Root pitch 0x0800, common 16-register profile, release speeds and SWP00 bus placement are provisional.\n"
+        + ("- Pitch LUT: 1,201 QS300 SubCPU ROM entries verified; 0-cent baseline is 0x0800. Full H8 tuning/exponent/mode path is not yet ported.\n"
+           if rom_set_audit is not None else
+           "- Pitch LUT source audit is not attached to this bundle.\n")
+        + "- 16-register voice-control profile, release speeds and CS1x SWP00 bus placement remain provisional.\n"
         "- IC21 / Wave ROM2 is NO_DUMP (512 KiB); no placeholder bytes or file are created or mapped.\n\n"
         "Standalone: File -> Load Experimental Reference Runtime Bundle... and select this directory.\n"
         "AU: set CS1X_RUNTIME_BUNDLE to this directory or install its contents in "
