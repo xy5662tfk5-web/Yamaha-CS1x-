@@ -3,9 +3,10 @@
 
 This is a diagnostic cross-model harness, not a native CS1x preset bank.
 It reuses the existing RuntimeBundle, AWM2 sample/voice maps and SWP00 renderer.
-Sample data comes from QS300 firmware/Wave ROM. Root pitch, 16 channel control
-bytes, release speeds and CS1x logical bus placement remain explicitly
-hypothesis-only until the QS300 parameter path and CS1x board decode are proven.
+Sample data comes from QS300 firmware/Wave ROM. The neutral 0x0800 SWP00 pitch
+baseline is cross-checked against the verified SubCPU 0-cent LUT entry when a
+full ROM set is supplied; voice/part tuning, control profiles, release speeds
+and CS1x logical bus placement remain incomplete or evidence-gated.
 """
 from __future__ import annotations
 
@@ -125,7 +126,7 @@ def build_voice_and_sample_maps(
     zone_lines = [
         "# QS300 community voice database mapped to the shared AWM2 RuntimeBundle schema.",
         "# Synthetic bank/program selectors are an experimental transport mapping.",
-        "# Root pitch 0x0800 and the 16-register profile are provisional hypotheses.",
+        "# Root pitch 0x0800 is the neutral LUT entry when full ROM-set audit is attached; voice/part tuning and 16-register profile are not fully ported.",
         "# V3: id|bankMSB|bankLSB|program|keyLow|keyHigh|velLow|velHigh|rootKey|fineTuneCents|rootPitchWord|sampleId|evidence|source|controlEvidence|controlSource|r0..r15|elementIndex",
     ]
     used_sample_ids: set[str] = set()
@@ -230,7 +231,7 @@ def build_voice_and_sample_maps(
                 zone_source = (
                     f"QS300 community voice {voice_name}; Element {element['element']}; "
                     f"Wave Number {wave_number}; descriptor {descriptor_index}; "
-                    "QS300 sample directory confirmed; root pitch/control profile provisional"
+                    "QS300 sample directory confirmed; neutral pitch LUT entry verified when full ROM audit is attached; voice/part tuning and controls incomplete"
                 )
                 fields = [
                     zone_id, "0", str(bank_index), str(program_number),
@@ -428,7 +429,7 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
             if rom_set_audit is not None else
             "0x0800 neutral SWP00 baseline; QS300 ROM pitch LUT has not been source-audited in this bundle."
         ),
-        "voice_controls": "shared provisional dry profile; QS300 H8 control conversion still being traced",
+        "voice_controls": "shared provisional dry profile; QS300 H8 AEG/FEG/LFO/mixer conversion still being traced",
         "selector_transport": "synthetic Performance bank/slot records are selected through the AU/Standalone Performance preset UI; external MIDI Bank Select/Program Change is not yet supported in Performance mode",
         "dsp_preview": {
             "preset": dsp_preview,
