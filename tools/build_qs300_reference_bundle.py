@@ -32,6 +32,11 @@ PROFILE = (
     0x03, 0x10, 0xFF, 0x00, 0xFF, 0xFF, 0x00, 0x00,
 )
 BANK_SIZE = 128
+# Private selector namespace for cross-model QS300 audition. MSB 127 prevents
+# the CS1x XG voice catalogue from imposing unrelated factory EL element counts
+# on community QS300 voice records. This is not a Yamaha MIDI bank mapping.
+TRANSPORT_BANK_MSB = 0x7F
+TRANSPORT_EMPTY_BANK_LSB = 0x7F
 
 
 class BundleBuildError(ValueError):
@@ -54,8 +59,11 @@ def make_performance_record(
 ) -> bytes:
     """Make one seven-packet CS1x Performance selector wrapper.
 
-    The wrapper is only a transport mechanism. Synthetic bank/program selectors
-    resolve to QS300 community voice rows; they are not QS300 native MIDI banks.
+    The wrapper is only a transport mechanism for QS300 community voice rows.
+    It uses private bank MSB 127 so the shared RuntimeSession does not confuse
+    the QS300 element list with the CS1x/XG factory voice EL catalogue. Empty
+    tail slots receive an active but deliberately unmapped sentinel selector,
+    making them unavailable rather than falsely appearing playable.
     """
     safe_name = name.strip()[:8].encode("ascii", "replace")[:8].ljust(8, b" ")
     common = [0x40] * 0x2E
@@ -79,16 +87,31 @@ def make_performance_record(
 
     for layer in range(4):
         data = [0x40] * 0x29
+        is_primary = layer == 0
+        if is_primary and active:
+            layer_bank_lsb = bank_lsb
+            layer_program = program_slot
+            receives_notes = True
+        elif is_primary:
+            # The slot exists structurally but must be disabled by the loader's
+            # voice-zone compatibility check. No matching sentinel zone exists.
+            layer_bank_lsb = TRANSPORT_EMPTY_BANK_LSB
+            layer_program = program_slot
+            receives_notes = True
+        else:
+            layer_bank_lsb = bank_lsb
+            layer_program = 0
+            receives_notes = False
+
         data[0:8] = [
-            0, bank_lsb, program_slot if layer == 0 and active else 0,
+            TRANSPORT_BANK_MSB, layer_bank_lsb, layer_program,
             1, 0x40, 0x08, 0, 0x64
         ]
-        # These are synthetic transport Performances for the QS300 voice
-        # catalogue. Do not inherit the 0x40 fill as a 64..64 key split:
-        # every generated voice is intended to cover the complete MIDI range.
+        # Every layer spans the complete MIDI keyboard; original per-element
+        # note/velocity splits are retained independently in voices.psv.
         data[11] = 0
         data[12] = 0x7F
-        data[22] = 1 if layer == 0 and active else 0
+        data[22] = 1 if receives_notes else 0
         data[27:32] = [1, 0x7F, 0x40, 0x40, 3]
         data[35] = 0x40
         data[40] = 0x40
@@ -125,7 +148,7 @@ def build_voice_and_sample_maps(
     sample_rows: dict[str, str] = {}
     zone_lines = [
         "# QS300 community voice database mapped to the shared AWM2 RuntimeBundle schema.",
-        "# Synthetic bank/program selectors are an experimental transport mapping.",
+        "# Private experimental selector namespace: MSB 127, LSB is transport bank index; not Yamaha XG/CS1x MIDI banks.",
         "# Root pitch 0x0800 is the neutral LUT entry when full ROM-set audit is attached; voice/part tuning and 16-register profile are not fully ported.",
         "# V3: id|bankMSB|bankLSB|program|keyLow|keyHigh|velLow|velHigh|rootKey|fineTuneCents|rootPitchWord|sampleId|evidence|source|controlEvidence|controlSource|r0..r15|elementIndex",
     ]
@@ -234,7 +257,7 @@ def build_voice_and_sample_maps(
                     "QS300 sample directory confirmed; neutral pitch LUT entry verified when full ROM audit is attached; voice/part tuning and controls incomplete"
                 )
                 fields = [
-                    zone_id, "0", str(bank_index), str(program_number),
+                    zone_id, str(TRANSPORT_BANK_MSB), str(bank_index), str(program_number),
                     str(low), str(high),
                     str(int(element["velocity_low"])), str(int(element["velocity_high"])),
                     str(root), str(fine), "0x0800", sample_id,
@@ -282,6 +305,8 @@ def build_voice_and_sample_maps(
         "sample_record_count": len(sample_rows),
         "sample_ids_referenced": len(used_sample_ids),
         "transport_banks": (len(voices) + BANK_SIZE - 1) // BANK_SIZE,
+        "transport_bank_msb": TRANSPORT_BANK_MSB,
+        "transport_selector_semantics": "private experimental namespace; does not alias CS1x XG factory selectors",
         "missing_wave_groups": 0,
         "missing_descriptor_records": 0,
         "elements_without_key_overlap": 0,
