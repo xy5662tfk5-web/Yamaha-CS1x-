@@ -1,5 +1,6 @@
 from __future__ import annotations
 import importlib.util
+import math
 import pathlib
 import unittest
 
@@ -25,6 +26,10 @@ class Qs300Awm2DirectoryTest(unittest.TestCase):
             row[12], row[14], row[15] = 0x40, 0, 0xFF
             start = M.DESCRIPTOR_BASE + index * 16
             image[start:start + 16] = row
+        for index in range(M.PITCH_CURVE_ENTRIES):
+            word = int(round(2048.0 * math.pow(2.0, -index / 1200.0)))
+            start = M.PITCH_CURVE_BASE + index * 2
+            image[start:start + 2] = word.to_bytes(2, "big")
         return image
 
     def test_directory_counts_and_record_fields(self):
@@ -38,6 +43,24 @@ class Qs300Awm2DirectoryTest(unittest.TestCase):
         self.assertEqual(first["key_low"], 0)
         self.assertEqual(first["key_high"], 0x7F)
         self.assertTrue(first["terminal_range_flag"])
+
+    def test_pitch_curve_matches_rom_fingerprint_and_formula(self):
+        report = M.extract_directory(bytes(self.make_image()))
+        pitch = report["pitch_curve"]
+        self.assertEqual(pitch["status"], "verified QS300 cents-to-mantissa pitch curve")
+        self.assertEqual(pitch["normalized_rom_address"], "0x2D99A")
+        self.assertEqual(pitch["entry_count"], 1201)
+        self.assertEqual(pitch["first_word"], "0x0800")
+        self.assertEqual(pitch["last_word"], "0x0400")
+        self.assertEqual(pitch["unique_word_count"], 999)
+        self.assertEqual(pitch["sha256"], M.PITCH_CURVE_SHA256)
+        self.assertTrue(pitch["verified_all_entries"])
+
+    def test_corrupt_pitch_curve_is_rejected(self):
+        image = self.make_image()
+        image[M.PITCH_CURVE_BASE + 50] ^= 1
+        with self.assertRaisesRegex(M.DirectoryError, "pitch curve table SHA-256 mismatch"):
+            M.extract_directory(bytes(image))
 
     def test_bad_terminal_pointer_is_rejected(self):
         image = self.make_image()
