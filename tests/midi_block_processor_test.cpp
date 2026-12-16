@@ -2641,6 +2641,7 @@ int main() {
     assert(layerEditorBlock.ingressEventsTransferred == 3);
     assert(layerEditorBlock.eventsProcessed == 3);
     assert(layerEditorBlock.rejectedEvents == 0);
+    dataEditorState = realtimePanel.editSnapshot();
     assert(dataEditorState.selectedLayer == 1);
     assert(dataEditorState.parameterOffset == 19);
     assert(dataEditorState.parameterValue ==
