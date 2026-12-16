@@ -279,6 +279,7 @@ int main() {
     assert(!productionSession.ready());
     assert(error.find("hypothesis-only") != std::string::npos);
 
+    {
     // IC21 is explicitly NO_DUMP in a Wave1-only bundle: no fake all-0xFF
     // ROM is created or loaded. The Wave1 address window still renders, but
     // the physical ROM audit must continue to report IC21 as absent.
@@ -311,6 +312,7 @@ int main() {
     assert(!absentIc21MappedSession.ready());
     assert(error.find("unloaded chip") != std::string::npos ||
            error.find("unloaded physical chip") != std::string::npos);
+    }
 
     // A complete bank can live in runtime.ini's existing performance= file.
     // Keep the original single-Performance production rejection above, then
