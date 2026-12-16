@@ -78,7 +78,27 @@ For the normal pointer branch, `0x01F980`:
 
 `0x01F980` also contains a separate initialization path when its R0L argument is zero, and a special `0x72FA3` pointer path that calculates a variable second slot using other coefficient-RAM entries. Those are not called by the two normal group invocations observed in `0x028B34`.
 
-## 5. Actual SWP00 commit mechanism
+## 5. Replaying the statically decoded coefficient arithmetic
+
+The extractor can optionally replay only the arithmetic visible in `0x01FD02` and `0x01F980` for a known post-clamp input value:
+
+```sh
+python3 tools/extract_qs300_meg_effect_parameter_maps.py /path/to/qs300.zip \
+  --parameter-value 127 \
+  --json-out qs300-meg-parameter-127.json
+```
+
+For scalar LUT entry 127 in the supplied QS300 ROM, the base coefficient is `0x0376`. The resulting partial groups are:
+
+| Handler | Group | Four 16-bit coefficient words |
+|---|---|---|
+| E / `0x01FD02` | 1, 2, 3 | `0x033B, 0x033B, 0x0100, 0x03C0` |
+| E / `0x01FD02` | 4 (special) | `0x0376, 0x037F, 0x0100, 0x03C0` |
+| F / `0x01F980` | 1, 2 | `0x0376, 0x0376, 0x00FF, 0x03C0` |
+
+The CLI joins those words to the ROM-derived destination index list, so the output includes each SWP00 constant address. This is **not** full firmware execution: the input is supplied after the `0x028D12` clamp, and it does not emulate the per-part state machine or populate the other MEG coefficient/offset registers.
+
+## 6. Actual SWP00 commit mechanism
 
 The host path has a useful separation:
 
@@ -89,7 +109,7 @@ The host path has a useful separation:
 
 QS300's host-side SWP00 map is `0x200000..0x2007FF`; do not copy that CPU address into the CS1x single-H8 model. The chip-level register offsets remain common, but the host bus adapter is model-specific.
 
-## 6. What this provides—and what remains missing
+## 7. What this provides—and what remains missing
 
 Now mechanically extracted:
 - the 128-value scalar parameter LUT;
@@ -105,7 +125,7 @@ Still not extracted:
 
 Therefore this report is a verified *static parameter-to-coefficient path*, not a ready-to-install native MEG image. The existing CS1x runtime must keep its DumpVerified-only MEG profile guard. QS300 effect codes E/F must not be renamed as CS1x XG effects without a CS1x IC15 or hardware capture.
 
-## 7. Reproduction
+## 8. Reproduction
 
 ```sh
 python3 tools/extract_qs300_meg_effect_parameter_maps.py /path/to/qs300.zip \
