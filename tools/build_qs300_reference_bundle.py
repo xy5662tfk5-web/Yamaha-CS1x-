@@ -693,6 +693,61 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
         "Do not mix this package with an evidence-verified CS1x runtime.\n",
         encoding="utf-8",
     )
+    readme_ru = """YAMAHA CS1x — ЭКСПЕРИМЕНТАЛЬНЫЙ QS300 RUNTIMEBUNDLE
+
+Это cross-model audition bundle: реальный 4-МиБ Wave ROM из MAME QS300 и
+AWM2-каталог, извлечённый из matching SubCPU ROM. Это не заводской CS1x ROM
+и не полная эмуляция QS300.
+
+Содержимое: wave1.bin, samples.psv, voices.psv, 9 банков Performance,
+runtime.ini, wave_windows.psv, ROM/pitch/MEG аудиты и MIDI-файл выбора программ.
+
+ПРОГРАММЫ:
+- 9 банков, 1 152 структурных слота.
+- 1 088 доступных QS300 community voices.
+- 64 хвостовых слота банка 9 помечены недоступными.
+- В Performance: CC0 = индекс банка RuntimeBundle 0..8; Program Change 0..127
+  выбирает слот 1..128. Это экспериментальное расширение, не factory Bank Select.
+- Каждый Performance layer имеет диапазон MIDI 0..127; AWM2 split-зоны сохранены.
+
+LOGIC/AU: закрой Logic, запусти Install-QS300-Experimental-RuntimeBundle.command,
+затем перезапусти Logic. Предыдущий RuntimeBundle будет сохранён в backup.
+STANDALONE: File -> Load Experimental Reference Runtime Bundle... и выбери
+папку, в которой расположен runtime.ini.
+Используй 44,1 кГц.
+
+IC21/Wave ROM2 остаётся NO_DUMP; никакого fake-файла нет. Окно Wave ROM1
+для CS1x и 16-byte voice-control/release профили остаются hypothesis/provisional.
+Pitch LUT QS300 подтверждена, но полный H8 tuning path ещё не перенесён.
+MEG ROM index/effect таблицы приложены для анализа, однако runtime DSP
+coefficients и полный native MEG image не восстановлены. DSP Preview выключен.
+
+Не смешивай этот пакет с evidence-verified CS1x RuntimeBundle.
+Подробности: validation-report.json, qs300-romset-audit.json,
+qs300-meg-rom-table-audit.json и runtime-bundle-validation.json.
+"""
+    (output / "README-RU.txt").write_text(readme_ru, encoding="utf-8")
+
+    if rom_set_audit is not None:
+        (output / "pitch-curve-audit.json").write_text(
+            json.dumps(rom_set_audit["pitch_curve"], indent=2) + "\\n",
+            encoding="utf-8"
+        )
+        meg_audit = {
+            "format": "YAMAHA_QS300_SUBCPU_MEG_ROM_TABLE_AUDIT_V1",
+            "source_rom_set": "MAME qs300.zip",
+            "source_rom": rom_set_audit["regions"]["subcpu"]["loads"][0]["raw_fingerprint"],
+            "meg_register_index_tables": rom_set_audit["meg_register_index_tables"],
+            "meg_effect_parameter_maps": rom_set_audit["meg_effect_parameter_maps"],
+            "runtime_coefficients_extracted": False,
+            "complete_meg_image_extracted": False,
+            "note": "Static ROM lookup/index evidence only; live SubCPU RAM coefficients are not reconstructed."
+        }
+        (output / "qs300-meg-rom-table-audit.json").write_text(
+            json.dumps(meg_audit, indent=2) + "\\n",
+            encoding="utf-8"
+        )
+
     write_macos_installer(output)
     return summary
 
