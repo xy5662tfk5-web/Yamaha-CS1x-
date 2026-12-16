@@ -43,6 +43,10 @@ class Qs300MegEffectParameterMapsTest(unittest.TestCase):
         f = data["effect_handlers"]["F"]
         self.assertEqual(e["selector_byte"], 0x45)
         self.assertEqual(f["selector_byte"], 0x46)
+        self.assertEqual(e["effect_name"], "Rotary Speaker")
+        self.assertEqual(f["effect_name"], "Tremolo")
+        self.assertEqual(e["variation_type_msb"], 0x45)
+        self.assertEqual(f["variation_type_msb"], 0x46)
         self.assertEqual(len(e["register_groups"]), 4)
         self.assertEqual(len(f["register_groups"]), 2)
         self.assertEqual(e["handler"], 0x028AEE)
