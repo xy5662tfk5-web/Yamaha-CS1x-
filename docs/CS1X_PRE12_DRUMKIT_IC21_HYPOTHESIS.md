@@ -49,7 +49,13 @@ QS300's descriptor audit found all 1,141 QS300 sample spans within the 4-MiB com
 
 ## Reproducible test material
 
-A MIDI test file can select MSB 63 / LSB 12, iterate Programs 1–6 and play the documented note range 13–96. The project should retain it as a capture fixture for physical CS1x recordings. It must not be presented as a way to generate IC21 data from MIDI; audio recordings alone are only reference evidence, not a byte-exact mask-ROM dump.
+The project now includes `tools/generate_cs1x_pre12_capture_midi.py` and a regression test. Generate the fixture with:
+
+```sh
+python3 tools/generate_cs1x_pre12_capture_midi.py CS1x-PRE12-DrumKit-IC21-Capture-Test.mid
+```
+
+The resulting MIDI sends MSB 63 / LSB 12, iterates Programs 1–6 and plays notes 13–96 once per kit. It is a capture fixture for physical CS1x recordings. It must not be presented as a way to generate IC21 data from MIDI; audio recordings alone are only reference evidence, not a byte-exact mask-ROM dump.
 
 ## Evidence status
 
