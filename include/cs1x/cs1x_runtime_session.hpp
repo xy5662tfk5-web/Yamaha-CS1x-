@@ -51,6 +51,11 @@ public:
                                          std::string* error = nullptr);
 
     bool ready() const noexcept { return ready_; }
+    // Physical Wave ROM inventory after loading. IC21 may be explicitly
+    // absent (NO_DUMP); it is never silently represented by an all-0xFF file.
+    std::array<WaveRomChipAudit, 2> waveRomAudit() const {
+        return roms_.auditAll();
+    }
     // Optional software DSP audition effects. This is a post-SWP00 preview
     // stage, not an authentic native SWP00 MEG coefficient image.
     void setDspPreview(DspPreviewPreset preset, std::uint8_t wetPercent = 28) noexcept {
