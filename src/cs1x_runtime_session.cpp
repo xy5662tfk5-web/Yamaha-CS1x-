@@ -650,6 +650,9 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
         auto bank = parsePerformanceBank(messages, true);
         std::array<bool, 128> slotPresence{};
         if (bank.complete && bank.performances.size() == 128) {
+            // Migrate only the exact old MU50 XG Bank 0 generator signature.
+            // Genuine CS1x split-key banks fail that signature and stay raw.
+            (void)normalizeLegacyMu50XgBank0PerformanceNoteRanges(bank);
             slotPresence.fill(true);
         } else {
             // Individual factory/user Performance dumps are seven-packet
@@ -727,6 +730,7 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
         auto parsedBank = parsePerformanceBank(messages, true);
         std::array<bool, 128> slotPresence{};
         if (parsedBank.complete && parsedBank.performances.size() == 128) {
+            (void)normalizeLegacyMu50XgBank0PerformanceNoteRanges(parsedBank);
             slotPresence.fill(true);
             parsedPerformanceBanks.push_back(std::move(parsedBank));
             parsedPerformanceBankNames.push_back(performancePath.stem().string());
@@ -974,8 +978,9 @@ bool Cs1xRuntimeSession::loadPerformanceLibraryDirectory(
         }
 
         const auto messages = splitSysEx(bytes);
-        const auto parsedBank = parsePerformanceBank(messages, true);
+        auto parsedBank = parsePerformanceBank(messages, true);
         if (parsedBank.complete && parsedBank.performances.size() == 128) {
+            (void)normalizeLegacyMu50XgBank0PerformanceNoteRanges(parsedBank);
             RuntimePerformanceBank bank;
             bank.name = bankName;
             bank.slotPresent.fill(true);
