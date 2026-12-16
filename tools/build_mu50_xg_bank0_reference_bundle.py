@@ -142,6 +142,12 @@ def performance_bank(voices,bank0):
         for layer in range(4):
             data=[0x40]*0x29
             data[0:8]=[0,0,slot if layer==0 else 0,1,0x40,0x08,0,0x64]
+            # PerformanceLayer noteLimitLow/high are payload bytes 11/12.
+            # The generic 0x40 fill used to leave both at MIDI note 64,
+            # which made every generated program respond to exactly one key.
+            # XG Bank 0 audition layers must span the full MIDI keyboard.
+            data[11]=0
+            data[12]=127
             data[22]=1 if layer==0 else 0
             data[27:32]=[1,0x7f,0x40,0x40,3]
             data[35]=0x40; data[40]=0x40
