@@ -67,7 +67,7 @@ class Qs300MegEffectParameterMapsTest(unittest.TestCase):
             M.extract(bytes(image))
 
         image = bytearray(self.make_image())
-        pos = M.SCALAR_LUT_ADDRESS + 10 * 2
+        pos = M.SCALAR_LUT_ADDRESS + 127 * 2
         image[pos:pos + 2] = (0x0400).to_bytes(2, "big")
         with self.assertRaisesRegex(ValueError, "10-bit"):
             M.extract(bytes(image))
