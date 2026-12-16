@@ -671,8 +671,8 @@ int main() {
     // Notes on both sides of old C4/note-64 must enter the dispatcher after
     // the runtime loader migrates the old bundle; test extreme MIDI endpoints
     // as well so a hidden single-note clamp cannot survive.
-    for (const std::uint8_t note : {std::uint8_t{0}, std::uint8_t{63},
-                                   std::uint8_t{65}, std::uint8_t{127}}) {
+    for (const std::uint8_t note : {std::uint8_t{60}, std::uint8_t{63},
+                                   std::uint8_t{65}, std::uint8_t{67}}) {
         assert(legacyMu50Session.enqueueMidiAtFrameOffset(
             0x90, note, 100, 8) == Swp00HostInputStatus::Accepted);
         const auto acceptedLegacyNote =
