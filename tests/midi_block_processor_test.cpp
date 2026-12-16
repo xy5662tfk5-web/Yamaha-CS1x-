@@ -2569,6 +2569,23 @@ int main() {
            sceneSnapshot.knobValues[0] < 96);
     assert(scenePerformance.layers[0].ampEgAttackRaw == 80);
 
+    // Returning to Live clears the scene latch. CC1 is then explicitly
+    // rejected until normal Performance Mod Wheel transfer curves exist;
+    // it must not mutate the inactive XG Multi state.
+    assert(scenePanel.queuePanelControl(sceneIngress, 96, "scene", 2));
+    assert(scenePanel.queuePanelModulation(sceneIngress, 104, 80));
+    std::array<float, 32> liveSceneLeft{};
+    std::array<float, 32> liveSceneRight{};
+    const auto liveSceneBlock = renderSwp00RealtimePanelMidiBlock(
+        *realtimeSwp, realtimeDispatcher, sceneIngress, sceneTimeline,
+        scenePerformance, scenePanel, 96, liveSceneLeft.data(),
+        liveSceneRight.data(), liveSceneLeft.size(), true);
+    assert(liveSceneBlock.status == Swp00MidiBlockStatus::Rendered);
+    assert(liveSceneBlock.eventsProcessed == 2);
+    assert(liveSceneBlock.rejectedEvents == 1);
+    assert(!scenePanel.sceneLocked());
+    assert(scenePerformance.layers[0].ampEgAttackRaw == 64);
+
     // If the audio timeline is full, the consumer leaves the next ingress
     // packet untouched for a later block instead of dropping it.
     Swp00MidiEventSpscQueue backpressureIngress;

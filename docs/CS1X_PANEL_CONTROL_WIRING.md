@@ -106,7 +106,6 @@ The shared UI's Mod Wheel sends the same CC1 stream as a physical MIDI device,
 so both paths use the same morph implementation.
 
 The Live button clears the scene lock. The CC1 scene-morph path is therefore
-only active while Scene 1/2 is selected; it is not used to invent a normal
-Mod Wheel-to-LFO/filter transfer in Live mode. Those ordinary Performance
-modulation destinations remain evidence-gated until their CS1x-to-SWP00 control
-curves are recovered.
+only active while Scene 1/2 is selected. In Live Performance mode, CC1 is
+explicitly rejected until the ordinary Mod Wheel-to-LFO/filter transfer
+destinations are recovered; it does not mutate hidden Multi Part state.
