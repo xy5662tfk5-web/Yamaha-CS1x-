@@ -2468,6 +2468,7 @@ int main() {
     auto realtimePerformance = performance();
     realtimePerformance.common.knobValues.fill(0x40);
     realtimePerformance.layers[0].ampEgAttackRaw = 0x40;
+    realtimePerformance.layers[1].ampEgAttackRaw = 64;
     MultiModeState realtimePanelMulti;
     Cs1xPanelBinding realtimePanel(realtimePerformance, realtimePanelMulti);
     std::array<float, 32> realtimeLeft{};
@@ -2644,10 +2645,10 @@ int main() {
     dataEditorState = realtimePanel.editSnapshot();
     assert(dataEditorState.selectedLayer == 1);
     assert(dataEditorState.parameterOffset == 19);
-    assert(dataEditorState.parameterValue ==
-           static_cast<std::uint8_t>(layerTwoRawAttackBefore - 2));
-    assert(realtimePerformance.layers[1].ampEgAttackRaw ==
-           static_cast<std::uint8_t>(layerTwoRawAttackBefore - 2 + 16));
+    assert(layerTwoRawAttackBefore == 64);
+    assert(dataEditorState.parameterValue == 62);
+    assert(realtimePerformance.layers[1].ampEgAttackRaw == 78);
+    assert(realtimePerformance.layers[1].raw[19] == 62);
     assert(realtimePerformance.layers[0].ampEgAttackRaw == 80);
 
     // If the audio timeline is full, the consumer leaves the next ingress
