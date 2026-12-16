@@ -280,6 +280,8 @@ if(CS1X_BUILD_AU)
     add_library(CS1xAUView MODULE plugin/CS1xAUView.mm)
     set_target_properties(CS1xAUView PROPERTIES PREFIX "" SUFFIX ""
         OUTPUT_NAME "CS1xAUView" OSX_ARCHITECTURES "${CMAKE_OSX_ARCHITECTURES}")
+    target_include_directories(CS1xAUView PRIVATE include)
+    target_compile_features(CS1xAUView PRIVATE cxx_std_23)
     target_link_libraries(CS1xAUView PRIVATE
         "${APPKIT_FRAMEWORK}" "${WEBKIT_FRAMEWORK}" "${QUARTZCORE_FRAMEWORK}"
         "${AUDIOTOOLBOX_FRAMEWORK}" "${AUDIOUNIT_FRAMEWORK}")
