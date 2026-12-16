@@ -40,7 +40,7 @@ The QS300 voice descriptors still come from QS300 SubCPU firmware. Only the soun
 
 ## Important separation: host register map versus internal Wave ROM
 
-MAME maps the QS300 SubCPU SWP00 register aperture at host address `0x200000–0x2007FF`. MU50 and the WaveBlaster boards map their host SWP00 register aperture at `0x400000–0x4007FF`. These are host-CPU bus addresses for register access.
+MAME maps the QS300 SubCPU SWP00 register aperture at host address `0x200000–0x2007FF`. MU50, MU10 and the DB50XG/DB60XG WaveBlaster boards map their host SWP00 register aperture at `0x400000–0x4007FF`. These are host-CPU bus addresses for register access.
 
 Separately, the SWP00 device consumes the 4-MiB ROM region through its internal 24-bit address / 8-bit data sample bus. Do not mistake the QS300 host register base `0x200000` for the sample ROM base. The RuntimeBundle's single `wave1` entry describes the logical SWP00 Wave ROM image; its CS1x physical CE/address decode still remains hypothesis-only.
 
