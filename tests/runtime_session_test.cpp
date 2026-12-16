@@ -132,6 +132,19 @@ std::vector<std::uint8_t> makePerformanceSysEx(
         data[31] = 0x03;
         data[35] = 0x40;
         data[40] = 0x40;
+        if (legacyMu50Template) {
+            // Match the exact old generator template (all unspecified layer
+            // fields remained at the generic 0x40 fill value).
+            for (std::size_t offset = 13; offset <= 21; ++offset)
+                data[offset] = 0x40;
+            for (std::size_t offset = 23; offset <= 26; ++offset)
+                data[offset] = 0x40;
+            data[29] = 0x40;
+            data[30] = 0x40;
+            data[31] = 0x03;
+            for (std::size_t offset = 32; offset <= 40; ++offset)
+                data[offset] = 0x40;
+        }
         if (page == 0x70) {
             append(makePacket(0x29, static_cast<std::uint8_t>(0x71 + layer),
                               slot, 0x00, data));
