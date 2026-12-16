@@ -44,8 +44,6 @@ jobs:
         run: python3 -m unittest discover -s tools -p 'test_extract_qs300_meg_tables.py' -v
       - name: Test QS300 effect parameter to MEG coefficient map extractor
         run: python3 -m unittest discover -s tools -p 'test_extract_qs300_meg_effect_parameter_maps.py' -v
-      - name: Test QS300 effect parameter to MEG coefficient map extractor
-        run: python3 -m unittest discover -s tools -p 'test_extract_qs300_meg_effect_parameter_maps.py' -v
       - name: Test QS300 SubCPU AWM2 directory extractor
         run: python3 -m unittest discover -s tools -p 'test_extract_qs300_awm2_tables.py' -v
       - name: Test QS300 Voice SysEx importer
