@@ -353,6 +353,57 @@ bool normalizeLegacyMu50XgBank0PerformanceNoteRanges(PerformanceBank& bank) {
         if (performance.addressPage != 0x70 || performance.slot != slot)
             return false;
 
+        // Also require the common/effect/control blocks produced by that
+        // generator. This avoids ever "repairing" a real CS1x bank merely
+        // because it happens to contain a narrow-key layer.
+        const auto findPacket = [&source, slot](
+            std::uint8_t address, std::uint8_t count) -> const SysExMessage* {
+            for (const auto& message : source.messages) {
+                const auto& bytes = message.bytes;
+                if (bytes.size() == static_cast<std::size_t>(count) + 11 &&
+                    bytes[0] == 0xf0 && bytes[1] == 0x43 &&
+                    bytes[3] == 0x4b && bytes[5] == count &&
+                    bytes[6] == 0x70 && bytes[7] == slot &&
+                    bytes[8] == address && bytes.back() == 0xf7)
+                    return &message;
+            }
+            return nullptr;
+        };
+        const auto* common = findPacket(0x00, 0x2e);
+        const auto* effects = findPacket(0x30, 0x15);
+        const auto* controls = findPacket(0x50, 0x09);
+        if (!common || !effects || !controls)
+            return false;
+        const auto& commonBytes = common->bytes;
+        if (commonBytes[9 + 8] != 0x12 ||
+            commonBytes[9 + 9] != 0x64 ||
+            !std::all_of(commonBytes.begin() + 9 + 10,
+                         commonBytes.begin() + 9 + 41,
+                         [](std::uint8_t value) { return value == 0x40; }) ||
+            commonBytes[9 + 41] != 0x00 ||
+            commonBytes[9 + 42] != 0x65 ||
+            commonBytes[9 + 43] != 0x09 ||
+            commonBytes[9 + 44] != 0x07 ||
+            commonBytes[9 + 45] != 0x01)
+            return false;
+        const auto& effectBytes = effects->bytes;
+        const std::array<std::uint8_t, 21> expectedEffects{{
+            0x01, 0x00, 0x41, 0x00, 0x05, 0x00,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x40, 0x30
+        }};
+        if (!std::equal(expectedEffects.begin(), expectedEffects.end(),
+                        effectBytes.begin() + 9))
+            return false;
+        const auto& controlBytes = controls->bytes;
+        const std::array<std::uint8_t, 9> expectedControls{{
+            0x40, 0x0a, 0x00, 0x42, 0x40, 0x40, 0x40, 0x01, 0x32
+        }};
+        if (!std::equal(expectedControls.begin(), expectedControls.end(),
+                        controlBytes.begin() + 9))
+            return false;
+
         for (std::size_t layerIndex = 0; layerIndex < performance.layers.size();
              ++layerIndex) {
             const auto& layer = performance.layers[layerIndex];
