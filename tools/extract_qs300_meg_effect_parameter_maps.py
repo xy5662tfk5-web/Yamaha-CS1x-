@@ -180,7 +180,7 @@ def calculate_wet_dry_lut_pair(lut: list[int], parameter_value: int) -> tuple[in
         raise ValueError("wet/dry LUT must contain exactly 129 words")
     if not 0 <= parameter_value <= 0x7F:
         raise ValueError("wet/dry value must be in 0..127")
-    return lut[0x80 - parameter_value], lut[parameter_value]
+    return lut[parameter_value], lut[0x80 - parameter_value]
 
 def extract(image: bytes, source: dict | None = None,
             parameter_value: int | None = None,
