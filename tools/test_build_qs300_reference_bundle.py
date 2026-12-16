@@ -145,7 +145,11 @@ class Qs300ReferenceBundleTest(unittest.TestCase):
             ]}]}
             with (
                 patch.object(MODULE, "load_wave_rom_pair",
-                             return_value=(rom, {"crc32": "00000000"})),
+                             return_value=(rom, {
+                                 "crc32": "00000000",
+                                 "layout_id": "qs300_eos_b900",
+                                 "members": ["xq057c0.ic10", "xq058c0.ic11"],
+                             })),
                 patch.object(MODULE, "build_sample_map",
                              return_value=("# sample map fixture\n", sample_report)),
             ):
