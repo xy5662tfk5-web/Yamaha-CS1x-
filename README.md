@@ -10,6 +10,12 @@ The Intel AUv2 and Standalone targets passed the [2026-12-15 macOS CI run](https
 
 The original CS1x sound path still requires a verified IC15 Main ROM, direct physical IC20/IC21 Wave ROM reads, the DM-board WAVE ROW address/chip-select trace, factory PRE AWM2 element/sample descriptors, calibrated pitch/register profiles, and real-instrument audio comparison. A same-part-number MU50/MU10 Wave ROM is a reference candidate only. See [current development status](docs/CS1X_DEVELOPMENT_STATUS.md) and [CS1x fidelity requirements](docs/CS1X_FIDELITY_REQUIREMENTS.md).
 
+## MAME SWP00 Wave ROM variants
+
+The QS300 RuntimeBundle builder now recognizes all MAME SWP00 4-MiB sound-ROM layouts: QS300/EOS B900 (two ICs), MU50 (two ICs), DB50XG/DB60XG (two ICs), and MU10 (one combined 4-MiB IC). Exact per-chip and full-region CRC/SHA checks make each supported input produce the same canonical 4-MiB waveform image. The ROM source does not change the model-specific CPU, host register map, voice parameters or CS1x board wiring. Wave ROM2/IC21 remains `NO_DUMP`, never an all-0xFF placeholder. See [MAME SWP00 Wave ROM variants](docs/MAME_SWP00_WAVE_ROM_VARIANTS.md).
+
+Using the supplied `qs300.zip` and `qs300Voices.zip`, a local QS300/MAME reference package has been generated with 1,088 community voices, 2,213 active elements, 1,141 AWM2 descriptors, 1,481 Address-Offset sample records, 12,167 zones and nine 128-slot transport banks. Its ROM1 is the MAME QS300 `xq057c0.ic10 + xq058c0.ic11` concatenation (4 MiB, CRC32 `4261C0BC`). Structural checks confirm all zone-to-sample references and ROM sample spans. This is a cross-model diagnostic bundle, not a verified CS1x factory bank.
+
 ## Uploaded reference archive audit
 
 The supplied `mu50.zip` contains a two-chip SWP00 waveform image whose ordered concatenation matches the MAME MU10 `xr709a0.ic11` reference by CRC32 and SHA-1. The comparison and the Google architecture fact-check are documented in [Uploaded Archives and Architecture Audit](docs/CS1X_UPLOADED_ARCHIVES_AND_ARCHITECTURE_AUDIT.md). The derived data remains a reference candidate, not a direct dump of a physical CS1x IC20. The supplied `CS1xEdit.zip` contains editor software/help only, and `mulcd.zip` is an LCD device archive.
