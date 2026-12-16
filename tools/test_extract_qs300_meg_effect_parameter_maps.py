@@ -25,6 +25,30 @@ class Qs300MegEffectParameterMapsTest(unittest.TestCase):
             start = list(M.EFFECT_GROUPS).index(name) * 4
             image[address:address + 4] = bytes([0x72 + start, 0x71 + start,
                                                  0x6F + start, 0x73 + start])
+        for address, value in zip(M.LFO_DEPTH_INDEX_ADDRESSES,
+                                  [0x75, 0x85, 0x95, 0xA5]):
+            image[address] = value
+        for address, value in zip(M.PM_DEPTH_INDEX_ADDRESSES, [0xAF, 0xAB]):
+            image[address] = value
+        image[M.PHASE_OFFSET_INDEX_ADDRESS:M.PHASE_OFFSET_INDEX_ADDRESS + 10] = bytes(
+            [0x3A, 0x28, 0x29, 0x33, 0x34, 0x3B, 0x2D, 0x2E, 0x38, 0x39])
+        for address, values in (
+            (M.EQ_SOURCE_GROUPS["low_band"], [0x7F, 0x7E, 0x80]),
+            (M.EQ_SOURCE_GROUPS["high_band"], [0xA8, 0xA7, 0xA9]),
+            (M.EQ_DESTINATION_GROUPS["low_band"], [0x99, 0x98, 0x9A]),
+            (M.EQ_DESTINATION_GROUPS["high_band"], [0x9C, 0x9B, 0x9D]),
+        ):
+            image[address:address + 3] = bytes(values)
+        for i in range(M.PHASE_DIFF_LUT_COUNT):
+            value = i
+            pos = M.PHASE_DIFF_LUT_ADDRESS + 2 * i
+            image[pos:pos + 2] = value.to_bytes(2, "big")
+        for i in range(M.WET_DRY_LUT_COUNT):
+            value = i * 4
+            pos = M.WET_DRY_LUT_ADDRESS + 2 * i
+            image[pos:pos + 2] = value.to_bytes(2, "big")
+        image[M.WET_DRY_REGISTER_INDEX_ADDRESS:M.WET_DRY_REGISTER_INDEX_ADDRESS + 6] = bytes(
+            [0xB2, 0xB4, 0xB5, 0xB8, 0xB9, 0xBB])
         return bytes(image)
 
     def test_scalar_lut_has_128_words_and_index_0x77(self):
@@ -113,6 +137,40 @@ class Qs300MegEffectParameterMapsTest(unittest.TestCase):
     def test_partial_calculator_rejects_out_of_range_input(self):
         with self.assertRaisesRegex(ValueError, "0..127"):
             M.calculate_coefficient_groups([0] * 128, 128)
+
+    def test_variation_parameter_register_paths(self):
+        data = M.extract(self.make_image())
+        paths = data["variation_parameter_paths"]
+        self.assertEqual(paths["parameter_2_lfo_or_am_depth"]["register_indices"],
+                         [0x75, 0x85, 0x95, 0xA5])
+        self.assertEqual(paths["parameter_3_pm_depth"]["register_indices"],
+                         [0xAF, 0xAB])
+        self.assertEqual(paths["parameter_4_phase_or_offset"]["offset_register_indices"],
+                         [0x3A, 0x28, 0x29, 0x33, 0x34,
+                          0x3B, 0x2D, 0x2E, 0x38, 0x39])
+        self.assertEqual(paths["parameters_6_7_eq_low_band"]["destination_register_indices"],
+                         [0x99, 0x98, 0x9A])
+        self.assertEqual(paths["parameters_8_9_eq_high_band"]["destination_register_indices"],
+                         [0x9C, 0x9B, 0x9D])
+        self.assertEqual(paths["parameter_10_wet_dry"]["register_indices"],
+                         [0xB2, 0xB4, 0xB5, 0xB8, 0xB9, 0xBB])
+
+    def test_lfo_am_depth_and_tremolo_pm_depth_calculators(self):
+        self.assertEqual(M.calculate_lfo_depth_word(0), 0)
+        self.assertEqual(M.calculate_lfo_depth_word(64), 64)
+        self.assertEqual(M.calculate_lfo_depth_word(127), 128)
+        self.assertEqual(M.calculate_pm_depth_word(0), 0x020C)
+        self.assertEqual(M.calculate_pm_depth_word(64), 0x0000)
+        self.assertEqual(M.calculate_pm_depth_word(127), 0x01EC)
+
+    def test_phase_diff_and_wet_dry_lut_helpers(self):
+        self.assertEqual(M.calculate_phase_diff_scale(0), 0)
+        self.assertEqual(M.calculate_phase_diff_scale(0x01F4),
+                         (0x01F4 * 0x468F) >> 12)
+        wet_lut = [i * 4 for i in range(M.WET_DRY_LUT_COUNT)]
+        direct, complement = M.calculate_wet_dry_lut_pair(wet_lut, 32)
+        self.assertEqual(direct, wet_lut[32])
+        self.assertEqual(complement, wet_lut[96])
 
     def test_wrong_rom_size_or_scalar_slot_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "normalized QS300 ROM"):
