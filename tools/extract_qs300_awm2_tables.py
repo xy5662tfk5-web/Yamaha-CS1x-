@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import pathlib
 import zipfile
 import zlib
@@ -24,6 +25,10 @@ WAVE_GROUP_COUNT = 246
 POINTER_COUNT = WAVE_GROUP_COUNT + 1
 DESCRIPTOR_COUNT = 1141
 DESCRIPTOR_BYTES = DESCRIPTOR_COUNT * 16
+PITCH_CURVE_BASE = 0x2D99A
+PITCH_CURVE_ENTRIES = 1201
+PITCH_CURVE_BYTES = PITCH_CURVE_ENTRIES * 2
+PITCH_CURVE_SHA256 = "827a7952c5ae7f22cdcd0c6e2c8ee6be13ad1ca68014796f257d8d1a4a60cac8"
 MU50_MEMBER = "xr174c0.ic7"
 MU50_ROM_SIZE = 0x80000
 MU50_ROM_CRC32 = 0x902520A4
@@ -98,6 +103,65 @@ def u16be(data: bytes, offset: int) -> int:
     return (data[offset] << 8) | data[offset + 1]
 
 
+def extract_pitch_curve(image: bytes) -> dict:
+    """Verify the QS300 SubCPU's cents-to-mantissa lookup against its exact formula."""
+    end = PITCH_CURVE_BASE + PITCH_CURVE_BYTES
+    if len(image) != ROM_SIZE or end > len(image):
+        raise DirectoryError("QS300 pitch curve table exceeds the normalized SubCPU ROM")
+
+    raw = image[PITCH_CURVE_BASE:end]
+    actual_sha256 = hashlib.sha256(raw).hexdigest()
+    if actual_sha256 != PITCH_CURVE_SHA256:
+        raise DirectoryError(
+            "QS300 pitch curve table SHA-256 mismatch: "
+            f"expected {PITCH_CURVE_SHA256}, got {actual_sha256}"
+        )
+
+    values = [
+        u16be(raw, index * 2)
+        for index in range(PITCH_CURVE_ENTRIES)
+    ]
+    mismatches = []
+    for index, value in enumerate(values):
+        expected = int(round(2048.0 * math.pow(2.0, -index / 1200.0)))
+        if value != expected:
+            mismatches.append({
+                "index_cents": index,
+                "rom_word": f"0x{value:04X}",
+                "formula_word": f"0x{expected:04X}",
+            })
+            if len(mismatches) >= 8:
+                break
+    if mismatches:
+        raise DirectoryError(
+            "QS300 pitch curve table does not match the decoded 1200-cent formula: "
+            + json.dumps(mismatches)
+        )
+
+    return {
+        "status": "verified QS300 cents-to-mantissa pitch curve",
+        "source": "QS300 SubCPU xq056e0.ic09 normalized ROM",
+        "normalized_rom_address": f"0x{PITCH_CURVE_BASE:05X}",
+        "entry_count": PITCH_CURVE_ENTRIES,
+        "entry_width_bytes": 2,
+        "byte_length": PITCH_CURVE_BYTES,
+        "byte_order": "big-endian 16-bit words",
+        "first_word": f"0x{values[0]:04X}",
+        "last_word": f"0x{values[-1]:04X}",
+        "unique_word_count": len(set(values)),
+        "minimum_word": f"0x{min(values):04X}",
+        "maximum_word": f"0x{max(values):04X}",
+        "sha256": actual_sha256,
+        "formula": "round(2048 * 2 ** (-cents / 1200))",
+        "verified_all_entries": True,
+        "scope": (
+            "The fractional-octave mantissa LUT is verified. Model-specific "
+            "voice/part tuning accumulation, exponent normalization branches "
+            "and positive-octave bounds in H8 routine 0x009B14 remain separate."
+        ),
+    }
+
+
 def extract_directory(image: bytes) -> dict:
     if len(image) != ROM_SIZE:
         raise DirectoryError("Normalized QS300 SubCPU image has the wrong size")
@@ -169,6 +233,7 @@ def extract_directory(image: bytes) -> dict:
             "descriptor_table": digest(descriptor_table),
             "wave_number_pointer_table": digest(pointer_table),
         },
+        "pitch_curve": extract_pitch_curve(image),
         "wave_groups": groups,
     }
 
