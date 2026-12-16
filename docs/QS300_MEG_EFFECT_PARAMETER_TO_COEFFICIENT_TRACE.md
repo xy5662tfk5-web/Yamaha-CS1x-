@@ -6,18 +6,22 @@ This is a QS300 host-firmware path. It is not the CS1x IC15 firmware and is not 
 
 ## 1. High-level dispatch into the parameter handlers
 
-Two QS300 effect-state dispatchers use an effect selector byte stored in a part/state record:
+The part/effect update path begins at `0x02886A`. It reads the current effect-state pointer from RAM `0x60FDB2`, selects a part parameter record from the base `0x60C5AE` using a `0x120`-byte stride, and passes it through the effect-state updater at `0x028DAC`.
+
+The two effect-slot dispatchers use selector bytes stored in that part/state record:
 
 | State record | Selector byte | Shared parameter workspace |
 |---|---:|---:|
 | Effect slot A | `ER5 + 0x2A` | `0x6002A4` |
 | Effect slot B | `ER5 + 0x12` | `0x6002A4` |
 
+The depth target helper at `0x0289F4` calculates a target from record bytes `ER5+0x46..0x4A` and global working bytes `0x600364..0x600368`, then stores the target at `0x600371`. The dispatchers at `0x0288C0` and `0x02895A` move the current value in `0x600370` one step toward that target on each update. The current smoothed byte is then used as the input value for the selected effect handler.
+
 At `0x0288FE` and `0x028998`, selector byte `0x45` ('E') branches to `0x028AEE`. At `0x028916` and `0x0289B0`, selector byte `0x46` ('F') branches to `0x028B34`. The ASCII interpretation is only a readable rendering of the raw selector bytes; no Yamaha algorithm name is inferred.
 
 Both handlers:
 1. read workspace byte `0x6002A5`;
-2. combine it with the current smoothed value at `0x600370` using `0x028D12`, which clamps the signed sum to 0..127;
+2. add it to the current smoothed value at `0x600370` using `0x028D12`, which clamps the signed sum to 0..127;
 3. call `0x01F56E` with the ROM table pointer `0x72F71`;
 4. then prepare and commit algorithm-specific MEG constant groups.
 
