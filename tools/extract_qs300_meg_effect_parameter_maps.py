@@ -28,6 +28,24 @@ EFFECT_GROUPS = {
 }
 GROUP_WIDTH = 4
 
+LFO_DEPTH_INDEX_ADDRESSES = [0x72F86, 0x72F89, 0x72F8C, 0x72F8E]
+PM_DEPTH_INDEX_ADDRESSES = [0x73057, 0x73056]
+PHASE_DIFF_LUT_ADDRESS = 0x6F0FE
+PHASE_DIFF_LUT_COUNT = 128
+PHASE_OFFSET_INDEX_ADDRESS = 0x7308B
+EQ_SOURCE_GROUPS = {
+    "low_band": 0x72F34,
+    "high_band": 0x72F37,
+}
+EQ_DESTINATION_GROUPS = {
+    "low_band": 0x72F3A,
+    "high_band": 0x72F3D,
+}
+WET_DRY_LUT_ADDRESS = 0x6EEFA
+WET_DRY_LUT_COUNT = 129
+WET_DRY_REGISTER_INDEX_ADDRESS = 0x730A4
+WET_DRY_REGISTER_COUNT = 6
+
 EFFECT_HANDLERS = {
     "E": {
         "selector_byte": 0x45,
@@ -139,6 +157,24 @@ def calculate_coefficient_groups(lut: list[int], parameter_value: int) -> dict:
         "complete_meg_image": False,
     }
 
+def calculate_lfo_depth_word(parameter_value: int) -> int:
+    if not 0 <= parameter_value <= 0x7F:
+        raise ValueError("LFO/AM depth value must be in 0..127")
+    return ((parameter_value * 0x80) // 0x7F) & 0x03FF
+
+def calculate_pm_depth_word(parameter_value: int) -> int:
+    if not 0 <= parameter_value <= 0x7F:
+        raise ValueError("PM depth value must be in 0..127")
+    delta = (parameter_value - 0x40) & 0xFFFF
+    product_low = (delta * 0x007D) & 0xFFFF
+    signed_low = product_low if product_low < 0x8000 else product_low - 0x10000
+    return (signed_low >> 4) & 0x03FF
+
+def calculate_phase_diff_scale(lookup_word: int) -> int:
+    if not 0 <= lookup_word <= 0xFFFF:
+        raise ValueError("phase-difference LUT word must be 16-bit")
+    return (lookup_word * 0x468F >> 12) & 0xFFFF
+
 def extract(image: bytes, source: dict | None = None,
             parameter_value: int | None = None) -> dict:
     if len(image) != ROM_SIZE:
@@ -170,6 +206,31 @@ def extract(image: bytes, source: dict | None = None,
             "rom_address": f"0x{address:05X}",
             "register_indices": indices,
             "swp00_constant_addresses": [f"0x{0x200 + 2 * index:03X}" for index in indices],
+        }
+
+    depth_register_indices = [image[address] for address in LFO_DEPTH_INDEX_ADDRESSES]
+    pm_depth_register_indices = [image[address] for address in PM_DEPTH_INDEX_ADDRESSES]
+    phase_lut = read_words_be(image, PHASE_DIFF_LUT_ADDRESS, PHASE_DIFF_LUT_COUNT)
+    wet_dry_lut = read_words_be(image, WET_DRY_LUT_ADDRESS, WET_DRY_LUT_COUNT)
+    wet_dry_indices = list(image[WET_DRY_REGISTER_INDEX_ADDRESS:
+                                 WET_DRY_REGISTER_INDEX_ADDRESS + WET_DRY_REGISTER_COUNT])
+    phase_offset_indices = list(image[PHASE_OFFSET_INDEX_ADDRESS:
+                                      PHASE_OFFSET_INDEX_ADDRESS + 10])
+    eq_groups = {}
+    for name, source_address in EQ_SOURCE_GROUPS.items():
+        destination_address = EQ_DESTINATION_GROUPS[name]
+        source_indices = list(image[source_address:source_address + 3])
+        destination_indices = list(image[destination_address:destination_address + 3])
+        eq_groups[name] = {
+            "converter_source_table_address": f"0x{source_address:05X}",
+            "converter_source_bytes": source_indices,
+            "destination_table_address": f"0x{destination_address:05X}",
+            "destination_register_indices": destination_indices,
+            "destination_swp00_constant_addresses": [
+                f"0x{0x200 + 2 * index:03X}" for index in destination_indices
+            ],
+            "converter": "0x01BEBC",
+            "commit_helper": "0x01FE62",
         }
 
     handlers = {}
@@ -214,6 +275,91 @@ def extract(image: bytes, source: dict | None = None,
             "swp00_constant_address": f"0x{0x200 + 2 * scalar_slot:03X}",
         },
         "coefficient_register_groups": groups,
+        "variation_parameter_paths": {
+            "parameter_1_lfo_frequency": {
+                "workspace_word_address": "0x6002A4",
+                "input_byte_address": "0x6002A5",
+                "converter": "0x01F52E",
+                "lookup_table_address": f"0x{SCALAR_LUT_ADDRESS:05X}",
+                "destination_register_index": scalar_slot,
+            },
+            "parameter_2_lfo_or_am_depth": {
+                "rotary_speaker_name": "LFO Depth",
+                "tremolo_name": "AM Depth",
+                "workspace_word_address": "0x6002A6",
+                "input_byte_address": "0x6002A7",
+                "converter": "0x01F5FE",
+                "formula": "floor(parameter * 0x80 / 0x7F)",
+                "register_indices": depth_register_indices,
+                "swp00_constant_addresses": [
+                    f"0x{0x200 + 2 * index:03X}" for index in depth_register_indices
+                ],
+                "rom_index_table_addresses": [f"0x{x:05X}" for x in LFO_DEPTH_INDEX_ADDRESSES],
+            },
+            "parameter_3_pm_depth": {
+                "effect": "Tremolo",
+                "workspace_word_address": "0x6002A8",
+                "converter": "0x01BCFE",
+                "formula": "((int16((parameter - 0x40) * 0x7D) >> 4) & 0x03FF)",
+                "register_indices": pm_depth_register_indices,
+                "swp00_constant_addresses": [
+                    f"0x{0x200 + 2 * index:03X}" for index in pm_depth_register_indices
+                ],
+            },
+            "parameter_4_phase_or_offset": {
+                "workspace_word_address": "0x6002AA",
+                "lookup_table_address": f"0x{PHASE_DIFF_LUT_ADDRESS:05X}",
+                "lookup_table_entry_count": len(phase_lut),
+                "converter": "0x01BD76",
+                "formula": "(phase_lut[value] * 0x468F) >> 12",
+                "offset_index_table_address": f"0x{PHASE_OFFSET_INDEX_ADDRESS:05X}",
+                "offset_register_indices": phase_offset_indices,
+                "offset_register_groups": {
+                    "base_1": phase_offset_indices[0],
+                    "group_1": phase_offset_indices[1:5],
+                    "base_2": phase_offset_indices[5],
+                    "group_2": phase_offset_indices[6:10],
+                },
+            },
+            "parameters_6_7_eq_low_band": eq_groups["low_band"],
+            "parameters_8_9_eq_high_band": eq_groups["high_band"],
+            "parameter_10_wet_dry": {
+                "workspace_word_address": "0x6002B6",
+                "converter": "0x02569A",
+                "lookup_table_address": f"0x{WET_DRY_LUT_ADDRESS:05X}",
+                "lookup_table_entry_count": len(wet_dry_lut),
+                "register_index_table_address": f"0x{WET_DRY_REGISTER_INDEX_ADDRESS:05X}",
+                "register_indices": wet_dry_indices,
+                "swp00_constant_addresses": [
+                    f"0x{0x200 + 2 * index:03X}" for index in wet_dry_indices
+                ],
+            },
+            "parameter_15_input_mode": {
+                "workspace_word_address": "0x6002C0",
+                "paired_converter": "0x02569A",
+                "notes": ["Selects a branch inside the wet/dry/output-mode setup."]
+            },
+            "tremolo_parameter_14_phase_difference": {
+                "converter": "0x01BEBC",
+                "input_workspace_addresses": ["0x6002A6", "0x6002A9"],
+                "converter_selector": "R0H=0x0E",
+                "status": "static call path identified; complete arithmetic not yet isolated",
+            },
+        },
+        "phase_difference_lut": {
+            "rom_address": f"0x{PHASE_DIFF_LUT_ADDRESS:05X}",
+            "entry_count": len(phase_lut),
+            "values": phase_lut,
+            "min": min(phase_lut),
+            "max": max(phase_lut),
+            "monotonic": all(a <= b for a, b in zip(phase_lut, phase_lut[1:])),
+        },
+        "wet_dry_lut": {
+            "rom_address": f"0x{WET_DRY_LUT_ADDRESS:05X}",
+            "entry_count": len(wet_dry_lut),
+            "values": wet_dry_lut,
+            "register_indices": wet_dry_indices,
+        },
         "effect_handlers": handlers,
         "call_path": CALL_PATH,
         "runtime_values_extracted": False,
