@@ -95,6 +95,21 @@ The load sequence is:
 
 The native AU and Standalone wrappers use the same `Cs1xRuntimeSession` renderer. The Standalone's **Load Verified Runtime Bundle…** path calls the strict policy (`allowHypothesis=false`), while its separately labelled experimental reference menu explicitly opts into `allowHypothesis=true`. The AU loads the bundle from its standard location during `Initialize()` with the experimental policy enabled so a user-installed cross-model reference package can be auditioned; its factory-preset labels include **HYPOTHESIS / CROSS-MODEL**. With no valid bundle, both hosts retain the clearly labelled Audition Tone fallback. This integration proves the host-to-core route, not factory sound fidelity: no verified physical CS1x ROM dump, production bus map, complete CS1x AWM2 catalogue or measured CS1x voice calibration is included.
 
+## Real Wave ROM1 dry audition reference bundle
+
+The checked-in generator `tools/build_mu50_xg_bank0_reference_bundle.py` now defaults to **DSP Preview Off**. This makes the first audition test the actual SWP00 sample-stream path rather than the post-SWP00 Hall/Chorus preview. DSP Preview can be requested explicitly with `--dsp-preview hall_chorus --dsp-preview-mix 28`.
+
+The supplied dry reference package contains:
+- 4,194,304 bytes of real MU50 Wave ROM1 data, ordered as `xq057c0.ic18 + xq058c0.ic19`, CRC32 `4261C0BC`, SHA-1 `5286b933976f9e3a9ca82523b8d591b616cf9479`;
+- 128 XG Normal Bank 0 program slots;
+- 598 referenced sample descriptors and 972 key/velocity zones;
+- a complete `performance.syx`, `samples.psv`, `voices.psv` and hypothesis-only Wave1 bus window;
+- a generated macOS `.command` installer that backs up an existing standard RuntimeBundle before installing this reference.
+
+All 598 sample spans have been checked against the actual 4-MiB ROM image, and every voice-zone sample ID resolves to a sample record. This is structural validation of the ROM/sample map, not a claim that the CS1x pin-level bus placement, root-pitch calibration or 16 channel-control bytes have been measured.
+
+The MU50 Wave ROM pair is a high-confidence content reference for the CS1x XR709A00 Wave ROM1 part candidate. It is **not** a physical readback from CS1x IC20. Wave ROM2 remains an unmapped all-`0xFF` placeholder because the 512-KiB CS1x IC21 dump is still unavailable. Standalone loads this only through **File → Load Experimental Reference Runtime Bundle…**; the AU may load it from the standard Application Support directory after intentional installation. Keep this folder separate from any future verified CS1x RuntimeBundle.
+
 ## What can be auditioned today
 
 - **MU50 XG Normal Bank 0 reference:** the experimental builder can export 128 MU50 Bank 0 programs using the real 4-MiB MU50 Wave ROM1 pair and MU50 v1.05 firmware descriptors. The generated Performance bank is a transport harness, not a CS1x factory Performance bank. Bus placement, provisional SWP00 controls and the unused 512-KiB Wave2 placeholder remain hypothesis-only.
