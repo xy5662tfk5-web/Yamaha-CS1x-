@@ -46,7 +46,7 @@ jobs:
           python3 - <<'PY'
           import pathlib, re, subprocess, tempfile
           html = pathlib.Path("ui/cs1x-plugin-editor.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script>([\\s\\S]*?)</script>", html)
+          scripts = re.findall(r"<script>([\s\S]*?)</script>", html)
           assert len(scripts) == 1, f"expected one inline editor script, got {len(scripts)}"
           path = pathlib.Path(tempfile.gettempdir()) / "cs1x-plugin-editor-check.js"
           path.write_text(scripts[0], encoding="utf-8")
