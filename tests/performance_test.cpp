@@ -176,7 +176,13 @@ int main() {
     assert(cs1x::routePerformanceNoteOn(legacyBefore, 63, 100).empty());
     assert(cs1x::routePerformanceNoteOn(legacyBefore, 64, 100).size() == 1);
 
-    assert(cs1x::normalizeLegacyMu50XgBank0PerformanceNoteRanges(legacyBank));
+    std::string migrationDiagnostic;
+    if (!cs1x::normalizeLegacyMu50XgPerformanceNoteRanges(legacyBank,
+                                                           &migrationDiagnostic)) {
+        std::cerr << "Legacy MU50 bank migration rejected fixture: "
+                  << migrationDiagnostic << std::endl;
+        assert(false);
+    }
     for (std::size_t slot = 0; slot < 128; ++slot) {
         cs1x::DecodedPerformance repaired;
         assert(cs1x::decodePerformance(legacyBank.performances[slot],
