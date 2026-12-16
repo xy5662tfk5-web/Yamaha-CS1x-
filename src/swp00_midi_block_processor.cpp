@@ -713,11 +713,17 @@ Swp00MidiBlockResult renderSwp00RealtimePanelModeBlock(
             // scene mode. In Live, leave CC1 to the normal Performance
             // modulation path rather than silently changing dormant Multi.
             if (event.controller == 1 &&
-                panel.audioMode() == Cs1xPanelMode::Performance &&
-                panel.sceneLocked()) {
-                const auto morph = panel.setSceneMorph(event.value);
-                accepted = morph == Cs1xPanelStatus::Applied ||
-                           morph == Cs1xPanelStatus::UnsupportedAssignment;
+                panel.audioMode() == Cs1xPanelMode::Performance) {
+                if (panel.sceneLocked()) {
+                    const auto morph = panel.setSceneMorph(event.value);
+                    accepted = morph == Cs1xPanelStatus::Applied ||
+                               morph == Cs1xPanelStatus::UnsupportedAssignment;
+                } else {
+                    // Ordinary Performance Mod Wheel destinations (MW filter
+                    // and LFO depths) still need the IC15/SWP00 transfer path.
+                    // Reject explicitly rather than mutating inactive Multi.
+                    accepted = false;
+                }
                 break;
             }
 
