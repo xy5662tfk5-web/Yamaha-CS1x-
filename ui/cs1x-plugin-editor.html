@@ -35,7 +35,13 @@ body.settings-open #host-settings-panel{display:flex}
 .hit.wheel{cursor:ns-resize}
 #keybed{position:absolute;inset:0;pointer-events:none}
 #white-keys,#black-keys{position:absolute;pointer-events:none}
-.key{position:absolute;display:block;margin:0;padding:0;border:0;background:transparent;opacity:0;pointer-events:auto;outline:none;touch-action:none}
+.key{position:absolute;display:block;margin:0;padding:0;border:0;background:transparent;opacity:0;pointer-events:auto;outline:none;touch-action:none;transform:translateY(0);transition:transform 65ms cubic-bezier(.2,.75,.3,1),opacity 65ms ease,background 65ms ease;will-change:transform,opacity}
+.key.white{z-index:1;border-radius:0 0 3px 3px}
+.key.black{z-index:2;border-radius:0 0 3px 3px}
+.key.white.is-pressed{opacity:.98;background:linear-gradient(180deg,rgba(255,255,247,.98) 0%,rgba(176,220,225,.97) 100%);transform:translateY(5px);box-shadow:inset 0 2px 5px rgba(33,74,84,.38),inset 0 -3px 0 rgba(55,118,128,.42)}
+.key.black.is-pressed{opacity:1;background:linear-gradient(180deg,#a5d5dd 0%,#416c78 52%,#1d343b 100%);transform:translateY(4px);box-shadow:inset 0 2px 4px rgba(230,250,255,.55),inset 0 -4px 0 rgba(0,0,0,.45),0 1px 2px rgba(0,0,0,.25)}
+.key:focus-visible{opacity:.35;outline:1px solid #8bd7e2;outline-offset:-2px}
+@media(prefers-reduced-motion:reduce){.key{transition:none}}
 </style>
 </head>
 <body>
@@ -121,17 +127,39 @@ body.settings-open #host-settings-panel{display:flex}
   whiteHost.style.height = pct(keyboard.height, 710);
   blackHost.style.height = pct(keyboard.blackHeight, 710);
 
-  const held = new Set();
+  // Track local pointer presses separately from MIDI input activity. The
+  // visible state is their union, so a delayed host poll cannot cancel a
+  // pointer-down animation and incoming keyboard notes animate the same keys.
+  const localHeld = new Set();
+  let hostHeld = new Set();
+  const keyElements = new Map();
+
+  function updateKeyVisual(note) {
+    const key = keyElements.get(note);
+    if (!key) return;
+    const pressed = localHeld.has(note) || hostHeld.has(note);
+    key.classList.toggle('is-pressed', pressed);
+    key.setAttribute('aria-pressed', String(pressed));
+  }
+
+  window.cs1xSetMidiKeyState = notes => {
+    hostHeld = new Set((Array.isArray(notes) ? notes : [])
+      .map(Number).filter(note => Number.isInteger(note) && note >= 0 && note <= 127));
+    for (const note of keyElements.keys()) updateKeyVisual(note);
+  };
+
   function sendNoteOn(key) {
     const note = Number(key.dataset.note);
-    if (held.has(note)) return;
-    held.add(note);
+    if (localHeld.has(note)) return;
+    localHeld.add(note);
+    updateKeyVisual(note);
     post({kind:'midi',status:0x90,note,velocity:100});
   }
   function sendNoteOff(key) {
     const note = Number(key.dataset.note);
-    if (!held.has(note)) return;
-    held.delete(note);
+    if (!localHeld.has(note)) return;
+    localHeld.delete(note);
+    updateKeyVisual(note);
     post({kind:'midi',status:0x80,note,velocity:0});
   }
   function bindKey(key) {
@@ -148,8 +176,10 @@ body.settings-open #host-settings-panel{display:flex}
   notes.forEach((note,index)=>{
     const key=document.createElement('button');
     key.type='button';
-    key.className='key';
+    key.className='key white';
     key.dataset.note=String(note);
+    key.setAttribute('aria-pressed','false');
+    keyElements.set(note,key);
     key.setAttribute('aria-label','MIDI note '+note);
     key.style.left=pct(index*naturalWidth,keyboard.width);
     key.style.top='0';
@@ -165,8 +195,10 @@ body.settings-open #host-settings-panel{display:flex}
     const center=precedingNaturals*naturalWidth;
     const key=document.createElement('button');
     key.type='button';
-    key.className='key';
+    key.className='key black';
     key.dataset.note=String(note);
+    key.setAttribute('aria-pressed','false');
+    keyElements.set(note,key);
     key.setAttribute('aria-label','MIDI note '+note);
     key.style.left=pct(center-16.5,keyboard.width);
     key.style.top='0';
@@ -542,9 +574,14 @@ body.settings-open #host-settings-panel{display:flex}
   }, 1000);
 
   window.addEventListener('blur',()=>{
-    for(const note of held) post({kind:'midi',status:0x80,note,velocity:0});
-    held.clear();
+    for(const note of localHeld) post({kind:'midi',status:0x80,note,velocity:0});
+    localHeld.clear();
+    for(const note of keyElements.keys()) updateKeyVisual(note);
   });
+
+  // Poll the host's lock-free MIDI note bitmap at 30 Hz. This is shared by
+  // Standalone (CoreMIDI input) and AU (Logic's MIDI render callbacks).
+  window.setInterval(() => post({kind:'keyboardStateRequest'}), 33);
 })();
 </script>
 </body>
