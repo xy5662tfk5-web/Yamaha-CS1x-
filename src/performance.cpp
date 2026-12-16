@@ -329,6 +329,86 @@ bool decodePerformance(const Performance& source,
     return true;
 }
 
+
+bool normalizeLegacyMu50XgBank0PerformanceNoteRanges(PerformanceBank& bank) {
+    if (!bank.complete || bank.performances.size() != 128)
+        return false;
+
+    // Validate the whole bank before changing any bytes. This signature is
+    // specific to the old generated MU50 XG Bank 0 audition bank:
+    // Bank 0, one active layer per program, four identical template layers,
+    // velocity 1..127, and the erroneous key window 64..64 everywhere.
+    std::array<DecodedPerformance, 128> decoded{};
+    for (std::size_t slot = 0; slot < bank.performances.size(); ++slot) {
+        const auto& source = bank.performances[slot];
+        if (!source.checksumValid || source.addressPage != 0x70 ||
+            source.slot != slot)
+            return false;
+
+        std::string error;
+        if (!decodePerformance(source, decoded[slot], true, &error))
+            return false;
+
+        const auto& performance = decoded[slot];
+        if (performance.addressPage != 0x70 || performance.slot != slot)
+            return false;
+
+        for (std::size_t layerIndex = 0; layerIndex < performance.layers.size();
+             ++layerIndex) {
+            const auto& layer = performance.layers[layerIndex];
+            const auto expectedProgram = layerIndex == 0
+                ? static_cast<std::uint8_t>(slot) : std::uint8_t{0};
+            const auto expectedReceive = layerIndex == 0
+                ? std::uint8_t{1} : std::uint8_t{0};
+            if (layer.voiceBankMsb != 0 || layer.voiceBankLsb != 0 ||
+                layer.voiceNumberRaw != expectedProgram ||
+                layer.playModeRaw != 0x01 || layer.noteShiftRaw != 0x40 ||
+                layer.detuneRaw[0] != 0x08 || layer.detuneRaw[1] != 0x00 ||
+                layer.volume != 0x64 ||
+                layer.velocitySensitivityDepth != 0x40 ||
+                layer.velocitySensitivityOffsetRaw != 0x40 ||
+                layer.panRaw != 0x40 ||
+                layer.noteLimitLow != 0x40 || layer.noteLimitHigh != 0x40 ||
+                layer.receiveNoteMuteRaw != expectedReceive ||
+                layer.velocityLimitLow != 1 || layer.velocityLimitHigh != 127)
+                return false;
+        }
+    }
+
+    // Every source record is already checksum-valid and structurally decoded.
+    // Patch only the four layer packets, recomputing each Yamaha checksum.
+    for (std::size_t slot = 0; slot < bank.performances.size(); ++slot) {
+        auto& source = bank.performances[slot];
+        for (std::size_t layerIndex = 0; layerIndex < 4; ++layerIndex) {
+            const auto expectedAddress = static_cast<std::uint8_t>(0x71 + layerIndex);
+            auto message = std::find_if(
+                source.messages.begin(), source.messages.end(),
+                [expectedAddress, slot](const SysExMessage& candidate) {
+                    const auto& bytes = candidate.bytes;
+                    return bytes.size() == 0x29 + 11 &&
+                           bytes[0] == 0xf0 && bytes[1] == 0x43 &&
+                           bytes[3] == 0x4b && bytes[5] == 0x29 &&
+                           bytes[6] == expectedAddress &&
+                           bytes[7] == slot && bytes[8] == 0x00 &&
+                           bytes.back() == 0xf7;
+                });
+            if (message == source.messages.end())
+                return false; // Defensive: decoded validation should make this unreachable.
+
+            auto& bytes = message->bytes;
+            bytes[9 + 11] = 0;
+            bytes[9 + 12] = 127;
+            std::uint32_t sum = 0;
+            for (std::size_t i = 5; i < bytes.size() - 2; ++i)
+                sum += bytes[i];
+            bytes[bytes.size() - 2] = static_cast<std::uint8_t>(
+                (0x80u - (sum & 0x7fu)) & 0x7fu);
+        }
+        source.checksumValid = true;
+    }
+    return true;
+}
+
 void routePerformanceNoteOnInto(
     const DecodedPerformance& performance,
     std::uint8_t note,
