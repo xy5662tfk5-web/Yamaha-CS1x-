@@ -219,7 +219,8 @@ bool decodePerformance(const Performance& source,
 // 64..64; the repaired builder writes 0..127. The exact 128-slot bank
 // signature is required so genuine CS1x split-key Performances are untouched.
 // Returns true only when the complete legacy bank was recognized and fixed.
-bool normalizeLegacyMu50XgBank0PerformanceNoteRanges(PerformanceBank& bank);
+bool normalizeLegacyMu50XgBank0PerformanceNoteRanges(
+    PerformanceBank& bank, std::string* diagnostic = nullptr);
 
 // Routes a MIDI note-on through the four layer note/velocity windows and
 // Note Shift. It does not invent AWM2 sample addresses or translate CS1x
