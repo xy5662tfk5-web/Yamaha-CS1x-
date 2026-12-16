@@ -557,8 +557,10 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
     };
 
     fs::path wave1Path, wave2Path, performancePath;
+    const bool hasWaveRom2Dump = getPath("wave_rom_2") != "NO_DUMP";
     if (!resolveBundleFile(root, getPath("wave_rom_1"), wave1Path, error) ||
-        !resolveBundleFile(root, getPath("wave_rom_2"), wave2Path, error) ||
+        (hasWaveRom2Dump &&
+         !resolveBundleFile(root, getPath("wave_rom_2"), wave2Path, error)) ||
         !resolveBundlePath(root, getPath("performance"), performancePath, error))
         return false;
 
@@ -582,7 +584,9 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
         return true;
     };
     if (!checkRomFileSize(wave1Path,
-                          Cs1xWaveRomSet::spec(WaveRomChip::WaveRom1_32Mbit)) ||
+                          Cs1xWaveRomSet::spec(WaveRomChip::WaveRom1_32Mbit)))
+        return false;
+    if (hasWaveRom2Dump &&
         !checkRomFileSize(wave2Path,
                           Cs1xWaveRomSet::spec(WaveRomChip::WaveRom2_4Mbit)))
         return false;
@@ -592,30 +596,36 @@ bool Cs1xRuntimeSession::loadBundleDirectory(const std::string& directory,
     Cs1xWaveRomSet nextRoms;
     try {
         nextRoms.loadWaveRom1(wave1Path.string());
-        nextRoms.loadWaveRom2(wave2Path.string());
+        if (hasWaveRom2Dump)
+            nextRoms.loadWaveRom2(wave2Path.string());
     } catch (const std::exception& exception) {
         return fail(error, std::string("Physical Wave ROM validation failed: ") +
                            exception.what());
     }
-    if (!nextRoms.complete())
-        return fail(error, "Both physical CS1x waveform ROM images are required");
+    if (!nextRoms.hasWaveRom1())
+        return fail(error, "Physical Wave ROM 1 (IC20) is required");
+    if (!hasWaveRom2Dump && getPath("wave_rom_2_crc32") != "NO_DUMP")
+        return fail(error, "When wave_rom_2=NO_DUMP, wave_rom_2_crc32 must also be NO_DUMP");
 
     // Pin the exact physical image bytes to the CRCs recorded by the local ROM
     // audit. This is a bundle-integrity check, not proof of ROM authenticity.
     std::uint64_t expectedWave1Crc = 0;
-    std::uint64_t expectedWave2Crc = 0;
     if (!parseUnsigned(manifest.at("wave_rom_1_crc32"), 0xffffffffu,
-                       expectedWave1Crc) ||
+                       expectedWave1Crc))
+        return fail(error, "Wave ROM 1 CRC32 must be a 32-bit decimal or 0x-prefixed hexadecimal value");
+    std::uint64_t expectedWave2Crc = 0;
+    if (hasWaveRom2Dump &&
         !parseUnsigned(manifest.at("wave_rom_2_crc32"), 0xffffffffu,
                        expectedWave2Crc))
-        return fail(error, "Wave ROM CRC32 fields must be 32-bit decimal or 0x-prefixed hexadecimal values");
+        return fail(error, "Wave ROM 2 CRC32 must be a 32-bit decimal or 0x-prefixed hexadecimal value");
 
     const auto romAudit = nextRoms.auditAll();
     if (romAudit[0].crc32 != static_cast<std::uint32_t>(expectedWave1Crc))
         return fail(error, "Wave ROM 1 (IC20) CRC32 mismatch: runtime.ini expected " +
                            std::to_string(expectedWave1Crc) + ", loaded " +
                            std::to_string(romAudit[0].crc32));
-    if (romAudit[1].crc32 != static_cast<std::uint32_t>(expectedWave2Crc))
+    if (hasWaveRom2Dump &&
+        romAudit[1].crc32 != static_cast<std::uint32_t>(expectedWave2Crc))
         return fail(error, "Wave ROM 2 (IC21) CRC32 mismatch: runtime.ini expected " +
                            std::to_string(expectedWave2Crc) + ", loaded " +
                            std::to_string(romAudit[1].crc32));
