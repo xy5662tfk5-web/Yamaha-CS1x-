@@ -256,6 +256,8 @@ def build(input_zip,output,*,dsp_preview='off',dsp_preview_mix=28):
         "bus_map":"hypothesis: Wave1 at 0x000000; not a traced CS1x IC20 address window",
         "root_pitch":"0x0800 baseline; descriptor root/fine and element note shift applied; hypothesis",
         "control_profile":"same provisional dry profile for each zone; not recovered from Yamaha firmware",
+        "dsp_preview":{"preset":dsp_preview,"wet_percent":dsp_preview_mix if dsp_preview != "off" else 0,
+                       "implementation":"software post-SWP00 preview; not native MEG" if dsp_preview != "off" else "off"},
         "performance_bank":"128 generated one-layer SysEx slots for Bank MSB 0 / LSB 0 / Program 1-128",
         "warnings":["Not a verified CS1x factory voice map.","Does not include CS1x PRE Performance voices.","Wave ROM data are user-supplied and remain local."]
     }
@@ -269,8 +271,11 @@ def build(input_zip,output,*,dsp_preview='off',dsp_preview_mix=28):
         "- Wave ROM1 is the supplied MU50 pair byte-match reference for XR709A00; it is not a physical CS1x IC20 read.\n"
         "- Wave ROM2 is an unmapped all-FF placeholder, not an IC21 dump.\n"
         "- The 16 SWP00 control bytes are a provisional development dry profile, shared across voices.\n"
-        "- Root pitch uses the existing 0x0800 reference baseline plus MU50 descriptor root/fine and element note shift; still hypothesis.\n\n"
-        "Standalone: File -> Load MU50 Wave ROM1 Reference Bundle… and select this directory.\n"
+        "- Root pitch uses the existing 0x0800 reference baseline plus MU50 descriptor root/fine and element note shift; still hypothesis.\n"
+        + (f"- DSP Preview: {dsp_preview} at {dsp_preview_mix}% wet, post-SWP00 only; not native MEG.\n"
+           if dsp_preview != "off" else
+           "- DSP Preview is OFF so the initial audition isolates the SWP00/Wave ROM signal.\n")
+        + "\nStandalone: File -> Load Experimental Reference Runtime Bundle… and select this directory.\n"
         "AU: copy the directory to ~/Library/Application Support/Yamaha CS1x/RuntimeBundle/ only for intentional experimental audition; restart Logic.\n"
         "Keep separate from any evidence-verified CS1x runtime.\n",encoding="utf-8")
     return manifest
