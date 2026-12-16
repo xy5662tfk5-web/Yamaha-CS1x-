@@ -250,8 +250,8 @@ AudioDeviceID defaultAudioOutputDevice() {
 class StandaloneEngine {
 public:
     StandaloneEngine() {
-        const float defaults[12] = {96,12,48,0,64,0,64,64,0,3,2,0};
-        for (std::size_t i=0;i<12;++i) parameters_[i].store(defaults[i]);
+        const float defaults[13] = {96,12,48,0,64,0,64,64,0,3,2,0,0};
+        for (std::size_t i=0;i<13;++i) parameters_[i].store(defaults[i]);
 
         const auto bundleDirectory = cs1x::defaultCs1xRuntimeBundleDirectory();
         if (!bundleDirectory.empty()) {
@@ -372,8 +372,8 @@ public:
                runtime_->requestPerformancePreset(bank, slot);
     }
 
-    std::array<float, 12> parameterSnapshot() const noexcept {
-        std::array<float, 12> result{};
+    std::array<float, 13> parameterSnapshot() const noexcept {
+        std::array<float, 13> result{};
         for (std::size_t i = 0; i < result.size(); ++i)
             result[i] = parameters_[i].load(std::memory_order_acquire);
         return result;
@@ -381,7 +381,8 @@ public:
 
     void setParameter(UInt32 id,float value) noexcept {
         const float maximum = id == 8 ? 29.0f :
-            (id == 9 ? 4.0f : ((id == 10 || id == 11) ? 2.0f : 127.0f));
+            (id == 9 ? 4.0f : ((id == 10 || id == 11) ? 2.0f :
+             id == 12 ? 15.0f : 127.0f));
         const auto clamped = std::clamp(value, 0.0f, maximum);
         if (runtime_ && runtime_->ready()) {
             const auto panelValue = static_cast<std::uint8_t>(clamped);
@@ -400,6 +401,7 @@ public:
                         runtime_->dspPreviewWetPercent()); break;
             case 10: (void)runtime_->enqueuePanelControl("scene", panelValue); break;
             case 11: (void)runtime_->enqueuePanelControl("mode", panelValue); break;
+            case 12: (void)runtime_->enqueuePanelControl("part", panelValue); break;
             default: break;
             }
         }
@@ -502,7 +504,7 @@ private:
     cs1x::MidiKeyboardState keyboardState_;
     std::unique_ptr<cs1x::Cs1xRuntimeSession> runtime_;
     bool referenceRuntimeMode_{};
-    std::array<std::atomic<float>,12> parameters_{};
+    std::array<std::atomic<float>,13> parameters_{};
     std::atomic<std::uint64_t> droppedMidiEvents_{0};
     std::atomic<std::uint64_t> rejectedMidiEvents_{0};
     std::array<MidiEvent,kQueueSize> queue_{};
@@ -945,7 +947,7 @@ private:
     if (_webView == nil || _engine == nullptr) return;
     const auto values = _engine->parameterSnapshot();
     NSMutableDictionary *state = [NSMutableDictionary dictionary];
-    NSArray<NSNumber *> *identifiers = @[@0, @1, @2, @4, @5, @6, @7, @8, @10, @11];
+    NSArray<NSNumber *> *identifiers = @[@0, @1, @2, @4, @5, @6, @7, @8, @10, @11, @12];
     for (NSNumber *number in identifiers) {
         const NSInteger identifier = number.integerValue;
         state[[NSString stringWithFormat:@"%ld", (long)identifier]] =

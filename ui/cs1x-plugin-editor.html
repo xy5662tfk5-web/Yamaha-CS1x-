@@ -22,6 +22,8 @@ body{-webkit-user-select:none;user-select:none}
 .panel-control-group .group-label{color:#8da3aa;font-size:9px;margin-right:2px}
 .panel-control-button{height:25px;min-width:58px;padding:0 9px;border:1px solid #65757b;border-radius:3px;background:linear-gradient(#46555b,#2d393e);color:#e7eff0;font:600 9px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.04em;cursor:pointer}
 .panel-control-button[aria-pressed="true"]{background:linear-gradient(#9bd4de,#5d9ba8);border-color:#b7eaf0;color:#10232a;box-shadow:inset 0 1px 2px rgba(255,255,255,.55),0 0 5px rgba(110,200,214,.25)}
+.panel-part-select{height:25px;min-width:92px;padding:0 22px 0 7px;border:1px solid #65757b;border-radius:3px;background:#e4e7e3;color:#20292e;font:600 10px -apple-system,BlinkMacSystemFont,sans-serif;display:none}
+.panel-part-select.is-visible{display:inline-block}
 #panel-control-status{margin-left:auto;color:#9eb0b5;font:400 9px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #host-settings-panel{display:none;position:absolute;z-index:30;top:84px;left:0;right:0;min-height:56px;align-items:center;gap:14px;padding:10px 18px;background:linear-gradient(180deg,rgba(36,45,50,.98),rgba(22,29,33,.98));border-bottom:1px solid #10191d;box-shadow:0 8px 18px rgba(0,0,0,.34);color:#e8e5dd;font:600 10px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.07em}
 body.settings-open #host-settings-panel{display:flex}
@@ -86,6 +88,12 @@ body.settings-open #host-settings-panel{display:flex}
     <button type="button" class="panel-control-button" data-panel-mode="0" aria-pressed="true">PERFORMANCE</button>
     <button type="button" class="panel-control-button" data-panel-mode="1" aria-pressed="false">MULTI</button>
     <button type="button" class="panel-control-button" data-panel-mode="2" aria-pressed="false">UTILITY</button>
+  </div>
+  <div class="panel-control-group" role="group" aria-label="Multi Part select">
+    <span class="group-label">PART</span>
+    <select id="multi-part-select" class="panel-part-select" aria-label="Selected Multi Part">
+      <option value="0">Part 1</option><option value="1">Part 2</option><option value="2">Part 3</option><option value="3">Part 4</option><option value="4">Part 5</option><option value="5">Part 6</option><option value="6">Part 7</option><option value="7">Part 8</option><option value="8">Part 9</option><option value="9">Part 10</option><option value="10">Part 11</option><option value="11">Part 12</option><option value="12">Part 13</option><option value="13">Part 14</option><option value="14">Part 15</option><option value="15">Part 16</option>
+    </select>
   </div>
   <span id="panel-control-status" role="status">Scene: Live · Mode: Performance</span>
 </section>
@@ -230,8 +238,8 @@ body.settings-open #host-settings-panel{display:flex}
     bindKey(key);
   }
 
-  const values = new Map([[0,96],[1,12],[2,48],[4,64],[5,0],[6,64],[7,64],[8,0],[10,2],[11,0]]);
-  const parameterMaximum = id => id === 8 ? 29 : ((id === 9 || id === 10 || id === 11) ? (id === 9 ? 4 : 2) : 127);
+  const values = new Map([[0,96],[1,12],[2,48],[4,64],[5,0],[6,64],[7,64],[8,0],[10,2],[11,0],[12,0]]);
+  const parameterMaximum = id => id === 8 ? 29 : ((id === 9 || id === 10 || id === 11) ? (id === 9 ? 4 : 2) : id === 12 ? 15 : 127);
   const parameterLabels = new Map([
     [0,'Master Volume'],[1,'Attack'],[2,'Release'],[4,'Cutoff'],
     [5,'Resonance'],[6,'Assign 1 Data'],[7,'Assign 2 Data'],
@@ -279,9 +287,15 @@ body.settings-open #host-settings-panel{display:flex}
     const status = document.getElementById('panel-control-status');
     const currentScene = Number(values.get(10) ?? 2);
     const currentMode = Number(values.get(11) ?? 0);
+    const partSelect = document.getElementById('multi-part-select');
+    if (partSelect) {
+      partSelect.classList.toggle('is-visible',currentMode === 1);
+      partSelect.setAttribute('aria-hidden',String(currentMode !== 1));
+    }
     if (status)
       status.textContent = 'Scene: ' + sceneNames[currentScene] +
-        ' · Mode: ' + modeNames[currentMode];
+        ' · Mode: ' + modeNames[currentMode] +
+        (currentMode === 1 ? ' · Part: ' + (Number(values.get(12) ?? 0) + 1) : '');
   }
 
   document.querySelectorAll('[data-scene]').forEach(button => {
@@ -299,6 +313,14 @@ body.settings-open #host-settings-panel{display:flex}
     });
   });
 
+  const multiPartSelect = document.getElementById('multi-part-select');
+  multiPartSelect?.addEventListener('change', () => {
+    const value = clamp(Number(multiPartSelect.value)||0,0,15);
+    values.set(12,value);
+    updatePanelButtonState(11,values.get(11) ?? 0);
+    post({kind:'parameter',id:12,value});
+  });
+
   window.cs1xSetPanelParameterState = state => {
     if (!state || typeof state !== 'object') return;
     for (const [idText,value] of Object.entries(state)) {
@@ -306,6 +328,10 @@ body.settings-open #host-settings-panel{display:flex}
       const control = document.querySelector('[data-param="'+id+'"]');
       if (id === 10 || id === 11) {
         updatePanelButtonState(id,value);
+      } else if (id === 12) {
+        values.set(12,clamp(Math.round(Number(value)||0),0,15));
+        if (multiPartSelect) multiPartSelect.value = String(values.get(12));
+        updatePanelButtonState(11,values.get(11) ?? 0);
       } else if (control && Number.isFinite(Number(value))) {
         updateDialVisual(control,id,value);
       }

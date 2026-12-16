@@ -39,7 +39,8 @@ constexpr AudioUnitParameterID kAssignSelector = 8;
 constexpr AudioUnitParameterID kDspPreview = 9;
 constexpr AudioUnitParameterID kSceneSelector = 10;
 constexpr AudioUnitParameterID kPanelMode = 11;
-constexpr AudioUnitParameterID kParameterCount = 12;
+constexpr AudioUnitParameterID kPartSelector = 12;
+constexpr AudioUnitParameterID kParameterCount = 13;
 constexpr std::size_t kMaxVoices = 32;
 constexpr double kTau = 6.28318530717958647692;
 
@@ -251,18 +252,19 @@ public:
                      kAudioUnitParameterFlag_IsWritable;
         if (parameter == kWaveform || parameter == kDspPreview ||
             parameter == kAssignSelector || parameter == kSceneSelector ||
-            parameter == kPanelMode)
+            parameter == kPanelMode || parameter == kPartSelector)
             info.flags |= kAudioUnitParameterFlag_ValuesHaveStrings;
         info.unit = (parameter == kWaveform || parameter == kDspPreview ||
                      parameter == kAssignSelector || parameter == kSceneSelector ||
-                     parameter == kPanelMode)
+                     parameter == kPanelMode || parameter == kPartSelector)
             ? kAudioUnitParameterUnit_Indexed
             : kAudioUnitParameterUnit_Generic;
         info.minValue = 0.0f;
         info.maxValue = parameter == kWaveform ? 2.0f :
                         parameter == kDspPreview ? 4.0f :
                         parameter == kAssignSelector ? 29.0f :
-                        (parameter == kSceneSelector || parameter == kPanelMode) ? 2.0f : 127.0f;
+                        (parameter == kSceneSelector || parameter == kPanelMode) ? 2.0f :
+                        parameter == kPartSelector ? 15.0f : 127.0f;
         info.defaultValue = parameter == kMasterLevel ? 96.0f :
                             parameter == kAttack ? 12.0f :
                             parameter == kRelease ? 48.0f :
@@ -282,7 +284,8 @@ public:
                            parameter == kDspPreview ? "DSP Preview Effect" :
                            parameter == kAssignSelector ? "Assign 1 Target" :
                            parameter == kSceneSelector ? "Scene Select" :
-                           parameter == kPanelMode ? "Panel Mode" : "Unknown";
+                           parameter == kPanelMode ? "Panel Mode" :
+                           parameter == kPartSelector ? "Selected Part" : "Unknown";
         std::strncpy(info.name, name, sizeof(info.name) - 1);
         return noErr;
     }
@@ -318,13 +321,15 @@ public:
         case kAssignSelector: panelControl = "assign1_selector"; break;
         case kSceneSelector: panelControl = "scene"; break;
         case kPanelMode: panelControl = "mode"; break;
+        case kPartSelector: panelControl = "part"; break;
         default: break;
         }
         if (panelControl != nullptr) {
             const auto panelValue = static_cast<std::uint8_t>(
                 std::clamp<long>(std::lround(value), 0,
                     parameter == kAssignSelector ? 29 :
-                    (parameter == kSceneSelector || parameter == kPanelMode) ? 2 : 127));
+                    (parameter == kSceneSelector || parameter == kPanelMode) ? 2 :
+                    parameter == kPartSelector ? 15 : 127));
             return enqueueRuntimePanelControl(
                 panelControl, panelValue, bufferOffsetInFrames);
         }
@@ -346,6 +351,17 @@ public:
             const void* labels[] = {CFSTR("Performance"), CFSTR("Multi"), CFSTR("Utility")};
             *outStrings = CFArrayCreate(
                 kCFAllocatorDefault, labels, 3, &kCFTypeArrayCallBacks);
+            return *outStrings != nullptr ? noErr : kAudioUnitErr_InvalidPropertyValue;
+        }
+        if (parameter == kPartSelector) {
+            const void* labels[] = {
+                CFSTR("Part 1"), CFSTR("Part 2"), CFSTR("Part 3"), CFSTR("Part 4"),
+                CFSTR("Part 5"), CFSTR("Part 6"), CFSTR("Part 7"), CFSTR("Part 8"),
+                CFSTR("Part 9"), CFSTR("Part 10"), CFSTR("Part 11"), CFSTR("Part 12"),
+                CFSTR("Part 13"), CFSTR("Part 14"), CFSTR("Part 15"), CFSTR("Part 16")
+            };
+            *outStrings = CFArrayCreate(
+                kCFAllocatorDefault, labels, 16, &kCFTypeArrayCallBacks);
             return *outStrings != nullptr ? noErr : kAudioUnitErr_InvalidPropertyValue;
         }
         if (parameter == kAssignSelector) {

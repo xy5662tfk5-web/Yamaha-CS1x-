@@ -109,3 +109,13 @@ The Live button clears the scene lock. The CC1 scene-morph path is therefore
 only active while Scene 1/2 is selected. In Live Performance mode, CC1 is
 explicitly rejected until the ordinary Mod Wheel-to-LFO/filter transfer
 destinations are recovered; it does not mutate hidden Multi Part state.
+
+## Multi Part selection
+
+AU parameter ID 12 selects one of the 16 XG Multi Parts (0..15, displayed as
+Part 1..16). It is appended after Scene Select (10) and Panel Mode (11), so all
+older Logic automation IDs remain unchanged. The shared editor reveals the
+Part selector only in Multi mode and mirrors the selected part from the host.
+Standalone and AU route it through `Cs1xPanelBinding::selectPart`; Attack,
+Release, Cutoff, Resonance and supported Data List edits then target the
+selected part.
