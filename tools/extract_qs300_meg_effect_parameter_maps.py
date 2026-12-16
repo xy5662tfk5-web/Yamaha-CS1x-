@@ -62,6 +62,9 @@ EFFECT_HANDLERS = {
 CALL_PATH = {
     "effect_state_tick": 0x02886A,
     "effect_state_pointer_ram": 0x60FDB2,
+    "part_change_tracker": 0x028DAC,
+    "part_change_tracking_offsets": [0x69, 0x6B],
+    "part_change_tracking_global_ram": [0x600364, 0x600367],
     "part_parameter_record_base": 0x60C5AE,
     "part_parameter_record_stride": 0x120,
     "effect_depth_target_helper": 0x0289F4,
