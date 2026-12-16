@@ -163,3 +163,16 @@ A complete value-by-value audit against the normalized QS300 SubCPU ROM finds th
 Thus the lookup's mantissa curve can be reproduced mathematically without embedding or redistributing the ROM table. Routine 0x009B14 divides the signed cents input into octave quotient and 0–1,200-cent remainder, obtains the matching mantissa, applies the firmware's exponent normalization and mode-dependent positive-octave bound, and packs the result into the 16-bit SWP00 pitch word.
 
 This recovers the mathematical cents-to-mantissa curve. It does not eliminate the model-specific voice/part tuning additions performed before 0x009B14, nor does this note claim that CS1x uses the same host-side calibration path.
+
+### ROM-extractor integration status
+
+The AWM2 extractor now reads the 1,201-word pitch curve from the same normalized `xq056e0.ic09` image as the descriptor directory. It verifies the table SHA-256 and checks every entry against `round(2048 × 2^(-cents / 1200))`. The full QS300 ROM-set audit also attaches this pitch result to its JSON when it has reconstructed a full-size SubCPU region, and full-set RuntimeBundle generation carries it into the bundle manifest.
+
+Confirmed from the supplied QS300 ZIP:
+- normalized SubCPU address: `0x2D99A`;
+- first entry / 0 cents: `0x0800`;
+- final entry / 1,200 cents: `0x0400`;
+- 1,201 entries, 999 unique words;
+- table SHA-256: `827a7952c5ae7f22cdcd0c6e2c8ee6be13ad1ca68014796f257d8d1a4a60cac8`.
+
+The shared SWP00 pitch word `0x0800` is therefore supported as the neutral pitch coefficient, rather than an arbitrary placeholder. Do not remove the model-specific caveat: the complete QS300 H8 pitch path still includes voice/part tuning accumulation and mode/exponent bounds before the final two-byte register write. Those branches have not yet been ported into the shared runtime.
