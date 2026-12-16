@@ -437,7 +437,7 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
         }
     }
     (output / "performance-bank-map.json").write_text(
-        json.dumps(bank_map, indent=2) + "\\n", encoding="utf-8"
+        json.dumps(bank_map, indent=2) + "\n", encoding="utf-8"
     )
     range_audit = {
         "status": "all generated QS300 transport Performance layers cover MIDI 0..127",
@@ -452,7 +452,7 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
         "yamaha_sysex_checksums": "computed by the generator for every packet"
     }
     (output / "performance-note-range-audit.json").write_text(
-        json.dumps(range_audit, indent=2) + "\\n", encoding="utf-8"
+        json.dumps(range_audit, indent=2) + "\n", encoding="utf-8"
     )
 
     validation_report = {
@@ -484,7 +484,7 @@ def build_bundle(catalog: dict, directory: dict, wave_rom_source: pathlib.Path,
         ]
     }
     (output / "validation-report.json").write_text(
-        json.dumps(validation_report, indent=2) + "\\n", encoding="utf-8"
+        json.dumps(validation_report, indent=2) + "\n", encoding="utf-8"
     )
 
     manifest = (
@@ -634,27 +634,62 @@ set -euo pipefail
 SOURCE_DIR="$(cd "$(dirname "$0")" && pwd)"
 RUNTIME_INI="$SOURCE_DIR/runtime.ini"
 DEST="$HOME/Library/Application Support/Yamaha CS1x/RuntimeBundle"
-if [[ ! -f "$RUNTIME_INI" ]]; then
-  echo "runtime.ini not found beside this installer."
-  exit 1
+
+fail() { echo "Install preflight failed: $*" >&2; exit 1; }
+
+[[ -f "$RUNTIME_INI" ]] || fail "runtime.ini is missing."
+[[ -f "$SOURCE_DIR/wave1.bin" ]] || fail "wave1.bin is missing."
+[[ -f "$SOURCE_DIR/samples.psv" && -f "$SOURCE_DIR/voices.psv" ]] || fail "samples.psv or voices.psv is missing."
+[[ -d "$SOURCE_DIR/banks" ]] || fail "banks/ directory is missing."
+
+grep -qx 'format=CS1X_RUNTIME_BUNDLE_V3' "$RUNTIME_INI" || fail "unsupported RuntimeBundle format."
+grep -qx 'wave_rom_2=NO_DUMP' "$RUNTIME_INI" || fail "wave_rom_2 must remain NO_DUMP."
+grep -qx 'wave_rom_2_crc32=NO_DUMP' "$RUNTIME_INI" || fail "wave_rom_2_crc32 must remain NO_DUMP."
+grep -qx 'performance=banks' "$RUNTIME_INI" || fail "performance must point to banks."
+[[ "$(wc -c < "$SOURCE_DIR/wave1.bin" | tr -d ' ')" == "4194304" ]] || fail "wave1.bin is not 4 MiB."
+
+if find "$SOURCE_DIR" -type f \\( -iname 'wave2.bin' -o -iname '*ic21*' \\) | grep -q .; then
+  fail "a Wave ROM2/IC21 placeholder or unverified image is present."
 fi
+
+BANK_COUNT="$(find "$SOURCE_DIR/banks" -maxdepth 1 -type f \\( -iname '*.bank' -o -iname '*.syx' -o -iname '*.sx' \\) | wc -l | tr -d ' ')"
+[[ "$BANK_COUNT" == "9" ]] || fail "expected 9 Performance banks, found $BANK_COUNT."
+
+python3 - "$SOURCE_DIR" <<'PY'
+import pathlib, sys, zlib
+root = pathlib.Path(sys.argv[1])
+wave = (root / "wave1.bin").read_bytes()
+if f"{zlib.crc32(wave) & 0xffffffff:08X}" != "4261C0BC":
+    raise SystemExit("wave1.bin CRC32 does not match QS300/MAME SWP00")
+voices = [line for line in (root / "voices.psv").read_text().splitlines()
+          if line and not line.startswith("#")]
+if len(voices) != 12167:
+    raise SystemExit(f"expected 12167 voice zones, found {len(voices)}")
+for number, line in enumerate(voices, 1):
+    fields = line.split("|")
+    if len(fields) != 33 or fields[1] != "127":
+        raise SystemExit(f"voices.psv line {number}: invalid QS300 private selector")
+if (root / "wave2.bin").exists():
+    raise SystemExit("wave2.bin must not exist while IC21 is NO_DUMP")
+PY
+
 mkdir -p "$(dirname "$DEST")"
 if [[ -e "$DEST" ]]; then
   BACKUP="${DEST}.backup.$(date +%Y%m%d-%H%M%S)"
   mv "$DEST" "$BACKUP"
-  echo "Existing RuntimeBundle backed up to:"
-  echo "$BACKUP"
+  echo "Existing RuntimeBundle backed up to: $BACKUP"
 fi
 ditto "$SOURCE_DIR" "$DEST"
+
 echo
-echo "QS300 Wave ROM1 reference bundle installed:"
+echo "Experimental QS300 RuntimeBundle installed:"
 echo "$DEST"
-echo
-echo "Experimental/cross-model reference only; not a verified CS1x factory ROM map."
-echo "Restart Logic so the Audio Unit reloads the bundle."
+echo "Restart Logic so the Audio Unit loads it."
+echo "For Standalone, use File -> Load Experimental Reference Runtime Bundle..."
+echo "Cross-model data only; not verified CS1x factory ROM or native MEG DSP."
 read -r -p "Press Return to close this window..." _
 """
-    installer = output / "Install-QS300-Wave-ROM1-Reference.command"
+    installer = output / "Install-QS300-Experimental-RuntimeBundle.command"
     installer.write_text(script, encoding="utf-8")
     installer.chmod(0o755)
 
