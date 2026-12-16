@@ -224,14 +224,15 @@ std::string makeVoiceRecord(std::uint8_t bankMsb = 63,
 std::string makeVoiceRecordV3(std::uint8_t elementIndex,
                                std::uint8_t bankMsb = 63,
                                std::uint8_t bankLsb = 0,
-                               std::uint8_t programNumber = 1) {
+                               std::uint8_t programNumber = 1,
+                               const std::string& zoneIdPrefix = "synthetic-test-zone") {
     auto record = makeVoiceRecord(bankMsb, bankLsb, programNumber);
-    if (elementIndex != 0) {
-        const auto idEnd = record.find('|');
-        assert(idEnd != std::string::npos);
-        record.replace(0, idEnd, "synthetic-test-zone-element-" +
-                                  std::to_string(elementIndex));
-    }
+    const auto idEnd = record.find('|');
+    assert(idEnd != std::string::npos);
+    const auto zoneId = zoneIdPrefix +
+        (elementIndex == 0 ? std::string{} :
+         "-element-" + std::to_string(elementIndex));
+    record.replace(0, idEnd, zoneId);
     return record + "|" + std::to_string(elementIndex);
 }
 
@@ -623,6 +624,57 @@ int main() {
         assert(error.find("missing AWM2 element") != std::string::npos);
     }
 
+    // Load the actual legacy-format RuntimeBundle shape produced by the
+    // original MU50 XG Bank 0 builder. The compatibility migration must run
+    // inside loadBundleDirectory(), not just in the standalone generator test.
+    const auto legacyMu50Root =
+        fs::temp_directory_path() / "cs1x-runtime-session-legacy-mu50";
+    fs::remove_all(legacyMu50Root, ec);
+    createBundle(legacyMu50Root, true);
+    writeBytes(legacyMu50Root / "performance.syx",
+               makeLegacyMu50XgBank0PerformanceBank());
+    std::string legacyVoiceRecords;
+    for (std::uint16_t program = 1; program <= 128; ++program) {
+        const auto voice = resolveVoice(0, 0, static_cast<std::uint8_t>(program));
+        assert(voice.hasElementCount());
+        for (std::uint8_t element = 0; element < voice.elementCount; ++element) {
+            legacyVoiceRecords += makeVoiceRecordV3(
+                element, 0, 0, static_cast<std::uint8_t>(program),
+                "legacy-mu50-xg0-p" + std::to_string(program)) + "\n";
+        }
+    }
+    writeText(legacyMu50Root / "voices.psv",
+        "# complete MU50 Bank 0 voice fixture for legacy key-window migration test\n" +
+        legacyVoiceRecords);
+    Cs1xRuntimeSession legacyMu50Session;
+    assert(legacyMu50Session.loadBundleDirectory(
+        legacyMu50Root.string(), true, &error));
+    assert(legacyMu50Session.ready());
+    assert(legacyMu50Session.performanceBankCount() == 1);
+    for (std::size_t slot = 0; slot < 128; ++slot)
+        assert(legacyMu50Session.isPerformanceSlotAvailable(0, slot));
+
+    // Notes on both sides of old C4/note-64 must enter the dispatcher after
+    // the runtime loader migrates the old bundle; test extreme MIDI endpoints
+    // as well so a hidden single-note clamp cannot survive.
+    for (const std::uint8_t note : {std::uint8_t{0}, std::uint8_t{63},
+                                   std::uint8_t{65}, std::uint8_t{127}}) {
+        assert(legacyMu50Session.enqueueMidiAtFrameOffset(
+            0x90, note, 100, 8) == Swp00HostInputStatus::Accepted);
+        const auto acceptedLegacyNote =
+            legacyMu50Session.renderInterleaved(output.data(), 64);
+        assert(acceptedLegacyNote.status == Swp00MidiBlockStatus::Rendered);
+        assert(acceptedLegacyNote.eventsProcessed == 1);
+        assert(acceptedLegacyNote.rejectedEvents == 0);
+        assert(legacyMu50Session.enqueueMidiAtFrameOffset(
+            0x80, note, 0, 12) == Swp00HostInputStatus::Accepted);
+        const auto releasedLegacyNote =
+            legacyMu50Session.renderInterleaved(output.data(), 64);
+        assert(releasedLegacyNote.status == Swp00MidiBlockStatus::Rendered);
+        assert(releasedLegacyNote.eventsProcessed == 1);
+        assert(releasedLegacyNote.rejectedEvents == 0);
+    }
+
     // An element index outside 0..3 is rejected instead of being truncated.
     const auto v3VoicePath = v3Root / "voices.psv";
     {
@@ -727,6 +779,7 @@ int main() {
     fs::remove_all(root, ec);
     fs::remove_all(v3Root, ec);
     fs::remove_all(xgElementRoot, ec);
+    fs::remove_all(legacyMu50Root, ec);
     std::cout << "CS1x runtime bundle loader tests passed.\n";
     return 0;
 }
