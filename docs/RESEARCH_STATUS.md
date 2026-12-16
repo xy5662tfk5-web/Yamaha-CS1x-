@@ -605,3 +605,19 @@ The repository now has a tested portable SWP00 voice/MEG renderer plus the teste
 - Added `tools/audit_cs1x_ic21_dump.py` and tests for a future raw 512-KiB readback. It rejects uniform 0xFF/0x00 placeholders, validates capacity/fingerprints and detects an exact duplicate Wave1 subrange.
 - RuntimeBundle now supports an honest Wave1-only state: `wave_rom_2=NO_DUMP`, `wave_rom_2_crc32=NO_DUMP`. It does not load a fake file. Any bus window referencing wave2 without a loaded IC21 image is rejected. The MU50 Wave ROM1 reference builder no longer writes an all-FF placeholder.
 - Main reverse-engineering note: [CS1x IC21 reverse engineering and dump plan](CS1X_IC21_REVERSE_ENGINEERING_AND_DUMP.md). PRE12 correlation: [PRE12 drum-kit / IC21 hypothesis](CS1X_PRE12_DRUMKIT_IC21_HYPOTHESIS.md).
+
+
+### MAME SWP00 Wave ROM source variants (2026-12-16)
+
+- Generalized `load_wave_rom_pair()` so the QS300 sample-map and RuntimeBundle builders accept four MAME ROM layouts:
+  - QS300 / EOS B900: `xq057c0.ic10 + xq058c0.ic11`, in `ROM_REGION16_LE`, sequential.
+  - MU50: `xq057c0.ic18 + xq058c0.ic19`, in `ROM_REGION`, sequential.
+  - DB50XG / DB60XG: `xq730b0.ic9 + xq731b0.ic10`, in `ROM_REGION`, sequential.
+  - MU10: `xr709a0.ic11`, a single combined 4-MiB image.
+- All paired first halves match CRC32 `D4ADBC7E` / SHA-1 `32f653c7644d060f5a6d63a435ae3a7412386d92`; all second halves match CRC32 `7B68F475` / SHA-1 `adf68689b4842ec5bc9b0ea1bb99cf66d2dec4de`. The combined image is CRC32 `4261C0BC` / SHA-1 `5286b933976f9e3a9ca82523b8d591b616cf9479`.
+- The loader verifies exact chip fingerprints and writes a canonical 4-MiB `wave1.bin`; MAME sets are sequential, not byte-interleaved. The ROM-source profile is carried into the RuntimeBundle manifest.
+- QS300 remains the source of the AWM2 descriptor directory and community voice data. Only the sound-ROM content is shared; model-specific CPU firmware, host addresses and control mappings are not copied.
+- QS300 RuntimeBundle now uses `wave_rom_2=NO_DUMP` with no fake all-`0xFF` file. CS1x IC21 remains a true missing dump.
+- The actual user-supplied `qs300.zip` and `qs300Voices.zip` were used to produce a local 1,088-voice reference bundle: 2,213 active elements, 1,141 descriptors, 1,481 sample records after Address Offset variants, 12,167 zones, nine 128-slot transport banks. All sample spans lie inside the 4-MiB region.
+- Full mapping details: [MAME SWP00 Wave ROM variants](MAME_SWP00_WAVE_ROM_VARIANTS.md).
+
