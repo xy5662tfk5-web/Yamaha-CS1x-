@@ -171,13 +171,14 @@ void writeText(const fs::path& path, const std::string& text) {
 std::string makeRuntimeIni(const std::string& wave1Path,
                            std::uint32_t wave1Crc,
                            std::uint32_t wave2Crc,
-                           bool includeElementIndex = false) {
+                           bool includeElementIndex = false,
+                           bool includeWave2 = true) {
     std::ostringstream out;
     out << "format=CS1X_RUNTIME_BUNDLE_" << (includeElementIndex ? "V3" : "V2") << "\n"
         << "wave_rom_1=" << wave1Path << "\n"
         << "wave_rom_1_crc32=" << wave1Crc << "\n"
-        << "wave_rom_2=wave2.bin\n"
-        << "wave_rom_2_crc32=" << wave2Crc << "\n"
+        << "wave_rom_2=" << (includeWave2 ? "wave2.bin" : "NO_DUMP") << "\n"
+        << "wave_rom_2_crc32=" << (includeWave2 ? std::to_string(wave2Crc) : "NO_DUMP") << "\n"
         << "performance=performance.syx\n"
         << "wave_windows=wave_windows.psv\n"
         << "samples=samples.psv\n"
@@ -220,7 +221,8 @@ std::string makeVoiceRecordV3(std::uint8_t elementIndex,
     return record + "|" + std::to_string(elementIndex);
 }
 
-void createBundle(const fs::path& root, bool includeElementIndex = false) {
+void createBundle(const fs::path& root, bool includeElementIndex = false,
+                  bool includeWave2 = true) {
     fs::create_directories(root);
     std::vector<std::uint8_t> wave1(Cs1xWaveRomSet::waveRom1Bytes, 0xff);
     std::vector<std::uint8_t> wave2(Cs1xWaveRomSet::waveRom2Bytes, 0xff);
@@ -231,18 +233,23 @@ void createBundle(const fs::path& root, bool includeElementIndex = false) {
             (static_cast<std::uint16_t>(sample) >> 8) & 0xff);
     }
     writeBytes(root / "wave1.bin", wave1);
-    writeBytes(root / "wave2.bin", wave2);
+    if (includeWave2)
+        writeBytes(root / "wave2.bin", wave2);
     writeBytes(root / "performance.syx", makePerformanceSysEx());
 
     const auto wave1Crc = RomImage::fromBytes(wave1).crc32();
     const auto wave2Crc = RomImage::fromBytes(wave2).crc32();
     writeText(root / "runtime.ini",
-              makeRuntimeIni("wave1.bin", wave1Crc, wave2Crc, includeElementIndex));
+              makeRuntimeIni("wave1.bin", wave1Crc, wave2Crc,
+                             includeElementIndex, includeWave2));
 
-    writeText(root / "wave_windows.psv",
+    std::string waveWindows =
         "# chip|bus base|chip offset|length|evidence|source note\n"
-        "wave1|0x000000|0x000000|0x400000|hypothesis|synthetic bus window for loader test\n"
-        "wave2|0x400000|0x000000|0x080000|hypothesis|synthetic second-chip window for loader test\n");
+        "wave1|0x000000|0x000000|0x400000|hypothesis|synthetic bus window for loader test\n";
+    if (includeWave2)
+        waveWindows +=
+            "wave2|0x400000|0x000000|0x080000|hypothesis|synthetic second-chip window for loader test\n";
+    writeText(root / "wave_windows.psv", waveWindows);
 
     writeText(root / "samples.psv",
         "# id|name|data address|encoded bytes|anchor|pre-loop|loop|format|format byte|evidence|source\n"
@@ -271,6 +278,39 @@ int main() {
     assert(!productionSession.loadBundleDirectory(root.string(), false, &error));
     assert(!productionSession.ready());
     assert(error.find("hypothesis-only") != std::string::npos);
+
+    // IC21 is explicitly NO_DUMP in a Wave1-only bundle: no fake all-0xFF
+    // ROM is created or loaded. The Wave1 address window still renders, but
+    // the physical ROM audit must continue to report IC21 as absent.
+    const auto wave1OnlyRoot =
+        fs::temp_directory_path() / "cs1x-runtime-session-wave1-only";
+    fs::remove_all(wave1OnlyRoot, ec);
+    createBundle(wave1OnlyRoot, false, false);
+    Cs1xRuntimeSession wave1OnlySession;
+    assert(wave1OnlySession.loadBundleDirectory(wave1OnlyRoot.string(), true, &error));
+    assert(wave1OnlySession.ready());
+    const auto wave1OnlyAudit = wave1OnlySession.waveRomAudit();
+    assert(wave1OnlyAudit[0].loaded && wave1OnlyAudit[0].actualBytes == 0x400000);
+    assert(!wave1OnlyAudit[1].loaded && wave1OnlyAudit[1].actualBytes == 0);
+    assert(!wave1OnlySession.hasHypothesisOnlyData() == false);
+
+    // A map must not claim a physical Wave2 bus window unless an IC21 image
+    // is actually present. The runtime should reject this rather than silently
+    // returning bytes from a fabricated placeholder.
+    const auto wave1OnlyMappedRoot =
+        fs::temp_directory_path() / "cs1x-runtime-session-wave1-only-mapped-ic21";
+    fs::remove_all(wave1OnlyMappedRoot, ec);
+    createBundle(wave1OnlyMappedRoot, false, false);
+    writeText(wave1OnlyMappedRoot / "wave_windows.psv",
+        "# chip|bus base|chip offset|length|evidence|source note\n"
+        "wave1|0x000000|0x000000|0x400000|hypothesis|synthetic Wave1 window\n"
+        "wave2|0x400000|0x000000|0x080000|hypothesis|must fail without IC21 dump\n");
+    Cs1xRuntimeSession absentIc21MappedSession;
+    assert(!absentIc21MappedSession.loadBundleDirectory(
+        wave1OnlyMappedRoot.string(), true, &error));
+    assert(!absentIc21MappedSession.ready());
+    assert(error.find("unloaded chip") != std::string::npos ||
+           error.find("unloaded physical chip") != std::string::npos);
 
     // A complete bank can live in runtime.ini's existing performance= file.
     // Keep the original single-Performance production rejection above, then
