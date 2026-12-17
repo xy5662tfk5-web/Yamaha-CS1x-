@@ -35,6 +35,22 @@ Treat the photo references as revision/geometry evidence only. Before marking an
 | Measurement date / operator | |
 | Schematic / photo evidence files | |
 
+## WAVE ROW local net-label inventory — endpoints intentionally blank
+
+The DM Circuit Diagram 1/2 (printed p.62 / PDF page 52) visibly groups `WA0`–`WA22` and `WD0`–`WD15` under the WAVE ROW section. The labels below are a transcription inventory only. They are not yet tied to SWP00 MA/MD pins or IC20/IC21 package pins.
+
+| Local label group | Schematic labels | Count | Destination status |
+|---|---|---:|---|
+| Address | `WA0` … `WA22` | 23 | Endpoint/pin mapping unresolved |
+| Data | `WD0` … `WD15` | 16 | Endpoint/pin mapping unresolved |
+
+Known separate package interfaces:
+- SWP00 IC18: 24 address outputs MA0–MA23 and 8 waveform data inputs MD0–MD7.
+- IC20 IC20: MX23C3210MC-12 has 4M×8 byte mode and 2M×16 word mode; actual BYTE strap and which data lane(s) connect to WD are unverified.
+- IC21: CS1x schematic symbol contains A0–A18, D0–D7, CE and OE terminals; physical package geometry and board net assignments are unverified.
+
+Do not infer that WA0 maps to MA0, that WD0 maps to MD0, that WA22 leaves MA23 unused, or that WD8–WD15 form a second lane. Those are open questions for continuity/trace evidence.
+
 ## SWP00 physical endpoints
 
 The service-manual LSI table gives the package pin numbers below. These identify the ASIC terminals only; they do not prove which PCB net reaches a ROM pin.
