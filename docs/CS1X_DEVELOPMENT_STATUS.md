@@ -72,6 +72,16 @@ The next physical evidence needed is the IC11 MD2/MD1/MD0 strap level, the ABWCR
 - The result is a family-level lead only. It does not prove the fitted IC21 package outline, pin-1 orientation, board routing or CE/OE polarity. The runtime remains `NO_DUMP` and the package geometry unresolved.
 - Detailed source/terminal comparison: [CS1x IC21 package evidence](CS1X_IC21_PACKAGE_EVIDENCE.md); dossier updated in [Wave ROM 2 dossier](CS1X_WAVE2_MSM534021B_DOSSIER.md).
 
+## Latest WAVE ROW label inventory (2026-12-18)
+
+- The CS1x service manual's DM Circuit Diagram 1/2 (printed p.62 / PDF page 52) shows the WAVE ROW block containing IC20 (32M WAVE1), IC21 (4M WAVE2) and the nearby inverter symbol; the DM parts list identifies IC22 as one of the SC7SU04FEL inverter instances.
+- The same schematic extraction exposes local signal-name groups `WA0`–`WA22` (23 address labels) and `WD0`–`WD15` (16 data labels). These names are recorded verbatim in `include/cs1x/cs1x_wave_row_net_labels.hpp` and `docs/CS1X_WAVE_ROW_SIGNAL_RECONCILIATION.md`.
+- Added `cs1x_wave_row_net_labels_test` to CMake/CTest. It checks label count/uniqueness and asserts that all board endpoint, IC20 BYTE/CE/OE, IC21 CE/OE, IC22 IN/OUT and decoder-output assignments remain unverified. This prevents local label names from silently becoming an inferred netlist.
+- Updated `docs/CS1X_DM_WAVE_ROM_PIN_TRACE_WORKSHEET.md` with a separate WAVE ROW local-label inventory. All destination fields remain blank until a pin-to-net trace is readable or measured.
+- Reviewed six donor-board photos from a Reverb XR669 DM listing. One full-board photo shows `XR669`, `A0272`, `DM` and `YAMAHA` silkscreen, but a central metal shield covers much of the logic region. Reverse-side photos do not provide sufficiently clear continuity context for IC18/IC20/IC21/IC22. The Audio Destrukt teardown author states that high-resolution logic-board photos exist, but this pass did not retrieve the original image files. These are acquisition leads, not pin-level evidence.
+- No production runtime bus map, ROM data, audio rendering, AU or Standalone code was changed.
+- C++/AU CI is now running on the latest net-label inventory commit; do not call this new test CI-passed until the latest runs finish.
+
 ## Sound-fidelity blockers — do not conceal these
 
 The project is not yet a complete original-sound CS1x emulator. The AU and Standalone have a clearly labelled Audition Tone fallback unless an eligible runtime bundle is installed. No production factory PRE AWM2 map is populated.
