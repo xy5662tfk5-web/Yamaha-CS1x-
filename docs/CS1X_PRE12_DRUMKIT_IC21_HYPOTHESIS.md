@@ -57,6 +57,30 @@ python3 tools/generate_cs1x_pre12_capture_midi.py CS1x-PRE12-DrumKit-IC21-Captur
 
 The resulting MIDI sends MSB 63 / LSB 12, iterates Programs 1–6 and plays notes 13–96 once per kit. It is a capture fixture for physical CS1x recordings. It must not be presented as a way to generate IC21 data from MIDI; audio recordings alone are only reference evidence, not a byte-exact mask-ROM dump.
 
+## Structured PRE12 note map and cautious Wave1 crosswalk
+
+The complete official table is now transcribed to `docs/CS1X_PRE12_DRUM_ASSIGNMENTS.json` (84 note rows, MIDI notes 13–96, Capital plus all six PRE12 programs). Each cell preserves three distinct states:
+
+- `named`: the exact Yamaha label printed in the table;
+- `same_as_capital`: the gray-cell legend explicitly says to reuse the Capital assignment;
+- `no_assignment`: the source table prints an em dash.
+
+This prevents an em dash from being mistaken for a missing dump, or a `Same as Capital` cell from being counted as a new PRE12 sample.
+
+Added `tools/build_cs1x_pre12_wave1_candidate_matrix.py`. Given the structured PRE12 table, the metadata-only QS300 voice catalog and the QS300 voice→AWM2 descriptor crosswalk, it searches exact normalized name labels and adds the corresponding common-Wave1 Wave Numbers/descriptor key zones as **listening/search candidates**. It does not invent Wave IDs from similar wording. A label with no exact Wave1 catalogue match remains `no_exact_wave1_label_match`; the report explicitly forbids treating that as proof of IC21 content.
+
+To run when the QS300 reference data files are available:
+
+```sh
+python3 tools/build_cs1x_pre12_wave1_candidate_matrix.py \
+  docs/CS1X_PRE12_DRUM_ASSIGNMENTS.json \
+  qs300-voice-catalog.json \
+  qs300-voice-wave-crosswalk.json \
+  --json-out cs1x-pre12-wave1-candidate-matrix.json
+```
+
+Regression tests are in `tools/test_build_cs1x_pre12_wave1_candidate_matrix.py` and are included in the uploaded-assets inspection CI. The catalog's waveform names originate from a community workbook, so a matching name is not a PCM identity check and must be validated by audio or physical ROM evidence.
+
 ## Evidence status
 
 | Claim | Status |
