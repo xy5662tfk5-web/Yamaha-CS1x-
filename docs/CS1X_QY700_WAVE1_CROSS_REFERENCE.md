@@ -29,6 +29,12 @@ The QY700 DM schematic describes its waveform device as `ROM-32M (8/16)`, and th
 - It does not prove the CS1x IC20 BYTE strap.
 - It does not identify a word-mode byte-lane selector or any IC22 function in CS1x.
 
+## Public QY700 ROM-package check
+
+A current QY700 preservation page lists a downloadable ROM pack with **four program EPROM images only**: IC12 side 1/2 and IC13 side 1/2, each 512 KiB 27C040. The page explicitly labels these as Program ROM v1.10; it does not list the 32-Mbit Wave ROM IC32 in the download. Thus this public archive is not a Wave1 or Wave2 dump and does not close the IC20/IC21 gap.
+
+Source: Analog Polyphonic QY700 ROM inventory, lines 58–82: https://analogpolyphonic.com/yamaha-qy700
+
 ## What can and cannot transfer to CS1x
 
 | Item | Transfer status | Reason |
