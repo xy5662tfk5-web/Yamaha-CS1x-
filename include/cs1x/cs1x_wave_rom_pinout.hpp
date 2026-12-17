@@ -45,7 +45,6 @@ struct Cs1xMx23c3210Ic20Pinout {
     static constexpr bool byteModeWidthMatchesSwp00 = true;
     static constexpr bool wordModeNeedsLaneReduction = true;
     static constexpr bool wordModeLaneReductionCircuitIdentified = false;
-    static constexpr bool byteModeBoardStrapVerified = false;
 
     // Address inputs in logical significance order: A-1 is the LSB, then A0..A20.
     inline static constexpr std::array<Cs1xRomPin, 22> addressPins{{
