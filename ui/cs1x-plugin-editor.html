@@ -49,7 +49,7 @@ body.settings-open #host-settings-panel{display:flex}
 #overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .hit{position:absolute;display:block;margin:0;padding:0;border:0;border-radius:0;background:transparent;opacity:0;pointer-events:auto;outline:none;touch-action:none}
 .hit.knob{z-index:4;border-radius:50%;cursor:ns-resize;opacity:1;background:transparent;border:0;box-shadow:none}
-.hit.knob::before{content:"";position:absolute;left:23%;top:23%;width:54%;height:54%;border-radius:50%;pointer-events:none;background:radial-gradient(circle at 34% 27%,#30343d 0%,#171b24 48%,#080b11 82%,#030407 100%);border:1px solid rgba(119,131,148,.46);box-shadow:inset 0 1px 2px rgba(255,255,255,.12),inset 0 -3px 5px rgba(0,0,0,.82),0 1px 2px rgba(0,0,0,.55)}
+.hit.knob::before{content:"";position:absolute;left:50%;top:47%;width:80%;height:80%;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;background:radial-gradient(circle at 34% 27%,#30343d 0%,#171b24 48%,#080b11 82%,#030407 100%);border:1px solid rgba(119,131,148,.46);box-shadow:inset 0 1px 2px rgba(255,255,255,.12),inset 0 -3px 5px rgba(0,0,0,.82),0 1px 2px rgba(0,0,0,.55)}
 .hit.knob::after{content:none}
 .hit.wheel{cursor:ns-resize}
 #key-visual-overlay{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;overflow:visible}
@@ -167,7 +167,7 @@ body.settings-open #host-settings-panel{display:flex}
     try { window.webkit?.messageHandlers?.cs1x?.postMessage(message); } catch (_) {}
   };
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-  const keyboard = {x:285, y:342, width:1703, height:294, blackHeight:204};
+  const keyboard = {x:286, y:346, width:1703, height:294, blackHeight:200};
   const naturalPitchClasses = new Set([0,2,4,5,7,9,11]);
   const notes = [];
   for (let note=36; note<=96; note++) {
@@ -198,6 +198,46 @@ body.settings-open #host-settings-panel{display:flex}
       <stop offset=".45" stop-color="#81cbd5" stop-opacity=".62"/>
       <stop offset="1" stop-color="#316b77" stop-opacity=".78"/>
     </linearGradient>`;
+  // Build exact black-key overlap ranges once. The white-key highlight mask
+  // removes these areas, leaving the original black keys completely untouched.
+  const blackKeyRanges = [];
+  for (let note=36; note<=96; note++) {
+    if (naturalPitchClasses.has(note % 12)) continue;
+    const naturalIndex = notes.filter(value => value < note).length;
+    blackKeyRanges.push({
+      note,
+      left: naturalIndex * naturalWidth - 16.5,
+      width: 33
+    });
+  }
+
+  const whiteKeyMask = document.createElementNS(svgNS,'mask');
+  whiteKeyMask.setAttribute('id','cs1x-white-key-cutouts');
+  whiteKeyMask.setAttribute('maskUnits','userSpaceOnUse');
+  whiteKeyMask.setAttribute('maskContentUnits','userSpaceOnUse');
+  whiteKeyMask.setAttribute('x',String(keyboard.x));
+  whiteKeyMask.setAttribute('y',String(keyboard.y));
+  whiteKeyMask.setAttribute('width',String(keyboard.width));
+  whiteKeyMask.setAttribute('height',String(keyboard.height));
+  const whiteMaskBase = document.createElementNS(svgNS,'rect');
+  whiteMaskBase.setAttribute('x',String(keyboard.x));
+  whiteMaskBase.setAttribute('y',String(keyboard.y));
+  whiteMaskBase.setAttribute('width',String(keyboard.width));
+  whiteMaskBase.setAttribute('height',String(keyboard.height));
+  whiteMaskBase.setAttribute('fill','#fff');
+  whiteKeyMask.appendChild(whiteMaskBase);
+  for (const range of blackKeyRanges) {
+    const cutout = document.createElementNS(svgNS,'rect');
+    cutout.setAttribute('x',String(keyboard.x + range.left - 1.2));
+    cutout.setAttribute('y',String(keyboard.y - 1));
+    cutout.setAttribute('width',String(range.width + 2.4));
+    cutout.setAttribute('height',String(keyboard.blackHeight + 2));
+    cutout.setAttribute('fill','#000');
+    whiteKeyMask.appendChild(cutout);
+  }
+  visualDefs.appendChild(whiteKeyMask);
+  whiteVisualGroup.setAttribute('mask','url(#cs1x-white-key-cutouts)');
+
   visualOverlay.appendChild(visualDefs);
   visualOverlay.appendChild(whiteVisualGroup);
   visualOverlay.appendChild(blackVisualGroup);
@@ -273,15 +313,15 @@ body.settings-open #host-settings-panel{display:flex}
 
     const highlight = document.createElementNS(svgNS,'rect');
     highlight.setAttribute('class','key-highlight');
-    highlight.setAttribute('x',String(keyboard.x + index*naturalWidth + 4));
-    highlight.setAttribute('y',String(keyboard.y + keyboard.blackHeight + 3));
-    highlight.setAttribute('width',String(Math.max(1,naturalWidth - 8)));
-    highlight.setAttribute('height',String(keyboard.height - keyboard.blackHeight - 6));
-    highlight.setAttribute('rx','2');
+    highlight.setAttribute('x',String(keyboard.x + index*naturalWidth + 2));
+    highlight.setAttribute('y',String(keyboard.y + 2));
+    highlight.setAttribute('width',String(Math.max(1,naturalWidth - 4)));
+    highlight.setAttribute('height',String(keyboard.height - 4));
+    highlight.setAttribute('rx','1.5');
     highlight.setAttribute('fill','url(#cs1x-white-key-pressed)');
     highlight.setAttribute('stroke','#c8f3f5');
-    highlight.setAttribute('stroke-opacity','.42');
-    highlight.setAttribute('stroke-width','.8');
+    highlight.setAttribute('stroke-opacity','.24');
+    highlight.setAttribute('stroke-width','.55');
     whiteVisualGroup.appendChild(highlight);
     keyVisualElements.set(note,highlight);
 
@@ -290,8 +330,8 @@ body.settings-open #host-settings-panel{display:flex}
 
   for(let note=36;note<=96;note++){
     if(naturalPitchClasses.has(note%12)) continue;
-    const precedingNaturals=notes.filter(value=>value<note).length;
-    const center=precedingNaturals*naturalWidth;
+    const blackRange=blackKeyRanges.find(range=>range.note===note);
+    const center=blackRange.left + blackRange.width/2;
     const key=document.createElement('button');
     key.type='button';
     key.className='key black';
