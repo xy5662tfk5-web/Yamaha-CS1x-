@@ -1,0 +1,53 @@
+{
+  "schema": "CS1X_SWP00_WAVE1_PROBE_CAPTURE_V1",
+  "capture_notes": {
+    "board_marking": null,
+    "board_revision": null,
+    "ic11_marking": null,
+    "md2_pin77_level": null,
+    "md1_pin76_level": null,
+    "md0_pin75_level": null,
+    "h8_mode": null,
+    "abwcr_area2_bit": null,
+    "abwcr_raw_value": null,
+    "p8ddr_cs2_output_enabled": null,
+    "operator_measurement_notes": null
+  },
+  "host_window": {
+    "base_address": "0x400000",
+    "cpu_address_stride": null,
+    "register_cpu_addresses": {
+      "address_high": null,
+      "address_middle": null,
+      "address_low": null,
+      "status": null,
+      "data": null
+    }
+  },
+  "swp00": {
+    "address_channel": 31,
+    "register_offsets": {
+      "address_high": "0x63F",
+      "address_middle": "0x67E",
+      "address_low": "0x67F",
+      "status": "0x002",
+      "data": "0x003"
+    },
+    "status_raw": null
+  },
+  "reads": [
+    {"wave_address": "0x000000", "value": null},
+    {"wave_address": "0x000001", "value": null},
+    {"wave_address": "0x000002", "value": null},
+    {"wave_address": "0x000003", "value": null},
+    {"wave_address": "0x000100", "value": null},
+    {"wave_address": "0x000123", "value": null},
+    {"wave_address": "0x012345", "value": null},
+    {"wave_address": "0x123456", "value": null},
+    {"wave_address": "0x200000", "value": null},
+    {"wave_address": "0x3FFFFC", "value": null},
+    {"wave_address": "0x3FFFFD", "value": null},
+    {"wave_address": "0x3FFFFE", "value": null},
+    {"wave_address": "0x3FFFFF", "value": null}
+  ]
+}
