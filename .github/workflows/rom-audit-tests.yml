@@ -4,6 +4,8 @@ on:
     branches: [main, feature/cs1x-au-plugin]
     paths:
       - "tools/audit_cs1x_main_rom.py"
+      - "tools/verify_cs1x_wave1_probe_capture.py"
+      - "tools/test_verify_cs1x_wave1_probe_capture.py"
       - "tools/audit_cs1x_ic21_archive_candidates.py"
       - "tools/test_audit_cs1x_ic21_archive_candidates.py"
       - "tools/test_audit_cs1x_main_rom.py"
@@ -91,6 +93,7 @@ jobs:
         run: |
           python3 -m unittest tools/test_rom_audit.py -v
           python3 -m unittest tools/test_audit_cs1x_main_rom.py -v
+          python3 -m unittest tools/test_verify_cs1x_wave1_probe_capture.py -v
           python3 -m unittest tools/test_audit_cs1x_ic21_archive_candidates.py -v
           python3 -m unittest tools/test_compare_cs1x_wave1_reference.py -v
           python3 -m unittest tools/test_audit_mu50_wave_rom_pair.py -v
