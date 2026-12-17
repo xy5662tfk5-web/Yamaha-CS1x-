@@ -90,6 +90,16 @@ The next physical evidence needed is the IC11 MD2/MD1/MD0 strap level, the ABWCR
 - No runtime, ROM map, AU or Standalone code changed. This creates a low-risk evidence gate before any board-level probing.
 - Source: CS1x Service Manual Test Program entry/T8, printed pp.28–29 / PDF pp.19–20: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=19
 
+## QY700 cross-reference added for the shared Wave1 path (2026-12-18)
+
+- QY700's service manual identifies SWP00 IC30 as TC170C120SF-003 and a single Wave ROM IC32 as MX23C3210MC-12 / Yamaha XR709A00. CS1x uses the same SWP00 marking at IC18 and the same Wave1 ROM component at IC20.
+- QY700's SWP00 LSI pin table independently confirms the 24-bit MA0–MA23 waveform address outputs and 8-bit MD0–MD7 waveform data inputs.
+- QY700's circuit sheet calls the memory `ROM-32M (8/16)`, but no actual BYTE pin strap is exposed by the retrieved text extraction. This does not prove the BYTE level on either QY700 or CS1x.
+- QY700 is a one-Wave-ROM design and does not have the CS1x IC21 Wave2 part. Its DM board is XR922B0 and its H8 host/decoder routing differs. Its CE/OE nets, BYTE wiring, address decode and CPU memory window must not be copied into CS1x.
+- Added `include/cs1x/cs1x_wave1_qy700_comparison.hpp`, `tests/cs1x_wave1_qy700_comparison_test.cpp`, and CTest registration. The test records shared component identity and enforces that QY700 cannot authenticate the physical CS1x IC20 dump, supply IC21 data, or enable a production CS1x map.
+- Detailed comparison: [CS1x/QY700 Wave1 cross-reference](CS1X_QY700_WAVE1_CROSS_REFERENCE.md). The WAVE ROW reconciliation document now includes this independent comparator.
+- No audio engine, GUI, AU or Standalone behavior was changed; only evidence metadata and a test were added. CI on the latest commit is required before the new comparator is marked passed.
+
 ## Sound-fidelity blockers — do not conceal these
 
 The project is not yet a complete original-sound CS1x emulator. The AU and Standalone have a clearly labelled Audition Tone fallback unless an eligible runtime bundle is installed. No production factory PRE AWM2 map is populated.
