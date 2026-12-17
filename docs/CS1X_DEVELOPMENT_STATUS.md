@@ -1,6 +1,6 @@
 # CS1x development status
 
-Last verified: 2026-12-16
+Last verified: 2026-12-17
 
 ## Active implementation branch
 
@@ -35,6 +35,18 @@ Available build artifacts from that successful run:
 - Cross-checked the CS2x service-manual architecture and excluded it as a Wave2 donor: CS2x uses SWP30B and a 64-Mbit WAVE device, not the CS1x SWP00 + IC20/IC21 arrangement.
 - The evidence-gated map remains empty; the contiguous 0x000000/0x400000 layout remains hypothesis-only.
 - Detailed archive inventory and the next evidence gate are recorded in [CS1x Wave ROM 2 dossier](CS1X_WAVE2_MSM534021B_DOSSIER.md).
+
+## Latest SWP00 Wave1 probe-path work (2026-12-17)
+
+- Added two separately gated CS1x H8/Area-2 host-window profiles in `Swp00HostBus`: 8-bit Area 2 (candidate stride 1) and 16-bit Area 2 upper byte lane (candidate stride 2). The previous `Cs1xMainCpuHypothesis` identifier remains an alias for the stride-1 case for source compatibility.
+- The distinction follows the H8/3002 Hardware Manual §6.3.3/Table 6-4: an 8-bit area uses D15–D8 for each byte address; a 16-bit area makes D15–D8 valid on even byte addresses and D7–D0 on odd byte addresses. The CS1x DM sheet places the 8-bit SWP00 host interface on the upper lane and shows HWR/RD. Thus ABW2=1/8-bit Area 2 is the stronger hypothesis; actual straps and running ABWCR are still unmeasured.
+- Expanded `cs1x_swp00_host_bus_test` to exercise the full emulated read-port path through both candidate stride profiles: channel-31 address register programming and readback, raw status read without writing the undocumented access latch, Wave1 start/end reads, and the out-of-range transition at 0x400000.
+- Added `docs/CS1X_WAVE1_PROBE_GOLDEN_VECTORS.json` with 13 sparse reference bytes from the 4-MiB XR709A00 content candidate (CRC32 4261C0BC; SHA-256 9756a9371d3c057b6fd7e1d6716c5e31fac9515356d056ab1ce651306a53ace9). This is a golden reference for a future physical read probe, not a physical CS1x capture.
+- Added `tools/verify_cs1x_wave1_probe_capture.py` and its nine-test suite. It validates SWP00 register offsets, host base/stride calculations, sampled Wave1 bytes and the raw status field. It deliberately never marks hardware authenticity, physical decode, full IC20 or IC21 as verified.
+- ROM-audit test workflow passed after adding the verifier in [run 50093441376](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/50093441376). The C++ host-bus integration test is included in CMake/CTest; its full core CI run is pending at the latest source commit.
+- No AU/Standalone sound-engine behavior or GUI was changed by this diagnostic work.
+
+The next physical evidence needed is the IC11 MD2/MD1/MD0 strap level, ABWCR Area-2 width after firmware initialization (or a captured H8 bus cycle), then the sparse Wave1 readback vector. Only after those bytes match should any capture cross from Wave1 into the still-unknown IC21 address range.
 
 ## Sound-fidelity blockers — do not conceal these
 
