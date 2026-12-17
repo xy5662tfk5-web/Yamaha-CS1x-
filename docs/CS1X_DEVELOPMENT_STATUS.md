@@ -82,6 +82,14 @@ The next physical evidence needed is the IC11 MD2/MD1/MD0 strap level, the ABWCR
 - No production runtime bus map, ROM data, audio rendering, AU or Standalone code was changed.
 - C++/AU CI is now running on the latest net-label inventory commit; do not call this new test CI-passed until the latest runs finish.
 
+## Hardware-friendly diagnostic added (2026-12-18)
+
+- Added the Yamaha service-manual T8 WAVE ROM self-test procedure to `docs/CS1X_SWP00_PHYSICAL_PROBE_WORKSHEET.md`. It is a read-only service test: boot with the `[0]`, `[-]`, `[ENTER]` test-entry sequence, select `08: WAVE ROM`, execute with ENTER, and record `OK` or `NG`.
+- The worksheet explicitly distinguishes this from the separate `[7]`, `[8]`, `[9]` initialization sequence and warns not to use the initialization chord.
+- An `OK` result is evidence that the instrument's own firmware could read its Wave ROM subsystem, but does not provide a chip-specific dump or separate IC20/IC21 windows. `NG` localizes the problem only to the overall WAVE ROM path, not a specific component.
+- No runtime, ROM map, AU or Standalone code changed. This creates a low-risk evidence gate before any board-level probing.
+- Source: CS1x Service Manual Test Program entry/T8, printed pp.28–29 / PDF pp.19–20: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=19
+
 ## Sound-fidelity blockers — do not conceal these
 
 The project is not yet a complete original-sound CS1x emulator. The AU and Standalone have a clearly labelled Audition Tone fallback unless an eligible runtime bundle is installed. No production factory PRE AWM2 map is populated.
