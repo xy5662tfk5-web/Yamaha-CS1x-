@@ -1,0 +1,35 @@
+{
+  "schema": "CS1X_SWP00_WAVE1_PROBE_GOLDEN_VECTORS_V1",
+  "source": {
+    "model_reference": "Yamaha MU50/MU10 SWP00 common Wave ROM1 reference",
+    "cs1x_chip_candidate": "IC20 XR709A00 / MX23C3210MC-12",
+    "source_file": "CS1x_WaveROM1_XR709A00_reference_candidate.bin",
+    "size_bytes": 4194304,
+    "crc32": "4261C0BC",
+    "sha1": "5286B933976F9E3A9CA82523B8D591B616CF9479",
+    "sha256": "9756A9371D3C057B6FD7E1D6716C5E31FAC9515356D056AB1CE651306A53ACE9",
+    "evidence": "high-confidence content reference; not a physical CS1x IC20 readback"
+  },
+  "probe_addresses": [
+    {"wave_address": "0x000000", "expected_byte": "0xFF"},
+    {"wave_address": "0x000001", "expected_byte": "0x7F"},
+    {"wave_address": "0x000002", "expected_byte": "0xFF"},
+    {"wave_address": "0x000003", "expected_byte": "0xDD"},
+    {"wave_address": "0x000100", "expected_byte": "0xBC"},
+    {"wave_address": "0x000123", "expected_byte": "0x9E"},
+    {"wave_address": "0x012345", "expected_byte": "0x74"},
+    {"wave_address": "0x123456", "expected_byte": "0x02"},
+    {"wave_address": "0x200000", "expected_byte": "0x90"},
+    {"wave_address": "0x3FFFFC", "expected_byte": "0x8E"},
+    {"wave_address": "0x3FFFFD", "expected_byte": "0x8F"},
+    {"wave_address": "0x3FFFFE", "expected_byte": "0x93"},
+    {"wave_address": "0x3FFFFF", "expected_byte": "0x93"}
+  ],
+  "boundary_expectations": {
+    "last_wave1_address": "0x3FFFFF",
+    "candidate_wave2_first_address": "0x400000",
+    "candidate_wave2_length": "0x080000",
+    "address_after_candidate_wave2": "0x480000",
+    "note": "The Wave2 base/length are capacity-only hypotheses; do not compare them as known expected ROM bytes."
+  }
+}
