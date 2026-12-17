@@ -26,7 +26,6 @@ int main() {
     static_assert(!Pinout::byteModeBoardStrapVerified);
     static_assert(Pinout::exactComponentPinoutVerified);
     static_assert(!Pinout::boardNetConnectionsVerified);
-    static_assert(!Pinout::byteModeBoardStrapVerified);
 
     assert(Pinout::referenceDesignator == "IC20");
     assert(Pinout::partMarking == "MX23C3210MC-12");
