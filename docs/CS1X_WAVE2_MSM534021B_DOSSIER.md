@@ -110,3 +110,47 @@ MAME's SWP00 register model exposes a host-readable Wave ROM value port at offse
 This creates a possible non-desoldering IC21 dump path from a working CS1x: run a small H8 diagnostic, set channel 31 to a known 24-bit Wave1 address, verify returned bytes against the known Wave1 dump, then scan the candidate IC21 address window and stream the 512 KiB to a host. The CS1x SWP00 CPU aperture and IC21 chip-select/address decode still need board confirmation; do not assume the MU50 aperture or 0x400000 IC21 base without that check.
 
 The IC21 audit utility tools/audit_cs1x_ic21_dump.py rejects all-0xFF/all-0x00 placeholders, checks the exact 512-KiB capacity and hashes, and flags any exact duplicate of a Wave1 subrange. Its report does not claim that a candidate file is authentic.
+
+## 2026-12-17 research checkpoint — uploaded archive sweep and cross-model exclusions
+
+A second pass was made across the ROM/runtime archives already present in the user's Library. The purpose was to distinguish a genuine 512-KiB Wave ROM candidate from files that happen to have the same size.
+
+### Archive results
+
+| Archive / package | 512-KiB member or result | Classification |
+|---|---|---|
+| `mu50.zip` | `xq332e0.bin`, `xr174c0.ic7`, `yamaha_mu50.bin` | MU50 CPU/firmware alternatives; not SWP00 Wave ROM 2 |
+| `qs300.zip` | `xq056e0.ic09` | QS300 SubCPU firmware/data used by the AWM2-table extraction; not a CS1x IC21 image |
+| `CS1x-MU50-XG-Bank0-Real-Wave-ROM1-Dry-Audition.zip` | `wave2-not-dumped-placeholder.bin` | Explicit placeholder; not ROM content |
+| `Yamaha-CS1x-MU50-XG-Bank0-Reference-Experimental.zip` | `wave2-not-dumped-placeholder.bin` | Explicit placeholder; not ROM content |
+| `CS1x-Real-Wave-Launch-Kit-Intel.zip` | `wave2-not-dumped-placeholder.bin` | Explicit placeholder; not ROM content |
+| `CS1x-DSP-Effects-Preview-Bundles.zip` | `wave2-not-dumped-placeholder.bin` in nested runtime packages | Explicit placeholder; not ROM content |
+| `CS1x-QS300-Temporary-Intel-Test-Package.zip` | `wave2-legacy-loader-padding.bin` | Legacy loader padding; not ROM content |
+| `Yamaha-CS1x-QS300-Experimental-RuntimeBundle.zip` | Wave ROM 1 only | No Wave ROM 2 member |
+| `Yamaha-QS300-MAME-SWP00-Reference-Bundle.zip` and `Yamaha-QS300-MAME-SWP00-Reference-ROMs-Audited-MultiNote.zip` | Wave ROM 1 only | QS300 reference bundles; no CS1x IC21 |
+
+The other scanned CS1x performance/SysEx archives contain parameter data, not raw waveform ROM bytes. No file in this sweep could be promoted as a genuine IC21 readback. The Library's existing archive audit likewise reports no exact-labelled or separately classified IC21 file.
+
+### Cross-model exclusion: CS2x is not an IC21 donor
+
+The CS2x service manual identifies a different sound-generation design: **SWP30B** and a **64-Mbit WAVE** device. This differs from the CS1x service-manual architecture (SWP00, IC20 32-Mbit WAVE1 plus IC21 4-Mbit WAVE2). CS2x ROM contents, bus windows and sample descriptors must therefore not be used as an IC21 substitute.
+
+References:
+- CS1x service manual, DM circuit diagram and parts list: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=52 and https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=60
+- CS2x service-manual architecture and parts references: https://www.manualslib.com/manual/3474933/Yamaha-Cs2x.html
+
+### Implementation state remains intentionally conservative
+
+- `Swp00WaveBusMap` still starts empty.
+- The contiguous IC20-at-`0x000000` / IC21-at-`0x400000` layout remains a capacity-only hypothesis.
+- No 512-KiB placeholder is loaded as audio data.
+- No Wave ID, sample span or root-pitch record is assigned to IC21 without a real dump and a traced bus window.
+
+### Next evidence gate
+
+The next useful artifact is not another similarly sized ROM. It is one of:
+
+1. A verified 512-KiB readback from the physical CS1x IC21, repeated twice with matching SHA-256 and the board/marking/read-method recorded; or
+2. Legible, revision-matched DM-board evidence that closes IC21 address/data/CE/OE and IC20 BYTE wiring, enabling a controlled SWP00 read-port diagnostic to be validated against the known IC20 reference first.
+
+Until one of those gates is met, IC21 stays `NO_DUMP` and the runtime must not claim full factory CS1x AWM2 coverage.
