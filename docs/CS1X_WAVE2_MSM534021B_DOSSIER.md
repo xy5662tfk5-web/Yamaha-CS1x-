@@ -113,23 +113,46 @@ The IC21 audit utility tools/audit_cs1x_ic21_dump.py rejects all-0xFF/all-0x00 p
 
 ## 2026-12-17 research checkpoint — uploaded archive sweep and cross-model exclusions
 
-A second pass was made across the ROM/runtime archives already present in the user's Library. The purpose was to distinguish a genuine 512-KiB Wave ROM candidate from files that happen to have the same size.
+A second pass was made over ten relevant CS1x/MU50/QS300 ROM and runtime packages already present in the user's Library. ZIP members were scanned recursively, including nested ZIPs. Only exact 512-KiB members and files explicitly named as IC21/WAVE2 candidates were retained for the report.
 
 ### Archive results
 
-| Archive / package | 512-KiB member or result | Classification |
-|---|---|---|
-| `mu50.zip` | `xq332e0.bin`, `xr174c0.ic7`, `yamaha_mu50.bin` | MU50 CPU/firmware alternatives; not SWP00 Wave ROM 2 |
-| `qs300.zip` | `xq056e0.ic09` | QS300 SubCPU firmware/data used by the AWM2-table extraction; not a CS1x IC21 image |
-| `CS1x-MU50-XG-Bank0-Real-Wave-ROM1-Dry-Audition.zip` | `wave2-not-dumped-placeholder.bin` | Explicit placeholder; not ROM content |
-| `Yamaha-CS1x-MU50-XG-Bank0-Reference-Experimental.zip` | `wave2-not-dumped-placeholder.bin` | Explicit placeholder; not ROM content |
-| `CS1x-Real-Wave-Launch-Kit-Intel.zip` | `wave2-not-dumped-placeholder.bin` | Explicit placeholder; not ROM content |
-| `CS1x-DSP-Effects-Preview-Bundles.zip` | `wave2-not-dumped-placeholder.bin` in nested runtime packages | Explicit placeholder; not ROM content |
-| `CS1x-QS300-Temporary-Intel-Test-Package.zip` | `wave2-legacy-loader-padding.bin` | Legacy loader padding; not ROM content |
-| `Yamaha-CS1x-QS300-Experimental-RuntimeBundle.zip` | Wave ROM 1 only | No Wave ROM 2 member |
-| `Yamaha-QS300-MAME-SWP00-Reference-Bundle.zip` and `Yamaha-QS300-MAME-SWP00-Reference-ROMs-Audited-MultiNote.zip` | Wave ROM 1 only | QS300 reference bundles; no CS1x IC21 |
+The scan found **15 512-KiB member occurrences**:
 
-The other scanned CS1x performance/SysEx archives contain parameter data, not raw waveform ROM bytes. No file in this sweep could be promoted as a genuine IC21 readback. The Library's existing archive audit likewise reports no exact-labelled or separately classified IC21 file.
+| Classification | Occurrences | Interpretation |
+|---|---:|---|
+| Known MU50 CPU/firmware alternatives | 3 | `xq332e0.bin`, `xr174c0.ic7`, `yamaha_mu50.bin`; not SWP00 WAVE2 |
+| Known QS300 SubCPU firmware | 1 | `xq056e0.ic09`; source for QS300 firmware/table research, not CS1x IC21 |
+| Explicit placeholder / legacy padding | 11 | Repeated across runtime packages and nested packages; not ROM content |
+| Named IC21/WAVE2 non-uniform candidates | 0 | None found |
+| Unclassified 512-KiB candidates | 0 | None found |
+
+All 11 placeholder/padding occurrences are the same uniform 0xFF payload:
+- Size: 524,288 bytes
+- CRC32: `504BF849`
+- SHA-256: `043e238a765f7cfbc62596a50e53c8ffb6b188a99357b0ebede251725d67589f`
+
+The matching hash confirms these are repeated copies of one empty placeholder, not separate ROM dumps.
+
+Packages scanned:
+- `mu50.zip`
+- `qs300.zip`
+- `CS1x-Real-Wave-Launch-Kit-Intel.zip`
+- `CS1x-MU50-XG-Bank0-Real-Wave-ROM1-Dry-Audition.zip`
+- `Yamaha-CS1x-MU50-XG-Bank0-Reference-Experimental.zip`
+- `Yamaha-CS1x-QS300-Experimental-RuntimeBundle.zip`
+- `Yamaha-QS300-MAME-SWP00-Reference-Bundle.zip`
+- `Yamaha-QS300-MAME-SWP00-Reference-ROMs-Audited-MultiNote.zip`
+- `CS1x-QS300-Temporary-Intel-Test-Package.zip`
+- `CS1x-DSP-Effects-Preview-Bundles.zip`
+
+This is a bounded scan of the relevant ROM/runtime packages, not a claim that every file on the internet or every possible Yamaha archive has been exhausted. No file in this scan can be promoted as a genuine IC21 readback.
+
+### Reusable candidate scanner
+
+Added `tools/audit_cs1x_ic21_archive_candidates.py` with regression tests in `tools/test_audit_cs1x_ic21_archive_candidates.py`. It recursively scans ZIPs, fingerprints exact 512-KiB members, marks explicit placeholders and known firmware by provenance/name, and keeps named IC21 candidates explicitly unverified. It never promotes a file on size alone and does not infer a bus base.
+
+The ROM-audit CI test passed in [run 50091582321](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/50091582321).
 
 ### Cross-model exclusion: CS2x is not an IC21 donor
 
