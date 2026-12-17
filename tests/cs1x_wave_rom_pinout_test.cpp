@@ -21,8 +21,8 @@ int main() {
     static_assert(Pinout::swp00WaveMemoryDataBits == 8);
     static_assert(Pinout::wordModeDataBits == 16);
     static_assert(Pinout::byteModeWidthMatchesSwp00);
-    static_assert(Pinout::wordModeNeedsLaneReduction);
-    static_assert(!Pinout::wordModeLaneReductionCircuitIdentified);
+    static_assert(Pinout::wordModeNeedsByteLaneResolution);
+    static_assert(!Pinout::wordModeByteLanePathIdentified);
     static_assert(!Pinout::byteModeBoardStrapVerified);
     static_assert(Pinout::exactComponentPinoutVerified);
     static_assert(!Pinout::boardNetConnectionsVerified);
