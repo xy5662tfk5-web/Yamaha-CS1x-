@@ -35,6 +35,18 @@ struct Cs1xMx23c3210Ic20Pinout {
     static constexpr std::uint8_t byteModeAddressBits = 22; // A-1 plus A0..A20
     static constexpr std::string_view byteModeAddressLsbSignal = "A-1";
 
+    // Cross-device constraint from the CS1x SWP00 LSI pin table:
+    // SWP00 has only MD0..MD7 as waveform-memory data inputs. IC20 byte mode
+    // directly exposes D0..D7 and tri-states D8..D14, with pin 31 becoming A-1.
+    // Word mode exposes D0..D15, so its use would require a documented
+    // 16-to-8 lane selection/multiplexing path before SWP00 MD0..MD7.
+    static constexpr std::uint8_t swp00WaveMemoryDataBits = 8;
+    static constexpr std::uint8_t wordModeDataBits = 16;
+    static constexpr bool byteModeWidthMatchesSwp00 = true;
+    static constexpr bool wordModeNeedsLaneReduction = true;
+    static constexpr bool wordModeLaneReductionCircuitIdentified = false;
+    static constexpr bool byteModeBoardStrapVerified = false;
+
     // Address inputs in logical significance order: A-1 is the LSB, then A0..A20.
     inline static constexpr std::array<Cs1xRomPin, 22> addressPins{{
         {"A-1", 31},
