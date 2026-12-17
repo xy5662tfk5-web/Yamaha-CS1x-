@@ -19,6 +19,43 @@ class MatrixError(ValueError):
     pass
 
 
+# Curated *family* associations. These deliberately map broad PRE12 terms to
+# a short list of QS300 community labels for audition/search only. They never
+# imply byte identity, a Yamaha Wave ID, or IC21 residency.
+FAMILY_RULES = (
+    {
+        "family": "kick",
+        "pattern": r"^(?:bassdrum|bdana|bdhiphop[0-9]*|bdjungle[0-9]*|t[89]kik[0-9]*n?)$",
+        "candidate_labels": ["Kick 1", "Kick 3", "Kick 4", "GranCassa", "Thump"],
+    },
+    {
+        "family": "snare",
+        "pattern": r"^(?:snare[a-z0-9]*|sd(?:jungle|hiphop|elect)[0-9]*|t[89]sn[0-9]*|78sn)$",
+        "candidate_labels": ["Snare 1", "Snare 5", "SideStick"],
+    },
+    {
+        "family": "hi_hat",
+        "pattern": r"^(?:hh[0-9a-z]*|t[89]hh[0-9a-z]*|78hh[a-z]*)$",
+        "candidate_labels": ["Cymbal 1", "Cymbal 3", "Cymbal 4", "LoopCymbal", "WindChime"],
+    },
+    {
+        "family": "cymbal",
+        "pattern": r"^(?:crash[a-z0-9]*|ride[a-z0-9]*|cymbal[a-z0-9]*|t[89](?:crash|ride|cymbal)[a-z0-9]*)$",
+        "candidate_labels": ["Cymbal 1", "Cymbal 3", "Cymbal 4", "LoopCymbal", "WindChime"],
+    },
+    {
+        "family": "auxiliary_percussion",
+        "pattern": r"^(?:agogo[a-z0-9]*|pc[a-z0-9]*|tamb[a-z0-9]*|marracas[a-z0-9]*|cowbell[a-z0-9]*|guiro[a-z0-9]*|clap[a-z0-9]*|clave[a-z0-9]*|conga[a-z0-9]*|woodblock[a-z0-9]*|castanet[a-z0-9]*|shaker[a-z0-9]*|triangle[a-z0-9]*|timbale[a-z0-9]*|sambawhistle[a-z0-9]*|cuica[a-z0-9]*|jinglebell[a-z0-9]*|belltree[a-z0-9]*|vibraslap[a-z0-9]*|surdo[a-z0-9]*|metronome[a-z0-9]*|seqclick[a-z0-9]*|brush[a-z0-9]*|78(?:tamb|marracas|cowbell|guiro|metal))$",
+        "candidate_labels": ["Agogo", "Castanet", "WoodBlock", "Triangle", "TinkleBell", "TubularBell", "Vibes", "Marimba", "Kalimba", "Timpani", "Taiko", "Percussive"],
+    },
+    {
+        "family": "percussive_effect",
+        "pattern": r"^(?:scr[0-9]*|scratch[a-z0-9]*|hit[a-z0-9]*|click[a-z0-9]*|whipslap[a-z0-9]*|fingersnap[a-z0-9]*)$",
+        "candidate_labels": ["Noise", "Applause", "Finger", "Scream", "Percussive", "Castanet"],
+    },
+)
+
+
 def normalize_label(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", value.casefold())
 
@@ -88,6 +125,49 @@ def _wave1_candidates(label: str, catalog_index: dict, descriptor_index: dict) -
     }
 
 
+def _family_rule(label: str) -> dict | None:
+    normalized = normalize_label(label)
+    for rule in FAMILY_RULES:
+        if re.fullmatch(rule["pattern"], normalized):
+            return rule
+    return None
+
+
+def _family_wave1_candidates(label: str, catalog_index: dict,
+                             descriptor_index: dict) -> dict:
+    rule = _family_rule(label)
+    if rule is None:
+        return {
+            "status": "no_curated_family_rule",
+            "family": None,
+            "candidate_waveform_labels": [],
+        }
+    matches = []
+    for candidate_label in rule["candidate_labels"]:
+        result = _wave1_candidates(candidate_label, catalog_index, descriptor_index)
+        if result["status"] == "wave1_name_candidate":
+            matches.append({
+                "catalog_label": candidate_label,
+                "wave_numbers": result["wave_numbers"],
+                "voices": result["voices"],
+                "descriptor_zones": result["descriptor_zones"],
+            })
+    return {
+        "status": "family_only_unverified" if matches else "family_rule_without_wave1_catalog_hit",
+        "family": rule["family"],
+        "match_kind": "curated_semantic_family_only",
+        "candidate_waveform_labels": matches,
+    }
+
+
+def _search_bundle(label: str, catalog_index: dict,
+                   descriptor_index: dict) -> dict:
+    return {
+        "exact_name": _wave1_candidates(label, catalog_index, descriptor_index),
+        "family_only": _family_wave1_candidates(label, catalog_index, descriptor_index),
+    }
+
+
 def build_matrix(pre12: dict, catalog: dict, crosswalk: dict) -> dict:
     if pre12.get("schema") != "yamaha_cs1x_pre12_drum_assignments_v1":
         raise MatrixError("PRE12 assignment table has an unexpected schema")
@@ -104,19 +184,26 @@ def build_matrix(pre12: dict, catalog: dict, crosswalk: dict) -> dict:
     catalog_index = _index_catalog(catalog)
     descriptor_index = _index_descriptors(crosswalk)
 
-    exact_candidates = {}
+    search_cache = {}
     def candidate(label: str) -> dict:
-        if label not in exact_candidates:
-            exact_candidates[label] = _wave1_candidates(label, catalog_index, descriptor_index)
-        return exact_candidates[label]
+        if label not in search_cache:
+            search_cache[label] = _search_bundle(label, catalog_index, descriptor_index)
+        return search_cache[label]
 
     output_rows = []
-    counts = {"same_as_capital_cells": 0, "no_assignment_cells": 0,
-              "named_cells": 0, "wave1_name_candidate_cells": 0,
-              "no_exact_wave1_label_match_cells": 0}
+    counts = {
+        "same_as_capital_cells": 0,
+        "no_assignment_cells": 0,
+        "named_cells": 0,
+        "exact_wave1_name_candidate_cells": 0,
+        "family_only_candidate_cells": 0,
+        "no_exact_wave1_label_match_cells": 0,
+    }
     unique_named = set()
+    unique_capital = set()
     for row in source_rows:
         capital = str(row["capital"])
+        unique_capital.add(capital)
         assignments = {}
         for kit in kits:
             cell = row["assignments"][kit]
@@ -129,6 +216,10 @@ def build_matrix(pre12: dict, catalog: dict, crosswalk: dict) -> dict:
                     "resolves_to_capital_name": capital,
                     "wave1_search": inherited,
                 }
+                if inherited["exact_name"]["status"] == "wave1_name_candidate":
+                    counts["exact_wave1_name_candidate_cells"] += 1
+                if inherited["family_only"]["status"] == "family_only_unverified":
+                    counts["family_only_candidate_cells"] += 1
             elif kind == "no_assignment":
                 counts["no_assignment_cells"] += 1
                 assignments[kit] = {"kind": "no_assignment"}
@@ -139,11 +230,17 @@ def build_matrix(pre12: dict, catalog: dict, crosswalk: dict) -> dict:
                 counts["named_cells"] += 1
                 unique_named.add(name)
                 search = candidate(name)
-                if search["status"] == "wave1_name_candidate":
-                    counts["wave1_name_candidate_cells"] += 1
+                if search["exact_name"]["status"] == "wave1_name_candidate":
+                    counts["exact_wave1_name_candidate_cells"] += 1
                 else:
                     counts["no_exact_wave1_label_match_cells"] += 1
-                assignments[kit] = {"kind": "named", "name": name, "wave1_search": search}
+                if search["family_only"]["status"] == "family_only_unverified":
+                    counts["family_only_candidate_cells"] += 1
+                assignments[kit] = {
+                    "kind": "named",
+                    "name": name,
+                    "wave1_search": search,
+                }
             else:
                 raise MatrixError(f"Unknown PRE12 cell kind {kind!r} at note {row['midi_note']} / {kit}")
         output_rows.append({
@@ -157,12 +254,22 @@ def build_matrix(pre12: dict, catalog: dict, crosswalk: dict) -> dict:
     # Deduplicate name-level results so the report can be inspected without
     # having to scan all repeated note/kit cells.
     label_candidates = []
-    for label in sorted(unique_named, key=lambda x: (normalize_label(x), x.casefold())):
-        label_candidates.append({"pre12_label": label, **candidate(label)})
+    all_search_labels = unique_named | unique_capital
+    for label in sorted(all_search_labels, key=lambda x: (normalize_label(x), x.casefold())):
+        contexts = []
+        if label in unique_named:
+            contexts.append("pre12_named_override")
+        if label in unique_capital:
+            contexts.append("capital_baseline")
+        label_candidates.append({
+            "pre12_label": label,
+            "source_contexts": contexts,
+            **candidate(label),
+        })
 
     return {
         "schema": "cs1x_pre12_wave1_candidate_matrix_v1",
-        "status": "PRE12 assignment matrix joined to QS300/MU50 Wave1 label candidates",
+        "status": "PRE12 assignment matrix joined to QS300/MU50 Wave1 exact-name and family-only candidates",
         "provenance": {
             "pre12_assignments": pre12["source"],
             "qs300_voice_catalog": catalog.get("source", {}),
@@ -173,7 +280,8 @@ def build_matrix(pre12: dict, catalog: dict, crosswalk: dict) -> dict:
             "PRE12 note/kit assignments are transcribed from the official Yamaha CS1x Data List.",
             "QS300 waveform labels are community-workbook labels, not Yamaha factory Wave IDs.",
             "A normalized exact label match is a Wave1 search/listening candidate only; it is not PCM identity proof.",
-            "No exact label match does not imply that the sample resides in IC21.",
+            "A curated kick/snare/hat/cymbal/percussion family match is weaker search guidance only, not a sample identity or same-PCM claim.",
+            "A missing exact label or family candidate does not imply that a sample resides in IC21.",
             "No IC21 Wave Number, sample address, descriptor or PCM byte is inferred by this report.",
             "The QS300 descriptor directory is a common Wave1 reference; it does not prove physical CS1x IC20 readback.",
         ],
@@ -181,14 +289,19 @@ def build_matrix(pre12: dict, catalog: dict, crosswalk: dict) -> dict:
             "midi_note_count": len(output_rows),
             "kit_program_count": len(kits),
             "unique_pre12_named_labels": len(unique_named),
+            "unique_capital_baseline_labels": len(unique_capital),
             **counts,
-            "unique_labels_with_wave1_name_candidate": sum(
-                1 for label in unique_named
-                if candidate(label)["status"] == "wave1_name_candidate"
+            "unique_labels_with_exact_wave1_name_candidate": sum(
+                1 for label in all_search_labels
+                if candidate(label)["exact_name"]["status"] == "wave1_name_candidate"
+            ),
+            "unique_labels_with_family_only_candidate": sum(
+                1 for label in all_search_labels
+                if candidate(label)["family_only"]["status"] == "family_only_unverified"
             ),
             "unique_labels_without_exact_wave1_name_match": sum(
-                1 for label in unique_named
-                if candidate(label)["status"] != "wave1_name_candidate"
+                1 for label in all_search_labels
+                if candidate(label)["exact_name"]["status"] != "wave1_name_candidate"
             ),
         },
         "kits": pre12["source"]["programs"],
