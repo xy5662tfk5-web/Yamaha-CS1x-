@@ -99,6 +99,24 @@ Before promoting a pin-to-net row from either photo source, save the original-re
 
 Source for the screenshot/OCR evidence: Yamaha CS1x Service Manual, DM Circuit Diagram 1/2, printed p.62 / PDF page 52: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=52 ; text extraction around WAVE ROW: https://manualzz.com/doc/24225828/yamaha-cs1x-control-synthesizer-service-manual
 
+## 6.3 Independent QY700 comparator for the common Wave1 path
+
+The QY700 Service Manual provides a useful, separate reference design for the common Wave1/SWP00 components:
+
+- QY700 DM board revision: XR922B0.
+- SWP00: IC30, TC170C120SF-003 — the same SWP00 marking as CS1x IC18.
+- Single WAVE ROM: IC32, MX23C3210MC-12, Yamaha XR709A00 — the same component marking and Yamaha part number as CS1x IC20.
+- QY700's parts list has no separate CS1x-like 4-Mbit IC21/WAVE2 part.
+- QY700's SWP00 LSI pin table independently shows the same 24-bit MA0–MA23 outputs and 8-bit MD0–MD7 inputs.
+
+QY700's schematic calls the 32-Mbit device `ROM-32M (8/16)`. This indicates the supported organization options but does not expose the fitted BYTE strap in the retrieved text. Consequently it does not prove the CS1x IC20 BYTE level either.
+
+This makes QY700 a useful corroboration for the **component-level Wave1 interface**, not a donor for physical CS1x net mapping. Its H8 host, board revision, decoder and ROM inventory are different. Do not copy QY700's CPU address window, CE/OE equations, IC10 inverter role, or board routes into CS1x. It cannot supply or authenticate the missing CS1x IC21 image.
+
+The project now records this as an evidence-gated comparator in `include/cs1x/cs1x_wave1_qy700_comparison.hpp`; the `cs1x_wave1_qy700_comparison_test` CTest target enforces the non-transfer rules. Full details: [CS1x/QY700 Wave1 cross-reference](CS1X_QY700_WAVE1_CROSS_REFERENCE.md).
+
+Sources: QY700 Service Manual, DM schematic/parts list and SWP00 LSI table, printed p.76 / PDF p.75: https://medias.audiofanzine.com/files/qy700-service-manual-481770.pdf#page=75 ; CS1x Service Manual, DM schematic, printed p.62 / PDF p.52: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=52.
+
 ## 7. Evidence required to close this trace
 
 1. A perpendicular, sharp, revision-identified photo of both DM PCB sides with IC20, IC21, IC22 and IC18 pin-1 marks visible.
