@@ -43,8 +43,10 @@ struct Cs1xMx23c3210Ic20Pinout {
     static constexpr std::uint8_t swp00WaveMemoryDataBits = 8;
     static constexpr std::uint8_t wordModeDataBits = 16;
     static constexpr bool byteModeWidthMatchesSwp00 = true;
-    static constexpr bool wordModeNeedsLaneReduction = true;
-    static constexpr bool wordModeLaneReductionCircuitIdentified = false;
+    // Word mode exposes two byte lanes, but SWP00 accepts only one byte.
+    // The board must identify which lane is routed/selected for each read.
+    static constexpr bool wordModeNeedsByteLaneResolution = true;
+    static constexpr bool wordModeByteLanePathIdentified = false;
 
     // Address inputs in logical significance order: A-1 is the LSB, then A0..A20.
     inline static constexpr std::array<Cs1xRomPin, 22> addressPins{{
