@@ -44,7 +44,7 @@ The Macronix MX23C3210 datasheet offers two IC20 organizations:
 | IC20 BYTE pin 33 | ROM organization | Active data outputs | Address organization | Compatibility with SWP00 MD0–MD7 |
 |---|---|---|---|---|
 | LOW | 4M × 8 byte mode | D0–D7; D8–D14 high impedance; pin 31 is A−1 | 22 byte-address bits (A−1 + A0–A20) | Width matches directly |
-| HIGH | 2M × 16 word mode | D0–D15 | 21 word-address bits plus 16-bit data word | Needs a traced 16-to-8 lane-selection/serialization path, or proof that only one lane is used |
+| HIGH | 2M × 16 word mode | D0–D15 | 21 word-address bits plus 16-bit data word | Needs a documented byte-lane route/selection: which byte reaches SWP00 MD0–MD7 and how it is chosen. A single connected lane is possible, but must be proven. |
 
 This makes **byte mode the simplest direct-interface hypothesis**, but it does not prove the fitted board's BYTE strap. The service schematic must be traced from IC20 pin 33 and pin 31, through any inverter/buffer/multiplexer, before mode is promoted. A 16-bit mode must not be selected in software merely because the schematic OCR contains net labels WD0–WD15; those labels are not enough to prove that all 16 outputs are connected to SWP00, nor to identify a lane-reduction circuit.
 
@@ -55,7 +55,7 @@ The schematic's local `WA0–WA22` and `WD0–WD15` names are retained verbatim 
 - IC21's separate 19-bit A0–A18 address and 8-bit D0–D7 output;
 - the role, if any, of IC22 and the decoder IC9/IC12.
 
-Implementation effect: `Cs1xMx23c3210Ic20Pinout` now records the eight-bit SWP00 constraint, byte-mode width compatibility and the fact that a 16-to-8 word-mode lane-reduction circuit has not been identified. It does **not** set the board BYTE strap or change the runtime WaveBusMap.
+Implementation effect: `Cs1xMx23c3210Ic20Pinout` now records the eight-bit SWP00 constraint, byte-mode width compatibility and the fact that the word-mode byte-lane route/selection has not been identified. It does **not** set the board BYTE strap or change the runtime WaveBusMap.
 
 Source: Yamaha CS1x Service Manual, SWP00 pin description, printed p.17 (PDF page 15), and DM circuit drawing, printed p.62 (PDF page 52): https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf. Macronix MX23C3210 datasheet P/N PM0247: https://www.alldatasheet.com/datasheet-pdf/pdf/74423/MCNIX/MX23C3210MC-12.html.
 
