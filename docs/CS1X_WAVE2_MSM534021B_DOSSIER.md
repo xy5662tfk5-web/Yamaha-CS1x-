@@ -36,6 +36,19 @@ This is not enough to define the physical mapping. The following remain open:
 
 Do not infer a chip-select base from its capacity or from the MU10 map. MU10's MAME driver declares a single 4-MiB Wave ROM 1 image and does not provide the CS1x-only IC21 512-KiB device. MU50/QS300's pair of 2-MiB devices also totals 4 MiB and is the same 4-MiB reference region, not an IC21 dump.
 
+## 2026-12-17 package research refinement
+
+The exact-marking search result for MSM534021B supports its 524,288×8 organization, single 5.0-V supply and TTL-compatible I/O, but the retrieved record does not expose a verified physical package/pin drawing for the exact suffix.
+
+A related OKI MSM534031E datasheet is available. It specifies 32-pin DIP/SOP and 32-pin TSOP-I options and contains a 32-pin DIP/SOP pin configuration whose terminal names/numbers match the IC21 symbol in the CS1x DM schematic. This is **not** the same device: MSM534031E is a 3.0/3.3-V variant. The OKI 1999 product table separately lists MSM534001E as a 5-V 512K×8 part in the same 32-pin package family, but that is also not the target MSM534021B marking. Neither related part can be substituted for an exact MSM534021B package drawing.
+
+The comparison narrows the likely OKI 512K×8 family geometry, but it does not prove the physical IC21 package or pin-1 orientation on the CS1x DM board. The Yamaha schematic's 32 numbered terminals remain schematic evidence, not a board photograph. A separate evidence ledger now records this distinction in [CS1x IC21 package evidence](CS1X_IC21_PACKAGE_EVIDENCE.md).
+
+Sources:
+- Exact-marking MSM534021B organization OCR search: https://www.datasheetarchive.com/?q=MSM534021B
+- OKI MSM534031E 32-pin package and pinout datasheet: https://pdf.dzsc.com/MSM/MSM534031E_1249062.pdf
+- OKI 1999 4-Mbit mask-ROM package table: https://en.wikichip.org/w/images/3/3e/OKI_Datasheet_%28July%2C_1999%29.pdf#page=66
+
 ## Current evidence state
 
 | Question | Current state |
