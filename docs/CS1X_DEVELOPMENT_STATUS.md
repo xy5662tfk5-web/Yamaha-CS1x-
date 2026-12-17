@@ -106,6 +106,16 @@ The next physical evidence needed is the IC11 MD2/MD1/MD0 strap level, the ABWCR
 - Added this exclusion to [QY700 Wave1 cross-reference](CS1X_QY700_WAVE1_CROSS_REFERENCE.md).
 - Source: https://analogpolyphonic.com/yamaha-qy700
 
+## PRE12 note map and Wave1 name-candidate tooling (2026-12-18)
+
+- Transcribed the complete official CS1x Data List page 14 `Drums Assign List for PRE12` into `docs/CS1X_PRE12_DRUM_ASSIGNMENTS.json`: 84 rows, MIDI notes 13–96, Capital assignment plus six PRE12 programs (MSB 63 / LSB 12 / Programs 1–6). Every cell preserves `named`, `same_as_capital`, or `no_assignment` according to the Yamaha table and gray-cell legend.
+- Added `tools/build_cs1x_pre12_wave1_candidate_matrix.py`. It cross-references exact normalized PRE12 labels against `waveform_labels` in the QS300 community voice catalogue and joins matching Wave Numbers to descriptor key zones in the validated QS300/MU50 common Wave1 crosswalk.
+- The tool does not map a label to IC21, does not assign sample addresses, and does not treat a non-match as IC21 evidence. Waveform labels are community workbook annotations, so exact label matches are only Wave1 listening/search candidates, not proof of identical PCM.
+- Added six regression tests in `tools/test_build_cs1x_pre12_wave1_candidate_matrix.py`; the uploaded-assets inspection workflow now runs them. Workflow run [50130385377](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/50130385377) is currently running. The test must pass before this addition is marked CI-verified.
+- Expanded [PRE12 drum-kit / IC21 hypothesis](CS1X_PRE12_DRUMKIT_IC21_HYPOTHESIS.md) with the data schema and reproducible command.
+- This is metadata/research tooling only. It does not alter the sound engine, WaveBusMap, AU, Standalone or GUI.
+- Official source: Yamaha CS1x Data List, printed page 14, `Drums Assign List for PRE12`: https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf#page=14.
+
 ## Sound-fidelity blockers — do not conceal these
 
 The project is not yet a complete original-sound CS1x emulator. The AU and Standalone have a clearly labelled Audition Tone fallback unless an eligible runtime bundle is installed. No production factory PRE AWM2 map is populated.
