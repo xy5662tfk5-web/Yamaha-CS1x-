@@ -100,12 +100,73 @@ The project now has this map as compile-time constants and regression tests in:
 
 MAME's current SWP00 implementation stores writes to `waverom_access`, and its busy-status reader always returns zero with a comment that non-zero means "busy". The actual busy/access handshake is therefore not fully emulated by MAME. The data-port read and address auto-increment are modelled, but the command value and any required delay must be checked on physical hardware.
 
-The **CPU base address** is host-model-specific:
-- MU50 uses `0x400000–0x4007FF` in MAME.
-- QS300 SubCPU uses `0x200000–0x2007FF`.
-- CS1x `0x400000–0x4007FF` remains a candidate until its main-H8 board decode is confirmed.
+The **CPU base address and byte-address stride** are host-model-specific:
 
-The register offsets above are within the SWP00 0x800-byte aperture, not absolute H8 addresses.
+- MU50 uses `0x400000–0x4007FF` in MAME, with logical register stride 1.
+- QS300 SubCPU uses `0x200000–0x2007FF`, with logical register stride 1.
+- CS1x uses the H8 Area 2 selected by CS2. In Modes 3/4 that area begins at candidate base `0x400000`; the physical mode straps still need measurement.
+- The H8/3002 Hardware Manual §6.3.3/Table 6-4 states that an 8-bit area uses D15–D8 for every byte address, while a 16-bit area presents D15–D8 on even byte addresses and D7–D0 on odd byte addresses.
+- The CS1x DM trace places the 8-bit SWP00 host data interface on D15–D8 and uses HWR/RD. Therefore two CS1x translations are now modelled: Area 2 8-bit (ABW2=1), register stride 1; or Area 2 16-bit upper lane (ABW2=0), register stride 2. The 8-bit case is the stronger hypothesis. For Mode 3 it is the reset default; for Mode 4 firmware would need to configure ABW2.
+
+The register offsets above are within the SWP00 0x800-byte aperture, not absolute H8 addresses. The CPU base and stride remain hypothesis-gated until the actual MD2–MD0 straps and ABWCR Area-2 setting are measured or recovered from a CS1x IC15 firmware image.
+
+### CS1x H8 host-port address stride
+
+The core now keeps the two H8 Area-2 hypotheses separate rather than silently treating them as equivalent. `Swp00HostBus` exposes `Cs1xMainCpu8BitAreaHypothesis` (stride 1) and `Cs1xMainCpu16BitUpperLaneHypothesis` (stride 2); both remain disabled unless a caller explicitly allows hypothesis mappings. The legacy profile name is an alias for the stride-1 candidate only.
+
+The integration test programs channel 31's high/middle/low address registers through each candidate mapping, verifies those registers read back, reads the SWP00 status register without writing the undocumented access latch, reads the known Wave1 start/end bytes from a deterministic reference fixture, and confirms the next address is outside the loaded 4-MiB image. This test validates our software translation and MAME-derived port model; it is not a physical CS1x bus measurement.
+
+For a physical probe, record at least:
+- IC11 mode strap levels MD2/MD1/MD0 (pins 77/76/75) during reset;
+- ABWCR Area-2 bit (ABW2) after firmware initialization, or the actual bus lane/address strobe;
+- CPU byte address used for SWP00 register offset 0x003;
+- raw status byte at offset 0x002;
+- known Wave1 results at addresses 0x000000, 0x000001, 0x000100, 0x012345, 0x123456, 0x200000 and 0x3FFFFC–0x3FFFFF.
+
+Do not try IC21 candidate addresses until the known Wave1 vectors match.
+
+### Golden Wave1 probe vectors and capture verifier
+
+Added `docs/CS1X_WAVE1_PROBE_GOLDEN_VECTORS.json`, derived from the byte-exact 4-MiB XR709A00 reference candidate (CRC32 `4261C0BC`, SHA-1 `5286b933976f9e3a9ca82523b8d591b616cf9479`, SHA-256 `9756a9371d3c057b6fd7e1d6716c5e31fac9515356d056ab1ce651306a53ace9`). The vector table contains sparse addresses from the start, middle and end of Wave1; it is reference data, not proof that the user's physical IC20 has already been read.
+
+`tools/verify_cs1x_wave1_probe_capture.py` verifies a JSON capture against those golden bytes, checks that the reported CPU register addresses obey the selected stride, and records the raw status byte without inventing its busy semantics. The verifier deliberately reports `hardware_authenticity_proven=false` and `physical_decode_confirmed=false` even when every sparse byte matches.
+
+Expected capture envelope:
+
+```json
+{
+  "schema": "CS1X_SWP00_WAVE1_PROBE_CAPTURE_V1",
+  "host_window": {
+    "base_address": "0x400000",
+    "cpu_address_stride": 1,
+    "register_cpu_addresses": {
+      "address_high": "0x40063F",
+      "address_middle": "0x40067E",
+      "address_low": "0x40067F",
+      "status": "0x400002",
+      "data": "0x400003"
+    }
+  },
+  "swp00": {
+    "address_channel": 31,
+    "register_offsets": {
+      "address_high": "0x63F",
+      "address_middle": "0x67E",
+      "address_low": "0x67F",
+      "status": "0x002",
+      "data": "0x003"
+    },
+    "status_raw": "0x00"
+  },
+  "reads": [
+    {"wave_address": "0x000000", "value": "0xFF"}
+  ]
+}
+```
+
+The same envelope can describe the stride-2 candidate by setting `cpu_address_stride=2` and doubling each CPU register address relative to the base. A real probe must include every golden address in the JSON vector file, not just the illustrative first entry above.
+
+CI runs the verifier's regression tests; the verifier itself does not access or alter a physical synthesizer.
 
 ## 5. IC21 bus-window hypothesis
 
