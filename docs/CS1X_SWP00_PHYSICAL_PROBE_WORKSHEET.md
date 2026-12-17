@@ -13,6 +13,28 @@ The modeled Wave ROM port exposes:
 
 The real hardware command/busy handshake at `0x002` is not established. The probe format records status raw and does not ask the operator to write an undocumented command.
 
+## 0. First, run Yamaha's built-in WAVE ROM self-test (no board probing required)
+
+Before opening the instrument or connecting a programmer/logic analyzer, the service manual provides a read-only end-to-end check of the installed Wave ROM subsystem:
+
+1. Turn the CS1x power OFF.
+2. Turn power ON while pressing the numeric `[0]` key. Then press and hold `[-]`, followed by `[ENTER]`, as described in the service manual's Test Program entry procedure.
+3. Confirm the display enters `Test Mode` and shows the numbered test list.
+4. Use `[PROGRAM+]` / `[PROGRAM-]` to select `08: WAVE ROM`.
+5. Press `[ENTER]` to execute T8. The test performs a read test of the WAVE ROMs.
+6. Record the exact LCD result: `08: WAVE ROM / OK` or `08: WAVE ROM / NG`.
+
+Important distinction: the service manual separately describes factory initialization as power-on while pressing `[7]`, then `[8]`, then `[9]`. **Do not use that initialization key sequence for this test.** The required T8 path begins with `[0]`, `[-]`, `[ENTER]`.
+
+Interpretation:
+- `OK` confirms the unit's own test routine could read the WAVE ROM subsystem under its normal firmware configuration. It does not identify individual IC20 vs IC21 contents, disclose their address windows, or provide a dump/hash.
+- `NG` means the installed waveform-read path failed its firmware test. It does not prove which device failed: IC20, IC21, IC22, decoder/select wiring, power, or a bus connection could be involved.
+- This is a service-mode diagnostic, not an operating procedure for everyday use. Exit the test program using the documented `[PERFORMANCE]` action after recording the result.
+
+Please record the board revision/marking and exact T8 result if a physical CS1x is available. That single result will decide whether we continue first with the chip-select/address path or with the ROM contents.
+
+Source: Yamaha CS1x Service Manual, Test Program entry and T8 WAVE ROM TEST, printed pp.28–29 / PDF pp.19–20: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=19
+
 ## 1. Record the physical board
 
 Record the DM silkscreen/revision, assembly label, CS1x serial/region if visible, and top markings/orientation of IC11, IC18, IC20 and IC21. The service documentation has a DM suffix discrepancy, so the actual board markings matter.
