@@ -8,16 +8,22 @@ std::optional<std::uint16_t> Swp00HostBus::decodeAddress(
     bool allowHypothesis) noexcept {
     if (window.byteLength != 0x800U)
         return std::nullopt;
+    if (window.cpuAddressStride != 1U && window.cpuAddressStride != 2U)
+        return std::nullopt;
     if (window.evidence == Swp00HostMapEvidence::Cs1xHypothesis &&
         !allowHypothesis)
         return std::nullopt;
     if (cpuAddress < window.baseAddress)
         return std::nullopt;
 
-    const auto offset = cpuAddress - window.baseAddress;
-    if (offset >= window.byteLength)
+    const auto cpuDelta = cpuAddress - window.baseAddress;
+    if ((cpuDelta % window.cpuAddressStride) != 0U)
         return std::nullopt;
-    return static_cast<std::uint16_t>(offset & 0x07ffU);
+
+    const auto registerOffset = cpuDelta / window.cpuAddressStride;
+    if (registerOffset >= window.byteLength)
+        return std::nullopt;
+    return static_cast<std::uint16_t>(registerOffset);
 }
 
 bool Swp00HostBus::write8(Swp00HostProfile profile,
