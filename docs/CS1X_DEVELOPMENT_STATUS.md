@@ -59,6 +59,12 @@ The next physical evidence needed is the IC11 MD2/MD1/MD0 strap level, the ABWCR
 - A duplicate declaration of the IC20 byteModeBoardStrapVerified field was caught by CI and removed in commit 0ccf5907650f6ca5f802e834a39b21772621ea12; a redundant duplicate assertion was also removed. The corrected C++/AU/asset-audit workflows must pass before this checkpoint is called CI-verified.
 - These changes affect research metadata and compile-time pinout checks only. They do not change the AU/Standalone interface or production sound rendering.
 
+## CI verification of the WAVE ROW pinout refinement
+
+- C++ Core Build and CTest passed **34/34** in [run 50111568832](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/50111568832), source commit `526838f700c8fedb81abf116a0998bc14f74c922`. This includes the IC20 width-constraint test and the updated host bus tests.
+- The Intel AU workflow passed in [run 50111100823](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/50111100823), source commit `0ccf5907650f6ca5f802e834a39b21772621ea12`: core/tests/AUv2/Cocoa editor build, two simultaneous AU instance checks, actual factory-bank checks, Standalone smoke launch, and signed-bundle ZIP round-trip all passed.
+- Later changes renamed the research flag from a presumed lane-reduction circuit to the more exact unresolved byte-lane-path requirement, and updated documentation only. No runtime audio behavior changed. A fresh CI run is queued for current branch head `366f0b918bcd42f9d8c6cafa974e1c3d8514f954`: [C++ Core](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/50111739327), [Intel AU](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/50111739328).
+
 ## Sound-fidelity blockers — do not conceal these
 
 The project is not yet a complete original-sound CS1x emulator. The AU and Standalone have a clearly labelled Audition Tone fallback unless an eligible runtime bundle is installed. No production factory PRE AWM2 map is populated.
