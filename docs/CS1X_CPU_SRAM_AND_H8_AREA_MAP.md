@@ -186,6 +186,31 @@ Source: Renesas HD6413002 Hardware Manual, §9.5 Port 8, Tables 9-7 and 9-8: htt
 
 
 
+## 10. SWP00 host-window byte-lane stride — revised diagnostic model (2026-12-17)
+
+The H8/3002 Hardware Manual §6.3.3 and Table 6-4 make the Area-2 access-width distinction explicit:
+
+- An **8-bit-access area** uses the upper data bus D15–D8 for every byte address. Consecutive SWP00 registers therefore use consecutive H8 byte addresses (register stride 1).
+- A **16-bit-access area** uses both data lanes. On a byte read, an even address makes D15–D8 valid and an odd address makes D7–D0 valid. Because the CS1x DM trace places the SWP00 8-bit host interface on the upper data lane and uses HWR/RD, the SWP00 registers would be at even H8 byte addresses (register stride 2) if Area 2 were left 16-bit.
+
+This resolves an implementation ambiguity, but not the physical setting. The service-manual topology and H8 manual make **ABW2=1 / 8-bit Area 2** the strong hypothesis for SWP00. In Mode 3 it is the reset setting (ABWCR starts at 0xFF); in Mode 4 it would need to be configured by firmware (candidate ABWCR 0x04 if only ABW2 is set and ABW1 remains clear for the SRAM pair). Neither actual mode straps nor the running ABWCR value have been read from a physical CS1x.
+
+| CS1x Area-2 candidate | ABW2 | Data lane | Consecutive SWP00 register CPU addresses |
+|---|---:|---|---|
+| 8-bit area (strong hypothesis) | 1 | D15–D8 | `0x400000 + register_offset` |
+| 16-bit area, upper lane | 0 | D15–D8 on even byte addresses | `0x400000 + 2 * register_offset` |
+
+The host bus model now exposes both as separate, hypothesis-gated profiles:
+- `Cs1xMainCpu8BitAreaHypothesis` — stride 1.
+- `Cs1xMainCpu16BitUpperLaneHypothesis` — stride 2.
+
+The old `Cs1xMainCpuHypothesis` spelling remains a compatibility alias for the stride-1 candidate; it is not promoted to verified status. The MAME QS300 profile remains its own source-verified 0x200000/stride-1 map.
+
+Source: Renesas/Hitachi HD6413002 Hardware Manual §6.3.3, Table 6-4 and Figures 6-4/6-5:
+https://www.renesas.com/en/document/mah/microcomputer-h83002-hd6413002-hardware-manual#page=132
+
+The expanded `cs1x_swp00_host_bus_test` now exercises the full read-port sequence through both stride profiles: address-register write/readback, status read without writing the undocumented access latch, Wave1 byte reads at 0x000000 and 0x3FFFFF, and the transition to an unmapped 0x400000 address. This is emulator/core regression coverage only; it does not measure the fitted board.
+
 ### Full effective I/O-register addresses
 
 The P8DDR and P8DR register table values are low-16-bit offsets. In Modes 1/2 the effective register addresses are 0x0FFFCD and 0x0FFFCF. In Modes 3/4 they are 0xFFFFCD and 0xFFFFCF. ABWCR is 0x0FFFEC in Modes 1/2 and 0xFFFFEC in Modes 3/4. The instruction stream may carry the low-16 values FFCD/FFCF/FFEC as signed short-absolute operands; the CPU mode determines the full effective address.
