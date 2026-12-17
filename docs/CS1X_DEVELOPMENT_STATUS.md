@@ -29,6 +29,13 @@ Available build artifacts from that successful run:
 - The Rust H8 disassembler now has an experimental CS1x startup-register report: it follows reachable code and direct in-ROM calls and reports static absolute references to P8DDR, P8DR and ABWCR, including mode-resolved full addresses and immediate values. It requires a measured Mode 3/4; indirect pointer accesses are explicitly outside scope. The new Rust build/test workflow is queued, so this feature is not yet marked CI-verified.
 - A dedicated `tools/audit_cs1x_main_rom.py` checks the exact 1-MiB IC15 size, hashes the untouched image, derives H8 mode from measured IC11 MD0/MD1/MD2 strap levels, reports CS0-CS3 physical package pins, P8DDR reset value/address and CS1-CS3 enable bits, exports the evidence-gated IC15/SRAM/SWP00 CPU map candidate including the 64-KiB SRAM window, and records ABWCR area-width hypotheses. Its expanded 16-test suite passed in [ROM-audit workflow run 49597724145](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/49597724145), including mode-correct full P8DDR/ABWCR effective-address mapping.
 
+## Latest IC21/Wave ROM research checkpoint (2026-12-17)
+
+- Re-scanned the available user-library CS1x/MU50/QS300 runtime archives for 512-KiB members. Size matches were classified by their actual role: MU50 BIOS alternatives, QS300 SubCPU firmware, or explicitly named Wave2 placeholder/legacy-padding files. No genuine IC21 candidate was found.
+- Cross-checked the CS2x service-manual architecture and excluded it as a Wave2 donor: CS2x uses SWP30B and a 64-Mbit WAVE device, not the CS1x SWP00 + IC20/IC21 arrangement.
+- The evidence-gated map remains empty; the contiguous 0x000000/0x400000 layout remains hypothesis-only.
+- Detailed archive inventory and the next evidence gate are recorded in [CS1x Wave ROM 2 dossier](CS1X_WAVE2_MSM534021B_DOSSIER.md).
+
 ## Sound-fidelity blockers — do not conceal these
 
 The project is not yet a complete original-sound CS1x emulator. The AU and Standalone have a clearly labelled Audition Tone fallback unless an eligible runtime bundle is installed. No production factory PRE AWM2 map is populated.
