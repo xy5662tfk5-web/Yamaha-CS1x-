@@ -100,6 +100,12 @@ The next physical evidence needed is the IC11 MD2/MD1/MD0 strap level, the ABWCR
 - Detailed comparison: [CS1x/QY700 Wave1 cross-reference](CS1X_QY700_WAVE1_CROSS_REFERENCE.md). The WAVE ROW reconciliation document now includes this independent comparator.
 - No audio engine, GUI, AU or Standalone behavior was changed; only evidence metadata and a test were added. CI on the latest commit is required before the new comparator is marked passed.
 
+## QY700 ROM package negative check (2026-12-18)
+
+- The public QY700 ROM package documented by Analog Polyphonic contains four 512-KiB 27C040 **program** EPROM images only: IC12 sides 1/2 and IC13 sides 1/2. It does not list QY700 IC32 32-Mbit WAVE ROM, so this archive is not a Wave1 or IC21 source.
+- Added this exclusion to [QY700 Wave1 cross-reference](CS1X_QY700_WAVE1_CROSS_REFERENCE.md).
+- Source: https://analogpolyphonic.com/yamaha-qy700
+
 ## Sound-fidelity blockers — do not conceal these
 
 The project is not yet a complete original-sound CS1x emulator. The AU and Standalone have a clearly labelled Audition Tone fallback unless an eligible runtime bundle is installed. No production factory PRE AWM2 map is populated.
