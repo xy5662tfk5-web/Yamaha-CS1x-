@@ -65,6 +65,13 @@ The next physical evidence needed is the IC11 MD2/MD1/MD0 strap level, the ABWCR
 - The Intel AU workflow passed in [run 50111100823](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/50111100823), source commit `0ccf5907650f6ca5f802e834a39b21772621ea12`: core/tests/AUv2/Cocoa editor build, two simultaneous AU instance checks, actual factory-bank checks, Standalone smoke launch, and signed-bundle ZIP round-trip all passed.
 - Later changes renamed the research flag from a presumed lane-reduction circuit to the more exact unresolved byte-lane-path requirement, and updated documentation only. No runtime audio behavior changed. A fresh CI run is queued for current branch head `366f0b918bcd42f9d8c6cafa974e1c3d8514f954`: [C++ Core](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/50111739327), [Intel AU](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/50111739328).
 
+## IC21 package research update (2026-12-17)
+
+- Exact MSM534021B search evidence confirms a 524,288×8 mask ROM on single 5.0-V supply with TTL-compatible I/O, but the retrieved exact-marking record does not provide a verified package drawing.
+- OKI MSM534031E has a 32-pin DIP/SOP/TSOP-I data sheet and a 32-pin pin diagram matching the CS1x IC21 schematic symbol's terminal names/numbers. It is a 3.0/3.3-V companion and is not the target part. OKI's 1999 table separately lists the 5-V MSM534001E in a related 32-pin family, but that is also not the target MSM534021B marking.
+- The result is a family-level lead only. It does not prove the fitted IC21 package outline, pin-1 orientation, board routing or CE/OE polarity. The runtime remains `NO_DUMP` and the package geometry unresolved.
+- Detailed source/terminal comparison: [CS1x IC21 package evidence](CS1X_IC21_PACKAGE_EVIDENCE.md); dossier updated in [Wave ROM 2 dossier](CS1X_WAVE2_MSM534021B_DOSSIER.md).
+
 ## Sound-fidelity blockers — do not conceal these
 
 The project is not yet a complete original-sound CS1x emulator. The AU and Standalone have a clearly labelled Audition Tone fallback unless an eligible runtime bundle is installed. No production factory PRE AWM2 map is populated.
