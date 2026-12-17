@@ -18,6 +18,12 @@ int main() {
            cs1x::Cs1xWaveRomSet::spec(cs1x::WaveRomChip::WaveRom1_32Mbit)
                .addressBitsIn8BitOrganization);
     static_assert(Pinout::byteModeSelectLowEnablesByteMode);
+    static_assert(Pinout::swp00WaveMemoryDataBits == 8);
+    static_assert(Pinout::wordModeDataBits == 16);
+    static_assert(Pinout::byteModeWidthMatchesSwp00);
+    static_assert(Pinout::wordModeNeedsLaneReduction);
+    static_assert(!Pinout::wordModeLaneReductionCircuitIdentified);
+    static_assert(!Pinout::byteModeBoardStrapVerified);
     static_assert(Pinout::exactComponentPinoutVerified);
     static_assert(!Pinout::boardNetConnectionsVerified);
     static_assert(!Pinout::byteModeBoardStrapVerified);
