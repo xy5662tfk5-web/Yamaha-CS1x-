@@ -90,6 +90,10 @@ if(CS1X_BUILD_TESTS)
     target_link_libraries(cs1x_wave_rom_pinout_test PRIVATE cs1x_core)
     add_test(NAME cs1x_wave_rom_pinout_test COMMAND cs1x_wave_rom_pinout_test)
 
+    add_executable(cs1x_wave1_qy700_comparison_test tests/cs1x_wave1_qy700_comparison_test.cpp)
+    target_link_libraries(cs1x_wave1_qy700_comparison_test PRIVATE cs1x_core)
+    add_test(NAME cs1x_wave1_qy700_comparison_test COMMAND cs1x_wave1_qy700_comparison_test)
+
     add_executable(cs1x_wave_row_net_labels_test tests/cs1x_wave_row_net_labels_test.cpp)
     target_link_libraries(cs1x_wave_row_net_labels_test PRIVATE cs1x_core)
     add_test(NAME cs1x_wave_row_net_labels_test COMMAND cs1x_wave_row_net_labels_test)
@@ -193,6 +197,7 @@ if(CS1X_BUILD_TESTS)
         cs1x_wave_rom_set_test
         cs1x_board_decoder_test
         cs1x_wave_rom_pinout_test
+        cs1x_wave1_qy700_comparison_test
         cs1x_wave_row_net_labels_test
         cs1x_ic21_pinout_candidate_test
         cs1x_ic22_pinout_test
