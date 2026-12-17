@@ -46,7 +46,7 @@ Available build artifacts from that successful run:
 - ROM-audit test workflow passed after adding the verifier in [run 50093441376](https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/50093441376). The C++ host-bus integration test is included in CMake/CTest; its full core CI run is pending at the latest source commit.
 - No AU/Standalone sound-engine behavior or GUI was changed by this diagnostic work.
 
-The next physical evidence needed is the IC11 MD2/MD1/MD0 strap level, ABWCR Area-2 width after firmware initialization (or a captured H8 bus cycle), then the sparse Wave1 readback vector. Only after those bytes match should any capture cross from Wave1 into the still-unknown IC21 address range.
+The next physical evidence needed is the IC11 MD2/MD1/MD0 strap level, the ABWCR Area-2 width after firmware initialization (or an equivalent captured bus cycle), and then the sparse Wave1 readback vector. The fillable capture template and bench steps are in [SWP00 physical-probe worksheet](CS1X_SWP00_PHYSICAL_PROBE_WORKSHEET.md) and [capture template](CS1X_SWP00_WAVE1_CAPTURE_TEMPLATE.json). Only after those known Wave1 bytes match should any capture cross from Wave1 into the still-unknown IC21 address range.
 
 ## Sound-fidelity blockers — do not conceal these
 
