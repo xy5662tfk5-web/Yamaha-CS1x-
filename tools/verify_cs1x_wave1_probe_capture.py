@@ -38,10 +38,15 @@ class ProbeCaptureError(ValueError):
 def _number(value: object, field: str, maximum: int) -> int:
     if isinstance(value, bool):
         raise ProbeCaptureError(f"{field} must be an integer or numeric string")
-    try:
-        parsed = int(value, 0) if isinstance(value, str) else int(value)
-    except (TypeError, ValueError) as exc:
-        raise ProbeCaptureError(f"{field} is not a valid integer: {value!r}") from exc
+    if isinstance(value, str):
+        try:
+            parsed = int(value, 0)
+        except ValueError as exc:
+            raise ProbeCaptureError(f"{field} is not a valid integer: {value!r}") from exc
+    elif isinstance(value, int):
+        parsed = value
+    else:
+        raise ProbeCaptureError(f"{field} must be an integer or numeric string")
     if parsed < 0 or parsed > maximum:
         raise ProbeCaptureError(
             f"{field} must be in range 0..0x{maximum:X}; got {parsed}"
