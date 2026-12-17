@@ -67,6 +67,38 @@ IC22 is shown adjacent to the WAVE ROW block and is one of two SC7SU04FEL device
 
 These records do not populate the production `Swp00WaveBusMap`. The Wave ROM windows remain evidence-gated and the IC21 image remains `NO_DUMP`.
 
+## 6.1 WAVE ROW local label inventory from the DM drawing
+
+The original whole-sheet screenshot and the Manualzz text extraction around the WAVE ROW area (CS1x Service Manual, printed p.62 / PDF page 52) expose the local label groups:
+
+- Address-label sequence: `WA0` through `WA22` — 23 distinct names.
+- Data-label sequence: `WD0` through `WD15` — 16 distinct names.
+- The same WAVE ROW area contains the IC20 32M WAVE1 ROM symbol, IC21 4M WAVE2 ROM symbol, and an inverter symbol identified in the manual's BOM as the SC7SU04FEL family (IC22; IC3 is the second instance).
+
+Those local label groups are now recorded, without endpoint assignments, in `include/cs1x/cs1x_wave_row_net_labels.hpp`; `tests/cs1x_wave_row_net_labels_test.cpp` asserts the inventory sizes and keeps all endpoint-verification flags false. This is deliberately a label register, not an inferred netlist.
+
+Count comparison:
+
+| Group | Count | Status |
+|---|---:|---|
+| DM WAVE ROW address labels WA0–WA22 | 23 | Labels observed in schematic; destination of each label still open |
+| SWP00 waveform address pins MA0–MA23 | 24 | Package pin names/numbers verified from LSI pin table |
+| DM WAVE ROW data labels WD0–WD15 | 16 | Labels observed in schematic; destination of each label still open |
+| SWP00 waveform data pins MD0–MD7 | 8 | Package pin names/numbers verified from LSI pin table |
+
+The mismatches (23 vs 24 and 16 vs 8) are unresolved evidence. They do not prove a missing MA bit, a 16-bit path to SWP00, a two-bank arrangement, a mux, or a byte-lane route. Keep all such interpretations out of production code until the line paths or board measurements settle them.
+
+## 6.2 Physical-board photo leads and limitations
+
+Two public photo references are useful for identifying the actual DM board, but neither currently exposes the full Wave ROM area at a resolution sufficient for pin-to-net transcription:
+
+- [Audio Destrukt CS1x teardown](https://audiodestrukt.wordpress.com/2012/05/19/yamaha-cs1x-teardown-and-repair/) (2012) says the author took several high-resolution main-logic-board photos after removing the logic board. The current web-extracted page text confirms the photos are present, but the image files themselves were not exposed by the page parser in this pass. Treat the photo set as an acquisition lead, not as reviewed pin-level evidence.
+- [Reverb XR669 DM donor-board listing](https://reverb.com/en-fr/item/78987049-yamaha-cs1x-original-main-board-full-working-part-xr669-dm-eprom-bios-xr72500) exposes six photographs. The full-board image visibly shows silkscreen `XR669`, `A0272`, `DM`, and `YAMAHA`; the central metal shield covers a substantial portion of the board. Reverse-side images show tracks and solder pads but do not provide reliable visual continuity from IC18/IC20/IC21/IC22 pins to named nets. This confirms one physical XR669 DM board-marking example; it does not resolve the service-manual XR669B0 vs XR669C0 suffix discrepancy or prove the user's board revision.
+
+Before promoting a pin-to-net row from either photo source, save the original-resolution image, record its URL and scale, identify the exact DM revision, and trace both ends of the visible copper route. An unshielded top-side photo plus reverse-side photo is preferable; continuity measurement remains stronger than visual tracing when vias or inner-layer routes are involved.
+
+Source for the screenshot/OCR evidence: Yamaha CS1x Service Manual, DM Circuit Diagram 1/2, printed p.62 / PDF page 52: https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=52 ; text extraction around WAVE ROW: https://manualzz.com/doc/24225828/yamaha-cs1x-control-synthesizer-service-manual
+
 ## 7. Evidence required to close this trace
 
 1. A perpendicular, sharp, revision-identified photo of both DM PCB sides with IC20, IC21, IC22 and IC18 pin-1 marks visible.
