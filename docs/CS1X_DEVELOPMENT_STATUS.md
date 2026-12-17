@@ -48,6 +48,17 @@ Available build artifacts from that successful run:
 
 The next physical evidence needed is the IC11 MD2/MD1/MD0 strap level, the ABWCR Area-2 width after firmware initialization (or an equivalent captured bus cycle), and then the sparse Wave1 readback vector. The fillable capture template and bench steps are in [SWP00 physical-probe worksheet](CS1X_SWP00_PHYSICAL_PROBE_WORKSHEET.md) and [capture template](CS1X_SWP00_WAVE1_CAPTURE_TEMPLATE.json). Only after those known Wave1 bytes match should any capture cross from Wave1 into the still-unknown IC21 address range.
 
+## Latest WAVE ROW signal-width reconciliation (2026-12-17)
+
+- The SWP00 LSI pin table confirms the separate waveform-side interface: MA0–MA23 are 24-bit address outputs and MD0–MD7 are eight data inputs. These are not the H8 host D0–D15 bus.
+- IC20 MX23C3210MC-12 supports BYTE=LOW (4M×8, D0–D7 active, A−1 plus A0–A20) and BYTE=HIGH (2M×16, D0–D15 active). Byte mode directly matches the SWP00's 8-bit MD width; word mode would require a traced 16-to-8 lane-reduction/selection path or proof that only one byte lane is used. The actual IC20 pin-33 BYTE strap remains unknown.
+- The DM sheet labels local WAVE ROW nets WA0–WA22 and WD0–WD15. These are deliberately not equated one-to-one with SWP00 MA0–MA23 / MD0–MD7; the differing signal counts are a constraint to resolve, not a complete mapping.
+- The BOM identifies IC3 and IC22 as two SC7SU04FEL inverter instances. The IC22 symbol labels terminals 1=NC, 2=IN, 3=VSS, 5=OUT, 6=VDD, with terminal 4 unspecified. IC22's actual input/output nets are not traced, so it is not assigned a BYTE, CE/OE or decoder function.
+- IC9/IC12 package pinouts are known but no decoder output has been assigned to either ROM. IC20 CE/OE component pins are known from its datasheet; IC21 CE/OE terminal labels are transcribed from the CS1x schematic symbol; neither board route is fully traced.
+- Added [CS1x WAVE ROW signal reconciliation](CS1X_WAVE_ROW_SIGNAL_RECONCILIATION.md) to consolidate these evidence limits. The production WaveBusMap remains empty-by-default; IC21 remains NO_DUMP.
+- A duplicate declaration of the IC20 byteModeBoardStrapVerified field was caught by CI and removed in commit 0ccf5907650f6ca5f802e834a39b21772621ea12; a redundant duplicate assertion was also removed. The corrected C++/AU/asset-audit workflows must pass before this checkpoint is called CI-verified.
+- These changes affect research metadata and compile-time pinout checks only. They do not change the AU/Standalone interface or production sound rendering.
+
 ## Sound-fidelity blockers — do not conceal these
 
 The project is not yet a complete original-sound CS1x emulator. The AU and Standalone have a clearly labelled Audition Tone fallback unless an eligible runtime bundle is installed. No production factory PRE AWM2 map is populated.
