@@ -81,7 +81,7 @@ class Ic21ArchiveCandidateTests(unittest.TestCase):
     def test_nested_zip_is_scanned_recursively(self):
         inner = io.BytesIO()
         with zipfile.ZipFile(inner, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-            archive.writestr("wave2.bin", self.wave_bytes)
+            archive.writestr("unknown_audio.bin", self.wave_bytes)
 
         outer_path = self.root / "outer.zip"
         make_zip(outer_path, {"runtime/nested.zip": inner.getvalue()})
