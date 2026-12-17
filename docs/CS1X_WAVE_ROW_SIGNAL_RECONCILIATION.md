@@ -27,7 +27,7 @@ The critical correction is that SWP00 MD0–MD7 are the *waveform ROM data input
 | IC20 pin 33 BYTE | Organization | Data pins | Address pins | SWP00 MD width implication |
 |---|---|---|---|---|
 | LOW | 4M × 8 byte mode | D0–D7 active; D8–D14 high impedance; pin 31 is A−1 | A−1 + A0–A20 | Eight-bit width directly matches SWP00 MD0–MD7 |
-| HIGH | 2M × 16 word mode | D0–D15 active | A0–A20 plus the word organization | A 16-to-8 selection/serialization path must be identified, or the actual use of only one byte lane must be proven |
+| HIGH | 2M × 16 word mode | D0–D15 active | A0–A20 plus the word organization | A documented byte-lane route/selection must identify which byte reaches MD0–MD7 and how it is chosen; a single connected byte lane is possible but must be proven |
 
 The 8-bit data-width match makes byte mode the simpler interface hypothesis. It does **not** prove that IC20 pin 33 is strapped LOW on the fitted DM revision. Conversely, the schematic labels `WD0–WD15` are not sufficient proof that IC20 operates in word mode or that two output lanes are connected to SWP00.
 
