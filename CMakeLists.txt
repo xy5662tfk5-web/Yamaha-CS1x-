@@ -18,6 +18,7 @@ add_library(cs1x_core STATIC
     src/swp00_meg_effect_calibration.cpp
     src/sysex.cpp
     src/performance.cpp
+    src/arpeggiator_type.cpp
     src/multi.cpp
     src/voice_map.cpp
     src/swp00.cpp
@@ -111,6 +112,7 @@ if(CS1X_BUILD_TESTS)
         cs1x_smoke_test
         cs1x_swp00_test
         cs1x_performance_test
+        cs1x_arpeggiator_type_test
         cs1x_voice_map_test
         cs1x_wave_rom_set_test
         cs1x_sample_map_test
