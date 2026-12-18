@@ -1,0 +1,90 @@
+name: Sync CS1x SVG skin to plugin branch
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  sync-skin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main skin source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Extract, crop and gzip source SVG
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, zipfile, xml.etree.ElementTree as ET, gzip
+
+          archive = Path("Yamaha CS1X — SVG-project.zip")
+          if not archive.is_file():
+              raise SystemExit("Missing Yamaha CS1X — SVG-project.zip")
+          with zipfile.ZipFile(archive) as z:
+              html = z.read("Main.dc.html").decode("utf-8")
+          start = html.find("<svg ")
+          end = html.find("</svg>", start)
+          if start < 0 or end < 0:
+              raise SystemExit("Could not locate SVG artboard in Main.dc.html")
+          svg_text = html[start:end + len("</svg>")]
+          root = ET.fromstring(svg_text)
+          root.set("viewBox", "0 180 1080 380")
+          root.set("width", "1080")
+          root.set("height", "380")
+
+          knob_centres = [
+              (135,254), (225,257), (272,257), (320,257),
+              (227,300), (272,300), (320,300),
+              (638.2941176470588,258.94117647058823)
+          ]
+          removed = 0
+          for parent in root.iter():
+              for child in list(parent):
+                  if not child.tag.endswith("line"):
+                      continue
+                  try:
+                      x1, y1 = float(child.get("x1")), float(child.get("y1"))
+                      x2, y2 = float(child.get("x2")), float(child.get("y2"))
+                  except (TypeError, ValueError):
+                      continue
+                  for cx, cy in knob_centres:
+                      if abs(x1-cx) < .01 and abs(x2-cx) < 4 and cy-11 < y1 < cy+2 and cy-12 < y2 < cy+2:
+                          parent.remove(child)
+                          removed += 1
+                          break
+          if removed != 8:
+              raise SystemExit(f"Expected to replace 8 static knob needles; removed {removed}")
+          svg = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+          target = Path("/tmp/cs1x-front-panel.svg.gz")
+          target.write_bytes(gzip.compress(svg, compresslevel=9, mtime=0))
+          with gzip.open(target, "rb") as f:
+              decoded = f.read()
+          if b'viewBox="0 180 1080 380"' not in decoded:
+              raise SystemExit("SVG crop did not survive gzip round-trip")
+          if len(decoded) < 10000:
+              raise SystemExit("Unexpectedly small SVG source")
+          print(f"SVG bytes={len(decoded)} gzip bytes={target.stat().st_size}; removed static needles={removed}")
+          PY
+      - name: Install generated SVG resource on plugin branch
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git fetch origin feature/cs1x-au-plugin
+          git checkout -B feature/cs1x-au-plugin origin/feature/cs1x-au-plugin
+          cp /tmp/cs1x-front-panel.svg.gz ui/cs1x-front-panel.svg.gz
+          gzip -t ui/cs1x-front-panel.svg.gz
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ui/cs1x-front-panel.svg.gz
+          if git diff --cached --quiet; then
+            echo "Panel SVG already synchronized"
+            exit 0
+          fi
+          git commit -m "Sync valid cropped CS1x SVG skin resource"
+          git push origin HEAD:feature/cs1x-au-plugin
