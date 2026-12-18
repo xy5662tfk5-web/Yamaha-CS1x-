@@ -42,15 +42,15 @@ body.settings-open #host-settings-panel{display:flex}
 #host-settings-panel button{height:29px;padding:0 9px;border:1px solid #637178;border-radius:4px;background:#354147;color:#edf2f1;font:600 10px -apple-system,BlinkMacSystemFont,sans-serif;cursor:pointer}
 #engine-rate,#host-diagnostics,#host-settings-status{font:400 10px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:0;color:#bac5c8;white-space:nowrap}
 #host-settings-status{margin-left:auto;overflow:hidden;text-overflow:ellipsis}
-#stage{position:relative;width:100vw;height:calc(100vh - 84px);aspect-ratio:2048/710;overflow:hidden;touch-action:none}
+#stage{position:relative;width:100vw;height:calc(100vh - 84px);aspect-ratio:1080/380;overflow:hidden;touch-action:none}
 @media(max-width:1200px){#preset-toolbar{gap:6px;padding:0 8px}#preset-toolbar select{min-width:125px;max-width:210px}#preset-status{max-width:160px}#host-settings-panel{gap:7px;padding:8px}#host-settings-panel select{min-width:100px;max-width:190px}}
 @media(max-width:820px){#panel-control-toolbar{gap:5px;padding:0 6px;overflow-x:auto}.panel-control-button{min-width:48px;padding:0 5px}#panel-control-status{display:none}#host-settings-panel{flex-wrap:wrap;top:84px}#host-settings-status{margin-left:0}}
 #front-panel{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:fill;pointer-events:none}
 #overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .hit{position:absolute;display:block;margin:0;padding:0;border:0;border-radius:0;background:transparent;opacity:0;pointer-events:auto;outline:none;touch-action:none}
 .hit.knob{z-index:4;border-radius:50%;cursor:ns-resize;opacity:1;background:transparent;border:0;box-shadow:none}
-.hit.knob::before{content:"";position:absolute;left:50%;top:50%;width:94%;height:auto;aspect-ratio:1/1;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;background:radial-gradient(circle at 34% 27%,#39414d 0%,#202733 42%,#0b1018 82%,#030407 100%);border:1px solid rgba(151,164,185,.58);box-shadow:inset 0 1px 2px rgba(255,255,255,.18),inset 0 -4px 6px rgba(0,0,0,.86),0 1px 3px rgba(0,0,0,.72)}
-.hit.knob::after{content:none}
+.hit.knob::before{content:none}
+.hit.knob::after{content:"";position:absolute;left:50%;top:24%;width:1.6px;height:26%;border-radius:1px;background:#f4f4f7;box-shadow:0 0 1px rgba(0,0,0,.9);transform:rotate(var(--knob-angle,0deg));transform-origin:50% 100%;pointer-events:none}
 .hit.wheel{cursor:ns-resize}
 #key-visual-overlay{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;overflow:visible}
 .key-highlight{opacity:0;transition:opacity 90ms cubic-bezier(.2,.72,.28,1);pointer-events:none}
@@ -143,18 +143,19 @@ body.settings-open #host-settings-panel{display:flex}
 <main id="stage" aria-label="Yamaha CS1x front panel">
   <img id="front-panel" src="cs1x-front-panel.svg" alt="Yamaha CS1x front panel, cropped from the original supplied vector artwork">
   <div id="overlay">
-    <svg id="key-visual-overlay" viewBox="0 0 2048 710" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <svg id="key-visual-overlay" viewBox="0 180 1080 380" preserveAspectRatio="none" aria-hidden="true"></svg>
     <!-- Transparent controls sit over the exact artwork; no visible panel is redrawn. -->
-    <button class="hit knob" data-param="0" aria-label="Master Volume" style="left:7.52%;top:15.5%;width:4%;height:12%"></button>
-    <button class="hit knob" data-param="1" aria-label="Attack" style="left:17.38%;top:15.5%;width:4%;height:12%"></button>
-    <button class="hit knob" data-param="2" aria-label="Release" style="left:22.46%;top:15.5%;width:4%;height:12%"></button>
-    <button class="hit knob" data-param="6" aria-label="Assign 1 Data" style="left:27.54%;top:15.5%;width:4%;height:12%"></button>
-    <button class="hit knob" data-param="4" aria-label="Filter Cutoff" style="left:17.38%;top:29.1%;width:4%;height:12%"></button>
-    <button class="hit knob" data-param="5" aria-label="Filter Resonance" style="left:22.46%;top:29.1%;width:4%;height:12%"></button>
-    <button class="hit knob" data-param="7" aria-label="Assign 2" style="left:27.54%;top:29.1%;width:4%;height:12%"></button>
-    <button class="hit knob" data-param="8" aria-label="Assign parameter selector" style="left:62.60%;top:15.5%;width:4%;height:12%"></button>
-    <button class="hit wheel" id="pitch-wheel" aria-label="Pitch wheel" style="left:6.1%;top:57.1%;width:2.85%;height:18.5%"></button>
-    <button class="hit wheel" id="mod-wheel" aria-label="Modulation wheel" style="left:10.05%;top:57.1%;width:2.9%;height:18.5%"></button>
+    <!-- Transparent controls align with the new SVG; black knob caps remain artwork. -->
+    <button class="hit knob" data-param="0" aria-label="Master Volume" style="left:11.2037%;top:15.7895%;width:2.5926%;height:7.3684%"></button>
+    <button class="hit knob" data-param="1" aria-label="Attack" style="left:19.5370%;top:16.5789%;width:2.5926%;height:7.3684%"></button>
+    <button class="hit knob" data-param="2" aria-label="Release" style="left:23.8889%;top:16.5789%;width:2.5926%;height:7.3684%"></button>
+    <button class="hit knob" data-param="6" aria-label="Assign 1 Data" style="left:28.3333%;top:16.5789%;width:2.5926%;height:7.3684%"></button>
+    <button class="hit knob" data-param="4" aria-label="Filter Cutoff" style="left:19.7222%;top:27.8947%;width:2.5926%;height:7.3684%"></button>
+    <button class="hit knob" data-param="5" aria-label="Filter Resonance" style="left:23.8889%;top:27.8947%;width:2.5926%;height:7.3684%"></button>
+    <button class="hit knob" data-param="7" aria-label="Assign 2" style="left:28.3333%;top:27.8947%;width:2.5926%;height:7.3684%"></button>
+    <button class="hit knob" data-param="8" aria-label="Arpeggiator Type" style="left:57.8056%;top:17.0895%;width:2.5926%;height:7.3684%"></button>
+    <button class="hit wheel" id="pitch-wheel" aria-label="Pitch wheel" style="left:7.9630%;top:51.0526%;width:3.3333%;height:22.1053%"></button>
+    <button class="hit wheel" id="mod-wheel" aria-label="Modulation wheel" style="left:11.2963%;top:51.0526%;width:3.6111%;height:22.1053%"></button>
     <div id="keybed" aria-label="61-key keyboard">
       <div id="white-keys"></div>
       <div id="black-keys"></div>
@@ -167,13 +168,16 @@ body.settings-open #host-settings-panel{display:flex}
     try { window.webkit?.messageHandlers?.cs1x?.postMessage(message); } catch (_) {}
   };
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-  const keyboard = {x:286, y:346, width:1703, height:294, blackHeight:200};
+  const stageBounds = {x:0,y:180,width:1080,height:380};
+  const keyboard = {x:170,y:350,width:860,height:148,blackHeight:103};
   const naturalPitchClasses = new Set([0,2,4,5,7,9,11]);
   const notes = [];
   for (let note=36; note<=96; note++) {
     if (naturalPitchClasses.has(note % 12)) notes.push(note);
   }
   const naturalWidth = keyboard.width / notes.length;
+  const blackKeyWidth = 16;
+  const blackKeyCenters = [189.4,219.7,260.9,288.3,316.2,356.4,386.8,428.0,455.3,483.2,523.4,553.8,595.0,622.4,650.2,690.4,720.8,762.0,789.4,817.2,857.5,887.8,929.1,956.4,984.3];
   const pct = (value, total) => (value / total * 100).toFixed(6) + '%';
   const whiteHost = document.getElementById('white-keys');
   const blackHost = document.getElementById('black-keys');
@@ -201,15 +205,18 @@ body.settings-open #host-settings-panel{display:flex}
   // Build exact black-key overlap ranges once. The white-key highlight mask
   // removes these areas, leaving the original black keys completely untouched.
   const blackKeyRanges = [];
+  let blackKeyIndex = 0;
   for (let note=36; note<=96; note++) {
     if (naturalPitchClasses.has(note % 12)) continue;
-    const naturalIndex = notes.filter(value => value < note).length;
+    const center = blackKeyCenters[blackKeyIndex++] - keyboard.x;
     blackKeyRanges.push({
       note,
-      left: naturalIndex * naturalWidth - 16.5,
-      width: 33
+      left: center - blackKeyWidth / 2,
+      width: blackKeyWidth
     });
   }
+  if (blackKeyIndex !== blackKeyCenters.length)
+    throw new Error("CS1x skin black-key map does not match MIDI notes 36–96");
 
   const whiteKeyMask = document.createElementNS(svgNS,'mask');
   whiteKeyMask.setAttribute('id','cs1x-white-key-cutouts');
@@ -243,12 +250,12 @@ body.settings-open #host-settings-panel{display:flex}
   visualOverlay.appendChild(blackVisualGroup);
 
   for (const host of [whiteHost, blackHost]) {
-    host.style.left = pct(keyboard.x, 2048);
-    host.style.top = pct(keyboard.y, 710);
-    host.style.width = pct(keyboard.width, 2048);
+    host.style.left = pct(keyboard.x - stageBounds.x, stageBounds.width);
+    host.style.top = pct(keyboard.y - stageBounds.y, stageBounds.height);
+    host.style.width = pct(keyboard.width, stageBounds.width);
   }
-  whiteHost.style.height = pct(keyboard.height, 710);
-  blackHost.style.height = pct(keyboard.blackHeight, 710);
+  whiteHost.style.height = pct(keyboard.height, stageBounds.height);
+  blackHost.style.height = pct(keyboard.blackHeight, stageBounds.height);
 
   // Track local pointer presses separately from MIDI input activity. The
   // visible state is their union, so a delayed host poll cannot cancel a
@@ -339,17 +346,17 @@ body.settings-open #host-settings-panel{display:flex}
     key.setAttribute('aria-pressed','false');
     keyElements.set(note,key);
     key.setAttribute('aria-label','MIDI note '+note);
-    key.style.left=pct(center-16.5,keyboard.width);
+    key.style.left=pct(center-blackKeyWidth/2,keyboard.width);
     key.style.top='0';
-    key.style.width=pct(33,keyboard.width);
+    key.style.width=pct(blackKeyWidth,keyboard.width);
     key.style.height='100%';
     blackHost.appendChild(key);
 
     const highlight = document.createElementNS(svgNS,'rect');
     highlight.setAttribute('class','key-highlight');
-    highlight.setAttribute('x',String(keyboard.x + center - 15));
+    highlight.setAttribute('x',String(keyboard.x + center - blackKeyWidth/2 + 1));
     highlight.setAttribute('y',String(keyboard.y + 7));
-    highlight.setAttribute('width','30');
+    highlight.setAttribute('width',String(blackKeyWidth - 2));
     highlight.setAttribute('height',String(keyboard.blackHeight - 15));
     highlight.setAttribute('rx','2');
     highlight.setAttribute('fill','url(#cs1x-black-key-pressed)');
