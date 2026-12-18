@@ -311,3 +311,6 @@ The archive-derived [PRE layer parameter variation report](docs/CS1X_PRE_LAYER_P
 The RuntimeBundle can enable a clearly-labelled post-SWP00 software DSP preview: Room, Hall, Chorus or Hall + Chorus. Experimental QS300/MU50 reference bundles now select Hall + Chorus at 28% wet by default, and the Standalone toolbar exposes a live DSP FX selector. The AU exposes the same choices as the indexed `DSP Preview Effect` parameter.
 
 **This is not native Yamaha SWP00 MEG programming.** It is an audition effect stage after the SWP00 output while the project continues to recover authentic MEG coefficient images from QS300/CS1x firmware. The production MEG calibration path still rejects guessed coefficient banks.
+
+
+<!-- trigger macOS AU/Standalone build for SVG skin update -->
