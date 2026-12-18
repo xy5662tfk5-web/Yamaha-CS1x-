@@ -312,5 +312,3 @@ The RuntimeBundle can enable a clearly-labelled post-SWP00 software DSP preview:
 
 **This is not native Yamaha SWP00 MEG programming.** It is an audition effect stage after the SWP00 output while the project continues to recover authentic MEG coefficient images from QS300/CS1x firmware. The production MEG calibration path still rejects guessed coefficient banks.
 
-
-<!-- trigger macOS AU/Standalone build for SVG skin update -->
