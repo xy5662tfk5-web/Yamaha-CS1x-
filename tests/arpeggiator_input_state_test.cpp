@@ -57,6 +57,7 @@ int main() {
     assert(state.copyArpeggiatedNotes(1, snapshot));
     assert(snapshot.count == 1);
     assert(snapshot.notes[0].velocity == 115);
+    assert(state.noteOff(1, 64).accepted()); // release the remaining duplicate key
 
     // Hold retains the complete chord after all keys are released. A new
     // chord on the same input channel replaces the previous latched chord.
