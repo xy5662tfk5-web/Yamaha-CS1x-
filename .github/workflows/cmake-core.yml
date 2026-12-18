@@ -29,3 +29,14 @@ jobs:
 
       - name: Test MU50 v1.05 metadata extractor
         run: python3 -m unittest discover -s tools -p 'test_extract_mu50_tables.py' -v
+
+      - name: Temporarily upload new CS1x skin design source
+        uses: actions/upload-artifact@v4
+        with:
+          name: cs1x-skin-source
+          path: |
+            Yamaha CS1X — SVG-project.zip
+            Yamaha CS1X — SVG-png.zip
+            Yamaha CS1X.png
+          if-no-files-found: error
+          retention-days: 1
