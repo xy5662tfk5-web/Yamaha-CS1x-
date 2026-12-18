@@ -50,7 +50,7 @@ jobs:
         run: |
           file build/cs1x_inspect
           lipo -info build/cs1x_inspect
-          lipo -verify_arch x86_64 build/cs1x_inspect
+          lipo build/cs1x_inspect -verify_arch x86_64
           file build/libcs1x_core.a
           otool -l build/cs1x_inspect | grep -A4 -E 'LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX'
 
