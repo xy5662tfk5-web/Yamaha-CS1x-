@@ -1,0 +1,27 @@
+name: Temporary upload relay for 34334.zip
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Verify uploaded archive
+        run: |
+          test -s 34334.zip
+          file 34334.zip
+          unzip -t 34334.zip
+      - name: Upload original archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: original-34334-zip
+          path: 34334.zip
+          if-no-files-found: error
+          retention-days: 1
