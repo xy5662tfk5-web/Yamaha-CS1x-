@@ -75,10 +75,19 @@ jobs:
           otool -l "${{ steps.locate.outputs.au_exec }}" | grep -A4 -E 'LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX'
           otool -l "${{ steps.locate.outputs.app_exec }}" | grep -A4 -E 'LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX'
 
+      - name: Inspect AU bundle metadata
+        run: |
+          plutil -lint "${{ steps.locate.outputs.au_bundle }}/Contents/Info.plist"
+          plutil -p "${{ steps.locate.outputs.au_bundle }}/Contents/Info.plist"
+          test -x "${{ steps.locate.outputs.au_exec }}"
+
       - name: Validate AU component
         run: |
           mkdir -p "$HOME/Library/Audio/Plug-Ins/Components"
           ditto "${{ steps.locate.outputs.au_bundle }}" "$HOME/Library/Audio/Plug-Ins/Components/Yamaha CS1x Research.component"
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          sleep 3
+          auval -a
           auval -v aumu Csx1 YCSX
 
       - name: Package AU and Standalone

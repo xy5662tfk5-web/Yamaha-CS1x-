@@ -179,6 +179,9 @@ if(CS1X_BUILD_PLUGINS)
         PLUGIN_MANUFACTURER_CODE YCSX
         PLUGIN_CODE Csx1
         PRODUCT_NAME "Yamaha CS1x Research"
+        PLUGIN_NAME "Yamaha CS1x Research"
+        VERSION 1.0.0
+        BUILD_VERSION 1.0.0
         DESCRIPTION "CS1x research instrument shell with MIDI input monitor"
         FORMATS AU Standalone
         IS_SYNTH TRUE
