@@ -105,8 +105,8 @@ jobs:
           path: |
             build/asset-review/
             build/td01-review/
-            "Yamaha CS1X — SVG-png.zip"
-            "Yamaha CS1X — SVG-project.zip"
-            "Yamaha CS1X.png"
+            Yamaha CS1X — SVG-png.zip
+            Yamaha CS1X — SVG-project.zip
+            Yamaha CS1X.png
           if-no-files-found: error
           retention-days: 14
