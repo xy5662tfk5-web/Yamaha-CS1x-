@@ -1,0 +1,100 @@
+name: macOS Intel Core Build
+
+on:
+  push:
+    branches: [main, "research/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-intel-core:
+    name: Build x86_64 core for macOS 12 Monterey+
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "12.0"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Show build environment
+        run: |
+          uname -m
+          xcodebuild -version
+          cmake --version
+          test "$(uname -m)" = "x86_64"
+
+      - name: Configure x86_64 Release build
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES=x86_64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 \
+            -DCS1X_BUILD_TESTS=ON
+
+      - name: Build core, inspector and tests
+        run: cmake --build build --parallel 3
+
+      - name: Run C++ regression suite
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Run Python research-tool tests
+        run: python3 -m unittest discover -s tools -p 'test_extract_mu50_tables.py' -v
+
+      - name: Verify Intel architecture and deployment target
+        run: |
+          file build/cs1x_inspect
+          lipo -info build/cs1x_inspect
+          lipo -verify_arch x86_64 build/cs1x_inspect
+          file build/libcs1x_core.a
+          otool -l build/cs1x_inspect | grep -A4 -E 'LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX'
+
+      - name: Assemble portable core package
+        run: |
+          PACKAGE="dist/CS1x-Intel-Mac-Core"
+          mkdir -p "$PACKAGE/bin" "$PACKAGE/lib" "$PACKAGE/tools" "$PACKAGE/docs"
+          cp build/cs1x_inspect "$PACKAGE/bin/"
+          cp build/libcs1x_core.a "$PACKAGE/lib/"
+          cp tools/rom_audit.py "$PACKAGE/tools/"
+          cp tools/compare_cs1x_wave1_reference.py "$PACKAGE/tools/"
+          cp docs/ROM_MANIFEST.md "$PACKAGE/docs/"
+          cp docs/CS1X_MULTI_ARPEGGIATOR_EFFECT_REQUIREMENTS.md "$PACKAGE/docs/"
+          cat > "$PACKAGE/README.txt" <<'EOF'
+Yamaha CS1x — Intel Mac Core Build
+==================================
+
+Target: macOS 12 Monterey or later, Intel x86_64.
+Build type: Release.
+Contents:
+  bin/cs1x_inspect       CS1x SysEx/Performance inspection command-line tool
+  lib/libcs1x_core.a     Portable SWP00/CS1x research core (static library)
+  tools/                 ROM audit and Wave ROM comparison utilities
+  docs/                  ROM manifest and Performance/Multi/Arpeggiator notes
+
+This is a developer/research core package, NOT an AU, VST3 or graphical
+Standalone instrument. It does not yet provide a playable CS1x plugin.
+No Yamaha firmware or Wave ROM contents are included. Without verified
+CS1x Wave ROM dumps, sample-map entries and measured voice-register profiles,
+the core cannot yet reproduce factory CS1x presets as a finished instrument.
+
+To inspect a MIDI/SysEx file:
+  ./bin/cs1x_inspect /path/to/performance.syx
+
+The static library can be linked into a future JUCE/AU/VST3 host after the
+real-time audio callback integration and authentic voice/sample mapping are
+completed. See docs/CS1X_MULTI_ARPEGGIATOR_EFFECT_REQUIREMENTS.md.
+EOF
+          ditto -c -k --sequesterRsrc --keepParent "$PACKAGE" dist/CS1x-Intel-Mac-Core.zip
+
+      - name: Upload Intel Mac core package
+        uses: actions/upload-artifact@v4
+        with:
+          name: CS1x-Intel-Mac-Core-${{ github.sha }}
+          path: dist/CS1x-Intel-Mac-Core.zip
+          if-no-files-found: error
+          retention-days: 30
