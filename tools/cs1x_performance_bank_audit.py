@@ -216,7 +216,7 @@ def audit_file(path,require_checksums=True):
             "sysex_message_count":len(messages),"performance_count":len(records),
             "performance_slots_zero_based":[r["slot_zero_based"] for r in records],
             "non_performance_message_count":len(other),
-            "cs1x_bulk_packet_count":len(check),"valid_cs1x_bulk_checksums":sum(checks),
+            "cs1x_bulk_packet_count":len(checks),"valid_cs1x_bulk_checksums":sum(checks),
             "invalid_cs1x_bulk_checksums":len(checks)-sum(checks),
             "arpeggiator_type_distribution":dict(sorted(Counter(r["arpeggiator_type_raw"] for r in records).items())),
             "subdivide_distribution":dict(sorted(Counter(r["subdivide_raw"] for r in records).items())),
