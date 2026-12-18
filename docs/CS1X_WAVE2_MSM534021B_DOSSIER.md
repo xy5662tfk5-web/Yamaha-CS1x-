@@ -96,3 +96,25 @@ Therefore the IC21 profile is now stated with a sharper evidence split:
 ## C++ Wave ROM content profile
 
 `Cs1xWaveRomSet::audit()` now adds a lightweight byte profile for each loaded physical ROM: distinct byte-value count, number of `0x00` and `0xFF` bytes, and `uniformFillPatternSuspected` plus the fill value. This is a diagnostic warning only: a size-correct image is still loadable for inspection, but a wholly uniform file is no longer indistinguishable from a real ROM in the C++ inventory. It does not assert authenticity for non-uniform content.
+
+
+## Package evidence update (2026-12-18)
+
+A distributor catalogue now exposes a full orderable variant of the exact base part: **MSM534021BGS-K**. Its product record identifies Oki Semiconductor, Mask ROM, **512K×8 CMOS, 32-pin plastic SOP**:
+
+- Product record: https://www.oemsemi.com/ic/MSM534021BGS-K/673420.html
+- Catalogue row: https://www.oemsemi.com/category/32/brand/926/10.html
+
+This strengthens the package hypothesis substantially, but keep the evidence boundary precise:
+
+1. The CS1x service-manual BOM gives the installed IC21 marking as **MSM534021B**, without the suffix GS-K.
+2. The distributor record is for a full orderable suffix and is not a Yamaha board photograph or a manufacturer-origin pin drawing.
+3. It supports a **32-pin plastic SOP package variant** for the exact base part; it does not yet prove that the specific CS1x IC21 is that package option, nor does it disclose pin numbers, access time or signal assignment.
+4. The CS1x DM schematic uses the exact installed reference designator and the board revision matters. Until the shipped IC21 top-marking/package is inspected, record the 32-pin SOP as a high-value package lead, not a verified fitted package.
+
+Two nearby OKI parts provide useful but non-transferable family context:
+
+- **MSM534001E** is a separate 512K×8, 5-V, TTL-compatible OKI mask ROM. Its datasheet lists 32-pin DIP, SOP and TSOP options and says it is 4MEPROM (32-pin) pin-compatible. It is not MSM534021B: https://www.alldatasheet.com/datasheet-pdf/pdf/11207/OKI/MSM534001E.html
+- **MSM534031E** is another 512K×8 variant with a published 32-pin DIP/SOP pin diagram and A0–A18, D0–D7, CE and OE functions, but it is a 3.0/3.3-V device. Its diagram must not be copied onto IC21 without exact-part confirmation: https://pdf.dzsc.com/MSM/MSM534031E_1249062.pdf
+
+**Next physical check:** when IC21 arrives, photograph the top marking and package from directly above with pin-1/notch visible, then count leads and record the complete suffix if present. Only then select a package pinout reference. Do not wire IC21 CE/OE/address bits in software from a related-part pin table.
