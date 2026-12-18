@@ -206,5 +206,3 @@ The XG Multi SWP00 allocator now honors the Part Mono/Poly parameter (offset 05)
 
 XG Multi Part Same Note Key On Assign (Data List offset 06) now affects real allocation. In Poly mode, Single assignment (00) reuses one SWP00 channel for repeated Note Ons of the same Part/key while leaving other pitches polyphonic; Multi assignment (01) allocates independent channels for duplicate keys. Held key groups retain priority playback snapshots so repeated Note Offs consume the correct key-down count without cutting off the current Single-assigned voice. Mono remains a separate all-pitches single-channel/last-note-priority mode. CC120 All Sound Off also invalidates suspended priority snapshots for the affected MIDI channel, preventing a lower held Mono key from restarting after immediate silence; the MIDI key groups remain until their matching Note Offs.
 
-
-<!-- temporary cs1x archive relay trigger -->
