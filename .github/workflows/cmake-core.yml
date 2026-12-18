@@ -29,3 +29,23 @@ jobs:
 
       - name: Test MU50 v1.05 metadata extractor
         run: python3 -m unittest discover -s tools -p 'test_extract_mu50_tables.py' -v
+
+      - name: Temporarily package newly uploaded CS1x data for analysis
+        uses: actions/upload-artifact@v4
+        with:
+          name: cs1x-new-data-analysis
+          path: |
+            Performances.zip
+            yamaha-cs1x-tutorial-disk-td01-cs1xye.zip
+            1549.syx
+            1550.syx
+            1551.syx
+            1552.syx
+            1553.syx
+            1554.syx
+            1555.syx
+            1556.syx
+            1557.syx
+            docs/CS1X_VOICE_BANK_MAP.md
+          if-no-files-found: error
+          retention-days: 1
