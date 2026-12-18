@@ -60,10 +60,15 @@ int main() {
     for (std::size_t index = 0; index < output.count; ++index)
         assert(queue.enqueue(output.events[index]));
     Swp00ScheduledMidiEvent queued{};
-    assert(queue.popNextEventInBlock(250, 250, queued));
+    assert(queue.popNextEventInBlock(250, 1, queued));
     assert(queued.type == Swp00MidiEventType::NoteOn);
     assert(queued.absoluteFrame == 250);
-    assert(queue.popNextEventInBlock(250, 250, queued));
+    // Events at 500 are retrieved from the next half-open frame interval.
+    assert(queue.popNextEventInBlock(500, 1, queued));
+    assert(queued.type == Swp00MidiEventType::NoteOff);
+    assert(queued.absoluteFrame == 500);
+    assert(queue.popNextEventInBlock(500, 1, queued));
+    assert(queued.type == Swp00MidiEventType::NoteOn);
     assert(queued.absoluteFrame == 500);
 
     // Descending: start from the highest pitch.
@@ -190,7 +195,7 @@ int main() {
     assert(panic.setPatternSelector(0));
     assert(panic.setSplitPointMidiNote(60));
     assert(panic.setSplitEnabled(true));
-    assert(panic.noteOn(0, 0, 64, 88, output).accepted());
+    assert(panic.noteOn(0, 0, 59, 88, output).accepted()); // arpeggiated
     assert(panic.noteOn(0, 0, 60, 100, output).accepted()); // direct
     panic.start();
     assert(panic.processInternalBlock(0, 250, output));
@@ -200,7 +205,7 @@ int main() {
     assert(output.events[beforePanic].type == Swp00MidiEventType::NoteOff);
     assert(output.events[beforePanic].note == 60);
     assert(output.events[beforePanic + 1].type == Swp00MidiEventType::NoteOff);
-    assert(output.events[beforePanic + 1].note == 64);
+    assert(output.events[beforePanic + 1].note == 59);
 
     // A note-off to the wrong MIDI channel cannot affect the engine's state.
     assert(panic.noteOff(300, 1, 64, output).status ==
