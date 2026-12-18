@@ -212,3 +212,6 @@ XG Multi Part Same Note Key On Assign (Data List offset 06) now affects real all
 
 
 <!-- trigger skin-source export -->
+
+
+<!-- trigger CS1x SVG skin sync -->
