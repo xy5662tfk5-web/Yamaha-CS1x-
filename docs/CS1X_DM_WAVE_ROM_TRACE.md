@@ -203,3 +203,18 @@ Do not equate this logical organization with a verified bus map. IC21's SWP00 ba
 ## IC21 exact MSM534021B datasheet boundary
 
 The exact-part indexed record supports 524,288×8, +5 V and TTL-compatible for MSM534021B. The 1990 OKI databook only lists related MSM534001A (512K×8, DIP-32, 150 ns) and MSM534002A (16-bit/8-bit selectable, DIP-40, 150 ns). Neither related device proves the exact CS1x IC21 package/pinout/time. Keep IC21 pin mapping open until an exact drawing or physical continuity is obtained.
+
+
+### IC21 package lead update (2026-12-18)
+
+A distributor record for the full orderable part **OKI MSM534021BGS-K** describes it as a **512K×8 CMOS Mask ROM in a 32-pin plastic SOP**:
+- Exact-suffix product record: https://www.oemsemi.com/ic/MSM534021BGS-K/673420.html
+- Catalogue row: https://www.oemsemi.com/category/32/brand/926/10.html
+
+The CS1x service parts list, however, states only **MSM534021B** (Yamaha XS291A00). It does not include GS-K, and the distributor record is not a photo or pin drawing of the fitted CS1x device. Therefore the evidence now supports a 32-pin SOP **package candidate for the exact base part**, but the physical IC21 package and its pinout remain unverified until its marking/package is inspected.
+
+Family cross-checks are deliberately segregated:
+- OKI MSM534001E is a distinct 5-V / 512K×8 part with 32-pin DIP/SOP/TSOP options and 4MEPROM pin compatibility: https://www.alldatasheet.com/datasheet-pdf/pdf/11207/OKI/MSM534001E.html
+- OKI MSM534031E is a distinct 3.0/3.3-V / 512K×8 part whose 32-pin DIP/SOP diagram shows A0–A18, D0–D7, CE and OE: https://pdf.dzsc.com/MSM/MSM534031E_1249062.pdf
+
+Neither sibling's pin numbers are assigned to CS1x IC21. The production map remains empty; IC21 MA routing, data-lane connection, CE/OE polarity and SWP00 base are still open.
