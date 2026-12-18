@@ -65,29 +65,29 @@ jobs:
           cp docs/ROM_MANIFEST.md "$PACKAGE/docs/"
           cp docs/CS1X_MULTI_ARPEGGIATOR_EFFECT_REQUIREMENTS.md "$PACKAGE/docs/"
           cat > "$PACKAGE/README.txt" <<'EOF'
-Yamaha CS1x — Intel Mac Core Build
-==================================
+          Yamaha CS1x — Intel Mac Core Build
+          ==================================
 
-Target: macOS 12 Monterey or later, Intel x86_64.
-Build type: Release.
-Contents:
-  bin/cs1x_inspect       CS1x SysEx/Performance inspection command-line tool
-  lib/libcs1x_core.a     Portable SWP00/CS1x research core (static library)
-  tools/                 ROM audit and Wave ROM comparison utilities
-  docs/                  ROM manifest and Performance/Multi/Arpeggiator notes
+          Target: macOS 12 Monterey or later, Intel x86_64.
+          Build type: Release.
+          Contents:
+            bin/cs1x_inspect       CS1x SysEx/Performance inspection command-line tool
+            lib/libcs1x_core.a     Portable SWP00/CS1x research core (static library)
+            tools/                 ROM audit and Wave ROM comparison utilities
+            docs/                  ROM manifest and Performance/Multi/Arpeggiator notes
 
-This is a developer/research core package, NOT an AU, VST3 or graphical
-Standalone instrument. It does not yet provide a playable CS1x plugin.
-No Yamaha firmware or Wave ROM contents are included. Without verified
-CS1x Wave ROM dumps, sample-map entries and measured voice-register profiles,
-the core cannot yet reproduce factory CS1x presets as a finished instrument.
+          This is a developer/research core package, NOT an AU, VST3 or graphical
+          Standalone instrument. It does not yet provide a playable CS1x plugin.
+          No Yamaha firmware or Wave ROM contents are included. Without verified
+          CS1x Wave ROM dumps, sample-map entries and measured voice-register profiles,
+          the core cannot yet reproduce factory CS1x presets as a finished instrument.
 
-To inspect a MIDI/SysEx file:
-  ./bin/cs1x_inspect /path/to/performance.syx
+          To inspect a MIDI/SysEx file:
+            ./bin/cs1x_inspect /path/to/performance.syx
 
-The static library can be linked into a future JUCE/AU/VST3 host after the
-real-time audio callback integration and authentic voice/sample mapping are
-completed. See docs/CS1X_MULTI_ARPEGGIATOR_EFFECT_REQUIREMENTS.md.
+          The static library can be linked into a future JUCE/AU/VST3 host after the
+          real-time audio callback integration and authentic voice/sample mapping are
+          completed. See docs/CS1X_MULTI_ARPEGGIATOR_EFFECT_REQUIREMENTS.md.
           EOF
           ditto -c -k --sequesterRsrc --keepParent "$PACKAGE" dist/CS1x-Intel-Mac-Core.zip
 
