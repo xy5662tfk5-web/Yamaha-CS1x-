@@ -597,7 +597,7 @@ Swp00NoteOnResult Swp00VoiceDispatcher::noteOnDrumSetup(
             false, false, 0,
             true, drum.receivesNoteOff(), drum.setupIndex,
             drum.keyAssignEnabled(),
-            drum.parameterPresent[0x03] ? drum.parameterOverrides[0x03] : 0
+            static_cast<std::uint8_t>(drum.parameterPresent[0x03] ? drum.parameterOverrides[0x03] : 0U)
         });
         layerResult.status = Swp00LayerDispatchStatus::Started;
         layerResult.channel = channel;
