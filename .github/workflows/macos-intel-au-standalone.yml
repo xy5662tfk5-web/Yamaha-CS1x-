@@ -1,0 +1,130 @@
+name: macOS Intel AU and Standalone
+
+on:
+  push:
+    branches: [main, "research/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-intel-au-standalone:
+    name: Build Intel AU + Standalone for Monterey 12+
+    runs-on: macos-15-intel
+    timeout-minutes: 75
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "12.0"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Show build environment
+        run: |
+          uname -m
+          test "$(uname -m)" = "x86_64"
+          xcodebuild -version
+          cmake --version
+
+      - name: Configure AU and Standalone
+        run: |
+          cmake -S . -B build-plugin \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES=x86_64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 \
+            -DCS1X_BUILD_TESTS=ON \
+            -DCS1X_BUILD_PLUGINS=ON
+
+      - name: Build core, regression tests, AU and Standalone
+        run: cmake --build build-plugin --config Release --parallel 3
+
+      - name: Run C++ regression suite
+        run: ctest --test-dir build-plugin --build-config Release --output-on-failure
+
+      - name: Run Python research-tool tests
+        run: |
+          python3 -m unittest discover -s tools -p 'test_extract_mu50_tables.py' -v
+          python3 -m unittest discover -s tools -p 'test_cs1x_performance_bank_audit.py' -v
+
+      - name: Locate AU and Standalone bundles
+        id: locate
+        shell: bash
+        run: |
+          AU_BUNDLE="$(find build-plugin -type d -name '*.component' -path '*/AU/*' -print -quit)"
+          APP_BUNDLE="$(find build-plugin -type d -name '*.app' -path '*/Standalone/*' -print -quit)"
+          test -n "$AU_BUNDLE" && test -d "$AU_BUNDLE"
+          test -n "$APP_BUNDLE" && test -d "$APP_BUNDLE"
+          AU_EXEC="$(find "$AU_BUNDLE/Contents/MacOS" -maxdepth 1 -type f -print -quit)"
+          APP_EXEC="$(find "$APP_BUNDLE/Contents/MacOS" -maxdepth 1 -type f -print -quit)"
+          test -n "$AU_EXEC" && test -f "$AU_EXEC"
+          test -n "$APP_EXEC" && test -f "$APP_EXEC"
+          echo "au_bundle=$AU_BUNDLE" >> "$GITHUB_OUTPUT"
+          echo "app_bundle=$APP_BUNDLE" >> "$GITHUB_OUTPUT"
+          echo "au_exec=$AU_EXEC" >> "$GITHUB_OUTPUT"
+          echo "app_exec=$APP_EXEC" >> "$GITHUB_OUTPUT"
+
+      - name: Verify Intel architecture and Monterey deployment
+        run: |
+          file "${{ steps.locate.outputs.au_exec }}"
+          lipo "${{ steps.locate.outputs.au_exec }}" -verify_arch x86_64
+          file "${{ steps.locate.outputs.app_exec }}"
+          lipo "${{ steps.locate.outputs.app_exec }}" -verify_arch x86_64
+          otool -l "${{ steps.locate.outputs.au_exec }}" | grep -A4 -E 'LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX'
+          otool -l "${{ steps.locate.outputs.app_exec }}" | grep -A4 -E 'LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX'
+
+      - name: Validate AU component
+        run: |
+          mkdir -p "$HOME/Library/Audio/Plug-Ins/Components"
+          ditto "${{ steps.locate.outputs.au_bundle }}" "$HOME/Library/Audio/Plug-Ins/Components/Yamaha CS1x Research.component"
+          auval -v aumu Csx1 YCSX
+
+      - name: Package AU and Standalone
+        run: |
+          PACKAGE="dist/Yamaha-CS1x-Intel-Monterey"
+          mkdir -p "$PACKAGE/Audio Units" "$PACKAGE/Applications" "$PACKAGE/docs"
+          ditto "${{ steps.locate.outputs.au_bundle }}" "$PACKAGE/Audio Units/Yamaha CS1x Research.component"
+          ditto "${{ steps.locate.outputs.app_bundle }}" "$PACKAGE/Applications/Yamaha CS1x Research.app"
+          cp docs/CS1X_PLUGIN_BUILD.md "$PACKAGE/docs/"
+          cp docs/JUCE_LICENSING.md "$PACKAGE/docs/"
+          cp docs/CS1X_MULTI_ARPEGGIATOR_EFFECT_REQUIREMENTS.md "$PACKAGE/docs/"
+          cat > "$PACKAGE/INSTALL.txt" <<'EOF'
+          Yamaha CS1x Research — Intel Mac AU + Standalone
+          =================================================
+
+          Target: Intel x86_64, macOS 12 Monterey or later.
+
+          INSTALL AU:
+            Copy "Audio Units/Yamaha CS1x Research.component" to:
+            ~/Library/Audio/Plug-Ins/Components/
+            Then rescan Audio Units in Logic Pro.
+
+          RUN STANDALONE:
+            Open "Applications/Yamaha CS1x Research.app".
+            Select an audio output device in the app's audio settings.
+            Feed MIDI from a connected device to see incoming-note activity.
+
+          IMPORTANT SOUND LIMITATION:
+            This first plugin shell links the native SWP00 DSP source and accepts
+            MIDI input. It does NOT yet play original CS1x factory presets because
+            verified IC20/IC21 Wave ROM dumps, physical SWP00 bus windows, complete
+            AWM2 sample zones and measured voice-register profiles are not yet
+            installed. The default output is silent. The optional Diagnostic Sine
+            switch is only an audio/MIDI path test and is not a Yamaha CS1x patch.
+
+          JUCE LICENSING:
+            JUCE 9 is dual-licensed under AGPLv3 or a commercial JUCE licence.
+            Review docs/JUCE_LICENSING.md before redistributing or using this build
+            under terms that are not compatible with AGPLv3.
+          EOF
+          ditto -c -k --sequesterRsrc --keepParent "$PACKAGE" dist/Yamaha-CS1x-Intel-Monterey-AU-Standalone.zip
+
+      - name: Upload AU and Standalone package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Yamaha-CS1x-Intel-Monterey-AU-Standalone-${{ github.sha }}
+          path: dist/Yamaha-CS1x-Intel-Monterey-AU-Standalone.zip
+          if-no-files-found: error
+          retention-days: 30

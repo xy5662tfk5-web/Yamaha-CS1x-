@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.22)
 project(YamahaCS1xEmulator VERSION 0.2.0 LANGUAGES CXX)
 
 option(CS1X_BUILD_TESTS "Build the portable core tests" ON)
@@ -154,4 +154,64 @@ if(CS1X_BUILD_TESTS)
             target_compile_options(${test_target} PRIVATE -UNDEBUG)
         endforeach()
     endif()
+endif()
+
+
+option(CS1X_BUILD_PLUGINS "Build JUCE AU and Standalone plugin targets" OFF)
+
+if(CS1X_BUILD_PLUGINS)
+    include(FetchContent)
+    set(JUCE_BUILD_EXTRAS OFF CACHE BOOL "Do not build JUCE extras" FORCE)
+    set(JUCE_BUILD_EXAMPLES OFF CACHE BOOL "Do not build JUCE examples" FORCE)
+    set(JUCE_ENABLE_MODULE_SOURCE_GROUPS OFF CACHE BOOL "Keep JUCE source groups disabled" FORCE)
+
+    FetchContent_Declare(
+        JUCE
+        GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
+        GIT_TAG 9.0.7
+        GIT_SHALLOW TRUE
+    )
+    FetchContent_MakeAvailable(JUCE)
+
+    juce_add_plugin(CS1xPlugin
+        COMPANY_NAME "CS1x Research Project"
+        BUNDLE_ID org.cs1x.research.instrument
+        PLUGIN_MANUFACTURER_CODE YCSX
+        PLUGIN_CODE Csx1
+        PRODUCT_NAME "Yamaha CS1x Research"
+        DESCRIPTION "CS1x research instrument shell with MIDI input monitor"
+        FORMATS AU Standalone
+        IS_SYNTH TRUE
+        NEEDS_MIDI_INPUT TRUE
+        NEEDS_MIDI_OUTPUT FALSE
+        IS_MIDI_EFFECT FALSE
+        AU_MAIN_TYPE kAudioUnitType_MusicDevice
+        EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+        COPY_PLUGIN_AFTER_BUILD FALSE
+        VST3_CATEGORIES Instrument Synth
+    )
+
+    target_sources(CS1xPlugin PRIVATE
+        plugin/PluginProcessor.h
+        plugin/PluginProcessor.cpp
+        plugin/PluginEditor.h
+        plugin/PluginEditor.cpp
+    )
+    target_include_directories(CS1xPlugin PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/plugin
+    )
+    target_compile_features(CS1xPlugin PRIVATE cxx_std_17)
+    target_compile_definitions(CS1xPlugin PRIVATE
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JUCE_DISPLAY_SPLASH_SCREEN=0
+        JUCE_REPORT_APP_USAGE=0
+    )
+    target_link_libraries(CS1xPlugin PRIVATE
+        cs1x_core
+        juce::juce_audio_utils
+        juce::juce_audio_processors
+    )
+    juce_generate_juce_header(CS1xPlugin)
 endif()
