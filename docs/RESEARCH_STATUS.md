@@ -1,6 +1,6 @@
 # Research status
 
-Last updated: 2026-12-15
+Last updated: 2026-12-18
 
 ## Project target
 
@@ -637,3 +637,11 @@ Next evidence action: ask the seller for the actual replacement chip's marking/p
 - The CS1x service-manual BOM names IC21 only as **MSM534021B / Yamaha XS291A00**, without GS-K. Record this as a high-value package lead, not proof of the fitted physical package or pinout.
 - Reviewed two related OKI datasheet comparators without transferring their pin numbers: MSM534001E is a separate 5-V 512K×8 device with 32-pin DIP/SOP/TSOP options and 4MEPROM pin compatibility; MSM534031E is a separate 3.0/3.3-V 512K×8 device with a published 32-pin DIP/SOP pin diagram. Sources: https://www.alldatasheet.com/datasheet-pdf/pdf/11207/OKI/MSM534001E.html and https://pdf.dzsc.com/MSM/MSM534031E_1249062.pdf
 - Next physical task: inspect the arrived IC21's complete marking, package and pin-1 orientation before adopting any pinout. IC21 CE/OE/address wiring and its SWP00 window remain unresolved.
+
+
+### CS1x arpeggiator selector catalog (2026-12-18)
+
+- Added a typed 30-entry arpeggiator catalog to the portable core. Raw selector 0..29 maps to printed Data List row 1..30; the Yamaha default raw value 0x09 maps to Type List row 10, UpDwBOct1.
+- Raw selector values 0x1E and 0x1F remain in-range 5-bit values but are intentionally returned as unnamed. The catalog does not invent the two missing pattern names or special-pattern step data.
+- The cs1x_inspect CLI now prints the decoded arpeggiator name and Type List row when known.
+- Added a dedicated CTest for selector boundaries, row mapping, the default selector and unknown values. The actual note scheduler, Techno/House/Bass phrase tables, velocity accents and gate timing remain outstanding and require further documentation or a real-device capture.

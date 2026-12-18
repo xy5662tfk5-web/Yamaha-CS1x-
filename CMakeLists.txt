@@ -49,6 +49,10 @@ if(CS1X_BUILD_TESTS)
     target_link_libraries(cs1x_performance_test PRIVATE cs1x_core)
     add_test(NAME cs1x_performance_test COMMAND cs1x_performance_test)
 
+    add_executable(cs1x_arpeggiator_type_test tests/arpeggiator_type_test.cpp)
+    target_link_libraries(cs1x_arpeggiator_type_test PRIVATE cs1x_core)
+    add_test(NAME cs1x_arpeggiator_type_test COMMAND cs1x_arpeggiator_type_test)
+
     add_executable(cs1x_voice_map_test tests/voice_map_test.cpp)
     target_link_libraries(cs1x_voice_map_test PRIVATE cs1x_core)
     add_test(NAME cs1x_voice_map_test COMMAND cs1x_voice_map_test)

@@ -71,7 +71,7 @@ The Arpeggiator Type List (Data List p. 17) explicitly names these families:
 - Echo&Pan, TekkEcho, SweepLine, PulseLine.
 - BassLineA/B/C/D.
 
-**Specification inconsistency to resolve:** the printed Type List contains 30 named entries, while the MIDI parameter description refers to a 0–31 selector. Preserve the raw 5-bit value and do not invent undocumented names for the remaining selector values. A real-device capture or firmware trace is needed to resolve the upper codes and any split behavior.
+**Selector numbering clarified:** the printed Type List numbers its 30 entries from 1 to 30, while the Performance MIDI selector is zero-based. The default selector 0x09 is identified as UpDwBOct1, which is row 10 in the printed list. Therefore raw selectors 0..29 map to printed rows 1..30. The selector field accepts 0..31, so 0x1E and 0x1F remain legal but unnamed by the published list; values above 0x1F are out of range. The project now provides a typed 30-entry catalog and preserves the two unnamed raw values without inventing names. This only resolves selector-to-label mapping; it does not reconstruct special-pattern step/velocity/gate data.
 
 The current repository has a sample-frame MIDI queue and block renderer capable of placing generated notes at exact audio-frame offsets. It does not yet have the ArpeggiatorEngine that turns held input notes into the CS1x pattern events.
 

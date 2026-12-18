@@ -1,4 +1,4 @@
-#include "cs1x/performance.hpp"
+#include "cs1x/arpeggiator_type.hpp"\n#include "cs1x/performance.hpp"
 #include "cs1x/sysex.hpp"
 #include "cs1x/voice_map.hpp"
 
@@ -48,11 +48,11 @@ void print(const cs1x::Performance& performance, bool requireValidChecksums) {
     for (const auto& layer : decoded.layers)
         if (layer.receivesNotes()) ++activeLayers;
 
-    std::cout << " parameter_decode=valid"
+    const auto* arpeggiatorType =\n        cs1x::findCs1xArpeggiatorTypeInfo(decoded.common.arpeggiatorType);\n    std::cout << " parameter_decode=valid"
               << " layers=" << activeLayers
               << " common_volume=" << unsigned(decoded.common.volume)
               << " arp=" << unsigned(decoded.common.arpeggiatorType)
-              << " arp_mode=" << unsigned(decoded.common.arpeggiatorMode)
+              << " arp_name="\n              << (arpeggiatorType ? arpeggiatorType->name : std::string_view("unknown"))\n              << " arp_type_list_row="\n              << (arpeggiatorType ? unsigned(arpeggiatorType->dataListNumber) : 0u)\n              << " arp_mode=" << unsigned(decoded.common.arpeggiatorMode)
               << '\n';
 
     for (std::size_t i = 0; i < decoded.layers.size(); ++i) {
