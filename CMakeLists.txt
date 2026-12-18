@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(YamahaCS1xEmulator VERSION 0.2.0 LANGUAGES CXX)
+project(YamahaCS1xEmulator VERSION 0.2.0 LANGUAGES C CXX)
 
 option(CS1X_BUILD_TESTS "Build the portable core tests" ON)
 
