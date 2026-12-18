@@ -88,7 +88,7 @@ To inspect a MIDI/SysEx file:
 The static library can be linked into a future JUCE/AU/VST3 host after the
 real-time audio callback integration and authentic voice/sample mapping are
 completed. See docs/CS1X_MULTI_ARPEGGIATOR_EFFECT_REQUIREMENTS.md.
-EOF
+          EOF
           ditto -c -k --sequesterRsrc --keepParent "$PACKAGE" dist/CS1x-Intel-Mac-Core.zip
 
       - name: Upload Intel Mac core package
