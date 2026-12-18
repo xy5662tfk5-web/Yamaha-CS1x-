@@ -46,6 +46,9 @@ jobs:
       - name: Run Python research-tool tests
         run: python3 -m unittest discover -s tools -p 'test_extract_mu50_tables.py' -v
 
+      - name: Run CS1x Performance bank audit tests
+        run: python3 -m unittest discover -s tools -p 'test_cs1x_performance_bank_audit.py' -v
+
       - name: Verify Intel architecture and deployment target
         run: |
           file build/cs1x_inspect
@@ -62,8 +65,10 @@ jobs:
           cp build/libcs1x_core.a "$PACKAGE/lib/"
           cp tools/rom_audit.py "$PACKAGE/tools/"
           cp tools/compare_cs1x_wave1_reference.py "$PACKAGE/tools/"
+          cp tools/cs1x_performance_bank_audit.py "$PACKAGE/tools/"
           cp docs/ROM_MANIFEST.md "$PACKAGE/docs/"
           cp docs/CS1X_MULTI_ARPEGGIATOR_EFFECT_REQUIREMENTS.md "$PACKAGE/docs/"
+          cp docs/CS1X_PERFORMANCE_BANK_AUDIT.md "$PACKAGE/docs/"
           cat > "$PACKAGE/README.txt" <<'EOF'
           Yamaha CS1x — Intel Mac Core Build
           ==================================
@@ -73,7 +78,7 @@ jobs:
           Contents:
             bin/cs1x_inspect       CS1x SysEx/Performance inspection command-line tool
             lib/libcs1x_core.a     Portable SWP00/CS1x research core (static library)
-            tools/                 ROM audit and Wave ROM comparison utilities
+            tools/                 ROM audit, Wave ROM comparison and Performance bank audit utilities
             docs/                  ROM manifest and Performance/Multi/Arpeggiator notes
 
           This is a developer/research core package, NOT an AU, VST3 or graphical
@@ -84,6 +89,9 @@ jobs:
 
           To inspect a MIDI/SysEx file:
             ./bin/cs1x_inspect /path/to/performance.syx
+
+          To validate a CS1x bank (.SYX, .MID or .PFB):
+            python3 tools/cs1x_performance_bank_audit.py /path/to/bank.syx
 
           The static library can be linked into a future JUCE/AU/VST3 host after the
           real-time audio callback integration and authentic voice/sample mapping are
