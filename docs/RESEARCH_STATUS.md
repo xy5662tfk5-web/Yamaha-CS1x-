@@ -629,3 +629,11 @@ Next evidence action: ask the seller for the actual replacement chip's marking/p
 - Added a regression test loading a 512-KiB all-FF Wave ROM 2 placeholder and checking that the audit flags it while preserving the loaded data. Non-uniform synthetic ROM tests check that normal test images are not flagged.
 - Exact-part indexed source: https://www.datasheetarchive.com/?q=4031b ; family-comparator source: https://deramp.com/downloads/mfe_archive/050-Component%20Specifications/OKI/1990_OKI_Memory_Data_Book.pdf ; CS1x part identity: Yamaha service-manual parts list.
 - Final C++ verification after adding `WaveRomChipAudit` content-profile fields passed at commit `dc0f001622ad7bb803e51084408a15c33c9b5547` (workflow run 49519827460): portable core built; 16/16 CTest tests passed, including `cs1x_wave_rom_set_test`; 12/12 MU50 metadata-extractor Python tests passed. Run: https://github.com/xy5662tfk5-web/Yamaha-CS1x-/actions/runs/49519827460 .
+
+
+### IC21 package evidence update (2026-12-18)
+
+- Found a distributor record for the exact base part with full orderable suffix **OKI MSM534021BGS-K**. The record describes it as a 512K×8 CMOS Mask ROM in a 32-pin plastic SOP: https://www.oemsemi.com/ic/MSM534021BGS-K/673420.html
+- The CS1x service-manual BOM names IC21 only as **MSM534021B / Yamaha XS291A00**, without GS-K. Record this as a high-value package lead, not proof of the fitted physical package or pinout.
+- Reviewed two related OKI datasheet comparators without transferring their pin numbers: MSM534001E is a separate 5-V 512K×8 device with 32-pin DIP/SOP/TSOP options and 4MEPROM pin compatibility; MSM534031E is a separate 3.0/3.3-V 512K×8 device with a published 32-pin DIP/SOP pin diagram. Sources: https://www.alldatasheet.com/datasheet-pdf/pdf/11207/OKI/MSM534001E.html and https://pdf.dzsc.com/MSM/MSM534031E_1249062.pdf
+- Next physical task: inspect the arrived IC21's complete marking, package and pin-1 orientation before adopting any pinout. IC21 CE/OE/address wiring and its SWP00 window remain unresolved.
