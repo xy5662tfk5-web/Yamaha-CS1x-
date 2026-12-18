@@ -188,3 +188,16 @@ Multi Part Mono/Poly offset 05 now controls actual voice allocation. Poly retain
 ## Same Note Key On Assign progress
 
 The Multi Part Same Note Key On Assign byte at offset 06 is now consumed by the allocator. In Poly mode, Single (00) shares one active voice channel across repeated Note Ons of the same Part/key, while other pitches remain polyphonic; Multi (01) assigns each duplicate key its own voice. Held key snapshots preserve correct Note Off accounting. Mono mode still applies across all incoming pitches and uses last-note priority. CC120 invalidates those suspended fallback snapshots so immediate All Sound Off cannot resurrect a held lower key. Portamento glide remains the next separate pitch-path task.
+
+
+## Arpeggiator clock core (2026-12-18)
+
+Added a timing-only clock module to the portable core:
+
+- Maps all ten Subdivide selectors to their displayed note values and standard 24-PPQN MIDI Clock intervals: 36, 24, 18, 16, 12, 9, 8, 6, 4 and 3 pulses for selectors 0..9.
+- Internal mode accepts the documented 40–240 BPM range and computes sample-frame timing with integer rational phase. This avoids cumulative floating-point rounding drift across audio blocks.
+- External mode consumes timestamped MIDI Clock pulses. Start resets phase, Continue resumes a partial subdivision, and Stop pauses it.
+- Internal block processing returns fixed-capacity absolute-frame boundaries. A boundary exactly at block end is returned for offset zero in the next block.
+- Invalid selectors, tempo/sample-rate values, oversized blocks and frame-range overflow are rejected without advancing the clock.
+
+**Evidence boundary:** this is not yet the complete ArpeggiatorEngine. It does not collect held notes, implement note ordering, Hold/Split, pattern generation, note-on/off scheduling, gate lengths, velocities or accents. It does not yet route MIDI Start/Continue/Stop into the audio renderer. The clock emits boundaries only after a complete subdivision interval; immediate first-note timing remains for the later scheduler to resolve from firmware or hardware capture.
