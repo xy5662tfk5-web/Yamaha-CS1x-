@@ -214,3 +214,19 @@ Added a fixed-capacity Performance input-state module for the next pattern sched
 - All Notes Off clears both physical and latched notes for the selected channel; fixed-capacity overflow and invalid MIDI values are reported.
 
 **Evidence boundary:** the Owner's Manual describes Hold as continuing the chord after the keys are released and Split as arpeggiating below C3 while playing a melody from C3 upward. The module models that input-state behavior, but does not implement the clock-to-pattern note scheduler, exact C3 MIDI-number convention, pitch-order traversal, gate/velocity patterns or audio rendering. Those remain separate integration and capture tasks.
+
+
+## First connected arpeggiator pattern engine (2026-12-18)
+
+Added `Cs1xArpeggiatorEngine`, combining the clock, held-note/split state, type catalog and existing `Swp00ScheduledMidiEvent` format:
+
+- Supports the published UpOct1/2/4, DwOct1/2/4 and RandmOct1/2/4 selectors.
+- Builds a pitch-sorted candidate list from held notes, retaining each key's velocity and insertion order. Octave variants expand upward by 12 semitones per octave; candidates above MIDI 127 are skipped rather than wrapped.
+- Up and Down traverse cyclically in pitch order. Random uses a deterministic seeded generator and avoids repeating the immediately previous candidate when more than one candidate exists.
+- Emits existing sample-frame `NoteOn` and `NoteOff` queue events; callers can append the batch directly to `Swp00MidiEventQueue`.
+- Split-region keys pass through immediately as normal Note On/Off events. The disposition captured at Note On is retained for the matching Note Off.
+- Hold-latched input notes feed the same pattern candidate builder. Releasing the last non-held arpeggiated key releases the currently sounding generated note immediately. Stop and All Notes Off also release generated notes; All Notes Off sends Note Off for outstanding direct/split notes.
+- The engine is configured for one Performance input MIDI channel per instance, so multiple independent channel streams can use independent instances.
+- Release-speed bytes can be supplied by the host; default values are zero until a measured Performance release mapping is available.
+
+**Explicit approximation boundary:** the generated note currently lasts for one complete subdivision step (100% gate); input velocity is passed through unchanged. This is a deterministic baseline, not a claim about the CS1x's native gate time or velocity accents. The Type List's Up-Down A/B modes and all Techno/House/Syncopa/Echo/Sweep/Pulse/Bass phrase types remain unsupported and are rejected rather than approximated. First-note timing begins at the first completed clock boundary after Start, matching the clock core's documented boundary model; hardware timing still needs capture validation.
