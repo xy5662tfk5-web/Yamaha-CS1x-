@@ -7,8 +7,8 @@ namespace cs1x {
 namespace {
 
 constexpr std::array<WaveRomChipSpec, 2> kChipSpecs{{
-    {WaveRomChip::WaveRom1_32Mbit, "Wave ROM 1", "MX23C3210MC-12", "XR709A00", 32u * 1024u * 1024u, Cs1xWaveRomSet::waveRom1Bytes},
-    {WaveRomChip::WaveRom2_4Mbit, "Wave ROM 2", "MSM534021B", "XS291A00", 4u * 1024u * 1024u, Cs1xWaveRomSet::waveRom2Bytes}
+    {WaveRomChip::WaveRom1_32Mbit, "Wave ROM 1", "IC20", "MX23C3210MC-12", "XR709A00", 32u * 1024u * 1024u, Cs1xWaveRomSet::waveRom1Bytes, 22, 8},
+    {WaveRomChip::WaveRom2_4Mbit, "Wave ROM 2", "IC21", "MSM534021B", "XS291A00", 4u * 1024u * 1024u, Cs1xWaveRomSet::waveRom2Bytes, 19, 8}
 }};
 
 std::size_t chipIndex(WaveRomChip chip) {
@@ -33,11 +33,11 @@ const WaveRomChipSpec& Cs1xWaveRomSet::spec(WaveRomChip chip) {
 }
 
 void Cs1xWaveRomSet::loadWaveRom1(const std::string& path) {
-    setWaveRom1(RomImage::load(path));
+    setWaveRom1(RomImage::load(path, waveRom1Bytes));
 }
 
 void Cs1xWaveRomSet::loadWaveRom2(const std::string& path) {
-    setWaveRom2(RomImage::load(path));
+    setWaveRom2(RomImage::load(path, waveRom2Bytes));
 }
 
 void Cs1xWaveRomSet::setWaveRom1(RomImage image) {
@@ -52,7 +52,8 @@ void Cs1xWaveRomSet::setChip(WaveRomChip chip, RomImage image) {
     const auto& chipSpec = spec(chip);
     if (image.size() != chipSpec.capacityBytes) {
         throw std::invalid_argument(
-            std::string(chipSpec.logicalName) + " has invalid size: expected " +
+            std::string(chipSpec.boardReferenceDesignator) + " (" +
+            std::string(chipSpec.logicalName) + ") has invalid size: expected " +
             std::to_string(chipSpec.capacityBytes) + " bytes, got " +
             std::to_string(image.size()));
     }
@@ -107,7 +108,9 @@ WaveRomChipAudit Cs1xWaveRomSet::audit(WaveRomChip chip) const {
     result.loaded = image.has_value();
     if (result.loaded) {
         result.actualBytes = image->size();
-        result.crc32 = image->crc32();
+        const auto digest = image->digest();
+        result.crc32 = digest.crc32;
+        result.sha256 = digest.sha256Hex();
     }
     return result;
 }

@@ -77,10 +77,39 @@ int main() {
     assert(performance.layers[0].filterCutoffRaw == 127);
     assert(performance.layers[0].filterResonanceRaw == 0);
 
+    // Data Encoder and Edit Matrix edit the selected Performance layer byte
+    // without changing the Cutoff knob state used by later routing assertions.
+    assert(panel.selectDataParameter(30) == Cs1xPanelStatus::Applied);
+    const auto lfoSpeedBeforeEncoder = performance.layers[0].lfoSpeedRaw;
+    assert(panel.adjustSelectedDataParameter(3) == Cs1xPanelStatus::Applied);
+    assert(performance.layers[0].lfoSpeedRaw ==
+           static_cast<std::uint8_t>(lfoSpeedBeforeEncoder + 3));
+    auto editState = panel.editSnapshot();
+    assert(editState.mode == static_cast<std::uint8_t>(Cs1xPanelMode::Performance));
+    assert(editState.selectedLayer == 0 && editState.parameterOffset == 30);
+    assert(editState.parameterValue == performance.layers[0].lfoSpeedRaw);
+    assert(panel.selectLayer(1));
+    assert(panel.selectDataParameter(19) == Cs1xPanelStatus::Applied);
+    const auto attackBeforeEncoder = performance.layers[1].ampEgAttackRaw;
+    assert(panel.adjustSelectedDataParameter(-2) == Cs1xPanelStatus::Applied);
+    assert(performance.layers[1].ampEgAttackRaw ==
+           static_cast<std::uint8_t>(attackBeforeEncoder - 2));
+    assert(panel.selectDataParameter(41) == Cs1xPanelStatus::InvalidSelection);
+
     // ASSIGN1=AEG Decay Time is applied to all four Layers.
     assert(panel.setKnob(Cs1xPanelKnob::Assign1, 90) == Cs1xPanelStatus::Applied);
     for (const auto& layer : performance.layers)
         assert(layer.ampEgDecayRaw == 90);
+
+    // Assign 1 selector chooses the Data List destination for the Assign 1 knob.
+    assert(panel.handleControl("assign1_selector", 26) == Cs1xPanelStatus::Applied);
+    assert(panel.snapshot().assign1Parameter == 26);
+    assert(panel.setKnob(Cs1xPanelKnob::Assign1, 88) == Cs1xPanelStatus::Applied);
+    for (const auto& layer : performance.layers)
+        assert(layer.filterEgAttackRaw == 88);
+    assert(panel.handleControl("assign1_selector", 30) == Cs1xPanelStatus::InvalidValue);
+    assert(panel.handleControl("assign1_selector", 0) == Cs1xPanelStatus::Applied);
+    assert(panel.snapshot().assign1Parameter == 0);
 
     // ASSIGN2 maps Knob 6 to Layer 2 Volume with +32 sensitivity.
     assert(panel.setKnob(Cs1xPanelKnob::Assign2, 127) == Cs1xPanelStatus::Applied);
@@ -131,7 +160,18 @@ int main() {
     assert(panel.handleControl("part", 2) == Cs1xPanelStatus::Applied);
     assert(panel.handleControl("mode", 1) == Cs1xPanelStatus::Applied);
     assert(panel.mode() == Cs1xPanelMode::Multi);
+    assert(panel.handleControl("part", 15) == Cs1xPanelStatus::Applied);
+    assert(panel.snapshot().selectedPart == 15);
+    assert(panel.handleControl("part", 16) == Cs1xPanelStatus::InvalidSelection);
+    assert(panel.handleControl("part", 2) == Cs1xPanelStatus::Applied);
     assert(panel.audioMode() == Cs1xPanelMode::Multi);
+    assert(panel.selectDataParameter(0x18) == Cs1xPanelStatus::Applied);
+    const auto multiCutoffBeforeEncoder = multi.findPart(2)->raw()[0x18];
+    assert(panel.adjustSelectedDataParameter(2) == Cs1xPanelStatus::Applied);
+    assert(multi.findPart(2)->raw()[0x18] ==
+           static_cast<std::uint8_t>(multiCutoffBeforeEncoder + 2));
+    assert(panel.selectDataParameter(0x09) == Cs1xPanelStatus::InvalidSelection);
+    assert(panel.selectDataParameter(0x0a) == Cs1xPanelStatus::InvalidSelection);
 
     panel.setMode(Cs1xPanelMode::Utility);
     assert(panel.mode() == Cs1xPanelMode::Utility);

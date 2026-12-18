@@ -1,0 +1,67 @@
+name: CS1x visual skin preview
+
+on:
+  push:
+    branches: [feature/cs1x-au-plugin]
+    paths:
+      - "ui/cs1x-front-panel.svg.gz"
+      - "ui/cs1x-plugin-editor.html"
+      - ".github/workflows/cs1x-skin-preview.yml"
+      - "README.md"
+
+permissions:
+  contents: read
+
+jobs:
+  render-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Render original panel and inspect geometry
+        run: |
+          python -m pip install --quiet cairosvg
+          python - <<'PY'
+          import gzip, xml.etree.ElementTree as ET, cairosvg
+          from pathlib import Path
+          import json, re
+          gz=Path("ui/cs1x-front-panel.svg.gz")
+          svg=gzip.decompress(gz.read_bytes())
+          Path("panel-source.svg").write_bytes(svg)
+          root=ET.fromstring(svg)
+          report={"viewBox":root.get("viewBox"),"width":root.get("width"),"height":root.get("height"),"dashed":[],"text":[],"knob-candidates":[]}
+          for el in root.iter():
+              tag=el.tag.split("}")[-1]
+              style=el.get("style","")
+              dash=el.get("stroke-dasharray") or ("stroke-dasharray" in style)
+              if dash:
+                  report["dashed"].append({"tag":tag,"id":el.get("id"),"x":el.get("x"),"y":el.get("y"),"x1":el.get("x1"),"y1":el.get("y1"),"x2":el.get("x2"),"y2":el.get("y2"),"cx":el.get("cx"),"cy":el.get("cy"),"d":el.get("d","")[:250],"stroke":el.get("stroke"),"dash":el.get("stroke-dasharray") or style})
+              if tag=="text":
+                  txt="".join(el.itertext()).strip()
+                  if txt:
+                      report["text"].append({"text":txt,"x":el.get("x"),"y":el.get("y"),"text-anchor":el.get("text-anchor"),"font-size":el.get("font-size"),"font-family":el.get("font-family"),"transform":el.get("transform")})
+              if tag in ("circle","ellipse"):
+                  try:
+                      cx=float(el.get("cx","-999")); cy=float(el.get("cy","-999")); r=float(el.get("r",el.get("rx","0")))
+                      if 90<cx<700 and 220<cy<330:
+                          report["knob-candidates"].append({"tag":tag,"cx":cx,"cy":cy,"r":r,"fill":el.get("fill"),"stroke":el.get("stroke")})
+                  except ValueError: pass
+          Path("geometry-report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2))
+          cairosvg.svg2png(bytestring=svg,write_to="CS1x-Skin-Original-Preview.png",output_width=2160,output_height=760)
+          print("viewBox:",report["viewBox"])
+          print("dashed elements:",len(report["dashed"]))
+          print("text elements:",len(report["text"]))
+          print("knob circles:",len(report["knob-candidates"]))
+          print(json.dumps(report["dashed"],ensure_ascii=False,indent=2))
+          print(json.dumps(report["text"],ensure_ascii=False,indent=2))
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CS1x-Skin-Original-Preview
+          path: |
+            CS1x-Skin-Original-Preview.png
+            geometry-report.json
+            panel-source.svg
+          if-no-files-found: error
+          retention-days: 2

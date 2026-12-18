@@ -4,16 +4,16 @@ Swp00VoiceDispatcher is the bridge between the four-layer Performance router, ex
 
 ## Note On
 
-noteOn(performance, midiChannel, note, velocity):
+`noteOn(performance, midiChannel, note, velocity)`:
 
-1. Calls routePerformanceNoteOn() and obtains the enabled Performance layers that pass key/velocity windows.
-2. Scans SWP00's internal envelope state for the first channel whose envelope is inactive.
-3. Resolves the layer's bank/program/key/velocity in Awm2VoiceMap and validates its sample record against the wave-bus map.
-4. Requires an explicit, evidence-tagged 16-byte SWP00 voice-control profile for registers 0x20..0x2F; if missing, reports MissingVoiceControlProfile and does not key on.
-5. Programs the sample registers, calibrated 0x34/0x35 pitch pair and the per-voice control profile.
-6. Issues the grouped one-bit Key On command and records the channel against the originating MIDI input channel/note.
+1. Calls `routePerformanceNoteOnInto()` and collects the enabled Performance layers whose key/velocity windows accept the incoming note.
+2. Probes the AWM2 zone map for every layer. A layer may select one zone for each matching `elementIndex` (0–3); key/velocity splits are resolved independently within each element.
+3. Counts the selected elements and reserves that many envelope-inactive SWP00 channels. No active voice is stolen.
+4. Builds an independent playback plan for each element, including its sample stream, calibrated 0x34/0x35 pitch pair and explicit evidence-tagged 16-byte SWP00 control profile for registers 0x20..0x2F.
+5. Validates the complete selected element set before the first Key On, then starts each element on its own SWP00 channel.
+6. Stores every element channel/zone lease under one held MIDI-note group, while the per-layer result exposes `elementCount`, `elementChannels[]` and `elementZoneIds[]`. The legacy `channel` and `voiceZoneId` fields refer to element 0 / the first selected element.
 
-Every matching layer gets a distinct free SWP00 channel. An unmapped layer is reported but does not prevent another mapped layer from starting. If all 32 channels are active, the dispatcher reports NoIdleVoice; it never steals an active voice. The result includes per-layer status/channel diagnostics.
+An unmapped layer is reported without preventing another mapped layer from starting. A voice that selects two simultaneous elements therefore consumes two physical SWP00 channels; four enabled Performance layers may consume more than four channels in total. The pool remains bounded by the 32 physical SWP00 channels. A failed element plan or missing control profile prevents that layer from being treated as fully started; diagnostic status reports any partial hardware start failure.
 
 ## Note Off
 
@@ -24,7 +24,7 @@ releaseSpeedByLayer contains four 7-bit SWP00 release-speed bytes indexed by Per
 ## Limits
 
 - Performance allocation remains first inactive SWP00 channel, ascending 0..31. Multi allocation is reserve-aware: before assigning an idle channel to Part P, the dispatcher counts active owned Multi elements (including Release tails) and preserves enough idle channels for every other Part to reach its XG Element Reserve. A reserve-blocked allocation is reported distinctly from a genuinely full 32-channel pool. No active voice is stolen. Original voice-priority/stealing is not claimed.
-- One matching voice zone is selected for each Performance layer. Additional velocity/key splits are represented by non-overlapping Awm2VoiceZone records.
+- Each Performance layer may start several simultaneous AWM2 elements. For a given note/velocity, at most one zone may match within each element; non-overlapping key/velocity splits within an element are supported. Every selected element uses its own SWP00 channel and playback plan, but all elements from one MIDI key event share one held-note group and one Note Off/Sustain lifecycle.
 - Velocity sensitivity and CS1x-to-SWP00 AEG/FEG/PitchEG/filter/LFO/mixer conversion are still not inferred from layer bytes. Control registers must be supplied as explicit per-zone profiles with evidence; the current synthetic test profile is not Yamaha preset data.
 - When an inactive channel is reused, stale leases in older still-held MIDI note groups are removed. A pre-release Decay Speed/Level pair is also restored before Key On so the old release-trigger bit cannot cause an immediate-release retrigger. This prevents a late Note Off for an ended one-shot from releasing a newer voice on the reused channel.
 - Calls that inspect/write SWP00 state must be serialized against render() and other register access. No sample-accurate audio-thread scheduler is implemented.
@@ -132,7 +132,7 @@ The SPSC ingress and audio timeline queues are fixed-capacity and
 allocation-free; audio-side transfer uses peek/commit so timeline backpressure
 does not discard producer events. End-to-end Performance and Multi SPSC render
 tests transfer, dispatch and render two producer events in a prepared 32-frame
-block with zero heap allocations. Panel-aware SPSC tests also cover applying
+block with zero heap allocations. The four-element XG Multi SPSC regression also runs Note On, Part Sustain-down, Note Off and Sustain-up through the sample-frame callback, requires non-silent output, verifies the held group is fully released, and measures zero heap allocations during the render. These are synthetic voice fixtures, not original CS1x preset data. Panel-aware SPSC tests also cover applying
 Master Output Volume after PCM rendering with zero allocations.
 
 The current branch CI passes 19/19 CTest on Linux and Intel macOS 12. These
@@ -179,7 +179,7 @@ Multi Part Element Reserve is read from the raw Part record at offset 00 (0..32)
 
 The dispatcher tracks the owner of every one of the 32 SWP00 channels independently of MIDI key state. A channel remains owned while its envelope is in Release; only after the envelope becomes inactive is its owner cleared. Before a Multi Part gets the first idle channel, the allocator counts active elements per owner and leaves `max(0, reserve[i] - active[i])` idle channels for every other Part. When idle channels remain but are protected by another Part's reservation, the layer result is `NoVoiceDueToElementReserve`; when no idle channels remain it is `NoIdleVoice`. This policy performs no voice stealing and does not affect the existing Performance allocator.
 
-The current map treats one AWM2 zone/voice request as one SWP00 element. Multi-element original CS1x voices are not yet modeled as multiple simultaneous zone/channel allocations; the allocator therefore protects the modeled element count, not an unverified count of source patch elements.
+Each AWM2 zone maps to one SWP00 element/channel, while a multi-element voice is represented by a grouped set of matching zones with distinct `elementIndex` values (0–3). Performance, melodic XG Multi and Drum Setup dispatch paths prepare one playback plan and channel lease per selected element, then retain the leases under one MIDI-note group for Note Off/Sustain. Synthetic tests cover four-element Performance, XG Multi and Drum Setup dispatch; four-element XG Multi additionally checks independent Pitch Bend updates, Part Hold1 deferral/release, preservation of a 28-channel reservation for another Part, and atomic refusal when only one physical channel is idle. Prepared four-element XG Multi and Drum Setup Note On/Off paths are checked for zero heap allocations. These tests prove generic allocator plumbing only, not original CS1x factory zone/sample data. For PRE selectors whose documented element count is unavailable, the loader cannot assert factory element completeness; it validates only the provided runtime metadata.
 
 
 ## XG Multi Part Velocity Sensitivity

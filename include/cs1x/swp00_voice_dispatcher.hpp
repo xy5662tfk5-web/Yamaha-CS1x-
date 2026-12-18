@@ -11,6 +11,7 @@
 #include "cs1x/swp00_multi_part_control_calibration.hpp"
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -24,6 +25,7 @@ enum class Swp00LayerDispatchStatus : std::uint8_t {
     NoVoiceDueToElementReserve,
     VoiceMapRejected,
     MissingVoiceControlProfile,
+    RegisterReadFailed,
     RegisterWriteFailed
 };
 
@@ -31,7 +33,12 @@ struct Swp00LayerDispatchResult {
     std::uint8_t layerIndex{};
     Swp00LayerDispatchStatus status{Swp00LayerDispatchStatus::VoiceMapRejected};
     Awm2VoiceMapStatus voiceMapStatus{Awm2VoiceMapStatus::InvalidRequest};
-    std::uint8_t channel{0xff};
+    std::uint8_t channel{0xff}; // first element channel (legacy/single-element view)
+    std::uint8_t elementCount{};
+    std::array<std::uint8_t, kMaxAwm2ElementsPerVoice> elementChannels{{
+        0xff, 0xff, 0xff, 0xff
+    }};
+    std::array<FixedString<96>, kMaxAwm2ElementsPerVoice> elementZoneIds{};
     std::uint8_t receivedVelocity{};
     std::uint8_t appliedVelocity{};
     std::uint8_t calibratedMixerRegisterCount{};
@@ -221,9 +228,12 @@ struct Swp00AllSoundOffResult {
 
 // Connects both the four-layer Performance router and the 16-part XG Multi
 // router to explicit AWM2 zone/sample maps and the same 32-channel SWP00 pool.
-// The dispatcher only uses envelope-inactive channels; it never steals an
-// active voice. Multi Part Element Reserve/voice-priority arbitration is not
-// yet modeled.
+// The dispatcher only uses envelope-inactive channels for new Poly voices;
+// it never steals an active voice. Multi Part Element Reserve is enforced
+// against physical SWP00 element channels. Poly/Same-Note Multi Parts and
+// Drum Setup keys can start grouped AWM2 elements. Multi-element
+// Mono/Same-Note Single is explicitly rejected until per-element priority
+// and fallback handling are ready.
 //
 // Note Off requires caller-supplied SWP00 release-speed bytes: four entries
 // for Performance layers or sixteen for Multi Parts. The CS1x/XG envelope
@@ -427,6 +437,12 @@ public:
         std::uint8_t midiChannel, std::uint8_t value);
 
     std::size_t heldNoteCount() const noexcept { return heldNotes_.size(); }
+    std::uint64_t stolenReleaseTailCount() const noexcept {
+        return stolenReleaseTailCount_.load(std::memory_order_relaxed);
+    }
+    // Call only while the audio host is stopped, immediately before replacing
+    // or resetting the SWP00 runtime. Prepared storage remains reserved.
+    void resetForRuntimeReplacement() noexcept;
 
     // Call on the control/setup thread before starting the audio callback.
     // This reserves the active-group vector and prepares reusable HeldNote
@@ -460,6 +476,8 @@ private:
         VoiceOwnerKind kind{VoiceOwnerKind::None};
         std::uint8_t partIndex{0xff};
         std::uint8_t midiChannel{0xff};
+        std::uint64_t releaseOrder{};
+        bool releaseTail{};
     };
 
     struct PortamentoRamp {
@@ -535,6 +553,8 @@ private:
     // Ownership remains until the SWP00 envelope becomes inactive, including
     // after MIDI Note Off, so Element Reserve counts voices in release tails.
     std::array<VoiceOwner, 32> voiceOwners_{};
+    std::uint64_t nextReleaseOrder_{1};
+    std::atomic<std::uint64_t> stolenReleaseTailCount_{0};
     std::array<bool, 16> sustainPedalDown_{};
     // MIDI Pitch Bend is shared per input channel in Performance mode.
     std::array<std::uint16_t, 16> performancePitchBend_{};
@@ -548,6 +568,11 @@ private:
 
     std::uint8_t findInactiveVoiceForMultiPart(
         const MultiModeState& multi, std::uint8_t requestedPart,
+        FixedString<255>& error, bool& blockedByElementReserve);
+    std::size_t findInactiveVoiceChannelsForMultiPart(
+        const MultiModeState& multi, std::uint8_t requestedPart,
+        std::uint8_t requiredCount,
+        std::array<std::uint8_t, kMaxAwm2ElementsPerVoice>& channels,
         FixedString<255>& error, bool& blockedByElementReserve);
     Swp00NoteOffResult noteOffInternal(
         std::uint8_t midiChannel, std::uint8_t note,

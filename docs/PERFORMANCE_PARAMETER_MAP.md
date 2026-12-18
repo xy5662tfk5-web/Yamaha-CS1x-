@@ -96,3 +96,8 @@ Before using a routed layer note, AWM2 preparation verifies that the signed
 Detune value still matches the two original SysEx nibbles. The same canonical
 Detune calculation is repeated by the pitch-register write validators, so a
 prepared pitch word cannot be silently altered after preparation.
+
+
+## Archive-wide same-selector variation
+
+The new [PRE layer parameter variation audit](CS1X_PRE_LAYER_PARAMETER_VARIATION.md) groups archived layer payloads by identical PRE selector and compares only the remaining parameter bytes. This is designed to distinguish per-Performance overrides (mix/filter/envelope/velocity controls) from the underlying voice selector. It does not translate layer values into SWP00 control-register units; those conversions remain evidence-gated.

@@ -17,10 +17,14 @@ bool applyQueuedPanelControl(
     case Swp00PanelControl::Cutoff: name = "cutoff"; break;
     case Swp00PanelControl::Resonance: name = "resonance"; break;
     case Swp00PanelControl::Assign2: name = "assign2"; break;
+    case Swp00PanelControl::Assign1Selector: name = "assign1_selector"; break;
     case Swp00PanelControl::Scene: name = "scene"; break;
     case Swp00PanelControl::Mode: name = "mode"; break;
     case Swp00PanelControl::Layer: name = "layer"; break;
     case Swp00PanelControl::Part: name = "part"; break;
+    case Swp00PanelControl::DataParameter: name = "data_parameter"; break;
+    case Swp00PanelControl::DataEncoderUp: name = "data_encoder_up"; break;
+    case Swp00PanelControl::DataEncoderDown: name = "data_encoder_down"; break;
     default: return false;
     }
     const auto status = panel.handleControl(name, event.value);
@@ -119,9 +123,25 @@ static Swp00MidiBlockResult renderSwp00MidiBlockImpl(
             accepted = update.accepted;
             break;
         }
+        case Swp00MidiEventType::ControlChange: {
+            if (panel != nullptr && event.controller == 1 &&
+                panel->audioMode() == Cs1xPanelMode::Performance) {
+                if (panel->sceneLocked()) {
+                    const auto morph = panel->setSceneMorph(event.value);
+                    accepted = morph == Cs1xPanelStatus::Applied ||
+                               morph == Cs1xPanelStatus::UnsupportedAssignment;
+                } else {
+                    // Ordinary Performance MW filter/LFO transfers are not
+                    // calibrated yet. Do not mutate inactive Multi state.
+                    accepted = false;
+                }
+            } else {
+                accepted = false;
+            }
+            break;
+        }
         case Swp00MidiEventType::ChannelAftertouch:
         case Swp00MidiEventType::KeyAftertouch:
-        case Swp00MidiEventType::ControlChange:
         case Swp00MidiEventType::ProgramChange:
             accepted = false; // Not yet mapped to verified Performance controls.
             break;
@@ -276,6 +296,10 @@ static Swp00MidiBlockResult renderSwp00MultiPartMidiBlockImpl(
             break;
         }
         case Swp00MidiEventType::ChannelAftertouch: {
+            if (panel != nullptr && panel->audioMode() != Cs1xPanelMode::Multi) {
+                accepted = false;
+                break;
+            }
             const auto update = dispatcher.dispatchMultiPartChannelAftertouch(
                 multi, event.midiChannel, event.value);
             accepted = update.midiState.status == MultiPartMidiUpdateStatus::Applied ||
@@ -283,6 +307,10 @@ static Swp00MidiBlockResult renderSwp00MultiPartMidiBlockImpl(
             break;
         }
         case Swp00MidiEventType::KeyAftertouch: {
+            if (panel != nullptr && panel->audioMode() != Cs1xPanelMode::Multi) {
+                accepted = false;
+                break;
+            }
             const auto update = dispatcher.dispatchMultiPartKeyAftertouch(
                 multi, event.midiChannel, event.note, event.value);
             accepted = update.midiState.status == MultiPartMidiUpdateStatus::Applied ||
@@ -671,6 +699,10 @@ Swp00MidiBlockResult renderSwp00RealtimePanelModeBlock(
         }
 
         case Swp00MidiEventType::ChannelAftertouch: {
+            if (panel.audioMode() != Cs1xPanelMode::Multi) {
+                accepted = false;
+                break;
+            }
             const auto update = dispatcher.dispatchMultiPartChannelAftertouch(
                 multi, event.midiChannel, event.value);
             accepted =
@@ -681,6 +713,10 @@ Swp00MidiBlockResult renderSwp00RealtimePanelModeBlock(
         }
 
         case Swp00MidiEventType::KeyAftertouch: {
+            if (panel.audioMode() != Cs1xPanelMode::Multi) {
+                accepted = false;
+                break;
+            }
             const auto update = dispatcher.dispatchMultiPartKeyAftertouch(
                 multi, event.midiChannel, event.note, event.value);
             accepted =
@@ -691,6 +727,40 @@ Swp00MidiBlockResult renderSwp00RealtimePanelModeBlock(
         }
 
         case Swp00MidiEventType::ControlChange: {
+            // On the CS1x, the Mod Wheel morphs between the stored Scene 1 and
+            // Scene 2 snapshots only after either Scene button has activated
+            // scene mode. In Live, leave CC1 to the normal Performance
+            // modulation path rather than silently changing dormant Multi.
+            if (event.controller == 1 &&
+                panel.audioMode() == Cs1xPanelMode::Performance) {
+                if (panel.sceneLocked()) {
+                    const auto morph = panel.setSceneMorph(event.value);
+                    accepted = morph == Cs1xPanelStatus::Applied ||
+                               morph == Cs1xPanelStatus::UnsupportedAssignment;
+                } else {
+                    // Ordinary Performance Mod Wheel destinations (MW filter
+                    // and LFO depths) still need the IC15/SWP00 transfer path.
+                    // Reject explicitly rather than mutating inactive Multi.
+                    accepted = false;
+                }
+                break;
+            }
+
+            // These CCs address XG Multi Part parameters. Until the matching
+            // CS1x Performance-to-SWP00 control translators are calibrated,
+            // reject them in Performance instead of mutating hidden Multi state.
+            const bool multiPartOnlyController =
+                event.controller == 6 || event.controller == 38 ||
+                event.controller == 7 || event.controller == 10 ||
+                event.controller == 66 || event.controller == 91 ||
+                event.controller == 93 || event.controller == 94 ||
+                event.controller == 96 || event.controller == 97;
+            if (panel.audioMode() != Cs1xPanelMode::Multi &&
+                multiPartOnlyController) {
+                accepted = false;
+                break;
+            }
+
             // In Performance mode Bank Select belongs to the Performance
             // preset selector (MSB 63: Preset/User Performance), not to the
             // dormant XG Multi Part state. No Performance bank resolver is
