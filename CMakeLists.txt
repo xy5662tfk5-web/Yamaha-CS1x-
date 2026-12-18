@@ -20,6 +20,7 @@ add_library(cs1x_core STATIC
     src/performance.cpp
     src/arpeggiator_type.cpp
     src/arpeggiator_clock.cpp
+    src/arpeggiator_input_state.cpp
     src/multi.cpp
     src/voice_map.cpp
     src/swp00.cpp
@@ -58,6 +59,10 @@ if(CS1X_BUILD_TESTS)
     add_executable(cs1x_arpeggiator_clock_test tests/arpeggiator_clock_test.cpp)
     target_link_libraries(cs1x_arpeggiator_clock_test PRIVATE cs1x_core)
     add_test(NAME cs1x_arpeggiator_clock_test COMMAND cs1x_arpeggiator_clock_test)
+
+    add_executable(cs1x_arpeggiator_input_state_test tests/arpeggiator_input_state_test.cpp)
+    target_link_libraries(cs1x_arpeggiator_input_state_test PRIVATE cs1x_core)
+    add_test(NAME cs1x_arpeggiator_input_state_test COMMAND cs1x_arpeggiator_input_state_test)
 
     add_executable(cs1x_voice_map_test tests/voice_map_test.cpp)
     target_link_libraries(cs1x_voice_map_test PRIVATE cs1x_core)
@@ -119,6 +124,7 @@ if(CS1X_BUILD_TESTS)
         cs1x_performance_test
         cs1x_arpeggiator_type_test
         cs1x_arpeggiator_clock_test
+        cs1x_arpeggiator_input_state_test
         cs1x_voice_map_test
         cs1x_wave_rom_set_test
         cs1x_sample_map_test

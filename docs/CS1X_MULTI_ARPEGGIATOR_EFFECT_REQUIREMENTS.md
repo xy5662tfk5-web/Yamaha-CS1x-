@@ -201,3 +201,16 @@ Added a timing-only clock module to the portable core:
 - Invalid selectors, tempo/sample-rate values, oversized blocks and frame-range overflow are rejected without advancing the clock.
 
 **Evidence boundary:** this is not yet the complete ArpeggiatorEngine. It does not collect held notes, implement note ordering, Hold/Split, pattern generation, note-on/off scheduling, gate lengths, velocities or accents. It does not yet route MIDI Start/Continue/Stop into the audio renderer. The clock emits boundaries only after a complete subdivision interval; immediate first-note timing remains for the later scheduler to resolve from firmware or hardware capture.
+
+
+## Arpeggiator input and Hold/Split state (2026-12-18)
+
+Added a fixed-capacity Performance input-state module for the next pattern scheduler:
+
+- Tracks MIDI channel, note, velocity and arrival order for up to 256 simultaneous input presses. Duplicate note-ons are kept separately; Note Off consumes the oldest matching press (FIFO).
+- Captures the arpeggiated chord in Hold mode. The complete chord remains latched while keys are released; the first arpeggiated key of the next chord on that input channel replaces the previous latch. Hold state is independent per MIDI channel.
+- Split mode routes keys below a caller-configured MIDI note to the arpeggiator and keys at/above it to the direct melody path. The split MIDI note is explicit input rather than a hardcoded C3 number because Yamaha octave labels are not assumed.
+- Note Off retains the disposition assigned at its matching Note On, even if Split configuration changes while the key is down.
+- All Notes Off clears both physical and latched notes for the selected channel; fixed-capacity overflow and invalid MIDI values are reported.
+
+**Evidence boundary:** the Owner's Manual describes Hold as continuing the chord after the keys are released and Split as arpeggiating below C3 while playing a melody from C3 upward. The module models that input-state behavior, but does not implement the clock-to-pattern note scheduler, exact C3 MIDI-number convention, pitch-order traversal, gate/velocity patterns or audio rendering. Those remain separate integration and capture tasks.
