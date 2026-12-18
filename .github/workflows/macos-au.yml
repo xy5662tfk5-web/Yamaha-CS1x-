@@ -56,7 +56,7 @@ jobs:
           test -f build/CS1x.component/Contents/Resources/CS1xAUView.bundle/Contents/MacOS/CS1xAUView
           test -f build/CS1x.component/Contents/Resources/CS1xAUView.bundle/Contents/Resources/cs1x-front-panel.svg
           test -s build/CS1x.component/Contents/Resources/CS1xAUView.bundle/Contents/Resources/cs1x-front-panel.svg
-          grep -q 'viewBox="24.16 176.65 1035.2 358.9"' build/CS1x.component/Contents/Resources/CS1xAUView.bundle/Contents/Resources/cs1x-front-panel.svg
+          grep -q 'viewBox="0 180 1080 380"' build/CS1x.component/Contents/Resources/CS1xAUView.bundle/Contents/Resources/cs1x-front-panel.svg
           test -f build/CS1x.component/Contents/Resources/AudioUnitSDK-Apache-2.0.txt
           APP="build/Yamaha CS1x Standalone.app"
           test -d "$APP"
@@ -64,7 +64,7 @@ jobs:
           test -f "$APP/Contents/Info.plist"
           test -f "$APP/Contents/Resources/cs1x-plugin-editor.html"
           test -s "$APP/Contents/Resources/cs1x-front-panel.svg"
-          grep -q 'viewBox="24.16 176.65 1035.2 358.9"' "$APP/Contents/Resources/cs1x-front-panel.svg"
+          grep -q 'viewBox="0 180 1080 380"' "$APP/Contents/Resources/cs1x-front-panel.svg"
           /usr/bin/lipo -archs "$APP/Contents/MacOS/Yamaha CS1x Standalone" | grep -q x86_64
           /usr/bin/plutil -lint "$APP/Contents/Info.plist"
           /usr/bin/otool -l "$APP/Contents/MacOS/Yamaha CS1x Standalone" | grep -A5 'cmd LC_BUILD_VERSION' | grep -q 'minos 12.0'
