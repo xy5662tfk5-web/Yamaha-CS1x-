@@ -425,8 +425,10 @@ public:
             *outStrings = CFArrayCreate(
                 kCFAllocatorDefault, labels, 3, &kCFTypeArrayCallBacks);
             const OSStatus result = *outStrings != nullptr ? noErr : kAudioUnitErr_InvalidPropertyValue;
-            std::fprintf(stderr, "CS1xAU value-string array parameter=%u count=3 result=%d\\n",
-                         static_cast<unsigned>(parameter), static_cast<int>(result));
+            const CFIndex actualCount = *outStrings != nullptr ? CFArrayGetCount(*outStrings) : 0;
+            std::fprintf(stderr, "CS1xAU array parameter=%u array=%p count=%ld result=%d\\n",
+                         static_cast<unsigned>(parameter), static_cast<const void*>(*outStrings),
+                         static_cast<long>(actualCount), static_cast<int>(result));
             return result;
         }
         if (parameter == kPanelMode) {
