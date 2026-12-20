@@ -869,7 +869,7 @@ private:
     [fileMenuItem setSubmenu:fileMenu];
     [mainMenu addItem:fileMenuItem];
     [NSApp setMainMenu:mainMenu];
-    WKWebViewConfiguration *configuration=[[WKWebViewConfiguration alloc]init];WKUserContentController *controller=[[WKUserContentController alloc]init];
+    WKWebViewConfiguration *configuration=[[WKWebViewConfiguration alloc]init];configuration.websiteDataStore=[WKWebsiteDataStore nonPersistentDataStore];WKUserContentController *controller=[[WKUserContentController alloc]init];
     [controller addScriptMessageHandler:self name:@"cs1x"];configuration.userContentController=controller;
     _webView=[[WKWebView alloc]initWithFrame:frame configuration:configuration];_webView.autoresizingMask=NSViewWidthSizable|NSViewHeightSizable;
     _webView.wantsLayer=YES;_webView.layer.backgroundColor=[NSColor colorWithRed:.73 green:.61 blue:.46 alpha:1].CGColor;[_window setContentView:_webView];

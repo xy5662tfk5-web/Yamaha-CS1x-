@@ -390,6 +390,8 @@
     }
 
     WKWebViewConfiguration *configuration = [[WKWebViewConfiguration alloc] init];
+    // Do not reuse an old local SVG from Logic's long-lived WebKit process.
+    configuration.websiteDataStore = [WKWebsiteDataStore nonPersistentDataStore];
     WKUserContentController *controller = [[WKUserContentController alloc] init];
     CS1xAUMessageHandler *handler = [[CS1xAUMessageHandler alloc] init];
     handler.audioUnit = audioUnit;

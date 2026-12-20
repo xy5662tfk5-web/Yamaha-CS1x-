@@ -60,6 +60,9 @@ jobs:
           grep -q 'viewBox="0 180 1080 380"' "$AU_RES/cs1x-front-panel.svg"
           grep -q 'aspect-ratio:1080/380' ui/cs1x-plugin-editor.html
           grep -q 'const keyboard = {x:170,y:350,width:860,height:148,blackHeight:103};' ui/cs1x-plugin-editor.html
+          grep -q 'cs1x-front-panel.svg?v=20261220-au-layout-2' ui/cs1x-plugin-editor.html
+          grep -q 'name="cs1x-skin-build" content="20261220-au-layout-2"' ui/cs1x-plugin-editor.html
+          grep -q 'nonPersistentDataStore' plugin/CS1xAUView.mm
           cmp ui/cs1x-plugin-editor.html "$AU_RES/cs1x-plugin-editor.html"
           gzip -dc ui/cs1x-front-panel.svg.gz | cmp - "$AU_RES/cs1x-front-panel.svg"
           grep -q '380.0 / 1080.0' plugin/CS1xAUView.mm
