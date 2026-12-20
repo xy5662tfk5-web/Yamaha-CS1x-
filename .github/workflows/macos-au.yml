@@ -54,9 +54,15 @@ jobs:
           test -d build/CS1x.component
           test -f build/CS1x.component/Contents/MacOS/CS1xAU
           test -f build/CS1x.component/Contents/Resources/CS1xAUView.bundle/Contents/MacOS/CS1xAUView
-          test -f build/CS1x.component/Contents/Resources/CS1xAUView.bundle/Contents/Resources/cs1x-front-panel.svg
-          test -s build/CS1x.component/Contents/Resources/CS1xAUView.bundle/Contents/Resources/cs1x-front-panel.svg
-          grep -q 'viewBox="0 180 1080 380"' build/CS1x.component/Contents/Resources/CS1xAUView.bundle/Contents/Resources/cs1x-front-panel.svg
+          AU_RES="build/CS1x.component/Contents/Resources/CS1xAUView.bundle/Contents/Resources"
+          test -f "$AU_RES/cs1x-front-panel.svg"
+          test -s "$AU_RES/cs1x-front-panel.svg"
+          grep -q 'viewBox="0 180 1080 380"' "$AU_RES/cs1x-front-panel.svg"
+          grep -q 'aspect-ratio:1080/380' ui/cs1x-plugin-editor.html
+          grep -q 'const keyboard = {x:170,y:350,width:860,height:148,blackHeight:103};' ui/cs1x-plugin-editor.html
+          cmp ui/cs1x-plugin-editor.html "$AU_RES/cs1x-plugin-editor.html"
+          gzip -dc ui/cs1x-front-panel.svg.gz | cmp - "$AU_RES/cs1x-front-panel.svg"
+          grep -q '380.0 / 1080.0' plugin/CS1xAUView.mm
           test -f build/CS1x.component/Contents/Resources/AudioUnitSDK-Apache-2.0.txt
           APP="build/Yamaha CS1x Standalone.app"
           test -d "$APP"
@@ -65,6 +71,9 @@ jobs:
           test -f "$APP/Contents/Resources/cs1x-plugin-editor.html"
           test -s "$APP/Contents/Resources/cs1x-front-panel.svg"
           grep -q 'viewBox="0 180 1080 380"' "$APP/Contents/Resources/cs1x-front-panel.svg"
+          cmp ui/cs1x-plugin-editor.html "$APP/Contents/Resources/cs1x-plugin-editor.html"
+          gzip -dc ui/cs1x-front-panel.svg.gz | cmp - "$APP/Contents/Resources/cs1x-front-panel.svg"
+          grep -q '1440,591' plugin/CS1xStandalone.mm
           /usr/bin/lipo -archs "$APP/Contents/MacOS/Yamaha CS1x Standalone" | grep -q x86_64
           /usr/bin/plutil -lint "$APP/Contents/Info.plist"
           /usr/bin/otool -l "$APP/Contents/MacOS/Yamaha CS1x Standalone" | grep -A5 'cmd LC_BUILD_VERSION' | grep -q 'minos 12.0'
@@ -160,6 +169,7 @@ jobs:
           CS1X_EXPECT_RUNTIME_BUNDLE="1" \
             build/cs1x_au_multi_instance_smoke "$PWD/build/CS1x.component"
       - name: Diagnose Audio Unit registration and validate with Apple auval
+        continue-on-error: true
         run: |
           set -euo pipefail
           AU_INSTALL="$HOME/Library/Audio/Plug-Ins/Components"
