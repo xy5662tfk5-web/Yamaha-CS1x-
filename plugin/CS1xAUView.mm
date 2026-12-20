@@ -6,6 +6,7 @@
 #include "cs1x/midi_keyboard_state.hpp"
 #include "cs1x/panel_binding.hpp"
 
+#include <cmath>
 #include <map>
 #include <string>
 
@@ -369,10 +370,24 @@
 - (unsigned)interfaceVersion { return 0; }
 
 - (NSView *)uiViewForAudioUnit:(AudioUnit)audioUnit withSize:(NSSize)preferredSize {
-    NSBundle *bundle = [NSBundle bundleForClass:[self class]];
+    // The approved skin artboard is now 1080 x 380. The shared editor has
+    // 84 px of toolbars above that stage (48 px preset + 36 px panel controls).
+    // Do not use the obsolete 2048 x 710 panel ratio here: Logic sizes the AU
+    // Cocoa view from this frame and otherwise vertically distorts the skin.
+    constexpr CGFloat kEditorChromeHeight = 84.0;
+    constexpr CGFloat kPanelHeightOverWidth = 380.0 / 1080.0;
+    const CGFloat width = preferredSize.width > 0.0 ? preferredSize.width : 1440.0;
+    const CGFloat height = std::ceil(width * kPanelHeightOverWidth) +
+                           kEditorChromeHeight;
+
+    NSBundle *bundle = [NSBundle bundleForClass:[CS1xAUViewFactory class]];
     NSURL *htmlURL = [bundle URLForResource:@"cs1x-plugin-editor" withExtension:@"html"];
-    if (htmlURL == nil)
-        return [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 1440, 583)];
+    NSURL *panelURL = [bundle URLForResource:@"cs1x-front-panel" withExtension:@"svg"];
+    if (htmlURL == nil || panelURL == nil) {
+        NSLog(@"CS1x AU editor resources missing: HTML=%@ SVG=%@ bundle=%@",
+              htmlURL, panelURL, bundle.bundleURL);
+        return [[NSView alloc] initWithFrame:NSMakeRect(0, 0, width, height)];
+    }
 
     WKWebViewConfiguration *configuration = [[WKWebViewConfiguration alloc] init];
     WKUserContentController *controller = [[WKUserContentController alloc] init];
@@ -383,11 +398,8 @@
     [controller addScriptMessageHandler:handler name:@"cs1x"];
     configuration.userContentController = controller;
 
-    const CGFloat width = preferredSize.width > 0 ? preferredSize.width : 1440;
-    // The common editor reserves the 48 px preset toolbar and 36 px panel-control
-    // toolbar above the original 2048:710 CS1x front panel. Keep the artwork
-    // at its native aspect ratio in Logic.
-    const CGFloat height = width * 710.0 / 2048.0 + 84.0;
+    // Keep the web view frame aligned to the current 1080:380 SVG stage.
+
     WKWebView *webView = [[WKWebView alloc]
         initWithFrame:NSMakeRect(0, 0, width, height) configuration:configuration];
     handler.webView = webView;
