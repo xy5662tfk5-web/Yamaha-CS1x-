@@ -137,6 +137,13 @@ jobs:
               assert report["after"]["selected_bank_slot"] == slot
           print("Factory Performance records 1 and 128 pass self-diff")
           PY
+      - name: Validate installed Audio Unit with Apple auval
+        run: |
+          set -euo pipefail
+          AU_INSTALL="$HOME/Library/Audio/Plug-Ins/Components"
+          mkdir -p "$AU_INSTALL"
+          /usr/bin/ditto build/CS1x.component "$AU_INSTALL/CS1x.component"
+          /usr/bin/auval -v aumu CS1X XYTF
       - name: Verify two simultaneous AU instances without RuntimeBundle (fallback path)
         env:
           CS1X_RUNTIME_BUNDLE: ${{ runner.temp }}/cs1x-no-runtime-bundle
