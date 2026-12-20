@@ -239,7 +239,7 @@ public:
                     std::fprintf(stderr,
                         "CS1x AU: no playable Performance bank slot was found; "
                         "preserving the bundle's initial Performance instead "
-                        "of auto-selecting an AWM2 MAP MISSING slot\\n");
+                        "of auto-selecting an AWM2 MAP MISSING slot\n");
                 }
                 PropertyChanged(kAudioUnitProperty_FactoryPresets,
                                 kAudioUnitScope_Global, 0);
