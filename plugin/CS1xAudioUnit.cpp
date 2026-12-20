@@ -401,12 +401,17 @@ public:
     OSStatus GetParameterValueStrings(
         AudioUnitScope scope, AudioUnitParameterID parameter,
         CFArrayRef* outStrings) override {
-        if (scope != kAudioUnitScope_Global)
+        (void)scope; // ParameterValueStrings is valid on every AU scope.
+        const bool supportedParameter =
+            parameter == kWaveform || parameter == kAssignSelector ||
+            parameter == kDspPreview || parameter == kSceneSelector ||
+            parameter == kPanelMode || parameter == kPartSelector;
+        if (!supportedParameter)
             return Base::GetParameterValueStrings(scope, parameter, outStrings);
-        // AUBase probes this method with a null output pointer from
-        // GetPropertyInfo(kAudioUnitProperty_ParameterValueStrings).
-        // For a supported global indexed parameter, the probe must succeed;
-        // only the subsequent GetProperty call supplies the CFArrayRef storage.
+
+        // AudioComponent hosts first probe this property with a null output
+        // pointer. Report support without allocating; the subsequent property
+        // read below returns the owned CFArrayRef.
         if (outStrings == nullptr)
             return noErr;
         if (parameter == kSceneSelector) {
@@ -489,6 +494,14 @@ public:
     OSStatus GetPropertyInfo(
         AudioUnitPropertyID property, AudioUnitScope scope,
         AudioUnitElement element, UInt32& dataSize, bool& writable) override {
+        if (property == kAudioUnitProperty_ParameterValueStrings) {
+            const OSStatus valueStatus = GetParameterValueStrings(
+                scope, element, nullptr);
+            if (valueStatus != noErr) return valueStatus;
+            dataSize = sizeof(CFArrayRef);
+            writable = false;
+            return noErr;
+        }
         if (property == cs1x::kAudioUnitKeyboardStateProperty &&
             scope == kAudioUnitScope_Global && element == 0) {
             dataSize = sizeof(cs1x::AudioUnitKeyboardStateSnapshot);
@@ -519,6 +532,11 @@ public:
     OSStatus GetProperty(
         AudioUnitPropertyID property, AudioUnitScope scope,
         AudioUnitElement element, void* outData) override {
+        if (property == kAudioUnitProperty_ParameterValueStrings &&
+            outData != nullptr) {
+            return GetParameterValueStrings(
+                scope, element, static_cast<CFArrayRef*>(outData));
+        }
         if (property == cs1x::kAudioUnitKeyboardStateProperty &&
             scope == kAudioUnitScope_Global && element == 0 && outData != nullptr) {
             const auto bits = keyboardState_.snapshotBits();
