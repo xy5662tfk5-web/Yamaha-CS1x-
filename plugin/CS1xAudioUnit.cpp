@@ -171,14 +171,76 @@ public:
         try {
             buildFactoryPresetCatalog();
             if (!factoryPresets_.empty()) {
-                const bool runtimeHasNumberedSelection =
-                    runtimeSession_ &&
-                    runtimeSession_->currentPerformanceBankIndex() >= 0 &&
-                    runtimeSession_->currentPerformanceSlot() >= 0;
-                if (runtimeHasNumberedSelection)
-                    (void)SetAFactoryPresetAsCurrent(factoryPresets_.front());
-                else
-                    (void)NewFactoryPresetSet(factoryPresets_.front());
+                // A RuntimeBundle may contain many imported Performance
+                // records whose AWM2 selectors are not covered by its voice
+                // map. Never replace the bundle's already-validated initial
+                // Performance with factoryPresets_.front() blindly: the first
+                // visible slot can be present but explicitly unplayable.
+                const auto isPlayablePreset = [this](const AUPreset& preset) {
+                    if (!runtimeSession_ || preset.presetNumber < 0)
+                        return false;
+                    const auto number =
+                        static_cast<std::uint32_t>(preset.presetNumber);
+                    const auto bankIndex = number / 128U;
+                    const auto slot = number % 128U;
+                    return bankIndex <= 255U &&
+                        runtimeSession_->isPerformanceSlotAvailable(
+                            bankIndex, slot);
+                };
+
+                auto selectedPreset = factoryPresets_.end();
+                const auto currentBank =
+                    runtimeSession_
+                        ? runtimeSession_->currentPerformanceBankIndex() : -1;
+                const auto currentSlot =
+                    runtimeSession_
+                        ? runtimeSession_->currentPerformanceSlot() : -1;
+
+                // Prefer the session's already-resolved compatible selection.
+                // This preserves a valid initial single-Performance runtime
+                // and prevents the host UI from displaying a different slot.
+                if (currentBank >= 0 && currentSlot >= 0) {
+                    const auto currentNumber =
+                        static_cast<std::uint32_t>(currentBank) * 128U +
+                        static_cast<std::uint32_t>(currentSlot);
+                    selectedPreset = std::find_if(
+                        factoryPresets_.begin(), factoryPresets_.end(),
+                        [&isPlayablePreset, currentNumber](const AUPreset& preset) {
+                            return preset.presetNumber ==
+                                       static_cast<SInt32>(currentNumber) &&
+                                   isPlayablePreset(preset);
+                        });
+                }
+
+                // If the bundle's initial Performance is not represented in
+                // its bank catalog, choose the first genuinely mapped slot.
+                if (selectedPreset == factoryPresets_.end()) {
+                    selectedPreset = std::find_if(
+                        factoryPresets_.begin(), factoryPresets_.end(),
+                        isPlayablePreset);
+                }
+
+                if (selectedPreset != factoryPresets_.end()) {
+                    const auto number =
+                        static_cast<std::uint32_t>(selectedPreset->presetNumber);
+                    const auto selectedBank =
+                        static_cast<std::int16_t>(number / 128U);
+                    const auto selectedSlot =
+                        static_cast<std::int16_t>(number % 128U);
+                    if (currentBank == selectedBank &&
+                        currentSlot == selectedSlot) {
+                        (void)SetAFactoryPresetAsCurrent(*selectedPreset);
+                    } else {
+                        (void)NewFactoryPresetSet(*selectedPreset);
+                    }
+                } else {
+                    // Keep the RuntimeBundle's initial Performance (validated
+                    // during load) rather than forcing an unmapped bank entry.
+                    std::fprintf(stderr,
+                        "CS1x AU: no playable Performance bank slot was found; "
+                        "preserving the bundle's initial Performance instead "
+                        "of auto-selecting an AWM2 MAP MISSING slot\\n");
+                }
                 PropertyChanged(kAudioUnitProperty_FactoryPresets,
                                 kAudioUnitScope_Global, 0);
             }
