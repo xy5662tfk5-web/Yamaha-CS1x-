@@ -837,10 +837,11 @@ private:
                   forKey:@"CS1xStandaloneAudioBufferFrames"];
     [defaults setInteger:_selectedMidiInputUniqueID
                   forKey:@"CS1xStandaloneMIDIInputID"];
-    // Keep the original 2048:710 panel aspect ratio below the 48 px preset toolbar.
-    const NSRect frame=NSMakeRect(0,0,1440,583);
+    // Match the approved 1080:380 skin stage plus the 84 px editor toolbars.
+    // The 1440 px window therefore uses a 507 px panel stage (591 px total).
+    const NSRect frame=NSMakeRect(0,0,1440,591);
     _window=[[NSWindow alloc]initWithContentRect:frame styleMask:(NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskMiniaturizable|NSWindowStyleMaskResizable) backing:NSBackingStoreBuffered defer:NO];
-    [_window setMinSize:NSMakeSize(1024,439)];[_window center];
+    [_window setMinSize:NSMakeSize(1024,445)];[_window center];
     [self updateRuntimeWindowTitle];
 
     NSMenu *mainMenu = [[NSMenu alloc] initWithTitle:@"Main Menu"];
