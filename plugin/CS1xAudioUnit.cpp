@@ -401,6 +401,9 @@ public:
     OSStatus GetParameterValueStrings(
         AudioUnitScope scope, AudioUnitParameterID parameter,
         CFArrayRef* outStrings) override {
+        std::fprintf(stderr, "CS1xAU GetParameterValueStrings scope=%u parameter=%u out=%p\\n",
+                     static_cast<unsigned>(scope), static_cast<unsigned>(parameter),
+                     static_cast<void*>(outStrings));
         (void)scope; // ParameterValueStrings is valid on every AU scope.
         const bool supportedParameter =
             parameter == kWaveform || parameter == kAssignSelector ||
@@ -412,13 +415,19 @@ public:
         // AudioComponent hosts first probe this property with a null output
         // pointer. Report support without allocating; the subsequent property
         // read below returns the owned CFArrayRef.
-        if (outStrings == nullptr)
+        if (outStrings == nullptr) {
+            std::fprintf(stderr, "CS1xAU value-string probe parameter=%u -> noErr\\n",
+                         static_cast<unsigned>(parameter));
             return noErr;
+        }
         if (parameter == kSceneSelector) {
             const void* labels[] = {CFSTR("Scene 1"), CFSTR("Scene 2"), CFSTR("Live")};
             *outStrings = CFArrayCreate(
                 kCFAllocatorDefault, labels, 3, &kCFTypeArrayCallBacks);
-            return *outStrings != nullptr ? noErr : kAudioUnitErr_InvalidPropertyValue;
+            const OSStatus result = *outStrings != nullptr ? noErr : kAudioUnitErr_InvalidPropertyValue;
+            std::fprintf(stderr, "CS1xAU value-string array parameter=%u count=3 result=%d\\n",
+                         static_cast<unsigned>(parameter), static_cast<int>(result));
+            return result;
         }
         if (parameter == kPanelMode) {
             const void* labels[] = {CFSTR("Performance"), CFSTR("Multi"), CFSTR("Utility")};
