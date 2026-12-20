@@ -68,6 +68,58 @@ bool verifyParameterValueStrings(
     return true;
 }
 
+bool verifyParameterValueStrings(
+    AudioUnit unit, AudioUnitParameterID parameter, CFIndex expectedCount) {
+    UInt32 dataSize = 0;
+    Boolean writable = true;
+    OSStatus status = AudioUnitGetPropertyInfo(
+        unit, kAudioUnitProperty_ParameterValueStrings,
+        kAudioUnitScope_Global, parameter, &dataSize, &writable);
+    if (status != noErr) {
+        fail("ParameterValueStrings GetPropertyInfo failed", status);
+        return false;
+    }
+    if (dataSize != sizeof(CFArrayRef) || writable) {
+        fail("ParameterValueStrings property size/writability mismatch");
+        return false;
+    }
+
+    CFArrayRef strings = nullptr;
+    dataSize = sizeof(strings);
+    status = AudioUnitGetProperty(
+        unit, kAudioUnitProperty_ParameterValueStrings,
+        kAudioUnitScope_Global, parameter, &strings, &dataSize);
+    if (status != noErr) {
+        fail("ParameterValueStrings GetProperty failed", status);
+        return false;
+    }
+    if (strings == nullptr ||
+        CFGetTypeID(strings) != CFArrayGetTypeID() ||
+        CFArrayGetCount(strings) != expectedCount) {
+        if (strings != nullptr) CFRelease(strings);
+        fail("ParameterValueStrings returned wrong CFArray/count");
+        return false;
+    }
+
+    for (CFIndex index = 0; index < expectedCount; ++index) {
+        const auto value = static_cast<CFStringRef>(
+            CFArrayGetValueAtIndex(strings, index));
+        if (value == nullptr ||
+            CFGetTypeID(value) != CFStringGetTypeID() ||
+            CFStringGetLength(value) == 0) {
+            CFRelease(strings);
+            fail("ParameterValueStrings contained an invalid CFString");
+            return false;
+        }
+    }
+
+    std::fprintf(stderr,
+        "AU multi-instance smoke: parameter %u strings=%ld PASS\\n",
+        static_cast<unsigned>(parameter), static_cast<long>(expectedCount));
+    CFRelease(strings);
+    return true;
+}
+
 bool getOutputFormat(AudioUnit unit, AudioStreamBasicDescription& format) {
     UInt32 size = sizeof(format);
     const OSStatus status = AudioUnitGetProperty(
@@ -322,6 +374,21 @@ int main(int argc, char** argv) {
             AudioComponentInstanceDispose(first);
             CFRelease(bundle);
             return fail("indexed parameter string arrays are invalid");
+        }
+    }
+
+    const struct { AudioUnitParameterID parameter; CFIndex count; } valueStringCases[] = {
+        {3, 3}, {8, 30}, {9, 5}, {10, 3}, {11, 3}, {12, 16}
+    };
+    for (const auto test : valueStringCases) {
+        if (!verifyParameterValueStrings(first, test.parameter, test.count) ||
+            !verifyParameterValueStrings(second, test.parameter, test.count)) {
+            AudioUnitUninitialize(first);
+            AudioUnitUninitialize(second);
+            AudioComponentInstanceDispose(second);
+            AudioComponentInstanceDispose(first);
+            CFRelease(bundle);
+            return fail("indexed parameter strings failed for simultaneous AU instances");
         }
     }
 
