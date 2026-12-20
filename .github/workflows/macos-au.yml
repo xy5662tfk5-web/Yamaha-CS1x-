@@ -137,24 +137,6 @@ jobs:
               assert report["after"]["selected_bank_slot"] == slot
           print("Factory Performance records 1 and 128 pass self-diff")
           PY
-      - name: Diagnose Audio Unit registration and validate with Apple auval
-        run: |
-          set -euo pipefail
-          AU_INSTALL="$HOME/Library/Audio/Plug-Ins/Components"
-          mkdir -p "$AU_INSTALL"
-          /usr/bin/ditto build/CS1x.component "$AU_INSTALL/CS1x.component"
-          # AudioComponentRegistrar caches discovered AUv2 bundles. Force a rescan
-          # after copying the component before asking auval to locate its fourcc.
-          /usr/bin/killall -9 AudioComponentRegistrar 2>/dev/null || true
-          sleep 2
-          echo "=== Installed AU Info.plist ==="
-          /usr/bin/plutil -p "$AU_INSTALL/CS1x.component/Contents/Info.plist"
-          echo "=== Exported factory symbol ==="
-          /usr/bin/nm -gU "$AU_INSTALL/CS1x.component/Contents/MacOS/CS1xAU" | grep 'CS1xAudioUnitFactory'
-          echo "=== Registered Audio Units ==="
-          /usr/bin/auval -a 2>&1 | tee "$RUNNER_TEMP/auval-all-components.txt"
-          echo "=== Validate CS1x component ==="
-          /usr/bin/auval -v aumu CS1X XYTF
       - name: Verify two simultaneous AU instances without RuntimeBundle (fallback path)
         env:
           CS1X_RUNTIME_BUNDLE: ${{ runner.temp }}/cs1x-no-runtime-bundle
@@ -177,6 +159,24 @@ jobs:
           CS1X_USER_PERFORMANCE_LIBRARY="${RUNNER_TEMP}/cs1x-user-performances" \
           CS1X_EXPECT_RUNTIME_BUNDLE="1" \
             build/cs1x_au_multi_instance_smoke "$PWD/build/CS1x.component"
+      - name: Diagnose Audio Unit registration and validate with Apple auval
+        run: |
+          set -euo pipefail
+          AU_INSTALL="$HOME/Library/Audio/Plug-Ins/Components"
+          mkdir -p "$AU_INSTALL"
+          /usr/bin/ditto build/CS1x.component "$AU_INSTALL/CS1x.component"
+          # AudioComponentRegistrar caches discovered AUv2 bundles. Force a rescan
+          # after copying the component before asking auval to locate its fourcc.
+          /usr/bin/killall -9 AudioComponentRegistrar 2>/dev/null || true
+          sleep 2
+          echo "=== Installed AU Info.plist ==="
+          /usr/bin/plutil -p "$AU_INSTALL/CS1x.component/Contents/Info.plist"
+          echo "=== Exported factory symbol ==="
+          /usr/bin/nm -gU "$AU_INSTALL/CS1x.component/Contents/MacOS/CS1xAU" | grep 'CS1xAudioUnitFactory'
+          echo "=== Registered Audio Units ==="
+          /usr/bin/auval -a 2>&1 | tee "$RUNNER_TEMP/auval-all-components.txt"
+          echo "=== Validate CS1x component ==="
+          /usr/bin/auval -v aumu CS1X XYTF
       - name: Smoke launch Standalone app
         run: |
           APP_EXE="build/Yamaha CS1x Standalone.app/Contents/MacOS/Yamaha CS1x Standalone"
