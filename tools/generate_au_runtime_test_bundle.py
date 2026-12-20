@@ -23,7 +23,8 @@ def packet(count: int, high: int, middle: int, low: int, data: bytes) -> bytes:
     return bytes(body)
 
 
-def performance_sysex(page: int = 0x60, slot: int = 0,\n                     voice_program_raw: int = 0) -> bytes:
+def performance_sysex(page: int = 0x60, slot: int = 0,
+                     voice_program_raw: int = 0) -> bytes:
     common_middle = slot if page == 0x70 else 0
     common = bytearray([0x40] * 0x2E)
     if page == 0x70:
