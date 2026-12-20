@@ -23,3 +23,6 @@
 ## Provenance note
 
 The SWP00 chip identity is confirmed by the CS1x service manual and is shared with the MU50. This does not make the complete MU50 machine interchangeable with the CS1x: CPU firmware, ROM organization, memory map and front-panel control layer differ. Do not label any cross-model ROM image as a verified CS1x dump until byte identity, wiring/address mapping and provenance are established.
+
+- Higher-resolution Yamaha CS1x Service Manual mirror (DM circuit diagram printed p.62 / PDF p.52): https://analogpolyphonic.com/public/files/yamaha-cs1x-service-manual.pdf#page=52
+  - Visual check on 2026-12-07 identifies the local WAVE ROW region, IC20/IC21, IC22 SC7SU04F inverter and the WA0–WA22 / WD0–WD15 signal labels. These are schematic labels, not yet a complete pin-to-net transcription.

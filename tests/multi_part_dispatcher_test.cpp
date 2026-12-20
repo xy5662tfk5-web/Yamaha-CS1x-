@@ -125,7 +125,7 @@ void addSyntheticSample(Awm2SampleMap& samples, Swp00WaveBusMap& bus) {
     sample.loopSamples = 0;
     sample.format = Swp00SampleFormat::Pcm16;
     sample.formatControl = 0x00;
-    sample.evidence = WaveMapEvidence::DumpVerified;
+    sample.evidence = WaveMapEvidence::Hypothesis;
     sample.sourceNote = "synthetic fixture only; not a Yamaha ROM sample";
     assert(samples.add(sample, bus, true).valid());
 }
@@ -151,7 +151,7 @@ void addXgProgramZone(Awm2VoiceMap& voices,
     zone.rootKey = 60;
     zone.rootPitchWord = 0x0f00;
     zone.sampleId = "multi-part-sample";
-    zone.evidence = WaveMapEvidence::DumpVerified;
+    zone.evidence = WaveMapEvidence::Hypothesis;
     zone.sourceNote = "synthetic XG mapping fixture only";
 
     Awm2VoiceControlBlock controls;
@@ -191,7 +191,7 @@ void addXgDrumProgramZone(Awm2VoiceMap& voices,
     zone.rootKey = keyLow;
     zone.rootPitchWord = 0x0f00;
     zone.sampleId = "multi-part-sample";
-    zone.evidence = WaveMapEvidence::DumpVerified;
+    zone.evidence = WaveMapEvidence::Hypothesis;
     zone.sourceNote = "synthetic Drum Setup-specific zone fixture only";
 
     Awm2VoiceControlBlock controls;
@@ -220,7 +220,7 @@ void addPerformanceProgramZone(Awm2VoiceMap& voices) {
     zone.rootKey = 60;
     zone.rootPitchWord = 0x0f00;
     zone.sampleId = "multi-part-sample";
-    zone.evidence = WaveMapEvidence::DumpVerified;
+    zone.evidence = WaveMapEvidence::Hypothesis;
     zone.sourceNote = "synthetic Performance mapping fixture only";
 
     Awm2VoiceControlBlock controls;
@@ -319,6 +319,243 @@ static int runMultiPartDispatcherTestSuite() {
     assert(swp.read_register(channelRegister(0x28, 0)) == 0xd5);
     assertEnvelopeMode(swp, 0, 2);
     assert(dispatcher.heldNoteCount() == 0);
+
+    // A Poly XG Part dispatches all matching AWM2 elements as one note
+    // group, preserving Part-level Note Off and pitch-bend ownership.
+    Awm2VoiceMap multiElementVoices;
+    addXgProgramZone(multiElementVoices, 0, 0, 1, 1, 127);
+    Awm2VoiceZone secondPartElement = multiElementVoices.zones().front();
+    secondPartElement.id = "xg-0-0-1-element-1";
+    secondPartElement.elementIndex = 1;
+    secondPartElement.sourceNote = "synthetic second AWM2 element";
+    assert(multiElementVoices.addZone(secondPartElement) ==
+           Awm2VoiceMapStatus::Prepared);
+    Swp00 multiElementPartSwp;
+    Swp00VoiceDispatcher multiElementPartDispatcher(
+        multiElementPartSwp, multiElementVoices, samples, bus);
+    assert(multiElementPartDispatcher.prepareRealtimeCapacity(2, 4));
+    MultiModeState multiElementPartState;
+    clearElementReserves(multiElementPartState);
+    assert(multiElementPartState.applyXgParameterChange(
+        xgPart(0, 0x05, {0x01})).applied()); // Poly
+    assert(multiElementPartState.applyXgParameterChange(
+        xgPart(0, 0x06, {0x01})).applied()); // Same Note Key On Assign: Multi
+    const auto multiElementPartStart =
+        multiElementPartDispatcher.noteOnMultiPart(
+            multiElementPartState, 0, 60, 100, true);
+    if (multiElementPartStart.status != Swp00NoteOnStatus::Started) {
+        std::cerr << "Multi-element Multi Part start failed: status="
+                  << static_cast<unsigned>(multiElementPartStart.status)
+                  << " started=" << multiElementPartStart.startedVoiceCount
+                  << " layers=" << multiElementPartStart.layers.size() << '\n';
+        for (const auto& layer : multiElementPartStart.layers) {
+            std::cerr << "  part=" << static_cast<unsigned>(layer.layerIndex)
+                      << " dispatch=" << static_cast<unsigned>(layer.status)
+                      << " map=" << static_cast<unsigned>(layer.voiceMapStatus)
+                      << " elements=" << static_cast<unsigned>(layer.elementCount)
+                      << " message=" << layer.message.view() << '\n';
+        }
+    }
+    assert(multiElementPartStart.status == Swp00NoteOnStatus::Started);
+    assert(multiElementPartStart.startedVoiceCount == 2);
+    assert(multiElementPartStart.layers.size() == 1);
+    assert(multiElementPartStart.layers[0].elementCount == 2);
+    assert(multiElementPartStart.layers[0].elementChannels[0] == 0);
+    assert(multiElementPartStart.layers[0].elementChannels[1] == 1);
+    assertEnvelopeMode(multiElementPartSwp, 0, 0);
+    assertEnvelopeMode(multiElementPartSwp, 1, 0);
+    const auto multiElementPartBend =
+        multiElementPartDispatcher.dispatchMultiPartPitchBend(
+            multiElementPartState, 0, 0x7f, 0x7f);
+    assert(multiElementPartBend.accepted());
+    assert(multiElementPartBend.updatedVoiceCount == 2);
+    const auto multiElementPartOff =
+        multiElementPartDispatcher.noteOffMultiPart(0, 60, releaseSpeeds);
+    assert(multiElementPartOff.status == Swp00NoteOffStatus::Released);
+    assert(multiElementPartOff.releasedVoiceCount == 2);
+    assert(multiElementPartDispatcher.heldNoteCount() == 0);
+    assertEnvelopeMode(multiElementPartSwp, 0, 2);
+    assertEnvelopeMode(multiElementPartSwp, 1, 2);
+
+    // XG Multi also expands the full AWM2 element range 0..3 into four
+    // independent SWP00 channels. These synthetic fixtures validate allocator
+    // grouping only; they are not CS1x factory voice/sample records.
+    Awm2VoiceMap fourElementMultiVoices;
+    addXgProgramZone(fourElementMultiVoices, 0, 0, 1, 1, 127);
+    for (std::uint8_t elementIndex = 1; elementIndex < 4; ++elementIndex) {
+        Awm2VoiceZone zone = fourElementMultiVoices.zones().front();
+        zone.id = "xg-0-0-1-element-" + std::to_string(elementIndex);
+        zone.elementIndex = elementIndex;
+        zone.sourceNote =
+            "synthetic XG Multi AWM2 element fixture; not Yamaha factory data";
+        assert(fourElementMultiVoices.addZone(zone) ==
+               Awm2VoiceMapStatus::Prepared);
+    }
+    auto fourElementMultiSwpStorage = std::make_unique<Swp00>();
+    Swp00& fourElementMultiSwp = *fourElementMultiSwpStorage;
+    Swp00VoiceDispatcher fourElementMultiDispatcher(
+        fourElementMultiSwp, fourElementMultiVoices, samples, bus);
+    MultiModeState fourElementMultiState;
+    clearElementReserves(fourElementMultiState);
+    assert(fourElementMultiState.applyXgParameterChange(
+        xgPart(0, 0x05, {0x01})).applied()); // Poly
+    assert(fourElementMultiState.applyXgParameterChange(
+        xgPart(0, 0x06, {0x01})).applied()); // Same Note Key On Assign: Multi
+    const auto fourElementMultiStart =
+        fourElementMultiDispatcher.noteOnMultiPart(
+            fourElementMultiState, 0, 60, 100, true);
+    assert(fourElementMultiStart.status == Swp00NoteOnStatus::Started);
+    assert(fourElementMultiStart.startedVoiceCount == 4);
+    assert(fourElementMultiStart.layers.size() == 1);
+    assert(fourElementMultiStart.layers[0].elementCount == 4);
+    std::array<bool, 32> fourElementMultiChannelsSeen{};
+    for (std::uint8_t elementIndex = 0; elementIndex < 4; ++elementIndex) {
+        const auto channel =
+            fourElementMultiStart.layers[0].elementChannels[elementIndex];
+        assert(channel < fourElementMultiChannelsSeen.size());
+        assert(!fourElementMultiChannelsSeen[channel]);
+        fourElementMultiChannelsSeen[channel] = true;
+        assert(fourElementMultiStart.layers[0].elementZoneIds[elementIndex] ==
+               (elementIndex == 0
+                    ? fourElementMultiVoices.zones()[0].id
+                    : "xg-0-0-1-element-" + std::to_string(elementIndex)));
+        assertEnvelopeMode(fourElementMultiSwp, channel, 0);
+    }
+    const auto fourElementMultiBend =
+        fourElementMultiDispatcher.dispatchMultiPartPitchBend(
+            fourElementMultiState, 0, 0x7f, 0x7f);
+    assert(fourElementMultiBend.accepted());
+    assert(fourElementMultiBend.updatedVoiceCount == 4);
+    const auto fourElementMultiOff =
+        fourElementMultiDispatcher.noteOffMultiPart(
+            0, 60, releaseSpeeds);
+    assert(fourElementMultiOff.status == Swp00NoteOffStatus::Released);
+    assert(fourElementMultiOff.releasedVoiceCount == 4);
+    assert(fourElementMultiDispatcher.heldNoteCount() == 0);
+    for (std::uint8_t elementIndex = 0; elementIndex < 4; ++elementIndex)
+        assertEnvelopeMode(
+            fourElementMultiSwp,
+            fourElementMultiStart.layers[0].elementChannels[elementIndex], 2);
+
+    // Four simultaneous elements are admitted only when the aggregate
+    // idle pool still preserves another Part's 28-element reservation.
+    auto fourElementReserveSwp = std::make_unique<Swp00>();
+    Swp00VoiceDispatcher fourElementReserveDispatcher(
+        *fourElementReserveSwp, fourElementMultiVoices, samples, bus);
+    MultiModeState fourElementReserveState;
+    clearElementReserves(fourElementReserveState);
+    assert(fourElementReserveState.applyXgParameterChange(
+        xgPart(1, 0x00, {28})).applied()); // Part 1 reserves 28 idle elements
+    const auto reserveProtectedFourStart =
+        fourElementReserveDispatcher.noteOnMultiPart(
+            fourElementReserveState, 0, 60, 100, true);
+    assert(reserveProtectedFourStart.status == Swp00NoteOnStatus::Started);
+    assert(reserveProtectedFourStart.startedVoiceCount == 4);
+    const auto reserveProtectedFourBlocked =
+        fourElementReserveDispatcher.noteOnMultiPart(
+            fourElementReserveState, 0, 61, 100, true);
+    assert(reserveProtectedFourBlocked.status ==
+           Swp00NoteOnStatus::NoVoiceStarted);
+    assert(reserveProtectedFourBlocked.startedVoiceCount == 0);
+    assert(reserveProtectedFourBlocked.reserveBlockedPartCount == 1);
+    assert(reserveProtectedFourBlocked.layers.size() == 1);
+    assert(reserveProtectedFourBlocked.layers[0].status ==
+           Swp00LayerDispatchStatus::NoVoiceDueToElementReserve);
+    assert(fourElementReserveDispatcher.heldNoteCount() == 1);
+    const auto reserveProtectedFourOff =
+        fourElementReserveDispatcher.noteOffMultiPart(
+            0, 60, releaseSpeeds);
+    assert(reserveProtectedFourOff.status == Swp00NoteOffStatus::Released);
+    assert(reserveProtectedFourOff.releasedVoiceCount == 4);
+    assert(fourElementReserveDispatcher.heldNoteCount() == 0);
+
+    // If only one physical channel is idle, a four-element XG voice must
+    // fail atomically and leave that final channel untouched.
+    auto fourElementShortageSwp = std::make_unique<Swp00>();
+    for (std::uint8_t channel = 0; channel < 31; ++channel)
+        assert(triggerSwp00VoiceKeyOn(*fourElementShortageSwp, channel));
+    Swp00VoiceDispatcher fourElementShortageDispatcher(
+        *fourElementShortageSwp, fourElementMultiVoices, samples, bus);
+    MultiModeState fourElementShortageState;
+    clearElementReserves(fourElementShortageState);
+    assert(fourElementShortageState.applyXgParameterChange(
+        xgPart(0, 0x05, {0x01})).applied());
+    assert(fourElementShortageState.applyXgParameterChange(
+        xgPart(0, 0x06, {0x01})).applied());
+    const auto fourElementShortage =
+        fourElementShortageDispatcher.noteOnMultiPart(
+            fourElementShortageState, 0, 60, 100, true);
+    assert(fourElementShortage.status == Swp00NoteOnStatus::NoVoiceStarted);
+    assert(fourElementShortage.startedVoiceCount == 0);
+    assert(fourElementShortage.layers.size() == 1);
+    assert(fourElementShortage.layers[0].status ==
+           Swp00LayerDispatchStatus::NoIdleVoice);
+    assert(fourElementShortageDispatcher.heldNoteCount() == 0);
+    Swp00EnvelopeStatus lastMultiChannel{};
+    assert(readSwp00VoiceEnvelopeStatus(
+        *fourElementShortageSwp, 31, lastMultiChannel));
+    assert(!lastMultiChannel.active);
+
+    // XG Part Hold1 must defer and release every element lease as one
+    // group; this is distinct from channel-global Performance Sustain.
+    const auto fourElementHoldDown =
+        fourElementMultiDispatcher.dispatchMultiPartControlChange(
+            fourElementMultiState, 0, 64, 127, releaseSpeeds);
+    assert(fourElementHoldDown.accepted());
+    const auto fourElementHeldStart =
+        fourElementMultiDispatcher.noteOnMultiPart(
+            fourElementMultiState, 0, 62, 100, true);
+    assert(fourElementHeldStart.status == Swp00NoteOnStatus::Started);
+    assert(fourElementHeldStart.startedVoiceCount == 4);
+    const auto fourElementHeldOff =
+        fourElementMultiDispatcher.noteOffMultiPart(
+            0, 62, releaseSpeeds);
+    assert(fourElementHeldOff.status == Swp00NoteOffStatus::DeferredBySustain);
+    assert(fourElementHeldOff.releasedVoiceCount == 0);
+    assert(fourElementHeldOff.deferredVoiceCount == 4);
+    assert(fourElementMultiDispatcher.heldNoteCount() == 1);
+    for (std::uint8_t elementIndex = 0; elementIndex < 4; ++elementIndex)
+        assertEnvelopeMode(
+            fourElementMultiSwp,
+            fourElementHeldStart.layers[0].elementChannels[elementIndex], 0);
+    const auto fourElementHoldUp =
+        fourElementMultiDispatcher.dispatchMultiPartControlChange(
+            fourElementMultiState, 0, 64, 0, releaseSpeeds);
+    assert(fourElementHoldUp.accepted());
+    assert(fourElementHoldUp.releasedVoiceCount == 4);
+    assert(fourElementMultiDispatcher.heldNoteCount() == 0);
+    for (std::uint8_t elementIndex = 0; elementIndex < 4; ++elementIndex)
+        assertEnvelopeMode(
+            fourElementMultiSwp,
+            fourElementHeldStart.layers[0].elementChannels[elementIndex], 2);
+
+    // The grouped Multi Part hot path must retain the existing zero-allocation
+    // guarantee when channel/result storage is prepared before audio starts.
+    Swp00 multiElementAuditSwp;
+    Swp00VoiceDispatcher multiElementAuditDispatcher(
+        multiElementAuditSwp, fourElementMultiVoices, samples, bus);
+    assert(multiElementAuditDispatcher.prepareRealtimeCapacity(2, 4));
+    MultiModeState multiElementAuditState;
+    clearElementReserves(multiElementAuditState);
+    assert(multiElementAuditState.applyXgParameterChange(
+        xgPart(0, 0x05, {0x01})).applied());
+    assert(multiElementAuditState.applyXgParameterChange(
+        xgPart(0, 0x06, {0x01})).applied());
+    Swp00NoteOnResult multiElementAuditOn;
+    Swp00NoteOffResult multiElementAuditOff;
+    trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
+    multiElementAuditDispatcher.noteOnMultiPartInto(
+        multiElementAuditState, 0, 65, 100, multiElementAuditOn, true);
+    multiElementAuditDispatcher.noteOffMultiPartInto(
+        0, 65, releaseSpeeds, multiElementAuditOff);
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+    assert(multiElementAuditOn.status == Swp00NoteOnStatus::Started);
+    assert(multiElementAuditOn.startedVoiceCount == 4);
+    assert(multiElementAuditOff.status == Swp00NoteOffStatus::Released);
+    assert(multiElementAuditOff.releasedVoiceCount == 4);
+    assert(multiElementAuditDispatcher.heldNoteCount() == 0);
+    assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
 
     // Multi block rendering uses a summary-only CC123 path with no diagnostic
     // vector of Note Off objects.
@@ -493,6 +730,279 @@ static int runMultiPartDispatcherTestSuite() {
     assert(!allocationAuditMegError.empty());
     assert(allocationAuditMultiDispatcher.heldNoteCount() == 0);
     assert(trackedMultiAllocations == 0);
+
+    // A Mono Part with a two-element voice must take over both element
+    // channels together and restore both lower-key snapshots on Note Off.
+    Swp00 groupedMonoSwp;
+    Swp00VoiceDispatcher groupedMonoDispatcher(
+        groupedMonoSwp, multiElementVoices, samples, bus);
+    assert(groupedMonoDispatcher.prepareRealtimeCapacity(4, 4));
+    MultiModeState groupedMonoMulti;
+    clearElementReserves(groupedMonoMulti);
+    assert(groupedMonoMulti.applyXgParameterChange(
+        xgPart(0, 0x05, {0x00})).applied()); // Mono
+    assert(groupedMonoMulti.applyXgParameterChange(
+        xgPart(0, 0x06, {0x01})).applied()); // Same Note Multi
+
+    const auto groupedMonoLower = groupedMonoDispatcher.noteOnMultiPart(
+        groupedMonoMulti, 0, 60, 100, true);
+    assert(groupedMonoLower.status == Swp00NoteOnStatus::Started);
+    assert(groupedMonoLower.startedVoiceCount == 2);
+    assert(groupedMonoLower.layers[0].elementCount == 2);
+    const auto groupedMonoChannel0 = groupedMonoLower.layers[0].elementChannels[0];
+    const auto groupedMonoChannel1 = groupedMonoLower.layers[0].elementChannels[1];
+    assert(groupedMonoChannel0 != groupedMonoChannel1);
+    const auto readGroupedMonoPitch = [&groupedMonoSwp](std::uint8_t channel) {
+        return static_cast<std::uint16_t>(
+            (static_cast<std::uint16_t>(
+                 groupedMonoSwp.read_register(channelRegister(0x34, channel))) << 8U) |
+            groupedMonoSwp.read_register(channelRegister(0x35, channel)));
+    };
+    const auto groupedMonoLowerPitch0 = readGroupedMonoPitch(groupedMonoChannel0);
+    const auto groupedMonoLowerPitch1 = readGroupedMonoPitch(groupedMonoChannel1);
+    assertEnvelopeMode(groupedMonoSwp, groupedMonoChannel0, 0);
+    assertEnvelopeMode(groupedMonoSwp, groupedMonoChannel1, 0);
+
+    const auto groupedMonoUpper = groupedMonoDispatcher.noteOnMultiPart(
+        groupedMonoMulti, 0, 64, 100, true);
+    assert(groupedMonoUpper.status == Swp00NoteOnStatus::Started);
+    assert(groupedMonoUpper.startedVoiceCount == 2);
+    assert(groupedMonoUpper.layers[0].elementChannels[0] == groupedMonoChannel0);
+    assert(groupedMonoUpper.layers[0].elementChannels[1] == groupedMonoChannel1);
+    assert(groupedMonoDispatcher.heldNoteCount() == 2);
+    const auto groupedMonoUpperPitch0 = readGroupedMonoPitch(groupedMonoChannel0);
+    const auto groupedMonoUpperPitch1 = readGroupedMonoPitch(groupedMonoChannel1);
+    assert(groupedMonoUpperPitch0 != groupedMonoLowerPitch0);
+    assert(groupedMonoUpperPitch1 != groupedMonoLowerPitch1);
+
+    const auto groupedMonoUpperOff = groupedMonoDispatcher.noteOffMultiPart(
+        0, 64, releaseSpeeds);
+    assert(groupedMonoUpperOff.status == Swp00NoteOffStatus::Released);
+    assert(groupedMonoUpperOff.releasedVoiceCount == 0);
+    assert(groupedMonoUpperOff.resumedMonophonicVoiceCount == 2);
+    assert(groupedMonoDispatcher.heldNoteCount() == 1);
+    assertEnvelopeMode(groupedMonoSwp, groupedMonoChannel0, 0);
+    assertEnvelopeMode(groupedMonoSwp, groupedMonoChannel1, 0);
+    assert(readGroupedMonoPitch(groupedMonoChannel0) == groupedMonoLowerPitch0);
+    assert(readGroupedMonoPitch(groupedMonoChannel1) == groupedMonoLowerPitch1);
+
+    const auto groupedMonoLowerOff = groupedMonoDispatcher.noteOffMultiPart(
+        0, 60, releaseSpeeds);
+    assert(groupedMonoLowerOff.status == Swp00NoteOffStatus::Released);
+    assert(groupedMonoLowerOff.releasedVoiceCount == 2);
+    assert(groupedMonoLowerOff.resumedMonophonicVoiceCount == 0);
+    assert(groupedMonoDispatcher.heldNoteCount() == 0);
+    assertEnvelopeMode(groupedMonoSwp, groupedMonoChannel0, 2);
+    assertEnvelopeMode(groupedMonoSwp, groupedMonoChannel1, 2);
+
+    // A two-element Poly Part can enter Mono, silence lower voices, and
+    // later restore older element snapshots onto the current Mono channel set.
+    Swp00 groupedPolyToMonoSwp;
+    Swp00VoiceDispatcher groupedPolyToMonoDispatcher(
+        groupedPolyToMonoSwp, multiElementVoices, samples, bus);
+    assert(groupedPolyToMonoDispatcher.prepareRealtimeCapacity(4, 4));
+    MultiModeState groupedPolyToMonoMulti;
+    clearElementReserves(groupedPolyToMonoMulti);
+    assert(groupedPolyToMonoMulti.applyXgParameterChange(
+        xgPart(0, 0x05, {0x01})).applied()); // Poly
+    assert(groupedPolyToMonoMulti.applyXgParameterChange(
+        xgPart(0, 0x06, {0x01})).applied()); // Same Note Multi
+    const auto groupedPolyLower = groupedPolyToMonoDispatcher.noteOnMultiPart(
+        groupedPolyToMonoMulti, 0, 60, 100, true);
+    const auto groupedPolyUpper = groupedPolyToMonoDispatcher.noteOnMultiPart(
+        groupedPolyToMonoMulti, 0, 64, 100, true);
+    assert(groupedPolyLower.status == Swp00NoteOnStatus::Started);
+    assert(groupedPolyUpper.status == Swp00NoteOnStatus::Started);
+    assert(groupedPolyLower.startedVoiceCount == 2);
+    assert(groupedPolyUpper.startedVoiceCount == 2);
+    const auto groupedPolyLower0 = groupedPolyLower.layers[0].elementChannels[0];
+    const auto groupedPolyLower1 = groupedPolyLower.layers[0].elementChannels[1];
+    const auto groupedPolyUpper0 = groupedPolyUpper.layers[0].elementChannels[0];
+    const auto groupedPolyUpper1 = groupedPolyUpper.layers[0].elementChannels[1];
+    assert(groupedPolyLower0 != groupedPolyUpper0);
+    assert(groupedPolyLower1 != groupedPolyUpper1);
+    const auto readGroupedPolyPitch = [&groupedPolyToMonoSwp](std::uint8_t channel) {
+        return static_cast<std::uint16_t>(
+            (static_cast<std::uint16_t>(groupedPolyToMonoSwp.read_register(
+                 channelRegister(0x34, channel))) << 8U) |
+            groupedPolyToMonoSwp.read_register(channelRegister(0x35, channel)));
+    };
+    const auto groupedPolyLowerPitch0 = readGroupedPolyPitch(groupedPolyLower0);
+    const auto groupedPolyLowerPitch1 = readGroupedPolyPitch(groupedPolyLower1);
+
+    assert(groupedPolyToMonoMulti.applyXgParameterChange(
+        xgPart(0, 0x05, {0x00})).applied()); // Enter Mono
+    const auto groupedMonoTop = groupedPolyToMonoDispatcher.noteOnMultiPart(
+        groupedPolyToMonoMulti, 0, 67, 100, true);
+    assert(groupedMonoTop.status == Swp00NoteOnStatus::Started);
+    assert(groupedMonoTop.startedVoiceCount == 2);
+    assert(groupedMonoTop.layers[0].elementChannels[0] == groupedPolyUpper0);
+    assert(groupedMonoTop.layers[0].elementChannels[1] == groupedPolyUpper1);
+    Swp00EnvelopeStatus groupedPolySilenced0{}, groupedPolySilenced1{};
+    assert(readSwp00VoiceEnvelopeStatus(
+        groupedPolyToMonoSwp, groupedPolyLower0, groupedPolySilenced0));
+    assert(readSwp00VoiceEnvelopeStatus(
+        groupedPolyToMonoSwp, groupedPolyLower1, groupedPolySilenced1));
+    assert(!groupedPolySilenced0.active && !groupedPolySilenced1.active);
+
+    const auto groupedMonoTopOff = groupedPolyToMonoDispatcher.noteOffMultiPart(
+        0, 67, releaseSpeeds);
+    assert(groupedMonoTopOff.status == Swp00NoteOffStatus::Released);
+    assert(groupedMonoTopOff.resumedMonophonicVoiceCount == 2);
+    assert(groupedPolyToMonoDispatcher.heldNoteCount() == 2);
+    assertEnvelopeMode(groupedPolyToMonoSwp, groupedPolyUpper0, 0);
+    assertEnvelopeMode(groupedPolyToMonoSwp, groupedPolyUpper1, 0);
+
+    // The older Poly key's snapshot originally lived on lower0/lower1, which
+    // were silenced on Mono entry. It must be restored on the active channels.
+    const auto groupedPolyUpperOff = groupedPolyToMonoDispatcher.noteOffMultiPart(
+        0, 64, releaseSpeeds);
+    assert(groupedPolyUpperOff.status == Swp00NoteOffStatus::Released);
+    assert(groupedPolyUpperOff.resumedMonophonicVoiceCount == 2);
+    assert(groupedPolyToMonoDispatcher.heldNoteCount() == 1);
+    assert(readGroupedPolyPitch(groupedPolyUpper0) == groupedPolyLowerPitch0);
+    assert(readGroupedPolyPitch(groupedPolyUpper1) == groupedPolyLowerPitch1);
+    const auto groupedPolyLowerOff = groupedPolyToMonoDispatcher.noteOffMultiPart(
+        0, 60, releaseSpeeds);
+    assert(groupedPolyLowerOff.status == Swp00NoteOffStatus::Released);
+    assert(groupedPolyLowerOff.releasedVoiceCount == 2);
+    assert(groupedPolyToMonoDispatcher.heldNoteCount() == 0);
+    assertEnvelopeMode(groupedPolyToMonoSwp, groupedPolyUpper0, 2);
+    assertEnvelopeMode(groupedPolyToMonoSwp, groupedPolyUpper1, 2);
+
+    // The complete grouped Poly->Mono takeover and two-stage fallback
+    // remains allocation-free when realtime storage is prepared in advance.
+    Swp00 groupedPolyMonoAuditSwp;
+    Swp00VoiceDispatcher groupedPolyMonoAuditDispatcher(
+        groupedPolyMonoAuditSwp, multiElementVoices, samples, bus);
+    assert(groupedPolyMonoAuditDispatcher.prepareRealtimeCapacity(4, 4));
+    MultiModeState groupedPolyMonoAuditMulti;
+    clearElementReserves(groupedPolyMonoAuditMulti);
+    assert(groupedPolyMonoAuditMulti.applyXgParameterChange(
+        xgPart(0, 0x05, {0x01})).applied());
+    assert(groupedPolyMonoAuditMulti.applyXgParameterChange(
+        xgPart(0, 0x06, {0x01})).applied());
+    Swp00NoteOnResult groupedPolyMonoAuditLower, groupedPolyMonoAuditUpper,
+        groupedPolyMonoAuditTop;
+    Swp00NoteOffResult groupedPolyMonoAuditTopOff,
+        groupedPolyMonoAuditUpperOff, groupedPolyMonoAuditLowerOff;
+    assert(groupedPolyMonoAuditMulti.findPart(0)->raw()[0x05] == 0x01);
+    trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
+    groupedPolyMonoAuditDispatcher.noteOnMultiPartInto(
+        groupedPolyMonoAuditMulti, 0, 60, 100, groupedPolyMonoAuditLower, true);
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+    const auto groupedMonoAllocLower =
+        trackedHeapAllocationCount.exchange(0, std::memory_order_relaxed);
+
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
+    groupedPolyMonoAuditDispatcher.noteOnMultiPartInto(
+        groupedPolyMonoAuditMulti, 0, 64, 100, groupedPolyMonoAuditUpper, true);
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+    const auto groupedMonoAllocUpper =
+        trackedHeapAllocationCount.exchange(0, std::memory_order_relaxed);
+
+    // XG Part parameter parsing/configuration is outside the audio dispatcher
+    // hot path measured by this audit.
+    assert(groupedPolyMonoAuditMulti.applyXgParameterChange(
+        xgPart(0, 0x05, {0x00})).applied()); // Enter Mono
+
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
+    groupedPolyMonoAuditDispatcher.noteOnMultiPartInto(
+        groupedPolyMonoAuditMulti, 0, 67, 100, groupedPolyMonoAuditTop, true);
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+    const auto groupedMonoAllocTakeover =
+        trackedHeapAllocationCount.exchange(0, std::memory_order_relaxed);
+
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
+    groupedPolyMonoAuditDispatcher.noteOffMultiPartInto(
+        0, 67, releaseSpeeds, groupedPolyMonoAuditTopOff);
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+    const auto groupedMonoAllocFallbackUpper =
+        trackedHeapAllocationCount.exchange(0, std::memory_order_relaxed);
+
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
+    groupedPolyMonoAuditDispatcher.noteOffMultiPartInto(
+        0, 64, releaseSpeeds, groupedPolyMonoAuditUpperOff);
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+    const auto groupedMonoAllocFallbackLower =
+        trackedHeapAllocationCount.exchange(0, std::memory_order_relaxed);
+
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
+    groupedPolyMonoAuditDispatcher.noteOffMultiPartInto(
+        0, 60, releaseSpeeds, groupedPolyMonoAuditLowerOff);
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+    const auto groupedMonoAllocRelease =
+        trackedHeapAllocationCount.exchange(0, std::memory_order_relaxed);
+
+    std::cerr << "Grouped Mono allocation counts: lower="
+              << groupedMonoAllocLower << " upper=" << groupedMonoAllocUpper
+              << " takeover=" << groupedMonoAllocTakeover
+              << " fallbackUpper=" << groupedMonoAllocFallbackUpper
+              << " fallbackLower=" << groupedMonoAllocFallbackLower
+              << " release=" << groupedMonoAllocRelease << '\n';
+    assert(groupedPolyMonoAuditLower.status == Swp00NoteOnStatus::Started);
+    assert(groupedPolyMonoAuditUpper.status == Swp00NoteOnStatus::Started);
+    assert(groupedPolyMonoAuditTop.status == Swp00NoteOnStatus::Started);
+    assert(groupedPolyMonoAuditTopOff.resumedMonophonicVoiceCount == 2);
+    assert(groupedPolyMonoAuditUpperOff.resumedMonophonicVoiceCount == 2);
+    assert(groupedPolyMonoAuditLowerOff.releasedVoiceCount == 2);
+    assert(groupedPolyMonoAuditDispatcher.heldNoteCount() == 0);
+    assert(groupedMonoAllocLower == 0);
+    assert(groupedMonoAllocUpper == 0);
+    assert(groupedMonoAllocTakeover == 0);
+    assert(groupedMonoAllocFallbackUpper == 0);
+    assert(groupedMonoAllocFallbackLower == 0);
+    assert(groupedMonoAllocRelease == 0);
+
+    // Poly + Same-Note Single also keeps both physical element channels
+    // when the same MIDI key is retriggered. The first FIFO Note Off removes
+    // only the older key bookkeeping; the second releases both active elements.
+    Swp00 groupedSameNoteSingleSwp;
+    Swp00VoiceDispatcher groupedSameNoteSingleDispatcher(
+        groupedSameNoteSingleSwp, multiElementVoices, samples, bus);
+    assert(groupedSameNoteSingleDispatcher.prepareRealtimeCapacity(4, 4));
+    MultiModeState groupedSameNoteSingleMulti;
+    clearElementReserves(groupedSameNoteSingleMulti);
+    assert(groupedSameNoteSingleMulti.applyXgParameterChange(
+        xgPart(0, 0x05, {0x01})).applied()); // Poly
+    assert(groupedSameNoteSingleMulti.applyXgParameterChange(
+        xgPart(0, 0x06, {0x00})).applied()); // Same Note Single
+    const auto groupedSameNoteFirst =
+        groupedSameNoteSingleDispatcher.noteOnMultiPart(
+            groupedSameNoteSingleMulti, 0, 60, 100, true);
+    const auto groupedSameNoteSecond =
+        groupedSameNoteSingleDispatcher.noteOnMultiPart(
+            groupedSameNoteSingleMulti, 0, 60, 110, true);
+    assert(groupedSameNoteFirst.status == Swp00NoteOnStatus::Started);
+    assert(groupedSameNoteSecond.status == Swp00NoteOnStatus::Started);
+    assert(groupedSameNoteFirst.startedVoiceCount == 2);
+    assert(groupedSameNoteSecond.startedVoiceCount == 2);
+    assert(groupedSameNoteSecond.layers[0].elementChannels[0] ==
+           groupedSameNoteFirst.layers[0].elementChannels[0]);
+    assert(groupedSameNoteSecond.layers[0].elementChannels[1] ==
+           groupedSameNoteFirst.layers[0].elementChannels[1]);
+    assert(groupedSameNoteSingleDispatcher.heldNoteCount() == 2);
+    const auto groupedSameNoteOffFirst =
+        groupedSameNoteSingleDispatcher.noteOffMultiPart(
+            0, 60, releaseSpeeds);
+    assert(groupedSameNoteOffFirst.status == Swp00NoteOffStatus::Released);
+    assert(groupedSameNoteOffFirst.releasedVoiceCount == 0);
+    assert(groupedSameNoteSingleDispatcher.heldNoteCount() == 1);
+    assertEnvelopeMode(groupedSameNoteSingleSwp,
+        groupedSameNoteFirst.layers[0].elementChannels[0], 0);
+    assertEnvelopeMode(groupedSameNoteSingleSwp,
+        groupedSameNoteFirst.layers[0].elementChannels[1], 0);
+    const auto groupedSameNoteOffSecond =
+        groupedSameNoteSingleDispatcher.noteOffMultiPart(
+            0, 60, releaseSpeeds);
+    assert(groupedSameNoteOffSecond.status == Swp00NoteOffStatus::Released);
+    assert(groupedSameNoteOffSecond.releasedVoiceCount == 2);
+    assert(groupedSameNoteSingleDispatcher.heldNoteCount() == 0);
+    assertEnvelopeMode(groupedSameNoteSingleSwp,
+        groupedSameNoteFirst.layers[0].elementChannels[0], 2);
+    assertEnvelopeMode(groupedSameNoteSingleSwp,
+        groupedSameNoteFirst.layers[0].elementChannels[1], 2);
 
     // Mono Parts reuse their one active SWP00 channel for each new key.
     // A stale Note Off for a superseded key must not release the latest note.
@@ -1164,6 +1674,111 @@ static int runMultiPartDispatcherTestSuite() {
     const auto calibratedOff = calibratedDispatcher.noteOffMultiPart(
         0, 60, releaseSpeeds);
     assert(calibratedOff.releasedVoiceCount == 1);
+
+    // Drum Setup keys with multiple AWM2 elements use the same grouped
+    // channel model while preserving per-key Receive Note Off and setup index.
+    Awm2VoiceMap multiElementDrumVoices;
+    addXgDrumProgramZone(multiElementDrumVoices, 0, 127, 0, 1, 60, 60);
+    Awm2VoiceZone secondDrumElement = multiElementDrumVoices.zones().front();
+    secondDrumElement.id = "drum-setup-0-127-0-1-k60-element-1";
+    secondDrumElement.elementIndex = 1;
+    secondDrumElement.sourceNote = "synthetic second Drum Setup element";
+    assert(multiElementDrumVoices.addZone(secondDrumElement) ==
+           Awm2VoiceMapStatus::Prepared);
+    for (std::uint8_t elementIndex = 2; elementIndex < 4; ++elementIndex) {
+        Awm2VoiceZone element = multiElementDrumVoices.zones().front();
+        element.id = "drum-setup-0-127-0-1-k60-element-" +
+                     std::to_string(elementIndex);
+        element.elementIndex = elementIndex;
+        element.sourceNote =
+            "synthetic Drum Setup element fixture; not Yamaha factory data";
+        assert(multiElementDrumVoices.addZone(element) ==
+               Awm2VoiceMapStatus::Prepared);
+    }
+    Swp00 multiElementDrumSwp;
+    Swp00VoiceDispatcher multiElementDrumDispatcher(
+        multiElementDrumSwp, multiElementDrumVoices, samples, bus);
+    assert(multiElementDrumDispatcher.prepareRealtimeCapacity(2, 4));
+    MultiModeState multiElementDrumState;
+    clearElementReserves(multiElementDrumState);
+    assert(multiElementDrumState.applyXgParameterChange(
+        xgPart(9, 0x04, {0x09})).applied());
+    assert(multiElementDrumState.applyXgParameterChange(
+        xgPart(9, 0x07, {0x02})).applied());
+    assert(multiElementDrumState.applyXgParameterChange(
+        xgPart(9, 0x01, {0x7f})).applied());
+    assert(multiElementDrumState.applyXgParameterChange(
+        xgPart(9, 0x02, {0x00})).applied());
+    assert(multiElementDrumState.applyXgParameterChange(
+        xgPart(9, 0x03, {0x00})).applied());
+    assert(multiElementDrumState.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x09, {0x01})).applied());
+    assert(multiElementDrumState.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x0a, {0x01})).applied());
+    const auto multiElementDrumStart =
+        multiElementDrumDispatcher.noteOnDrumSetup(
+            multiElementDrumState, 9, 60, 100, true);
+    assert(multiElementDrumStart.status == Swp00NoteOnStatus::Started);
+    assert(multiElementDrumStart.startedVoiceCount == 4);
+    assert(multiElementDrumStart.layers.size() == 1);
+    assert(multiElementDrumStart.layers[0].elementCount == 4);
+    assert(multiElementDrumStart.layers[0].drumSetupIndex == 0);
+    assert(multiElementDrumStart.layers[0].elementChannels[0] == 0);
+    assert(multiElementDrumStart.layers[0].elementChannels[1] == 1);
+    assert(multiElementDrumStart.layers[0].elementChannels[2] == 2);
+    assert(multiElementDrumStart.layers[0].elementChannels[3] == 3);
+    assertEnvelopeMode(multiElementDrumSwp, 0, 0);
+    assertEnvelopeMode(multiElementDrumSwp, 1, 0);
+    assertEnvelopeMode(multiElementDrumSwp, 2, 0);
+    assertEnvelopeMode(multiElementDrumSwp, 3, 0);
+    const auto multiElementDrumOff =
+        multiElementDrumDispatcher.noteOffMultiPart(
+            9, 60, releaseSpeeds);
+    assert(multiElementDrumOff.status == Swp00NoteOffStatus::Released);
+    assert(multiElementDrumOff.releasedVoiceCount == 4);
+    assert(multiElementDrumDispatcher.heldNoteCount() == 0);
+    assertEnvelopeMode(multiElementDrumSwp, 0, 2);
+    assertEnvelopeMode(multiElementDrumSwp, 1, 2);
+    assertEnvelopeMode(multiElementDrumSwp, 2, 2);
+    assertEnvelopeMode(multiElementDrumSwp, 3, 2);
+
+    // Prepared grouped Drum Setup events must also stay allocation-free on
+    // the realtime thread, including the shared Drum Note Off path.
+    Swp00 multiElementDrumAuditSwp;
+    Swp00VoiceDispatcher multiElementDrumAuditDispatcher(
+        multiElementDrumSwp, multiElementDrumVoices, samples, bus);
+    assert(multiElementDrumAuditDispatcher.prepareRealtimeCapacity(2, 4));
+    MultiModeState multiElementDrumAuditState;
+    clearElementReserves(multiElementDrumAuditState);
+    assert(multiElementDrumAuditState.applyXgParameterChange(
+        xgPart(9, 0x04, {0x09})).applied());
+    assert(multiElementDrumAuditState.applyXgParameterChange(
+        xgPart(9, 0x07, {0x02})).applied());
+    assert(multiElementDrumAuditState.applyXgParameterChange(
+        xgPart(9, 0x01, {0x7f})).applied());
+    assert(multiElementDrumAuditState.applyXgParameterChange(
+        xgPart(9, 0x02, {0x00})).applied());
+    assert(multiElementDrumAuditState.applyXgParameterChange(
+        xgPart(9, 0x03, {0x00})).applied());
+    assert(multiElementDrumAuditState.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x09, {0x01})).applied());
+    assert(multiElementDrumAuditState.applyXgParameterChange(
+        xgDrumSetup(0, 60, 0x0a, {0x01})).applied());
+    Swp00NoteOnResult multiElementDrumAuditOn;
+    Swp00NoteOffResult multiElementDrumAuditOff;
+    trackedHeapAllocationCount.store(0, std::memory_order_relaxed);
+    trackHeapAllocations.store(true, std::memory_order_relaxed);
+    multiElementDrumAuditDispatcher.noteOnDrumSetupInto(
+        multiElementDrumAuditState, 9, 60, 100, multiElementDrumAuditOn, true);
+    multiElementDrumAuditDispatcher.noteOffMultiPartInto(
+        9, 60, releaseSpeeds, multiElementDrumAuditOff);
+    trackHeapAllocations.store(false, std::memory_order_relaxed);
+    assert(multiElementDrumAuditOn.status == Swp00NoteOnStatus::Started);
+    assert(multiElementDrumAuditOn.startedVoiceCount == 4);
+    assert(multiElementDrumAuditOff.status == Swp00NoteOffStatus::Released);
+    assert(multiElementDrumAuditOff.releasedVoiceCount == 4);
+    assert(multiElementDrumAuditDispatcher.heldNoteCount() == 0);
+    assert(trackedHeapAllocationCount.load(std::memory_order_relaxed) == 0);
 
     // The same DumpVerified calibration API applies per-key Drum Setup
     // Level/Pan/FX values to the active SWP00 voice. Synthetic tables here

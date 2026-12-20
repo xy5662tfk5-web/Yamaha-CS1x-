@@ -1,0 +1,2416 @@
+{
+  "schema": "yamaha_cs1x_pre12_drum_assignments_v1",
+  "source": {
+    "title": "Yamaha CS1x Data List",
+    "printed_page": 14,
+    "pdf_page": 14,
+    "url": "https://data.yamaha.com/files/download/other_assets/9/318059/CS1xE2.pdf#page=14",
+    "table": "Drums Assign List for PRE12",
+    "bank_msb": 63,
+    "bank_lsb": 12,
+    "programs": [
+      {
+        "program_number": 1,
+        "name": "TechKt A"
+      },
+      {
+        "program_number": 2,
+        "name": "ElctrKtA"
+      },
+      {
+        "program_number": 3,
+        "name": "JnglKt A"
+      },
+      {
+        "program_number": 4,
+        "name": "HpHpKt A"
+      },
+      {
+        "program_number": 5,
+        "name": "8o8Kit A"
+      },
+      {
+        "program_number": 6,
+        "name": "9o9Kit A"
+      }
+    ]
+  },
+  "legend": {
+    "same_as_capital": "Yamaha marks the cell as reusing the Capital drum assignment.",
+    "no_assignment": "The Yamaha table displays an em dash in this cell; it is not interpreted as a sample or a Wave ID.",
+    "named": "The name is transcribed exactly as printed in the PRE12 table."
+  },
+  "note_range": {
+    "first": 13,
+    "last": 96,
+    "count": 84
+  },
+  "rows": [
+    {
+      "midi_note": 13,
+      "note_name": "C#",
+      "octave": -1,
+      "capital": "Surdo Mute",
+      "assignments": {
+        "TechKt A": {
+          "kind": "same_as_capital"
+        },
+        "ElctrKtA": {
+          "kind": "same_as_capital"
+        },
+        "JnglKt A": {
+          "kind": "same_as_capital"
+        },
+        "HpHpKt A": {
+          "kind": "same_as_capital"
+        },
+        "8o8Kit A": {
+          "kind": "same_as_capital"
+        },
+        "9o9Kit A": {
+          "kind": "same_as_capital"
+        }
+      }
+    },
+    {
+      "midi_note": 14,
+      "note_name": "D",
+      "octave": -1,
+      "capital": "Surdo Open",
+      "assignments": {
+        "TechKt A": {
+          "kind": "same_as_capital"
+        },
+        "ElctrKtA": {
+          "kind": "same_as_capital"
+        },
+        "JnglKt A": {
+          "kind": "same_as_capital"
+        },
+        "HpHpKt A": {
+          "kind": "same_as_capital"
+        },
+        "8o8Kit A": {
+          "kind": "same_as_capital"
+        },
+        "9o9Kit A": {
+          "kind": "same_as_capital"
+        }
+      }
+    },
+    {
+      "midi_note": 15,
+      "note_name": "D#",
+      "octave": -1,
+      "capital": "Hi Q",
+      "assignments": {
+        "TechKt A": {
+          "kind": "same_as_capital"
+        },
+        "ElctrKtA": {
+          "kind": "same_as_capital"
+        },
+        "JnglKt A": {
+          "kind": "same_as_capital"
+        },
+        "HpHpKt A": {
+          "kind": "same_as_capital"
+        },
+        "8o8Kit A": {
+          "kind": "same_as_capital"
+        },
+        "9o9Kit A": {
+          "kind": "same_as_capital"
+        }
+      }
+    },
+    {
+      "midi_note": 16,
+      "note_name": "E",
+      "octave": -1,
+      "capital": "Whip Slap",
+      "assignments": {
+        "TechKt A": {
+          "kind": "same_as_capital"
+        },
+        "ElctrKtA": {
+          "kind": "same_as_capital"
+        },
+        "JnglKt A": {
+          "kind": "same_as_capital"
+        },
+        "HpHpKt A": {
+          "kind": "same_as_capital"
+        },
+        "8o8Kit A": {
+          "kind": "same_as_capital"
+        },
+        "9o9Kit A": {
+          "kind": "same_as_capital"
+        }
+      }
+    },
+    {
+      "midi_note": 17,
+      "note_name": "F",
+      "octave": -1,
+      "capital": "Scratch Push",
+      "assignments": {
+        "TechKt A": {
+          "kind": "same_as_capital"
+        },
+        "ElctrKtA": {
+          "kind": "same_as_capital"
+        },
+        "JnglKt A": {
+          "kind": "same_as_capital"
+        },
+        "HpHpKt A": {
+          "kind": "same_as_capital"
+        },
+        "8o8Kit A": {
+          "kind": "same_as_capital"
+        },
+        "9o9Kit A": {
+          "kind": "same_as_capital"
+        }
+      }
+    },
+    {
+      "midi_note": 18,
+      "note_name": "F#",
+      "octave": -1,
+      "capital": "Scratch Pull",
+      "assignments": {
+        "TechKt A": {
+          "kind": "same_as_capital"
+        },
+        "ElctrKtA": {
+          "kind": "same_as_capital"
+        },
+        "JnglKt A": {
+          "kind": "same_as_capital"
+        },
+        "HpHpKt A": {
+          "kind": "same_as_capital"
+        },
+        "8o8Kit A": {
+          "kind": "same_as_capital"
+        },
+        "9o9Kit A": {
+          "kind": "same_as_capital"
+        }
+      }
+    },
+    {
+      "midi_note": 19,
+      "note_name": "G",
+      "octave": -1,
+      "capital": "Finger Snap",
+      "assignments": {
+        "TechKt A": {
+          "kind": "same_as_capital"
+        },
+        "ElctrKtA": {
+          "kind": "same_as_capital"
+        },
+        "JnglKt A": {
+          "kind": "same_as_capital"
+        },
+        "HpHpKt A": {
+          "kind": "same_as_capital"
+        },
+        "8o8Kit A": {
+          "kind": "same_as_capital"
+        },
+        "9o9Kit A": {
+          "kind": "same_as_capital"
+        }
+      }
+    },
+    {
+      "midi_note": 20,
+      "note_name": "G#",
+      "octave": -1,
+      "capital": "Click Noise",
+      "assignments": {
+        "TechKt A": {
+          "kind": "same_as_capital"
+        },
+        "ElctrKtA": {
+          "kind": "same_as_capital"
+        },
+        "JnglKt A": {
+          "kind": "same_as_capital"
+        },
+        "HpHpKt A": {
+          "kind": "same_as_capital"
+        },
+        "8o8Kit A": {
+          "kind": "same_as_capital"
+        },
+        "9o9Kit A": {
+          "kind": "same_as_capital"
+        }
+      }
+    },
+    {
+      "midi_note": 21,
+      "note_name": "A",
+      "octave": -1,
+      "capital": "Metronome Click",
+      "assignments": {
+        "TechKt A": {
+          "kind": "same_as_capital"
+        },
+        "ElctrKtA": {
+          "kind": "same_as_capital"
+        },
+        "JnglKt A": {
+          "kind": "same_as_capital"
+        },
+        "HpHpKt A": {
+          "kind": "same_as_capital"
+        },
+        "8o8Kit A": {
+          "kind": "same_as_capital"
+        },
+        "9o9Kit A": {
+          "kind": "same_as_capital"
+        }
+      }
+    },
+    {
+      "midi_note": 22,
+      "note_name": "A#",
+      "octave": -1,
+      "capital": "Metronome Bell",
+      "assignments": {
+        "TechKt A": {
+          "kind": "same_as_capital"
+        },
+        "ElctrKtA": {
+          "kind": "same_as_capital"
+        },
+        "JnglKt A": {
+          "kind": "same_as_capital"
+        },
+        "HpHpKt A": {
+          "kind": "same_as_capital"
+        },
+        "8o8Kit A": {
+          "kind": "same_as_capital"
+        },
+        "9o9Kit A": {
+          "kind": "same_as_capital"
+        }
+      }
+    },
+    {
+      "midi_note": 23,
+      "note_name": "B",
+      "octave": -1,
+      "capital": "Seq Click L",
+      "assignments": {
+        "TechKt A": {
+          "kind": "same_as_capital"
+        },
+        "ElctrKtA": {
+          "kind": "same_as_capital"
+        },
+        "JnglKt A": {
+          "kind": "same_as_capital"
+        },
+        "HpHpKt A": {
+          "kind": "same_as_capital"
+        },
+        "8o8Kit A": {
+          "kind": "same_as_capital"
+        },
+        "9o9Kit A": {
+          "kind": "same_as_capital"
+        }
+      }
+    },
+    {
+      "midi_note": 24,
+      "note_name": "C",
+      "octave": 0,
+      "capital": "Seq Click H",
+      "assignments": {
+        "TechKt A": {
+          "kind": "same_as_capital"
+        },
+        "ElctrKtA": {
+          "kind": "same_as_capital"
+        },
+        "JnglKt A": {
+          "kind": "same_as_capital"
+        },
+        "HpHpKt A": {
+          "kind": "same_as_capital"
+        },
+        "8o8Kit A": {
+          "kind": "same_as_capital"
+        },
+        "9o9Kit A": {
+          "kind": "same_as_capital"
+        }
+      }
+    },
+    {
+      "midi_note": 25,
+      "note_name": "C#",
+      "octave": 0,
+      "capital": "Brush Tap",
+      "assignments": {
+        "TechKt A": {
+          "kind": "same_as_capital"
+        },
+        "ElctrKtA": {
+          "kind": "same_as_capital"
+        },
+        "JnglKt A": {
+          "kind": "same_as_capital"
+        },
+        "HpHpKt A": {
+          "kind": "same_as_capital"
+        },
+        "8o8Kit A": {
+          "kind": "same_as_capital"
+        },
+        "9o9Kit A": {
+          "kind": "same_as_capital"
+        }
+      }
+    },
+    {
+      "midi_note": 26,
+      "note_name": "D",
+      "octave": 0,
+      "capital": "Brush Swirl L",
+      "assignments": {
+        "TechKt A": {
+          "kind": "same_as_capital"
+        },
+        "ElctrKtA": {
+          "kind": "same_as_capital"
+        },
+        "JnglKt A": {
+          "kind": "same_as_capital"
+        },
+        "HpHpKt A": {
+          "kind": "same_as_capital"
+        },
+        "8o8Kit A": {
+          "kind": "same_as_capital"
+        },
+        "9o9Kit A": {
+          "kind": "same_as_capital"
+        }
+      }
+    },
+    {
+      "midi_note": 27,
+      "note_name": "D#",
+      "octave": 0,
+      "capital": "Brush Slap",
+      "assignments": {
+        "TechKt A": {
+          "kind": "same_as_capital"
+        },
+        "ElctrKtA": {
+          "kind": "same_as_capital"
+        },
+        "JnglKt A": {
+          "kind": "same_as_capital"
+        },
+        "HpHpKt A": {
+          "kind": "same_as_capital"
+        },
+        "8o8Kit A": {
+          "kind": "same_as_capital"
+        },
+        "9o9Kit A": {
+          "kind": "same_as_capital"
+        }
+      }
+    },
+    {
+      "midi_note": 28,
+      "note_name": "E",
+      "octave": 0,
+      "capital": "Brush Swirl H",
+      "assignments": {
+        "TechKt A": {
+          "kind": "same_as_capital"
+        },
+        "ElctrKtA": {
+          "kind": "same_as_capital"
+        },
+        "JnglKt A": {
+          "kind": "same_as_capital"
+        },
+        "HpHpKt A": {
+          "kind": "same_as_capital"
+        },
+        "8o8Kit A": {
+          "kind": "same_as_capital"
+        },
+        "9o9Kit A": {
+          "kind": "same_as_capital"
+        }
+      }
+    },
+    {
+      "midi_note": 29,
+      "note_name": "F",
+      "octave": 0,
+      "capital": "Snare Roll",
+      "assignments": {
+        "TechKt A": {
+          "kind": "same_as_capital"
+        },
+        "ElctrKtA": {
+          "kind": "same_as_capital"
+        },
+        "JnglKt A": {
+          "kind": "same_as_capital"
+        },
+        "HpHpKt A": {
+          "kind": "same_as_capital"
+        },
+        "8o8Kit A": {
+          "kind": "same_as_capital"
+        },
+        "9o9Kit A": {
+          "kind": "same_as_capital"
+        }
+      }
+    },
+    {
+      "midi_note": 30,
+      "note_name": "F#",
+      "octave": 0,
+      "capital": "Castanet",
+      "assignments": {
+        "TechKt A": {
+          "kind": "same_as_capital"
+        },
+        "ElctrKtA": {
+          "kind": "same_as_capital"
+        },
+        "JnglKt A": {
+          "kind": "same_as_capital"
+        },
+        "HpHpKt A": {
+          "kind": "same_as_capital"
+        },
+        "8o8Kit A": {
+          "kind": "same_as_capital"
+        },
+        "9o9Kit A": {
+          "kind": "same_as_capital"
+        }
+      }
+    },
+    {
+      "midi_note": 31,
+      "note_name": "G",
+      "octave": 0,
+      "capital": "Snare L",
+      "assignments": {
+        "TechKt A": {
+          "kind": "no_assignment"
+        },
+        "ElctrKtA": {
+          "kind": "no_assignment"
+        },
+        "JnglKt A": {
+          "kind": "named",
+          "name": "SD Jungle2"
+        },
+        "HpHpKt A": {
+          "kind": "named",
+          "name": "SD HipHop3"
+        },
+        "8o8Kit A": {
+          "kind": "named",
+          "name": "T8 SN1"
+        },
+        "9o9Kit A": {
+          "kind": "named",
+          "name": "T9 SN1"
+        }
+      }
+    },
+    {
+      "midi_note": 32,
+      "note_name": "G#",
+      "octave": 0,
+      "capital": "Sticks",
+      "assignments": {
+        "TechKt A": {
+          "kind": "no_assignment"
+        },
+        "ElctrKtA": {
+          "kind": "no_assignment"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 33,
+      "note_name": "A",
+      "octave": 0,
+      "capital": "Bass Drum L",
+      "assignments": {
+        "TechKt A": {
+          "kind": "no_assignment"
+        },
+        "ElctrKtA": {
+          "kind": "no_assignment"
+        },
+        "JnglKt A": {
+          "kind": "named",
+          "name": "BD Jungle2"
+        },
+        "HpHpKt A": {
+          "kind": "named",
+          "name": "BD Ana"
+        },
+        "8o8Kit A": {
+          "kind": "named",
+          "name": "BD Ana"
+        },
+        "9o9Kit A": {
+          "kind": "named",
+          "name": "BD Ana"
+        }
+      }
+    },
+    {
+      "midi_note": 34,
+      "note_name": "A#",
+      "octave": 0,
+      "capital": "Open Rim Shot",
+      "assignments": {
+        "TechKt A": {
+          "kind": "no_assignment"
+        },
+        "ElctrKtA": {
+          "kind": "no_assignment"
+        },
+        "JnglKt A": {
+          "kind": "named",
+          "name": "SD Jungle2"
+        },
+        "HpHpKt A": {
+          "kind": "named",
+          "name": "SD HipHop3"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 35,
+      "note_name": "B",
+      "octave": 0,
+      "capital": "Bass Drum M",
+      "assignments": {
+        "TechKt A": {
+          "kind": "no_assignment"
+        },
+        "ElctrKtA": {
+          "kind": "no_assignment"
+        },
+        "JnglKt A": {
+          "kind": "named",
+          "name": "BD Jungle3"
+        },
+        "HpHpKt A": {
+          "kind": "named",
+          "name": "BD HipHop2"
+        },
+        "8o8Kit A": {
+          "kind": "named",
+          "name": "T8 Kik2"
+        },
+        "9o9Kit A": {
+          "kind": "named",
+          "name": "BD Jungle4"
+        }
+      }
+    },
+    {
+      "midi_note": 36,
+      "note_name": "C",
+      "octave": 1,
+      "capital": "Bass Drum H",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "BD Jungle1"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T8 Kik2"
+        },
+        "JnglKt A": {
+          "kind": "named",
+          "name": "BD Jungle2"
+        },
+        "HpHpKt A": {
+          "kind": "named",
+          "name": "BD HipHop1"
+        },
+        "8o8Kit A": {
+          "kind": "named",
+          "name": "T8 Kik3"
+        },
+        "9o9Kit A": {
+          "kind": "named",
+          "name": "T9 Kik1"
+        }
+      }
+    },
+    {
+      "midi_note": 37,
+      "note_name": "C#",
+      "octave": 1,
+      "capital": "Side Stick",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "BD Jungle2"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T8 Kik2"
+        },
+        "JnglKt A": {
+          "kind": "named",
+          "name": "T8 SN3"
+        },
+        "HpHpKt A": {
+          "kind": "named",
+          "name": "SD Jungle4"
+        },
+        "8o8Kit A": {
+          "kind": "named",
+          "name": "T8 Rim"
+        },
+        "9o9Kit A": {
+          "kind": "named",
+          "name": "T9 Rim"
+        }
+      }
+    },
+    {
+      "midi_note": 38,
+      "note_name": "D",
+      "octave": 1,
+      "capital": "Snare M",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "T8 Kik2"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T8 Kik3"
+        },
+        "JnglKt A": {
+          "kind": "named",
+          "name": "SD Jungle2"
+        },
+        "HpHpKt A": {
+          "kind": "named",
+          "name": "SD Elect3"
+        },
+        "8o8Kit A": {
+          "kind": "named",
+          "name": "T8 SN3"
+        },
+        "9o9Kit A": {
+          "kind": "named",
+          "name": "T9 SN4"
+        }
+      }
+    },
+    {
+      "midi_note": 39,
+      "note_name": "D#",
+      "octave": 1,
+      "capital": "Hand Clap",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "BD Jungle5"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T8 SN1"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 40,
+      "note_name": "E",
+      "octave": 1,
+      "capital": "Snare H",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "BD HipHop1"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T8 SN3"
+        },
+        "JnglKt A": {
+          "kind": "named",
+          "name": "SD Jungle3"
+        },
+        "HpHpKt A": {
+          "kind": "named",
+          "name": "SD HipHop3"
+        },
+        "8o8Kit A": {
+          "kind": "named",
+          "name": "T8 SN3"
+        },
+        "9o9Kit A": {
+          "kind": "named",
+          "name": "T9 SN4"
+        }
+      }
+    },
+    {
+      "midi_note": 41,
+      "note_name": "F",
+      "octave": 1,
+      "capital": "Floor Tom L",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "BD HipHop2"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T8 SN4"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "named",
+          "name": "T8 Tom"
+        },
+        "9o9Kit A": {
+          "kind": "named",
+          "name": "T9 Tom HI2"
+        }
+      }
+    },
+    {
+      "midi_note": 42,
+      "note_name": "F#",
+      "octave": 1,
+      "capital": "Hi-Hat Closed",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SD Jungle1"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T8 SN5"
+        },
+        "JnglKt A": {
+          "kind": "named",
+          "name": "HH 2CL"
+        },
+        "HpHpKt A": {
+          "kind": "named",
+          "name": "HH 2CL"
+        },
+        "8o8Kit A": {
+          "kind": "named",
+          "name": "T8 HH CL1"
+        },
+        "9o9Kit A": {
+          "kind": "named",
+          "name": "T9 HH CL1"
+        }
+      }
+    },
+    {
+      "midi_note": 43,
+      "note_name": "G",
+      "octave": 1,
+      "capital": "Floor Tom H",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SD Jungle2"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T8 Conga HI1"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "named",
+          "name": "T8 Tom"
+        },
+        "9o9Kit A": {
+          "kind": "named",
+          "name": "T9 Tom HI2"
+        }
+      }
+    },
+    {
+      "midi_note": 44,
+      "note_name": "G#",
+      "octave": 1,
+      "capital": "Hi-Hat Pedal",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SD Jungle3"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T8 Cowbell"
+        },
+        "JnglKt A": {
+          "kind": "named",
+          "name": "HH 2CL"
+        },
+        "HpHpKt A": {
+          "kind": "named",
+          "name": "HH 2CL"
+        },
+        "8o8Kit A": {
+          "kind": "named",
+          "name": "T8 HH CL2"
+        },
+        "9o9Kit A": {
+          "kind": "named",
+          "name": "T9 HH CL2"
+        }
+      }
+    },
+    {
+      "midi_note": 45,
+      "note_name": "A",
+      "octave": 1,
+      "capital": "Low Tom",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SD Jungle4"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T8 Conga HI1"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "named",
+          "name": "T8 Tom"
+        },
+        "9o9Kit A": {
+          "kind": "named",
+          "name": "T9 Tom HI2"
+        }
+      }
+    },
+    {
+      "midi_note": 46,
+      "note_name": "A#",
+      "octave": 1,
+      "capital": "Hi-Hat Open",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SD HipHop1"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T8 Marracas"
+        },
+        "JnglKt A": {
+          "kind": "named",
+          "name": "HH 2OP"
+        },
+        "HpHpKt A": {
+          "kind": "named",
+          "name": "HH 2OP"
+        },
+        "8o8Kit A": {
+          "kind": "named",
+          "name": "T8 HH OP1"
+        },
+        "9o9Kit A": {
+          "kind": "named",
+          "name": "T9 HH OP2"
+        }
+      }
+    },
+    {
+      "midi_note": 47,
+      "note_name": "B",
+      "octave": 1,
+      "capital": "Mid Tom L",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SD HipHop2"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T8 Conga HI1"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "named",
+          "name": "T8 Tom"
+        },
+        "9o9Kit A": {
+          "kind": "named",
+          "name": "T9 Tom HI2"
+        }
+      }
+    },
+    {
+      "midi_note": 48,
+      "note_name": "C",
+      "octave": 2,
+      "capital": "Mid Tom H",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SD HipHop3"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T8 Conga HI1"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "named",
+          "name": "T8 Tom"
+        },
+        "9o9Kit A": {
+          "kind": "named",
+          "name": "T9 Tom HI2"
+        }
+      }
+    },
+    {
+      "midi_note": 49,
+      "note_name": "C#",
+      "octave": 2,
+      "capital": "Crash Cymbal 1",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SD Elect1"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T8 Rim"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 50,
+      "note_name": "D",
+      "octave": 2,
+      "capital": "High Tom",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SD Elect2"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T8 CLAVE"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "named",
+          "name": "T8 Tom"
+        },
+        "9o9Kit A": {
+          "kind": "named",
+          "name": "T9 Tom HI2"
+        }
+      }
+    },
+    {
+      "midi_note": 51,
+      "note_name": "D#",
+      "octave": 2,
+      "capital": "Ride Cymbal 1",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SD Elect3"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T8 CLAP"
+        },
+        "JnglKt A": {
+          "kind": "named",
+          "name": "HH 4CL"
+        },
+        "HpHpKt A": {
+          "kind": "named",
+          "name": "HH 4CL"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 52,
+      "note_name": "E",
+      "octave": 2,
+      "capital": "Chinese Cymbal",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SD Elect4"
+        },
+        "ElctrKtA": {
+          "kind": "no_assignment"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 53,
+      "note_name": "F",
+      "octave": 2,
+      "capital": "Ride Cymbal Cup",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "T8 SN3"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T8 Tom"
+        },
+        "JnglKt A": {
+          "kind": "named",
+          "name": "HH 4CL"
+        },
+        "HpHpKt A": {
+          "kind": "named",
+          "name": "HH 4CL"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 54,
+      "note_name": "F#",
+      "octave": 2,
+      "capital": "Tambourine",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "78 SN"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T8 HH CL1"
+        },
+        "JnglKt A": {
+          "kind": "named",
+          "name": "PC Tamb2"
+        },
+        "HpHpKt A": {
+          "kind": "named",
+          "name": "PC Tamb2"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 55,
+      "note_name": "G",
+      "octave": 2,
+      "capital": "Splash Cymbal",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "HH 1CL"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T8 Tom"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 56,
+      "note_name": "G#",
+      "octave": 2,
+      "capital": "Cowbell",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "HH 2CL"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T8 HH CL2"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 57,
+      "note_name": "A",
+      "octave": 2,
+      "capital": "Crash Cymbal 2",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "HH 2OP"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T8 Tom"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 58,
+      "note_name": "A#",
+      "octave": 2,
+      "capital": "Vibraslap",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "HH 3CL"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T8 HH OP1"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 59,
+      "note_name": "B",
+      "octave": 2,
+      "capital": "Ride Cymbal 2",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "78 HH Op"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T8 Tom"
+        },
+        "JnglKt A": {
+          "kind": "named",
+          "name": "HH 4CL"
+        },
+        "HpHpKt A": {
+          "kind": "named",
+          "name": "HH 4CL"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 60,
+      "note_name": "C",
+      "octave": 3,
+      "capital": "Bongo H",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "HH 4CL"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T8 Cymbal"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 61,
+      "note_name": "C#",
+      "octave": 3,
+      "capital": "Bongo L",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "HH 4OP"
+        },
+        "ElctrKtA": {
+          "kind": "no_assignment"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 62,
+      "note_name": "D",
+      "octave": 3,
+      "capital": "Conga H Mute",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "PC Snap"
+        },
+        "ElctrKtA": {
+          "kind": "no_assignment"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 63,
+      "note_name": "D#",
+      "octave": 3,
+      "capital": "Conga H Open",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "PC Tamb2"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T9 Kik1"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 64,
+      "note_name": "E",
+      "octave": 3,
+      "capital": "Conga L",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "BD Jungle4"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T9 Kik3n"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 65,
+      "note_name": "F",
+      "octave": 3,
+      "capital": "Timbale H",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "BD Ana"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "BD Jungle4"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 66,
+      "note_name": "F#",
+      "octave": 3,
+      "capital": "Timbale L",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "Hit 1"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T9 HH OP2"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 67,
+      "note_name": "G",
+      "octave": 3,
+      "capital": "Agogo H",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "Hit 1"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T9 SN1"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 68,
+      "note_name": "G#",
+      "octave": 3,
+      "capital": "Agogo L",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "Hit 1"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T9 SN2"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 69,
+      "note_name": "A",
+      "octave": 3,
+      "capital": "Cabasa",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "Hit 2"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T9 SN1"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 70,
+      "note_name": "A#",
+      "octave": 3,
+      "capital": "Maracas",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "Hit 2"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T9 SN3"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 71,
+      "note_name": "B",
+      "octave": 3,
+      "capital": "Samba Whistle H",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "Hit 2"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T9 SN1"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 72,
+      "note_name": "C",
+      "octave": 4,
+      "capital": "Samba Whistle L",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "Hit Brass"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T9 SN4"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 73,
+      "note_name": "C#",
+      "octave": 4,
+      "capital": "Guiro Short",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SCR 1"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T9 Rim"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 74,
+      "note_name": "D",
+      "octave": 4,
+      "capital": "Guiro Long",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SCR 1"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T9 SN4"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 75,
+      "note_name": "D#",
+      "octave": 4,
+      "capital": "Claves",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SCR 1"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T9 CLAP1"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 76,
+      "note_name": "E",
+      "octave": 4,
+      "capital": "Wood Block H",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SCR 2"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T9 SN4"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 77,
+      "note_name": "F",
+      "octave": 4,
+      "capital": "Wood Block L",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SCR 2"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T9 Tom HI2"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 78,
+      "note_name": "F#",
+      "octave": 4,
+      "capital": "Cuica Mute",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SCR 2"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T9 HH CL1"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 79,
+      "note_name": "G",
+      "octave": 4,
+      "capital": "Cuica Open",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SCR 3"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T9 Tom HI2"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 80,
+      "note_name": "G#",
+      "octave": 4,
+      "capital": "Triangle Mute",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SCR 3"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T9 HH CL2"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 81,
+      "note_name": "A",
+      "octave": 4,
+      "capital": "Triangle Open",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SCR 3"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T9 Tom HI2"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 82,
+      "note_name": "A#",
+      "octave": 4,
+      "capital": "Shaker",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SCR 4"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T9 HH OP2"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 83,
+      "note_name": "B",
+      "octave": 4,
+      "capital": "Jingle Bell",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SCR 4"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T9 Tom HI2"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 84,
+      "note_name": "C",
+      "octave": 5,
+      "capital": "Bell Tree",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SCR 4"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T9 Crash1"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 85,
+      "note_name": "C#",
+      "octave": 5,
+      "capital": "Bell Tree",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SCR 6"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T9 Ride1"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 86,
+      "note_name": "D",
+      "octave": 5,
+      "capital": "Bell Tree",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SCR 6"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T9 Crash1"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 87,
+      "note_name": "D#",
+      "octave": 5,
+      "capital": "Bell Tree",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SCR 6"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T8 Kik2"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 88,
+      "note_name": "E",
+      "octave": 5,
+      "capital": "Bell Tree",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SCR 6"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "78 SN"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 89,
+      "note_name": "F",
+      "octave": 5,
+      "capital": "Bell Tree",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SCR 7"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "T8 SN3"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 90,
+      "note_name": "F#",
+      "octave": 5,
+      "capital": "Bell Tree",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SCR 7"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "78 HH CL"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 91,
+      "note_name": "G",
+      "octave": 5,
+      "capital": "Bell Tree",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SCR 7"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "78 Cowbell"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 92,
+      "note_name": "G#",
+      "octave": 5,
+      "capital": "Bell Tree",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "SCR 7"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "78 Marracas"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 93,
+      "note_name": "A",
+      "octave": 5,
+      "capital": "Bell Tree",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "Hit Brass"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "78 Tamb"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 94,
+      "note_name": "A#",
+      "octave": 5,
+      "capital": "Bell Tree",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "Hit Brass"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "78 HH Op"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 95,
+      "note_name": "B",
+      "octave": 5,
+      "capital": "Bell Tree",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "Hit Brass"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "78 Guiro"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    },
+    {
+      "midi_note": 96,
+      "note_name": "C",
+      "octave": 6,
+      "capital": "Bell Tree",
+      "assignments": {
+        "TechKt A": {
+          "kind": "named",
+          "name": "Hit Brass"
+        },
+        "ElctrKtA": {
+          "kind": "named",
+          "name": "78 Metal"
+        },
+        "JnglKt A": {
+          "kind": "no_assignment"
+        },
+        "HpHpKt A": {
+          "kind": "no_assignment"
+        },
+        "8o8Kit A": {
+          "kind": "no_assignment"
+        },
+        "9o9Kit A": {
+          "kind": "no_assignment"
+        }
+      }
+    }
+  ],
+  "evidence_boundary": "This is a transcription of Yamaha's note/kit assignment table. It does not identify AWM2 Wave Numbers, sample descriptors, raw PCM data, or whether a sound resides on IC20 or IC21."
+}

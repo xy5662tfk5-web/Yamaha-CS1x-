@@ -37,8 +37,11 @@ template<typename T> constexpr T make_bitmask(unsigned width) { return width >= 
 
   As all the SWPs, the sound data can be four formats (8 bits, 12
   bits, 16 bits, and a 8-bits log format with roughly 10 bits of
-  dynamic).  It's interesting to note that the 8-bits format is not
-  used by the MU50.  The rom bus is 24 bits address and 8 bits data
+  dynamic).  The MU50 v1.05 voice-referenced descriptor audit confirms
+  that the 8-bit format (control 0x80, format code 2) is used: 172
+  of 889 sample descriptors referenced by Normal Voice elements use
+  it.  See docs/MU50_V105_TABLE_EXTRACTION.md.  The rom bus is 24 bits
+  address and 8 bits data
   wide.  It applies a single, Chamberlin-configuration LPF to the
   sample data.  Envelopes are handled semi-automatically, and the
   final result volume-modulated (global volume, pan, tremolo, dispatch

@@ -101,3 +101,37 @@ These rows include duplicated/overlapping records from individual files, banks a
 The initial CRLF-derived-candidate check found 12 files with failing packet checksums. A stricter cross-reference pass now compares them against checksum-valid same-name .syx files elsewhere in the uploaded archive. Nine files (bubblens, cookkit, goa2, jarre1, newsquid, reverse, strdrops, underwrl, xfiles) are recovered by 11 exact payload substitutions from 0x0D to 0x0A. Each reconstructed stream passes the seven-packet CS1x edit-buffer structure and every Yamaha checksum; its SHA-256 is identical to the chosen valid reference. The duplicate copies in allpatch/ and Planet Groove/ agree. The other three (Churchor, Hammond, Hammond2) remain unresolved and are not modified.
 
 The reproducible implementation is tools/recover_cs1x_crlf_duplicates.py, with three unit tests. It writes only to crlf_recovered_checksum_valid/, never overwrites an input file, and rejects any candidate whose only supported change is not proven by a checksum-valid reference. See CRLF_PERFORMANCE_RECOVERY.md.
+
+
+## Full 128-slot bank inventory (December 2026 archive export)
+
+The December 4, 2026 uploaded-asset review separately enumerated every full bank source. It found **12 complete 128-slot banks (1,536 slot occurrences)**, with **1,316 unique Performance record contents by SHA-256** across those banks. This is a source-archive count, not a count of independent factory presets or of playable emulator programs.
+
+| Source bank | Origin | Slots |
+|---|---|---:|
+| CS1x_Extra.syx | Performances.zip / EASYSOUNDS | 128 |
+| PowerGenerator.syx | Performances.zip / EASYSOUNDS | 128 |
+| LondonCD.syx | Performances.zip / EASYSOUNDS | 128 |
+| TutorialPFM.syx | Performances.zip / EASYSOUNDS | 128 |
+| EquiDance.syx | Performances.zip / EASYSOUNDS | 128 |
+| UniversalCollection.syx | Performances.zip / EASYSOUNDS | 128 |
+| AnalogPower.syx | Performances.zip / EASYSOUNDS | 128 |
+| Emty_Bank.syx | Performances.zip / EASYSOUNDS | 128 |
+| Extra.bank | CS1x Editor archive | 128 |
+| Preset.bank | CS1x Editor archive | 128 |
+| User.bank | CS1x Editor archive | 128 |
+| default.bank | CS1x Editor archive | 128 |
+
+The same archive report found 880 checksum-valid individual seven-packet SysEx files in Performances.zip and 27 checksum-valid individual files in the CS1x Editor archive. The export tool deduplicates individual records by SHA-256 while preserving all source paths in the manifest. Some records also occur inside one or more 128-slot banks; these are not additive preset counts.
+
+The reproducible exporter is:
+
+```sh
+python3 tools/export_cs1x_performance_library.py \
+  --asset-review build/asset-review \
+  --output build/td01-review/CS1x-Performance-Library-Verified.zip
+```
+
+It verifies each source file's SHA-256 against the asset report, requires complete ordered 128-slot banks with zero recorded checksum failures, copies source bytes unchanged, and writes a slot/name/hash manifest. GitHub Actions publishes the resulting ZIP as `CS1x-Performance-Library-Verified`.
+
+**Runtime boundary:** the AU still loads one `performance.syx` as the active edit buffer. The new library archive is a verified source catalogue, not yet a runtime-switchable factory bank. Selecting a Performance can only produce its intended voice when the loaded runtime bundle also contains matching AWM2 zones, sample records, bus mapping and SWP00 voice-control data for every active layer. The archive contains none of those missing Wave ROM assets.

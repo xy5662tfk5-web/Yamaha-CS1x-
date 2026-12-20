@@ -94,9 +94,113 @@ std::vector<std::uint8_t> buildPerformance(bool currentPage) {
     }
     return bytes;
 }
+
+std::vector<std::uint8_t> buildLegacyMu50XgBank() {
+    std::vector<std::uint8_t> bytes;
+    const auto append = [&bytes](const std::vector<std::uint8_t>& message) {
+        bytes.insert(bytes.end(), message.begin(), message.end());
+    };
+    for (std::uint16_t slot = 0; slot < 128; ++slot) {
+        std::vector<std::uint8_t> common(0x2e, 0x40);
+        const std::string name = "MU50BANK";
+        std::copy(name.begin(), name.end(), common.begin());
+        common[8] = 0x12;
+        common[9] = 0x64;
+        common[41] = 0x00;
+        common[42] = 0x65;
+        common[43] = 0x09;
+        common[44] = 0x07;
+        common[45] = 0x01;
+
+        std::vector<std::uint8_t> effects(0x15, 0x00);
+        effects[0] = 0x01;
+        effects[2] = 0x41;
+        effects[4] = 0x05;
+        effects[19] = 0x40;
+        effects[20] = 0x30;
+        std::vector<std::uint8_t> controls(0x09, 0x40);
+        controls[1] = 0x0a;
+        controls[2] = 0x00;
+        controls[3] = 0x42;
+        controls[7] = 0x01;
+        controls[8] = 0x32;
+        append(packet(0x2e, 0x70, static_cast<std::uint8_t>(slot), 0x00, common));
+        append(packet(0x15, 0x70, static_cast<std::uint8_t>(slot), 0x30, effects));
+        append(packet(0x09, 0x70, static_cast<std::uint8_t>(slot), 0x50, controls));
+
+        for (std::uint8_t layer = 0; layer < 4; ++layer) {
+            std::vector<std::uint8_t> data(0x29, 0x40);
+            data[0] = 0;
+            data[1] = 0;
+            data[2] = layer == 0 ? static_cast<std::uint8_t>(slot) : 0;
+            data[3] = 0x01;
+            data[4] = 0x40;
+            data[5] = 0x08;
+            data[6] = 0x00;
+            data[7] = 0x64;
+            data[8] = 0x40;
+            data[9] = 0x40;
+            data[10] = 0x40;
+            // Legacy generator bug: the generic 0x40 fill made both limits 64.
+            data[11] = 0x40;
+            data[12] = 0x40;
+            data[22] = layer == 0 ? 1 : 0;
+            data[27] = 1;
+            data[28] = 127;
+            data[31] = 0x03;
+            append(packet(0x29, static_cast<std::uint8_t>(0x71 + layer),
+                          static_cast<std::uint8_t>(slot), 0x00, data));
+        }
+    }
+    return bytes;
+}
+
 }
 
 int main() {
+
+    // A RuntimeBundle created by the first MU50 XG Bank 0 generator had an
+    // exact signature: 128 Bank-0 programs, layer 1 enabled, three muted
+    // template layers, velocity 1..127, but all four key windows 64..64.
+    // The compatibility migration must expand only that exact complete bank.
+    auto legacyBank = cs1x::parsePerformanceBank(
+        cs1x::splitSysEx(buildLegacyMu50XgBank()), true);
+    assert(legacyBank.complete && legacyBank.performances.size() == 128);
+    cs1x::DecodedPerformance legacyBefore;
+    std::string legacyError;
+    assert(cs1x::decodePerformance(legacyBank.performances[0],
+                                   legacyBefore, true, &legacyError));
+    for (const auto& layer : legacyBefore.layers) {
+        assert(layer.noteLimitLow == 64 && layer.noteLimitHigh == 64);
+        assert(layer.velocityLimitLow == 1 && layer.velocityLimitHigh == 127);
+    }
+    assert(cs1x::routePerformanceNoteOn(legacyBefore, 63, 100).empty());
+    assert(cs1x::routePerformanceNoteOn(legacyBefore, 64, 100).size() == 1);
+
+    std::string migrationDiagnostic;
+    if (!cs1x::normalizeLegacyMu50XgBank0PerformanceNoteRanges(legacyBank,
+                                                           &migrationDiagnostic)) {
+        std::cerr << "Legacy MU50 bank migration rejected fixture: "
+                  << migrationDiagnostic << std::endl;
+        assert(false);
+    }
+    for (std::size_t slot = 0; slot < 128; ++slot) {
+        cs1x::DecodedPerformance repaired;
+        assert(cs1x::decodePerformance(legacyBank.performances[slot],
+                                       repaired, true, &legacyError));
+        for (const auto& layer : repaired.layers) {
+            assert(layer.noteLimitLow == 0 && layer.noteLimitHigh == 127);
+            assert(layer.velocityLimitLow == 1 && layer.velocityLimitHigh == 127);
+            assert(layer.raw[11] == 0 && layer.raw[12] == 127);
+        }
+        assert(repaired.layers[0].voiceNumberRaw == slot);
+        assert(repaired.layers[0].receivesNotes());
+        for (std::size_t layer = 1; layer < 4; ++layer)
+            assert(!repaired.layers[layer].receivesNotes());
+        assert(cs1x::routePerformanceNoteOn(repaired, 0, 1).size() == 1);
+        assert(cs1x::routePerformanceNoteOn(repaired, 127, 127).size() == 1);
+    }
+    assert(!cs1x::normalizeLegacyMu50XgBank0PerformanceNoteRanges(legacyBank));
     for (const bool currentPage : {false, true}) {
         const auto bytes = buildPerformance(currentPage);
         const auto messages = cs1x::splitSysEx(bytes);

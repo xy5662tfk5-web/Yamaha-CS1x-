@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1010 305" role="img" aria-label="Yamaha CS1x front panel illustration">
+<defs>
+ <linearGradient id="case" x2="0" y2="1"><stop stop-color="#9b7856"/><stop offset=".12" stop-color="#d0ad82"/><stop offset="1" stop-color="#6c5038"/></linearGradient>
+ <linearGradient id="blue" x2="0" y2="1"><stop stop-color="#294da9"/><stop offset="1" stop-color="#162d70"/></linearGradient>
+ <radialGradient id="knob" cx="35%" cy="28%"><stop stop-color="#596170"/><stop offset=".42" stop-color="#202734"/><stop offset="1" stop-color="#080d16"/></radialGradient>
+ <linearGradient id="white" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".78" stop-color="#eee"/><stop offset="1" stop-color="#c7c9c9"/></linearGradient>
+ <linearGradient id="black" x2="1"><stop stop-color="#080b12"/><stop offset=".4" stop-color="#303744"/><stop offset="1" stop-color="#080b12"/></linearGradient>
+</defs>
+<rect x="3" y="4" width="1004" height="297" rx="8" fill="url(#case)" stroke="#4e3928" stroke-width="3"/>
+<rect x="12" y="12" width="986" height="281" rx="4" fill="url(#blue)" stroke="#5676ce" stroke-width="2"/>
+<rect x="22" y="22" width="955" height="10" fill="#122963" opacity=".65"/>
+<text x="41" y="48" fill="#dce6ff" font-family="Arial,sans-serif" font-size="12" font-weight="700">CS1x</text>
+<text x="104" y="48" fill="#b5c5ec" font-family="Arial,sans-serif" font-size="7">CONTROL SYNTHESIZER</text>
+<g fill="#dce6ff" font-family="Arial,sans-serif" font-size="6" text-anchor="middle">
+ <text x="75" y="72">VOLUME</text><text x="158" y="72">AMP EG</text><text x="218" y="72">ATTACK</text><text x="279" y="72">RELEASE</text><text x="340" y="72">ASSIGN 1</text>
+ <text x="218" y="128">CUTOFF</text><text x="279" y="128">RESONANCE</text><text x="340" y="128">ASSIGN 2</text><text x="80" y="150">PITCH</text><text x="140" y="150">MODULATION</text>
+</g>
+<g fill="#0b1634" stroke="#4561a5" stroke-width="1">
+ <rect x="45" y="57" width="55" height="53" rx="2"/><rect x="112" y="57" width="55" height="53" rx="2"/><rect x="173" y="57" width="55" height="53" rx="2"/><rect x="234" y="57" width="55" height="53" rx="2"/><rect x="295" y="57" width="55" height="53" rx="2"/>
+ <rect x="173" y="115" width="55" height="47" rx="2"/><rect x="234" y="115" width="55" height="47" rx="2"/><rect x="295" y="115" width="55" height="47" rx="2"/><rect x="45" y="116" width="55" height="45" rx="2"/>
+</g>
+<g fill="url(#knob)" stroke="#8793a8" stroke-width="1">
+ <circle cx="73" cy="85" r="14"/><circle cx="218" cy="88" r="13"/><circle cx="279" cy="88" r="13"/><circle cx="340" cy="88" r="13"/><circle cx="218" cy="140" r="13"/><circle cx="279" cy="140" r="13"/><circle cx="340" cy="140" r="13"/>
+</g>
+<g stroke="#dce4f0" stroke-width="2" stroke-linecap="round"><path d="M73 85l2-10M218 88l-2-10M279 88l1-10M340 88l-1-10M218 140l-1-10M279 140l2-10M340 140l-1-10"/></g>
+<g fill="#d8e5ff" font-family="Arial,sans-serif" font-size="6"><text x="54" y="128">SCENE</text><text x="54" y="139">1 / 2</text><text x="54" y="151">LIVE</text><text x="52" y="178">PITCH</text><text x="116" y="178">MOD</text></g>
+<g fill="#0a1021" stroke="#6279b8"><rect x="385" y="50" width="185" height="112" rx="3"/><rect x="470" y="65" width="83" height="58" fill="#a7b9a7" stroke="#516a5b"/><rect x="396" y="65" width="55" height="10" fill="#eab949" stroke="none"/></g>
+<text x="476" y="57" fill="#c9d7ff" font-family="Arial,sans-serif" font-size="6">PERFORMANCE / MULTI / UTILITY</text>
+<text x="478" y="136" fill="#d9e6ff" font-family="Arial,sans-serif" font-size="7">CS1x ENGINE</text>
+<g fill="#172953" stroke="#5973b7"><rect x="399" y="83" width="42" height="9"/><rect x="399" y="99" width="42" height="9"/><rect x="399" y="115" width="42" height="9"/><rect x="399" y="131" width="42" height="9"/></g>
+<g fill="#d9e6ff" font-family="Arial,sans-serif" font-size="6" text-anchor="middle"><text x="636" y="36">PROGRAM / PERFORMANCE SELECT</text><text x="870" y="36">COMMON / LAYER PARAMETERS</text><text x="635" y="157">UTILITY</text><text x="918" y="157">MULTI PARTS</text></g>
+<g fill="#0b1634" stroke="#8198d4">
+ <rect x="592" y="49" width="28" height="21" rx="3"/><rect x="625" y="49" width="28" height="21" rx="3"/><rect x="658" y="49" width="28" height="21" rx="3"/>
+ <rect x="592" y="78" width="28" height="21" rx="3"/><rect x="625" y="78" width="28" height="21" rx="3"/><rect x="658" y="78" width="28" height="21" rx="3"/>
+ <rect x="592" y="107" width="28" height="21" rx="3"/><rect x="625" y="107" width="28" height="21" rx="3"/><rect x="658" y="107" width="28" height="21" rx="3"/>
+</g>
+<g fill="#dfe9ff" font-family="Arial,sans-serif" font-size="6" text-anchor="middle"><text x="606" y="62">1</text><text x="639" y="62">2</text><text x="672" y="62">3</text><text x="606" y="91">4</text><text x="639" y="91">5</text><text x="672" y="91">6</text><text x="606" y="120">7</text><text x="639" y="120">8</text><text x="672" y="120">9</text></g>
+<g fill="none" stroke="#c9d6f1"><path d="M710 72h250M710 85h250M710 98h250M710 111h250M710 124h250M730 59l18-23M735 64l18-25"/></g>
+<g fill="#0b1020" stroke="#aabce7"><rect x="720" y="143" width="24" height="10"/><rect x="752" y="143" width="24" height="10"/><rect x="784" y="143" width="24" height="10"/><rect x="816" y="143" width="24" height="10"/><rect x="848" y="143" width="24" height="10"/><rect x="880" y="143" width="24" height="10"/><rect x="912" y="143" width="24" height="10"/><rect x="944" y="143" width="24" height="10"/></g>
+<rect x="178" y="171" width="796" height="111" fill="#070d19" stroke="#7892d0"/>
+<g fill="url(#white)" stroke="#81858a" stroke-width=".7">
+<rect x="178" y="173" width="22.12" height="107"/><rect x="200.1" y="173" width="22.12" height="107"/><rect x="222.2" y="173" width="22.12" height="107"/><rect x="244.3" y="173" width="22.12" height="107"/><rect x="266.4" y="173" width="22.12" height="107"/><rect x="288.5" y="173" width="22.12" height="107"/><rect x="310.6" y="173" width="22.12" height="107"/><rect x="332.7" y="173" width="22.12" height="107"/><rect x="354.8" y="173" width="22.12" height="107"/><rect x="376.9" y="173" width="22.12" height="107"/><rect x="399" y="173" width="22.12" height="107"/><rect x="421.1" y="173" width="22.12" height="107"/><rect x="443.2" y="173" width="22.12" height="107"/><rect x="465.3" y="173" width="22.12" height="107"/><rect x="487.4" y="173" width="22.12" height="107"/><rect x="509.5" y="173" width="22.12" height="107"/><rect x="531.6" y="173" width="22.12" height="107"/><rect x="553.7" y="173" width="22.12" height="107"/><rect x="575.8" y="173" width="22.12" height="107"/><rect x="597.9" y="173" width="22.12" height="107"/><rect x="620" y="173" width="22.12" height="107"/><rect x="642.1" y="173" width="22.12" height="107"/><rect x="664.2" y="173" width="22.12" height="107"/><rect x="686.3" y="173" width="22.12" height="107"/><rect x="708.4" y="173" width="22.12" height="107"/><rect x="730.5" y="173" width="22.12" height="107"/><rect x="752.6" y="173" width="22.12" height="107"/><rect x="774.7" y="173" width="22.12" height="107"/><rect x="796.8" y="173" width="22.12" height="107"/><rect x="818.9" y="173" width="22.12" height="107"/><rect x="841" y="173" width="22.12" height="107"/><rect x="863.1" y="173" width="22.12" height="107"/><rect x="885.2" y="173" width="22.12" height="107"/><rect x="907.3" y="173" width="22.12" height="107"/><rect x="929.4" y="173" width="22.12" height="107"/><rect x="951.5" y="173" width="22.12" height="107"/>
+</g>
+<g fill="url(#black)" stroke="#050810" stroke-width=".6">
+<rect x="194" y="173" width="12.6" height="66"/><rect x="216.1" y="173" width="12.6" height="66"/><rect x="260.3" y="173" width="12.6" height="66"/><rect x="282.4" y="173" width="12.6" height="66"/><rect x="304.5" y="173" width="12.6" height="66"/><rect x="348.7" y="173" width="12.6" height="66"/><rect x="370.8" y="173" width="12.6" height="66"/><rect x="415" y="173" width="12.6" height="66"/><rect x="437.1" y="173" width="12.6" height="66"/><rect x="459.2" y="173" width="12.6" height="66"/><rect x="503.4" y="173" width="12.6" height="66"/><rect x="525.5" y="173" width="12.6" height="66"/><rect x="569.7" y="173" width="12.6" height="66"/><rect x="591.8" y="173" width="12.6" height="66"/><rect x="613.9" y="173" width="12.6" height="66"/><rect x="658.1" y="173" width="12.6" height="66"/><rect x="680.2" y="173" width="12.6" height="66"/><rect x="724.4" y="173" width="12.6" height="66"/><rect x="746.5" y="173" width="12.6" height="66"/><rect x="768.6" y="173" width="12.6" height="66"/><rect x="812.8" y="173" width="12.6" height="66"/><rect x="834.9" y="173" width="12.6" height="66"/><rect x="879.1" y="173" width="12.6" height="66"/><rect x="901.2" y="173" width="12.6" height="66"/><rect x="923.3" y="173" width="12.6" height="66"/>
+</g></svg>

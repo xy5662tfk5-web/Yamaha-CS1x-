@@ -6,6 +6,7 @@ import pathlib
 import sys
 import tempfile
 import unittest
+import zipfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import compare_cs1x_wave1_reference as compare
@@ -139,6 +140,69 @@ class WaveRomAuditTests(unittest.TestCase):
                 [{"start": 0x1234, "end_exclusive": 0x1235}],
             )
 
+
+
+class Mu10ZipReferenceTests(unittest.TestCase):
+    @staticmethod
+    def write_archive(path: pathlib.Path, payload: bytes, member: str = "xr709a0.ic11") -> None:
+        with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_STORED) as archive:
+            archive.writestr(member, payload)
+
+    def test_reference_audit_reads_named_member_from_zip(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = pathlib.Path(tmp) / "mu10.zip"
+            self.write_archive(archive, bytes(compare.WAVE1_SIZE), "roms/xr709a0.ic11")
+            report = compare.audit_reference_file(archive)
+            self.assertEqual(report["archive_member"], "roms/xr709a0.ic11")
+            self.assertEqual(report["digest"]["size_bytes"], compare.WAVE1_SIZE)
+            self.assertFalse(report["matches_known_mu10_reference_hashes"])
+
+    def test_wave1_can_compare_directly_to_zip_member(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            wave1 = base / "cs1x-wave1.bin"
+            archive = base / "mu10.zip"
+            payload = bytearray(compare.WAVE1_SIZE)
+            payload[0x12345] = 0xA7
+            wave1.write_bytes(payload)
+            self.write_archive(archive, bytes(payload))
+            report = compare.audit_wave1(wave1, archive)
+            self.assertTrue(report["byte_comparison"]["byte_identical"])
+            self.assertEqual(
+                report["provided_reference"]["archive_member"],
+                "xr709a0.ic11",
+            )
+
+    def test_wave2_subimage_search_reads_zip_member(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            wave2 = base / "cs1x-wave2.bin"
+            archive = base / "mu10.zip"
+            wave2_data = bytearray(compare.WAVE2_SIZE)
+            wave2_data[0x1A2B] = 0x5A
+            reference_data = bytearray(compare.WAVE1_SIZE)
+            offset = 0x23457
+            reference_data[offset:offset + len(wave2_data)] = wave2_data
+            wave2.write_bytes(wave2_data)
+            self.write_archive(archive, bytes(reference_data))
+            report = compare.audit_wave2(wave2, archive)
+            search = report["mu10_reference_search"]
+            self.assertTrue(search["exact_subimage_found"])
+            self.assertEqual(search["matching_offsets"], [f"0x{offset:06X}"])
+
+    def test_zip_without_expected_mu10_member_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = pathlib.Path(tmp) / "wrong.zip"
+            self.write_archive(archive, bytes(compare.WAVE1_SIZE), "not-the-wave-rom.bin")
+            with self.assertRaisesRegex(ValueError, "does not contain"):
+                compare.audit_reference_file(archive)
+
+    def test_zip_member_with_wrong_size_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = pathlib.Path(tmp) / "short.zip"
+            self.write_archive(archive, b"short image")
+            with self.assertRaisesRegex(ValueError, "must be exactly 0x400000"):
+                compare.audit_reference_file(archive)
 
 if __name__ == "__main__":
     unittest.main()

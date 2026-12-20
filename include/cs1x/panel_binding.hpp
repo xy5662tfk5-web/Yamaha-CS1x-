@@ -5,6 +5,7 @@
 #include "cs1x/swp00_midi_event_queue.hpp"
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -40,6 +41,24 @@ enum class Cs1xPanelStatus : std::uint8_t {
     UnknownControl
 };
 
+struct Cs1xPanelEditSnapshot {
+    std::uint8_t mode{};
+    std::uint8_t selectedLayer{};
+    std::uint8_t selectedPart{};
+    std::uint8_t parameterOffset{19};
+    std::uint8_t parameterValue{0x40};
+};
+enum class Cs1xPanelEditCommand : std::uint8_t {
+    SelectParameter = 0, EncoderUp = 1, EncoderDown = 2, SelectLayer = 3
+};
+struct Cs1xPanelEditCommandMessage {
+    std::uint8_t command{};
+    std::uint8_t value{};
+    std::uint16_t reserved{};
+};
+inline constexpr std::uint32_t kAudioUnitPanelEditStateProperty = 0x50454453U;
+inline constexpr std::uint32_t kAudioUnitPanelEditCommandProperty = 0x50454443U;
+
 struct Cs1xPanelSnapshot {
     Cs1xPanelMode mode{Cs1xPanelMode::Performance};
     Cs1xPanelMode audioMode{Cs1xPanelMode::Performance};
@@ -74,8 +93,12 @@ public:
                      MultiModeState& multi) noexcept;
 
     Cs1xPanelMode mode() const noexcept { return mode_; }
+    bool sceneLocked() const noexcept { return sceneLocked_; }
+    Cs1xPanelEditSnapshot editSnapshot() const noexcept;
     // Last active sound engine. Utility is a panel page, not a third voice engine.
-    Cs1xPanelMode audioMode() const noexcept { return audioMode_; }
+    Cs1xPanelMode audioMode() const noexcept {
+        return audioMode_.load(std::memory_order_acquire);
+    }
     // Attach once the voice dispatcher and verified calibration tables exist.
     // The dispatcher must outlive this binding.
     void attachVoiceDispatcher(Swp00VoiceDispatcher* dispatcher) noexcept;
@@ -84,6 +107,8 @@ public:
     void setMode(Cs1xPanelMode mode) noexcept;
     bool selectLayer(std::uint8_t layer) noexcept;
     bool selectPart(std::uint8_t part) noexcept;
+    Cs1xPanelStatus selectDataParameter(std::uint8_t offset) noexcept;
+    Cs1xPanelStatus adjustSelectedDataParameter(int delta) noexcept;
     bool setMidiChannel(std::uint8_t channel) noexcept;
 
     Cs1xPanelStatus setKnob(Cs1xPanelKnob knob,
@@ -208,7 +233,7 @@ private:
     std::array<PerformanceLayer, 4> baseLayers_{};
     std::array<std::uint8_t, 6> knobValues_{};
     Cs1xPanelMode mode_{Cs1xPanelMode::Performance};
-    Cs1xPanelMode audioMode_{Cs1xPanelMode::Performance};
+    std::atomic<Cs1xPanelMode> audioMode_{Cs1xPanelMode::Performance};
     std::uint8_t midiChannel_{};
     std::uint8_t selectedLayer_{};
     std::uint8_t selectedPart_{};
@@ -218,6 +243,11 @@ private:
     bool sceneLocked_{};
     bool assign1Supported_{true};
     bool assign2Supported_{true};
+    std::atomic<Cs1xPanelMode> panelModeForUi_{Cs1xPanelMode::Performance};
+    std::atomic<std::uint8_t> selectedDataParameterOffset_{19};
+    std::atomic<std::uint8_t> selectedDataParameterValue_{0x40};
+    std::atomic<std::uint8_t> selectedLayerForUi_{0};
+    std::atomic<std::uint8_t> selectedPartForUi_{0};
 };
 
 } // namespace cs1x
