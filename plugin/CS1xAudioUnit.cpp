@@ -435,7 +435,14 @@ public:
             const void* labels[] = {CFSTR("Performance"), CFSTR("Multi"), CFSTR("Utility")};
             *outStrings = CFArrayCreate(
                 kCFAllocatorDefault, labels, 3, &kCFTypeArrayCallBacks);
-            return *outStrings != nullptr ? noErr : kAudioUnitErr_InvalidPropertyValue;
+            {
+                const OSStatus result = *outStrings != nullptr ? noErr : kAudioUnitErr_InvalidPropertyValue;
+                const CFIndex actualCount = *outStrings != nullptr ? CFArrayGetCount(*outStrings) : 0;
+                std::fprintf(stderr, "CS1xAU array parameter=%u array=%p count=%ld result=%d\\n",
+                             static_cast<unsigned>(parameter), static_cast<const void*>(*outStrings),
+                             static_cast<long>(actualCount), static_cast<int>(result));
+                return result;
+            }
         }
         if (parameter == kPartSelector) {
             const void* labels[] = {
@@ -446,7 +453,14 @@ public:
             };
             *outStrings = CFArrayCreate(
                 kCFAllocatorDefault, labels, 16, &kCFTypeArrayCallBacks);
-            return *outStrings != nullptr ? noErr : kAudioUnitErr_InvalidPropertyValue;
+            {
+                const OSStatus result = *outStrings != nullptr ? noErr : kAudioUnitErr_InvalidPropertyValue;
+                const CFIndex actualCount = *outStrings != nullptr ? CFArrayGetCount(*outStrings) : 0;
+                std::fprintf(stderr, "CS1xAU array parameter=%u array=%p count=%ld result=%d\\n",
+                             static_cast<unsigned>(parameter), static_cast<const void*>(*outStrings),
+                             static_cast<long>(actualCount), static_cast<int>(result));
+                return result;
+            }
         }
         if (parameter == kAssignSelector) {
             const void* labels[] = {
@@ -483,7 +497,14 @@ public:
             };
             *outStrings = CFArrayCreate(
                 kCFAllocatorDefault, labels, 30, &kCFTypeArrayCallBacks);
-            return *outStrings != nullptr ? noErr : kAudioUnitErr_InvalidPropertyValue;
+            {
+                const OSStatus result = *outStrings != nullptr ? noErr : kAudioUnitErr_InvalidPropertyValue;
+                const CFIndex actualCount = *outStrings != nullptr ? CFArrayGetCount(*outStrings) : 0;
+                std::fprintf(stderr, "CS1xAU array parameter=%u array=%p count=%ld result=%d\\n",
+                             static_cast<unsigned>(parameter), static_cast<const void*>(*outStrings),
+                             static_cast<long>(actualCount), static_cast<int>(result));
+                return result;
+            }
         }
         if (parameter == kDspPreview) {
             const void* labels[] = {CFSTR("Off"), CFSTR("Room Preview"),
@@ -492,7 +513,14 @@ public:
                                     CFSTR("Chorus Preview")};
             *outStrings = CFArrayCreate(
                 kCFAllocatorDefault, labels, 5, &kCFTypeArrayCallBacks);
-            return *outStrings != nullptr ? noErr : kAudioUnitErr_InvalidPropertyValue;
+            {
+                const OSStatus result = *outStrings != nullptr ? noErr : kAudioUnitErr_InvalidPropertyValue;
+                const CFIndex actualCount = *outStrings != nullptr ? CFArrayGetCount(*outStrings) : 0;
+                std::fprintf(stderr, "CS1xAU array parameter=%u array=%p count=%ld result=%d\\n",
+                             static_cast<unsigned>(parameter), static_cast<const void*>(*outStrings),
+                             static_cast<long>(actualCount), static_cast<int>(result));
+                return result;
+            }
         }
         if (parameter != kWaveform)
             return Base::GetParameterValueStrings(scope, parameter, outStrings);
