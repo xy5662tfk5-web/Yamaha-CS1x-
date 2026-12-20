@@ -348,7 +348,15 @@ public:
                            parameter == kSceneSelector ? "Scene Select" :
                            parameter == kPanelMode ? "Panel Mode" :
                            parameter == kPartSelector ? "Selected Part" : "Unknown";
-        std::strncpy(info.name, name, sizeof(info.name) - 1);
+        // Use the modern CFString parameter name. When this flag is set,
+        // the legacy fixed-size C string must remain empty.
+        info.name[0] = 0;
+        info.cfNameString = CFStringCreateWithCString(
+            kCFAllocatorDefault, name, kCFStringEncodingUTF8);
+        if (info.cfNameString == nullptr)
+            return kAudioUnitErr_InvalidPropertyValue;
+        info.flags |= kAudioUnitParameterFlag_HasCFNameString |
+                      kAudioUnitParameterFlag_CFNameRelease;
         return noErr;
     }
 
