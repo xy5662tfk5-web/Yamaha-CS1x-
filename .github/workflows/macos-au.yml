@@ -143,6 +143,10 @@ jobs:
           AU_INSTALL="$HOME/Library/Audio/Plug-Ins/Components"
           mkdir -p "$AU_INSTALL"
           /usr/bin/ditto build/CS1x.component "$AU_INSTALL/CS1x.component"
+          # AudioComponentRegistrar caches discovered AUv2 bundles. Force a rescan
+          # after copying the component before asking auval to locate its fourcc.
+          /usr/bin/killall -9 AudioComponentRegistrar 2>/dev/null || true
+          sleep 2
           echo "=== Installed AU Info.plist ==="
           /usr/bin/plutil -p "$AU_INSTALL/CS1x.component/Contents/Info.plist"
           echo "=== Exported factory symbol ==="
