@@ -345,6 +345,56 @@ int main(int argc, char** argv) {
     }
 
     if (expectFactoryPresets) {
+        // Slot P001 is deliberately unmapped in the synthetic runtime fixture.
+        // AU Initialize() must retain/select the first playable slot (P002)
+        // rather than overwriting RuntimeSession's compatible selection with
+        // the first visible, but silent, bank entry.
+        AUPreset firstInitialPreset{};
+        AUPreset secondInitialPreset{};
+        UInt32 initialPresetSize = sizeof(AUPreset);
+        status = AudioUnitGetProperty(
+            first, kAudioUnitProperty_PresentPreset, kAudioUnitScope_Global, 0,
+            &firstInitialPreset, &initialPresetSize);
+        if (status == noErr) {
+            initialPresetSize = sizeof(AUPreset);
+            status = AudioUnitGetProperty(
+                second, kAudioUnitProperty_PresentPreset, kAudioUnitScope_Global, 0,
+                &secondInitialPreset, &initialPresetSize);
+        }
+        char firstInitialName[512] = {};
+        char secondInitialName[512] = {};
+        const bool firstInitialMapped =
+            status == noErr &&
+            firstInitialPreset.presetNumber == 1 &&
+            firstInitialPreset.presetName != nullptr &&
+            CFStringGetCString(firstInitialPreset.presetName,
+                               firstInitialName, sizeof(firstInitialName),
+                               kCFStringEncodingUTF8) &&
+            std::strstr(firstInitialName, "AWM2 MAP MISSING") == nullptr;
+        const bool secondInitialMapped =
+            status == noErr &&
+            secondInitialPreset.presetNumber == 1 &&
+            secondInitialPreset.presetName != nullptr &&
+            CFStringGetCString(secondInitialPreset.presetName,
+                               secondInitialName, sizeof(secondInitialName),
+                               kCFStringEncodingUTF8) &&
+            std::strstr(secondInitialName, "AWM2 MAP MISSING") == nullptr;
+        if (firstInitialPreset.presetName != nullptr)
+            CFRelease(firstInitialPreset.presetName);
+        if (secondInitialPreset.presetName != nullptr)
+            CFRelease(secondInitialPreset.presetName);
+        if (!firstInitialMapped || !secondInitialMapped) {
+            CFRelease(firstFactoryPresets);
+            CFRelease(secondFactoryPresets);
+            AudioUnitUninitialize(first);
+            AudioUnitUninitialize(second);
+            AudioComponentInstanceDispose(second);
+            AudioComponentInstanceDispose(first);
+            CFRelease(bundle);
+            return fail("AU must auto-select the first AWM2-mapped Performance, not P001");
+        }
+    }
+    if (expectFactoryPresets) {
     const CFIndex finalPresetIndex = expectedPresetCount - 1;
     const auto* firstSelection =
         static_cast<const AUPreset*>(CFArrayGetValueAtIndex(
