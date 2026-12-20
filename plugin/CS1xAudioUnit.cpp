@@ -541,14 +541,6 @@ public:
     OSStatus GetPropertyInfo(
         AudioUnitPropertyID property, AudioUnitScope scope,
         AudioUnitElement element, UInt32& dataSize, bool& writable) override {
-        if (property == kAudioUnitProperty_ParameterValueStrings) {
-            const OSStatus valueStatus = GetParameterValueStrings(
-                scope, element, nullptr);
-            if (valueStatus != noErr) return valueStatus;
-            dataSize = sizeof(CFArrayRef);
-            writable = false;
-            return noErr;
-        }
         if (property == cs1x::kAudioUnitKeyboardStateProperty &&
             scope == kAudioUnitScope_Global && element == 0) {
             dataSize = sizeof(cs1x::AudioUnitKeyboardStateSnapshot);
@@ -579,11 +571,6 @@ public:
     OSStatus GetProperty(
         AudioUnitPropertyID property, AudioUnitScope scope,
         AudioUnitElement element, void* outData) override {
-        if (property == kAudioUnitProperty_ParameterValueStrings &&
-            outData != nullptr) {
-            return GetParameterValueStrings(
-                scope, element, static_cast<CFArrayRef*>(outData));
-        }
         if (property == cs1x::kAudioUnitKeyboardStateProperty &&
             scope == kAudioUnitScope_Global && element == 0 && outData != nullptr) {
             const auto bits = keyboardState_.snapshotBits();
