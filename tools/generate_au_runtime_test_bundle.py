@@ -23,7 +23,7 @@ def packet(count: int, high: int, middle: int, low: int, data: bytes) -> bytes:
     return bytes(body)
 
 
-def performance_sysex(page: int = 0x60, slot: int = 0) -> bytes:
+def performance_sysex(page: int = 0x60, slot: int = 0,\n                     voice_program_raw: int = 0) -> bytes:
     common_middle = slot if page == 0x70 else 0
     common = bytearray([0x40] * 0x2E)
     if page == 0x70:
@@ -55,7 +55,7 @@ def performance_sysex(page: int = 0x60, slot: int = 0) -> bytes:
         data = bytearray([0x40] * 0x29)
         data[0] = 0x3F if layer == 0 else 0x00
         data[1] = 0x00
-        data[2] = 0x00
+        data[2] = voice_program_raw
         data[3] = 0x01
         data[4] = 0x40
         data[5] = 0x08
@@ -84,8 +84,15 @@ def performance_sysex(page: int = 0x60, slot: int = 0) -> bytes:
 
 
 def performance_bank_sysex(bank_number: int) -> bytes:
+    # Deliberately make P001 unmapped while P002 is mapped. This regression
+    # catches an AU host that blindly auto-selects the first bank entry even
+    # though RuntimeSession has already resolved a later playable slot.
     return b"".join(
-        performance_sysex(page=0x70, slot=slot)
+        performance_sysex(
+            page=0x70,
+            slot=slot,
+            voice_program_raw=1 if slot == 0 else 0,
+        )
         for slot in range(128)
     )
 
