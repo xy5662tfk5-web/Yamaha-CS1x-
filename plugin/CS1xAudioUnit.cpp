@@ -401,8 +401,14 @@ public:
     OSStatus GetParameterValueStrings(
         AudioUnitScope scope, AudioUnitParameterID parameter,
         CFArrayRef* outStrings) override {
-        if (scope != kAudioUnitScope_Global || outStrings == nullptr)
+        if (scope != kAudioUnitScope_Global)
             return Base::GetParameterValueStrings(scope, parameter, outStrings);
+        // AUBase probes this method with a null output pointer from
+        // GetPropertyInfo(kAudioUnitProperty_ParameterValueStrings).
+        // For a supported global indexed parameter, the probe must succeed;
+        // only the subsequent GetProperty call supplies the CFArrayRef storage.
+        if (outStrings == nullptr)
+            return noErr;
         if (parameter == kSceneSelector) {
             const void* labels[] = {CFSTR("Scene 1"), CFSTR("Scene 2"), CFSTR("Live")};
             *outStrings = CFArrayCreate(
