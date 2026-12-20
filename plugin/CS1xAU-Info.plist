@@ -7,8 +7,8 @@
 <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 <key>CFBundleName</key><string>Yamaha CS1x AU Lab</string>
 <key>CFBundlePackageType</key><string>BNDL</string>
-<key>CFBundleShortVersionString</key><string>0.1.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>0.1.1</string>
+<key>CFBundleVersion</key><string>2</string>
 <key>LSMinimumSystemVersion</key><string>12.0</string>
 <key>AudioComponents</key><array><dict>
 <key>description</key><string>CS1x AU development instrument and MIDI audition host</string>
@@ -18,6 +18,6 @@
 <key>sandboxSafe</key><true/>
 <key>subtype</key><string>CS1X</string>
 <key>type</key><string>aumu</string>
-<key>version</key><integer>65536</integer>
+<key>version</key><integer>65537</integer>
 </dict></array>
 </dict></plist>
